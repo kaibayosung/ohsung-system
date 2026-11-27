@@ -476,7 +476,7 @@ def fetch_settings_from_supabase(fallback):
     실패하면 조용히 fallback({'interval':..,'enabled':..})을 그대로 반환한다."""
     key = SUPABASE_SERVICE_KEY or SUPABASE_ANON_KEY
     req = urllib.request.Request(
-        f"{SUPABASE_URL}/rest/v1/{SUPABASE_SETTINGS_TABLE}?select=capture_interval_sec,enabled,ocr_engine&id=eq.1&limit=1",
+        f"{SUPABASE_URL}/rest/v1/{SUPABASE_SETTINGS_TABLE}?select=capture_interval_sec,enabled,ocr_engine,groq_interval_sec&id=eq.1&limit=1",
         headers={"apikey": key, "Authorization": f"Bearer {key}"},
     )
     try:
@@ -488,6 +488,7 @@ def fetch_settings_from_supabase(fallback):
                 "interval": float(row["capture_interval_sec"]) if row.get("capture_interval_sec") else fallback["interval"],
                 "enabled": bool(row["enabled"]) if row.get("enabled") is not None else fallback["enabled"],
                 "engine": row["ocr_engine"] if row.get("ocr_engine") in ENGINES else fallback.get("engine", "groq"),
+                "groq_interval": float(row["groq_interval_sec"]) if row.get("groq_interval_sec") else fallback.get("groq_interval", 300.0),
             }
     except Exception:
         pass
@@ -576,7 +577,7 @@ def try_open(source):
 # 인식 1회 처리
 # ---------------------------------------------------------------------------
 
-def do_ocr_and_record(frame, last_values, csv_writer, csv_file, engine="groq"):
+def do_ocr_and_record(frame, last_values, csv_writer, csv_file, engine="groq", groq_due=True):
     """판독 방식(engine)에 따라 Groq / 구글 / 둘 다로 판독해 저장한다.
     both면 같은 사진을 둘 다 보내고 capture_id로 짝지어 저장(대시보드 비교용)."""
     capture_id = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -586,7 +587,8 @@ def do_ocr_and_record(frame, last_values, csv_writer, csv_file, engine="groq"):
         csv_writer.writerow([datetime.now().strftime("%Y-%m-%d %H:%M:%S")] +
                             [google_values.get(k) for k, _ in FIELDS] + [google_ok, "", "google"])
         csv_file.flush()
-    if engine == "google":
+    if engine == "google" or (engine == "both" and not groq_due):
+        # both 모드에서 Groq 차례가 아니면 구글만 (2026-11-27: 구글 30초 · Groq 5분)
         save_capture_image(frame, google_ok)
         return google_values if google_ok else last_values
     groq_values = do_groq_and_record(frame, last_values, csv_writer, csv_file, capture_id,
@@ -824,8 +826,9 @@ def main():
         if args.no_preview:
             was_connected = False
             was_enabled = True
-            current = {"interval": args.interval, "enabled": True, "engine": "groq"}
+            current = {"interval": args.interval, "enabled": True, "engine": "groq", "groq_interval": 300.0}
             last_sig = None
+            last_groq_at = 0.0
             last_sent = 0.0
             last_line_state = None
             while True:
@@ -836,6 +839,8 @@ def main():
                     print(f"[상태 변경] {'재개' if new_settings['enabled'] else '일시중단'} (대시보드 중단/시작 버튼으로 변경됨)")
                 if new_settings["interval"] != current["interval"]:
                     print(f"[인식 주기 변경] {current['interval']:.0f}초 -> {new_settings['interval']:.0f}초 (대시보드에서 변경됨)")
+                if new_settings.get("groq_interval") != current.get("groq_interval") and new_settings.get("engine") == "both":
+                    print(f"[Groq 간격] {new_settings.get('groq_interval'):.0f}초마다 (둘 다 모드에서 구글은 {new_settings['interval']:.0f}초마다)")
                 if new_settings.get("engine") != current.get("engine"):
                     print(f"[판독 방식 변경] {current.get('engine')} -> {new_settings.get('engine')} (대시보드에서 변경됨)")
                 current = new_settings
@@ -890,9 +895,13 @@ def main():
                     time.sleep(current["interval"])
                     continue
 
-                last_values = do_ocr_and_record(frame, last_values, csv_writer, csv_file, current.get("engine", "groq"))
+                eng = current.get("engine", "groq")
+                groq_due = eng == "groq" or time.time() - last_groq_at >= current.get("groq_interval", 300.0) - 1
+                last_values = do_ocr_and_record(frame, last_values, csv_writer, csv_file, eng, groq_due)
+                if eng != "google" and groq_due:
+                    last_groq_at = time.time()
                 last_sig, last_sent = sig, time.time()
-                send_heartbeat("reading", f"판독함 ({current.get('engine', 'groq')})")
+                send_heartbeat("reading", f"판독함 ({eng}{'' if eng != 'both' else (' · 구글+Groq' if groq_due else ' · 구글만')})")
                 time.sleep(current["interval"])
 
         # 미리보기 창을 띄운 확인 모드 (현장 설치 직후 프레이밍 확인용)

@@ -281,7 +281,7 @@ async function fetchTodayCaptures(sinceIso){
 }
 
 async function fetchSettings(){
-  const res = await pgrest(`${SETTINGS_TABLE}?select=capture_interval_sec,enabled,ocr_engine,last_seen_at,last_state,last_note&id=eq.1&limit=1`);
+  const res = await pgrest(`${SETTINGS_TABLE}?select=capture_interval_sec,enabled,ocr_engine,groq_interval_sec,last_seen_at,last_state,last_note&id=eq.1&limit=1`);
   if (!res.ok) return null;
   const rows = await res.json();
   return rows[0] || null;
@@ -482,7 +482,7 @@ async function render(){
         <button class="eng-btn${engine === 'google' ? ' active' : ''}" onclick="setEngine('google')"><b>구글 OCR</b><span>내 구글 계정 문서 변환으로 글자 추출 → 규칙으로 6개 값 분리. 무료</span></button>
         <button class="eng-btn${engine === 'both' ? ' active' : ''}" onclick="setEngine('both')"><b>둘 다 (비교)</b><span>같은 사진을 두 방식에 보내 나란히 저장. 테스트 기간용</span></button>
       </div>
-      <p class="kpi-sub" style="margin-top:10px;">누르면 판독 PC가 재시작 없이 다음 주기부터 바꿉니다. 구글은 하루 변환 한도가 있어 테스트 중에는 5분 주기를 권장합니다.</p>
+      <p class="kpi-sub" style="margin-top:10px;">${engine === 'both' && settings ? `<b style="color:#5a4a9e">둘 다 모드: 구글 ${intervalLabel(settings.capture_interval_sec)}마다 · Groq ${intervalLabel(settings.groq_interval_sec || 300)}마다</b> (Groq 차례가 아닌 사진은 구글만 읽음). ` : ''}누르면 판독 PC가 재시작 없이 다음 주기부터 바꿉니다. 구글은 하루 변환 한도가 있어 테스트 중에는 5분 주기를 권장합니다.</p>
     </div>
 
     ${compareCard(todayCaps)}
