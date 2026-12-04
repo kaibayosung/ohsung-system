@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leveler AI Helper — Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#dfe3ee;font-family:'Noto Sans KR',sans-serif}
+a{color:#796cbf;text-decoration:none}
+button{cursor:pointer}
+.bar{height:56px;background:#0f1e33;display:flex;align-items:center;gap:6px;padding:0 12px;overflow-x:auto;box-sizing:border-box}
+.bar .t{color:#fff;font-weight:900;font-size:15px;margin-right:8px;white-space:nowrap}
+.bar .tag{color:#b9b0f0;font-size:12px;font-weight:700;white-space:nowrap;margin-right:auto;padding-left:6px}
+.nav{border:0;background:#1d2d47;color:#d6dbe6;font:inherit;font-weight:700;font-size:13px;padding:8px 12px;border-radius:8px;white-space:nowrap}
+.nav.on{background:#796cbf;color:#fff}
+.lang{display:flex;border:1.5px solid #5c6478;border-radius:999px;overflow:hidden;margin-left:8px;flex:none}
+.lang button{border:0;background:transparent;color:#d6dbe6;font:inherit;font-weight:900;font-size:13px;padding:6px 12px}
+.lang button.on{background:#fff;color:#0f1e33}
+.wrap{height:calc(100% - 56px);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage{width:1280px;height:800px;flex:none;transform-origin:center center;box-shadow:0 10px 40px rgba(15,30,51,.25);background:#f3f5fe}
+.screen{display:none;width:1280px;height:800px;overflow:hidden}
+.screen.on{display:block}
+.bgmain{pointer-events:none}
+.tabbtn{height:56px;padding:0 24px;border-radius:12px;font:inherit;font-size:19px;border:1.5px solid #e3e8f0;background:#fff;color:#0f1e33}
+.tabbtn.on{border:0;background:#796cbf;color:#fff;font-weight:900}
+</style>
+</head>
+<body>
+<div class="bar"><span class="t">Leveler AI Helper</span><span class="tag">목업 · 예시 데이터</span><button class="nav" data-go="Start">① 코일 투입</button><button class="nav" data-go="Main">② 운전 중</button><button class="nav" data-go="MainData">②-B 전체 데이터</button><button class="nav" data-go="Defect">②-C 불량 팝업</button><button class="nav" data-go="Event">③ 원터치 기록</button><button class="nav" data-go="Finish">④ 코일 완료</button>
+<div class="lang"><button data-lang="ko">KR</button><button data-lang="en">EN</button></div></div>
+<div class="wrap"><div class="stage" id="stage"><section class="screen" id="s-Start"><div style="width:1280px;height:800px;box-sizing:border-box;background:#f3f5fe;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<header style="height:64px;background:#0f1e33;color:#fff;display:flex;align-items:center;gap:20px;padding:0 20px;box-sizing:border-box">
+<span style="font-size:20px;font-weight:900">레벨러 AI Helper</span>
+<span style="font-size:18px;color:#d6dbe6">코일 투입 · 작업 시작</span>
+<div style="flex:1"></div>
+<div style="display:flex;gap:8px;font-size:14px">
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● PLC 연결</span>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 텐션 카메라 정상</span>
+</div>
+<div style="display:flex;border:1.5px solid #5c6478;border-radius:999px;overflow:hidden;font-size:15px">
+<button style="background:#fff;color:#0f1e33;border:0;padding:6px 14px;font:inherit;font-weight:900">KR</button>
+<button style="background:transparent;color:#d6dbe6;border:0;padding:6px 14px;font:inherit">EN</button>
+</div>
+<div style="font-size:20px">08:31</div>
+</header>
+
+<main style="flex:1;padding:16px 20px;box-sizing:border-box;display:grid;grid-template-columns:330px minmax(0,1fr) 400px;gap:14px;min-height:0">
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:19px">① 오늘 작업지시</span><span style="font-size:14px;color:#5c6478">ERP · 미착수 3건</span></div>
+<button style="text-align:left;border:2.5px solid #796cbf;background:#f0eefb;border-radius:12px;padding:12px 14px;font:inherit;color:#0f1e33;display:flex;flex-direction:column;gap:4px">
+<span style="font-size:20px;font-weight:900">EPD2871C01</span>
+<span style="font-size:16px;color:#3d4559">0.76 × 1,219 · 10,410 kg</span>
+<span style="font-size:14px;color:#5c6478">거래처 [거래처명] · 2,994 mm 절단</span>
+</button>
+<button style="text-align:left;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;padding:12px 14px;font:inherit;color:#0f1e33;display:flex;flex-direction:column;gap:4px">
+<span style="font-size:20px;font-weight:900">59A2078B</span>
+<span style="font-size:16px;color:#3d4559">1.15 × 1,219 · 8,200 kg</span>
+<span style="font-size:14px;color:#5c6478">거래처 [거래처명] · 2,438 mm 절단</span>
+</button>
+<button style="text-align:left;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;padding:12px 14px;font:inherit;color:#0f1e33;display:flex;flex-direction:column;gap:4px">
+<span style="font-size:20px;font-weight:900">[코일 번호]</span>
+<span style="font-size:16px;color:#3d4559">[두께 × 폭 · 중량]</span>
+<span style="font-size:14px;color:#5c6478">거래처 [거래처명]</span>
+</button>
+<div style="flex:1"></div>
+<button style="height:56px;border:1.5px dashed #a9b2c6;border-radius:12px;background:#fff;font:inherit;font-size:17px;color:#3d4559">코일 라벨 스캔 (QR · 바코드)</button>
+</section>
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:19px">② 코일 확인 — EPD2871C01</span><span style="font-size:14px;color:#5c6478">ERP 작업지시</span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px"><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">작업일</span><span style="color:#0f1e33">2026-09-03</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">거래처</span><span style="color:#5c6478">[거래처명]</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">규격 원문</span><span style="color:#0f1e33">0.76X4XC</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">재질 · 강종</span><span style="color:#5c6478">[재질]</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">지시 절단길이</span><span style="color:#0f1e33">2,994 mm</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">지시 수량</span><span style="color:#5c6478">[지시 장수]</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">납기</span><span style="color:#5c6478">[납기일]</span></div><div style="display:flex;justify-content:space-between;font-size:16px;line-height:30px;border-bottom:1px solid #f0f2f7"><span style="color:#5c6478">포장 · 비고</span><span style="color:#5c6478">[비고]</span></div></div>
+<div style="font-size:15px;color:#5c6478">자동 계산 (중량 ÷ 두께·폭·비중 7.85)</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><div style="background:#f6f7fb;border-radius:12px;padding:10px 12px"><div style="font-size:14px;color:#5c6478">총 길이</div><div style="font-size:26px;font-weight:900">1,432 m</div></div><div style="background:#f6f7fb;border-radius:12px;padding:10px 12px"><div style="font-size:14px;color:#5c6478">예상 장수</div><div style="font-size:26px;font-weight:900">478 장</div></div><div style="background:#f6f7fb;border-radius:12px;padding:10px 12px"><div style="font-size:14px;color:#5c6478">예상 시간</div><div style="font-size:26px;font-weight:900">약 62 분</div></div><div style="background:#f6f7fb;border-radius:12px;padding:10px 12px"><div style="font-size:14px;color:#5c6478">예상 박스</div><div style="font-size:26px;font-weight:900">5 박스</div></div></div>
+<div style="font-size:17px;margin-top:4px">투입 전 확인 <span style="font-size:14px;color:#5c6478">· 카메라·PLC가 읽은 값과 자동 대조</span></div>
+<div style="display:flex;flex-direction:column;gap:8px;font-size:17px">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:1.5px solid #9fd5b8;border-radius:10px"><span>텐션 컨트롤러 두께</span><span style="color:#1f6b45">760 µm = 0.76 mm ✓ 일치</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:1.5px solid #9fd5b8;border-radius:10px"><span>시작 직경</span><span style="color:#1f6b45">1,204 mm ✓ 중량과 일치</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:2px solid #f0b36b;border-radius:10px;background:#fff8ef"><span>PLC 절단길이 설정</span><span style="color:#9a4a06">50 mm → 2,994 mm 로 바꾸세요</span></div>
+</div>
+</section>
+
+<section style="background:#0f1e33;color:#fff;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:19px">③ AI 추천 시작 세팅</span><span style="font-size:14px;color:#b9b0f0">유사 코일 7건 기준</span></div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #2b3a55;padding-bottom:8px"><span style="font-size:17px;color:#d6dbe6">텐션 출력</span><span style="font-size:34px;font-weight:900">90 %</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #2b3a55;padding-bottom:8px"><span style="font-size:17px;color:#d6dbe6">라인 속도</span><span style="font-size:34px;font-weight:900">25 m/min</span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #2b3a55;padding-bottom:8px"><span style="font-size:17px;color:#d6dbe6">절단길이</span><span style="font-size:34px;font-weight:900">2,994 mm</span></div>
+</div>
+<div style="font-size:16px;color:#b9b0f0">길이별 텐션 계획</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center">
+<div style="background:#2b3a55;border-radius:8px;padding:8px 4px"><div style="font-size:13px;color:#d6dbe6">0–250 m</div><div style="font-size:20px;font-weight:900">90%</div></div>
+<div style="background:#2b3a55;border-radius:8px;padding:8px 4px"><div style="font-size:13px;color:#d6dbe6">~750 m</div><div style="font-size:20px;font-weight:900">80%</div></div>
+<div style="background:#2b3a55;border-radius:8px;padding:8px 4px"><div style="font-size:13px;color:#d6dbe6">~1,200 m</div><div style="font-size:20px;font-weight:900">60%</div></div>
+<div style="background:#2b3a55;border-radius:8px;padding:8px 4px"><div style="font-size:13px;color:#d6dbe6">끝부분</div><div style="font-size:20px;font-weight:900">45%</div></div>
+</div>
+<div style="font-size:14px;color:#d6dbe6;line-height:1.5">이력이 5건 미만이면 '참고용'으로 표시하고, 이 코일 기록을 다음 추천에 반영합니다.</div>
+</section>
+</main>
+
+<nav style="height:96px;background:#fff;border-top:1.5px solid #e3e8f0;display:flex;align-items:center;gap:14px;padding:14px 20px;box-sizing:border-box">
+<div style="flex:1;font-size:16px;color:#3d4559;line-height:1.4">시작을 누르면 <b style="color:#0f1e33">코일ID가 PLC에 자동 기록</b>되고 길이 계산이 시작됩니다.<br>작업자가 HMI에 코일번호를 따로 입력할 필요가 없습니다.</div>
+<a href="#Main" data-go="Main" style="width:420px;height:66px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#796cbf;color:#fff;font-size:24px;font-weight:900">이 코일로 작업 시작</a>
+</nav>
+</div></section><section class="screen" id="s-Main"><div style="width:1280px;height:800px;box-sizing:border-box;background:#f3f5fe;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<header style="height:64px;background:#0f1e33;color:#fff;display:flex;align-items:center;gap:20px;padding:0 20px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b9b0f0" stroke-width="2" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><circle cx="7" cy="7" r="1.5"/><circle cx="17" cy="12" r="1.5"/><circle cx="10" cy="17" r="1.5"/></svg>
+<span style="font-size:20px;font-weight:900">레벨러 AI Helper</span>
+</div>
+<div style="display:flex;background:#1d2d47;border-radius:12px;padding:4px;gap:4px">
+<span style="padding:8px 18px;border-radius:9px;background:#fff;color:#0f1e33;font-size:16px;font-weight:900">작업 안내</span>
+<a href="#MainData" data-go="MainData" style="padding:8px 18px;border-radius:9px;color:#d6dbe6;font-size:16px">전체 데이터</a>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:8px;font-size:14px">
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● PLC</span>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 텐션 카메라</span>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 코일ID</span>
+<a href="#Defect" data-go="Defect" style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 비전 품질</a>
+</div>
+<div style="display:flex;border:1.5px solid #5c6478;border-radius:999px;overflow:hidden;font-size:15px">
+<button style="background:#fff;color:#0f1e33;border:0;padding:6px 14px;font:inherit;font-weight:900">KR</button>
+<button style="background:transparent;color:#d6dbe6;border:0;padding:6px 14px;font:inherit">EN</button>
+</div>
+<div style="font-size:20px">09:40</div>
+</header>
+
+<main style="flex:1;padding:16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;min-height:0">
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 22px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:baseline;gap:16px">
+<span style="font-size:16px;color:#5c6478;display:flex;flex-direction:column;line-height:1.3"><span>EPD2871C01</span><span>0.76 × 1,219 · 10,410 kg</span></span>
+<span style="font-size:44px;font-weight:900;line-height:1">608 m</span>
+<span style="font-size:22px;color:#5c6478">/ 1,432 m</span>
+<span style="font-size:22px;color:#796cbf">42%</span>
+<div style="flex:1"></div>
+<span style="font-size:18px;color:#5c6478">절단 <b style="color:#0f1e33">203</b> / 478장</span>
+<span style="font-size:18px;color:#5c6478">박스 <b style="color:#0f1e33">#3</b></span>
+<span style="font-size:18px;color:#5c6478">남은 824 m · 종료 <b style="color:#0f1e33">10:18</b></span>
+</div>
+<div style="position:relative;height:30px">
+<div style="position:absolute;inset:8px 0;border-radius:8px;background:#e9ecf5;display:grid;grid-template-columns:250fr 500fr 450fr 232fr;overflow:hidden">
+<div style="background:#cfc9ee;border-right:2px solid #fff"></div>
+<div style="background:linear-gradient(90deg,#cfc9ee 72%,transparent 72%);border-right:2px solid #fff"></div>
+<div style="border-right:2px solid #fff"></div>
+<div></div>
+</div>
+<div style="position:absolute;left:42.5%;top:0;width:4px;height:30px;background:#796cbf;border-radius:2px"></div>
+</div>
+<div style="display:grid;grid-template-columns:250fr 500fr 450fr 232fr;font-size:14px;color:#5c6478">
+<span>구간1 시작부 0–250</span><span style="color:#796cbf">▶ 구간2 안정부 250–750</span><span>구간3 후반부 750–1,200</span><span>구간4 끝부분</span>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+<div style="background:#fff;border:2px solid #f0b36b;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">텐션 출력</span><span style="background:#fff1e0;color:#9a4a06;padding:4px 12px;border-radius:999px;font-size:15px">▲ 높음</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">85</span><span style="font-size:22px">%</span></div>
+<div style="font-size:16px;color:#5c6478">이 구간 권장 <b style="color:#0f1e33">75 – 80%</b> · 카메라 판독</div>
+</div>
+<div style="background:#fff;border:2px solid #9fd5b8;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">라인 속도</span><span style="background:#e3f5ea;color:#1f6b45;padding:4px 12px;border-radius:999px;font-size:15px">● 적정</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">24</span><span style="font-size:22px">m/min</span></div>
+<div style="font-size:16px;color:#5c6478">이 구간 권장 <b style="color:#0f1e33">22 – 25 m/min</b></div>
+</div>
+<div style="background:#fff;border:2px solid #e3e8f0;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">부하율 · 장당 시간</span><span style="background:#eef0f6;color:#3d4559;padding:4px 12px;border-radius:999px;font-size:15px">정상</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">55</span><span style="font-size:22px">%</span><span style="font-size:28px;font-weight:900;margin-left:14px">7.4</span><span style="font-size:18px">초/장</span></div>
+<div style="font-size:16px;color:#5c6478">절단길이 <b style="color:#0f1e33">2,994 mm</b> · 두께 760 µm 일치</div>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:14px;flex:1;min-height:0">
+<div style="background:#0f1e33;color:#fff;border-radius:16px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:16px;color:#b9b0f0">지금 할 일</div>
+<div style="font-size:30px;font-weight:900;line-height:1.3">텐션을 <span style="color:#ffd38a">80%</span>로 낮추세요</div>
+<div style="font-size:17px;color:#d6dbe6;line-height:1.5">같은 규격 완료 코일 7건 중 6건이 이 구간에서 75–80%로 운전했습니다. 다음 변경: <b style="color:#fff">750 m에서 60%</b> (142 m 남음)</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:10px">
+<button style="flex:1;height:60px;border:0;border-radius:12px;background:#796cbf;color:#fff;font:inherit;font-size:20px;font-weight:900">바꿨음</button>
+<button style="width:160px;height:60px;border:1.5px solid #5c6478;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:18px">그대로 유지</button>
+</div>
+</div>
+<div style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+<div style="display:flex;justify-content:space-between;font-size:16px"><span>길이별 텐션 — 이 코일 vs 같은 규격 이력</span><span style="color:#5c6478;font-size:14px">━ 이 코일 ▒ 권장 범위</span></div>
+<svg viewBox="0 0 640 170" style="width:100%;flex:1" role="img" aria-label="길이에 따른 텐션 출력: 이 코일은 608m 지점에서 85%, 권장 범위는 구간별로 90%에서 40%로 낮아짐">
+<g font-size="11" fill="#5c6478" font-family="Noto Sans KR"><text x="0" y="14">100%</text><text x="6" y="84">50%</text><text x="12" y="154">0%</text>
+<text x="40" y="168">0</text><text x="135" y="168">250</text><text x="343" y="168">750</text><text x="528" y="168">1,200</text><text x="588" y="168">1,432 m</text></g>
+<g stroke="#eef0f6"><line x1="40" y1="10" x2="640" y2="10"/><line x1="40" y1="80" x2="640" y2="80"/><line x1="40" y1="150" x2="640" y2="150"/></g>
+<path d="M40 13 L145 13 L145 38 L354 38 L354 59 L543 59 L543 83 L640 83 L640 97 L543 97 L543 73 L354 73 L354 45 L145 45 L145 27 L40 27 Z" fill="#cfc9ee" opacity=".7"/>
+<polyline points="40,24 145,24 145,31 295,31" fill="none" stroke="#0f1e33" stroke-width="3"/>
+<line x1="295" y1="10" x2="295" y2="150" stroke="#796cbf" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="301" y="24" font-size="12" fill="#796cbf" font-family="Noto Sans KR" font-weight="700">지금 608 m</text>
+</svg>
+</div>
+</section>
+</main>
+
+<nav style="height:96px;background:#fff;border-top:1.5px solid #e3e8f0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px 20px;box-sizing:border-box">
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#f0eefb;color:#3c3180;font-size:19px">텐션 변경 기록</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#fff1e0;color:#9a4a06;font-size:19px">품질 이상</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#eef0f6;color:#0f1e33;font-size:19px">정지 · 사유</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#eef0f6;color:#0f1e33;font-size:19px">박스 교체</a>
+<a href="#Finish" data-go="Finish" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#0f1e33;color:#fff;font-size:19px">코일 완료</a>
+</nav>
+</div></section><section class="screen" id="s-MainData"><div style="width:1280px;height:800px;box-sizing:border-box;background:#f3f5fe;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<header style="height:64px;background:#0f1e33;color:#fff;display:flex;align-items:center;gap:18px;padding:0 20px;box-sizing:border-box">
+<span style="font-size:20px;font-weight:900">레벨러 AI Helper</span>
+<div style="display:flex;background:#1d2d47;border-radius:12px;padding:4px;gap:4px">
+<a href="#Main" data-go="Main" style="padding:8px 18px;border-radius:9px;color:#d6dbe6;font-size:16px">작업 안내</a>
+<span style="padding:8px 18px;border-radius:9px;background:#fff;color:#0f1e33;font-size:16px;font-weight:900">전체 데이터</span>
+</div>
+<span style="font-size:17px;color:#d6dbe6">EPD2871C01 · 608 m / 1,432 m</span>
+<div style="flex:1"></div>
+<span style="font-size:14px;color:#d6dbe6">PLC 2초 · 카메라 1분 · ERP 10분 주기로 갱신</span>
+<div style="font-size:20px">09:40:12</div>
+</header>
+
+<main style="flex:1;padding:14px 20px;box-sizing:border-box;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-height:0">
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">작업지시</span><span style="font-size:13px;color:#5c6478">ERP</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">코일 ID</span><span style="color:#0f1e33">EPD2871C01</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">작업일</span><span style="color:#0f1e33">2026-09-03</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">공정</span><span style="color:#0f1e33">LEVELLING</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">규격 원문</span><span style="color:#0f1e33">0.76X4XC</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">두께</span><span style="color:#0f1e33">0.76 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">폭</span><span style="color:#0f1e33">1,219 mm (4자)</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">원중량</span><span style="color:#0f1e33">10,410 kg</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">거래처</span><span style="color:#5c6478">[거래처명]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">지시 절단길이</span><span style="color:#0f1e33">2,994 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">지시 수량</span><span style="color:#5c6478">[지시 장수]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">ERP 상태</span><span style="color:#0f1e33">작업중</span></div>
+</section>
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">데이터 연결 상태</span><span style="font-size:13px;color:#5c6478">시스템</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">PLC 수신</span><span style="color:#1f6b45">2초 전 ●</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">코일ID 태깅</span><span style="color:#1f6b45">정상 ●</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">텐션 카메라</span><span style="color:#1f6b45">1분 전 ●</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">비전 품질측정</span><span style="color:#1f6b45">정상 ●</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">ERP 동기화</span><span style="color:#0f1e33">09:32</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">같은 규격 이력</span><span style="color:#0f1e33">7건</span></div>
+</section>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">위치 · 생산</span><span style="font-size:13px;color:#5c6478">계산값</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">누적 길이</span><span style="color:#0f1e33">608 m</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">총 길이 (ERP 환산)</span><span style="color:#0f1e33">1,432 m</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">남은 길이</span><span style="color:#0f1e33">824 m</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">진행률</span><span style="color:#0f1e33">42%</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">절단 장수</span><span style="color:#0f1e33">203 / 478장</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">현재 박스 (BOXIDX)</span><span style="color:#0f1e33">#3</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">박스 내 장수</span><span style="color:#0f1e33">11장</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">남은 직경 (계산)</span><span style="color:#0f1e33">약 1,030 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">평균 속도</span><span style="color:#0f1e33">23.8 m/min</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">예상 종료</span><span style="color:#0f1e33">10:18</span></div>
+</section>
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">품질 · 이상 감지</span><a href="#Defect" data-go="Defect" style="font-size:13px">팝업 보기 ›</a></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">비전 평탄도</span><span style="color:#1f6b45">정상</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">절단길이 편차</span><span style="color:#1f6b45">0 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">텐션 권장 이탈</span><span style="color:#9a4a06">▲ +5%p · 3분째</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">느린 행정 (평균+1σ)</span><span style="color:#0f1e33">오늘 3회</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">부하율 급변</span><span style="color:#1f6b45">없음</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">이 코일 불량 기록</span><span style="color:#1f6b45">0장</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">미태깅 운전</span><span style="color:#1f6b45">없음</span></div>
+</section>
+</div>
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">PLC 실시간</span><span style="font-size:13px;color:#5c6478">LEVELING_DATA 19항목</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">ID</span><span style="color:#5c6478">[행 번호]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">TIMESTAMP</span><span style="color:#0f1e33">09:40:12</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">COIL_ID</span><span style="color:#0f1e33">EPD2871C01</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">BOXIDX</span><span style="color:#0f1e33">3</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">RUN 운전</span><span style="color:#1f6b45">1 (운전 중)</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">CUTLENSET 절단설정</span><span style="color:#0f1e33">2,994 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">CUTLENCORR 보정</span><span style="color:#0f1e33">0 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">MOVELENSV 이동길이</span><span style="color:#0f1e33">1,872 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">MOVELENECO 엔코더</span><span style="color:#5c6478">[값] mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">ACCTM 가속시간</span><span style="color:#5c6478">[값]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">DECTM 감속시간</span><span style="color:#5c6478">[값]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">SLOWLENSET 저속구간</span><span style="color:#5c6478">[값] mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">POS</span><span style="color:#0f1e33">1</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">SPEEDPPS</span><span style="color:#5c6478">[값] pps</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">CUTSPEED 속도</span><span style="color:#0f1e33">24 m/min</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">INV.SPEEDCOEFF</span><span style="color:#5c6478">[값]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">INV.SPEEDPER 부하율</span><span style="color:#0f1e33">55%</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">SPEEDSET 속도설정</span><span style="color:#0f1e33">25 m/min</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:28px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">CYCLETM 1행정</span><span style="color:#0f1e33">7.4 초</span></div>
+</section>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:14px;padding:12px 14px">
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span style="font-size:17px">텐션 컨트롤러</span><span style="font-size:13px;color:#5c6478">PR-DTC-3100 카메라</span></div>
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">판독 시각</span><span style="color:#0f1e33">09:39:30</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">출력 (output %)</span><span style="color:#9a4a06">85%</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">출력 전압</span><span style="color:#5c6478">[값] V</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">두께 설정</span><span style="color:#1f6b45">760 µm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">시작 직경</span><span style="color:#0f1e33">1,204 mm</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">텐션 설정값</span><span style="color:#5c6478">[값]</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">텐션 비율</span><span style="color:#b42318">판독 실패</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">판독 성공 (parse_ok)</span><span style="color:#1f6b45">예</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">컨트롤러 연결</span><span style="color:#1f6b45">예</span></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:15px;line-height:26px;border-top:1px solid #f0f2f7"><span style="color:#5c6478;white-space:nowrap">오늘 판독 / 실패</span><span style="color:#5c6478">[n] / [n]건</span></div>
+</section>
+<section style="background:#0f1e33;color:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:17px">AI 추천 근거</div>
+<div style="font-size:14px;color:#d6dbe6;line-height:1.55">같은 규격(두께 ±0.03 mm, 폭 1,219) 완료 코일 <b style="color:#fff">7건</b>의 길이 구간별 텐션·속도 중앙값. 5건 미만이면 '참고용'.</div>
+</section>
+</div>
+</main>
+</div></section><section class="screen" id="s-Defect"><div style="width:1280px;height:800px;position:relative;overflow:hidden;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33">
+<div class="bgmain" aria-hidden="true"><div style="width:1280px;height:800px;box-sizing:border-box;background:#f3f5fe;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<header style="height:64px;background:#0f1e33;color:#fff;display:flex;align-items:center;gap:20px;padding:0 20px;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:10px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b9b0f0" stroke-width="2" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><circle cx="7" cy="7" r="1.5"/><circle cx="17" cy="12" r="1.5"/><circle cx="10" cy="17" r="1.5"/></svg>
+<span style="font-size:20px;font-weight:900">레벨러 AI Helper</span>
+</div>
+<div style="display:flex;background:#1d2d47;border-radius:12px;padding:4px;gap:4px">
+<span style="padding:8px 18px;border-radius:9px;background:#fff;color:#0f1e33;font-size:16px;font-weight:900">작업 안내</span>
+<a href="#MainData" data-go="MainData" style="padding:8px 18px;border-radius:9px;color:#d6dbe6;font-size:16px">전체 데이터</a>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:8px;font-size:14px">
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● PLC</span>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 텐션 카메라</span>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 코일ID</span>
+<a href="#Defect" data-go="Defect" style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px">● 비전 품질</a>
+</div>
+<div style="display:flex;border:1.5px solid #5c6478;border-radius:999px;overflow:hidden;font-size:15px">
+<button style="background:#fff;color:#0f1e33;border:0;padding:6px 14px;font:inherit;font-weight:900">KR</button>
+<button style="background:transparent;color:#d6dbe6;border:0;padding:6px 14px;font:inherit">EN</button>
+</div>
+<div style="font-size:20px">09:40</div>
+</header>
+
+<main style="flex:1;padding:16px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;min-height:0">
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 22px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:baseline;gap:16px">
+<span style="font-size:16px;color:#5c6478;display:flex;flex-direction:column;line-height:1.3"><span>EPD2871C01</span><span>0.76 × 1,219 · 10,410 kg</span></span>
+<span style="font-size:44px;font-weight:900;line-height:1">608 m</span>
+<span style="font-size:22px;color:#5c6478">/ 1,432 m</span>
+<span style="font-size:22px;color:#796cbf">42%</span>
+<div style="flex:1"></div>
+<span style="font-size:18px;color:#5c6478">절단 <b style="color:#0f1e33">203</b> / 478장</span>
+<span style="font-size:18px;color:#5c6478">박스 <b style="color:#0f1e33">#3</b></span>
+<span style="font-size:18px;color:#5c6478">남은 824 m · 종료 <b style="color:#0f1e33">10:18</b></span>
+</div>
+<div style="position:relative;height:30px">
+<div style="position:absolute;inset:8px 0;border-radius:8px;background:#e9ecf5;display:grid;grid-template-columns:250fr 500fr 450fr 232fr;overflow:hidden">
+<div style="background:#cfc9ee;border-right:2px solid #fff"></div>
+<div style="background:linear-gradient(90deg,#cfc9ee 72%,transparent 72%);border-right:2px solid #fff"></div>
+<div style="border-right:2px solid #fff"></div>
+<div></div>
+</div>
+<div style="position:absolute;left:42.5%;top:0;width:4px;height:30px;background:#796cbf;border-radius:2px"></div>
+</div>
+<div style="display:grid;grid-template-columns:250fr 500fr 450fr 232fr;font-size:14px;color:#5c6478">
+<span>구간1 시작부 0–250</span><span style="color:#796cbf">▶ 구간2 안정부 250–750</span><span>구간3 후반부 750–1,200</span><span>구간4 끝부분</span>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+<div style="background:#fff;border:2px solid #f0b36b;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">텐션 출력</span><span style="background:#fff1e0;color:#9a4a06;padding:4px 12px;border-radius:999px;font-size:15px">▲ 높음</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">85</span><span style="font-size:22px">%</span></div>
+<div style="font-size:16px;color:#5c6478">이 구간 권장 <b style="color:#0f1e33">75 – 80%</b> · 카메라 판독</div>
+</div>
+<div style="background:#fff;border:2px solid #9fd5b8;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">라인 속도</span><span style="background:#e3f5ea;color:#1f6b45;padding:4px 12px;border-radius:999px;font-size:15px">● 적정</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">24</span><span style="font-size:22px">m/min</span></div>
+<div style="font-size:16px;color:#5c6478">이 구간 권장 <b style="color:#0f1e33">22 – 25 m/min</b></div>
+</div>
+<div style="background:#fff;border:2px solid #e3e8f0;border-radius:16px;padding:14px 20px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:17px;color:#5c6478">부하율 · 장당 시간</span><span style="background:#eef0f6;color:#3d4559;padding:4px 12px;border-radius:999px;font-size:15px">정상</span></div>
+<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:48px;font-weight:900;line-height:1.1">55</span><span style="font-size:22px">%</span><span style="font-size:28px;font-weight:900;margin-left:14px">7.4</span><span style="font-size:18px">초/장</span></div>
+<div style="font-size:16px;color:#5c6478">절단길이 <b style="color:#0f1e33">2,994 mm</b> · 두께 760 µm 일치</div>
+</div>
+</section>
+
+<section style="display:grid;grid-template-columns:520px minmax(0,1fr);gap:14px;flex:1;min-height:0">
+<div style="background:#0f1e33;color:#fff;border-radius:16px;padding:18px 22px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:16px;color:#b9b0f0">지금 할 일</div>
+<div style="font-size:30px;font-weight:900;line-height:1.3">텐션을 <span style="color:#ffd38a">80%</span>로 낮추세요</div>
+<div style="font-size:17px;color:#d6dbe6;line-height:1.5">같은 규격 완료 코일 7건 중 6건이 이 구간에서 75–80%로 운전했습니다. 다음 변경: <b style="color:#fff">750 m에서 60%</b> (142 m 남음)</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:10px">
+<button style="flex:1;height:60px;border:0;border-radius:12px;background:#796cbf;color:#fff;font:inherit;font-size:20px;font-weight:900">바꿨음</button>
+<button style="width:160px;height:60px;border:1.5px solid #5c6478;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:18px">그대로 유지</button>
+</div>
+</div>
+<div style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:6px;min-width:0">
+<div style="display:flex;justify-content:space-between;font-size:16px"><span>길이별 텐션 — 이 코일 vs 같은 규격 이력</span><span style="color:#5c6478;font-size:14px">━ 이 코일 ▒ 권장 범위</span></div>
+<svg viewBox="0 0 640 170" style="width:100%;flex:1" role="img" aria-label="길이에 따른 텐션 출력: 이 코일은 608m 지점에서 85%, 권장 범위는 구간별로 90%에서 40%로 낮아짐">
+<g font-size="11" fill="#5c6478" font-family="Noto Sans KR"><text x="0" y="14">100%</text><text x="6" y="84">50%</text><text x="12" y="154">0%</text>
+<text x="40" y="168">0</text><text x="135" y="168">250</text><text x="343" y="168">750</text><text x="528" y="168">1,200</text><text x="588" y="168">1,432 m</text></g>
+<g stroke="#eef0f6"><line x1="40" y1="10" x2="640" y2="10"/><line x1="40" y1="80" x2="640" y2="80"/><line x1="40" y1="150" x2="640" y2="150"/></g>
+<path d="M40 13 L145 13 L145 38 L354 38 L354 59 L543 59 L543 83 L640 83 L640 97 L543 97 L543 73 L354 73 L354 45 L145 45 L145 27 L40 27 Z" fill="#cfc9ee" opacity=".7"/>
+<polyline points="40,24 145,24 145,31 295,31" fill="none" stroke="#0f1e33" stroke-width="3"/>
+<line x1="295" y1="10" x2="295" y2="150" stroke="#796cbf" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="301" y="24" font-size="12" fill="#796cbf" font-family="Noto Sans KR" font-weight="700">지금 608 m</text>
+</svg>
+</div>
+</section>
+</main>
+
+<nav style="height:96px;background:#fff;border-top:1.5px solid #e3e8f0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px 20px;box-sizing:border-box">
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#f0eefb;color:#3c3180;font-size:19px">텐션 변경 기록</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#fff1e0;color:#9a4a06;font-size:19px">품질 이상</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#eef0f6;color:#0f1e33;font-size:19px">정지 · 사유</a>
+<a href="#Event" data-go="Event" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#eef0f6;color:#0f1e33;font-size:19px">박스 교체</a>
+<a href="#Finish" data-go="Finish" style="display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;background:#0f1e33;color:#fff;font-size:19px">코일 완료</a>
+</nav>
+</div></div>
+<div style="position:absolute;inset:0;background:rgba(15,30,51,.62);display:flex;align-items:center;justify-content:center">
+
+<section role="alertdialog" aria-label="불량 감지" style="width:1080px;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column">
+<div style="background:#b42318;color:#fff;padding:16px 26px;display:flex;align-items:center;gap:16px">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="#fff"/></svg>
+<div style="display:flex;flex-direction:column">
+<span style="font-size:30px;font-weight:900">불량 감지 — 평탄도 (웨이브)</span>
+<span style="font-size:16px;color:#ffd9d4">비전 품질측정 카메라 · 09:41:05 · 경고음 울림</span>
+</div>
+<div style="flex:1"></div>
+<span style="background:#fff;color:#b42318;padding:8px 16px;border-radius:999px;font-size:17px">연속 2장째</span>
+</div>
+
+<div style="display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:18px;padding:18px 26px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="height:170px;border-radius:12px;background:#e9ecf5;border:1.5px dashed #a9b2c6;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px;color:#5c6478;padding:10px;box-sizing:border-box">[비전 카메라 캡처 이미지<br>불량 부위 표시]</div>
+<div style="background:#f6f7fb;border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.7">
+<div style="display:flex;justify-content:space-between"><span style="color:#5c6478">위치</span><b>612 m</b></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#5c6478">장 번호</span><b>204 · 205장째</b></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#5c6478">박스</span><b>#3</b></div>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:17px">측정값</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<div style="border:2px solid #e8a39b;background:#fdf0ee;border-radius:12px;padding:10px 14px"><div style="font-size:14px;color:#5c6478">평탄도 편차</div><div style="font-size:30px;font-weight:900;color:#b42318">[측정] mm</div><div style="font-size:13px;color:#5c6478">기준 [기준] mm 이하</div></div>
+<div style="border:1.5px solid #e3e8f0;border-radius:12px;padding:10px 14px"><div style="font-size:14px;color:#5c6478">절단길이</div><div style="font-size:30px;font-weight:900">2,994 mm</div><div style="font-size:13px;color:#1f6b45">설정과 같음 ✓</div></div>
+</div>
+<div style="font-size:17px;margin-top:2px">그때 운전 상태</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center">
+<div style="border:2px solid #f0b36b;background:#fff8ef;border-radius:10px;padding:8px 4px"><div style="font-size:13px;color:#5c6478">텐션</div><div style="font-size:22px;font-weight:900;color:#9a4a06">85% ▲</div></div>
+<div style="border:1.5px solid #e3e8f0;border-radius:10px;padding:8px 4px"><div style="font-size:13px;color:#5c6478">속도</div><div style="font-size:22px;font-weight:900">24</div></div>
+<div style="border:1.5px solid #e3e8f0;border-radius:10px;padding:8px 4px"><div style="font-size:13px;color:#5c6478">부하율</div><div style="font-size:22px;font-weight:900">55%</div></div>
+<div style="border:1.5px solid #e3e8f0;border-radius:10px;padding:8px 4px"><div style="font-size:13px;color:#5c6478">1행정</div><div style="font-size:22px;font-weight:900">7.4초</div></div>
+</div>
+</div>
+
+<div style="background:#0f1e33;color:#fff;border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:15px;color:#b9b0f0">AI 판단 (추정)</div>
+<div style="font-size:18px;line-height:1.5">텐션이 이 구간 권장(75–80%)보다 <b style="color:#ffd38a">5%p 높은 상태로 3분</b> 운전 중이었습니다.</div>
+<div style="font-size:15px;color:#b9b0f0;margin-top:4px">권장 조치</div>
+<div style="font-size:18px;line-height:1.5">① 텐션 <b style="color:#ffd38a">80%</b>로 낮추기<br>② 다음 3장 눈으로 확인</div>
+</div>
+</div>
+
+<div style="display:flex;gap:12px;padding:0 26px 20px">
+<a href="#Event" data-go="Event" style="flex:1.4;height:68px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#b42318;color:#fff;font-size:22px;font-weight:900">불량 맞음 — 2장 기록</a>
+<a href="#Main" data-go="Main" style="flex:1;height:68px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#eef0f6;color:#0f1e33;font-size:20px">오검출 (정상)</a>
+<a href="#Event" data-go="Event" style="flex:1;height:68px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#0f1e33;color:#fff;font-size:20px">라인 정지</a>
+</div>
+<div style="background:#f6f7fb;padding:10px 26px;font-size:14px;color:#3d4559">같은 불량이 <b>3장 연속</b>이면 '라인 정지'를 권고합니다 · 응답하지 않으면 30초마다 다시 알림</div>
+</section>
+</div>
+</div></section><section class="screen" id="s-Event"><div style="width:1280px;height:800px;box-sizing:border-box;background:#3a4357;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<div style="height:200px;padding:20px 24px;box-sizing:border-box;color:#d6dbe6;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:18px">운전 화면은 뒤에서 계속 갱신됩니다</div>
+<div style="display:flex;gap:28px;align-items:baseline;color:#fff">
+<span style="font-size:40px;font-weight:900">608 m</span><span style="font-size:20px">/ 1,432 m</span><span style="font-size:20px">박스 #3</span><span style="font-size:20px">텐션 85%</span><span style="font-size:20px">24 m/min</span>
+</div>
+</div>
+
+<section style="flex:1;background:#fff;border-radius:24px 24px 0 0;padding:18px 24px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:center;gap:10px">
+<button class="tabbtn" data-tab="tension">텐션 변경</button><button class="tabbtn" data-tab="quality">품질 이상</button><button class="tabbtn" data-tab="stop">정지 · 사유</button><button class="tabbtn" data-tab="box">박스 교체</button>
+<div style="flex:1"></div>
+<a href="#Main" data-go="Main" style="height:56px;padding:0 22px;display:flex;align-items:center;border-radius:12px;background:#eef0f6;color:#0f1e33;font-size:18px">닫기</a>
+</div>
+
+<div style="display:flex;gap:10px;font-size:16px;color:#3d4559;background:#f6f7fb;border-radius:10px;padding:10px 14px">
+<span>자동 첨부 →</span><b style="color:#0f1e33">EPD2871C01</b><span>·</span><b style="color:#0f1e33">608 m (203장째)</b><span>·</span><b style="color:#0f1e33">박스 #3</b><span>·</span><b style="color:#0f1e33">09:40</b><span>·</span><b style="color:#0f1e33">작업자 [이름]</b>
+</div>
+
+<div class="tabpane" data-pane="tension" style="display:contents">
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;flex:1">
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="font-size:18px">바꾼 텐션 출력값 <span style="font-size:15px;color:#5c6478">· 카메라가 읽은 값이 미리 들어가 있습니다</span></div>
+<div style="display:flex;align-items:center;gap:14px">
+<button data-act="dec" aria-label="5% 낮추기" style="width:96px;height:96px;border-radius:16px;border:0;background:#eef0f6;font:inherit;font-size:40px;color:#0f1e33">−</button>
+<div style="flex:1;height:96px;border:2.5px solid #796cbf;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:6px"><span style="font-size:60px;font-weight:900"><span id="tval">80</span></span><span style="font-size:28px">%</span></div>
+<button data-act="inc" aria-label="5% 올리기" style="width:96px;height:96px;border-radius:16px;border:0;background:#eef0f6;font:inherit;font-size:40px;color:#0f1e33">+</button>
+</div>
+<div style="font-size:16px;color:#5c6478">이 구간 권장 75 – 80% · 이전 값 85%</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:18px">바꾼 이유 <span style="font-size:15px;color:#5c6478">(선택)</span></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<button style="height:56px;border:2px solid #796cbf;background:#f0eefb;border-radius:12px;font:inherit;font-size:17px;color:#3c3180">AI 안내대로</button>
+<button style="height:56px;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;font:inherit;font-size:17px;color:#0f1e33">웨이브 보임</button>
+<button style="height:56px;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;font:inherit;font-size:17px;color:#0f1e33">사행(쏠림)</button>
+<button style="height:56px;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;font:inherit;font-size:17px;color:#0f1e33">기타</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="tabpane" data-pane="quality" style="display:contents">
+<div style="display:flex;flex-direction:column;gap:12px;flex:1">
+<div style="font-size:18px">어떤 이상인가요? <span style="font-size:15px;color:#5c6478">· 여러 개 선택 가능</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<button style="height:76px;border:2px solid #f0b36b;background:#fff1e0;border-radius:14px;font:inherit;font-size:20px;color:#9a4a06">평탄도 불량</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">길이 불량</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">웨이브</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">스크래치</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">엣지 손상</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">녹 · 오염</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">사진 찍기</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">기타</button>
+</div>
+<div style="display:flex;align-items:center;gap:12px;font-size:18px">불량 장수 <button style="width:56px;height:56px;border-radius:12px;border:0;background:#eef0f6;font:inherit;font-size:26px">−</button><span style="font-size:32px;font-weight:900;width:60px;text-align:center">3</span><button style="width:56px;height:56px;border-radius:12px;border:0;background:#eef0f6;font:inherit;font-size:26px">+</button><span style="font-size:15px;color:#5c6478">박스 #3에서 빼고 완료 화면 장수에 반영</span></div>
+</div>
+</div>
+
+<div class="tabpane" data-pane="stop" style="display:contents">
+<div style="display:flex;flex-direction:column;gap:12px;flex:1">
+<div style="font-size:18px">왜 멈췄나요? <span style="font-size:15px;color:#5c6478">· PLC 정지를 감지하면 이 창이 자동으로 뜹니다</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+<button style="height:76px;border:2px solid #796cbf;background:#f0eefb;border-radius:14px;font:inherit;font-size:20px;color:#3c3180">박스 교체</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">세팅 조정</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">소재 문제</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">설비 고장</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">자재 대기</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">휴식 · 식사</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">품질 확인</button>
+<button style="height:76px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">기타</button>
+</div>
+</div>
+</div>
+
+<div class="tabpane" data-pane="box" style="display:contents">
+<div style="display:flex;flex-direction:column;gap:12px;flex:1">
+<div style="font-size:18px">박스 #3 마감 → 박스 #4 시작</div>
+<div style="display:flex;gap:14px;align-items:center">
+<div style="background:#f6f7fb;border-radius:14px;padding:14px 20px"><div style="font-size:15px;color:#5c6478">PLC가 센 박스 #3 장수</div><div style="font-size:44px;font-weight:900">96 장</div></div>
+<button style="height:76px;padding:0 28px;border:2px solid #9fd5b8;background:#e3f5ea;border-radius:14px;font:inherit;font-size:20px;color:#1f6b45">맞음</button>
+<button style="height:76px;padding:0 28px;border:1.5px solid #e3e8f0;background:#fff;border-radius:14px;font:inherit;font-size:20px;color:#0f1e33">다름 — 직접 수정</button>
+</div>
+</div>
+</div>
+
+<button style="height:72px;border:0;border-radius:14px;background:#0f1e33;color:#fff;font:inherit;font-size:24px;font-weight:900">기록 저장</button>
+</section>
+</div></section><section class="screen" id="s-Finish"><div style="width:1280px;height:800px;box-sizing:border-box;background:#f3f5fe;font-family:'Noto Sans KR',sans-serif;font-weight:700;color:#0f1e33;display:flex;flex-direction:column">
+
+<header style="height:64px;background:#0f1e33;color:#fff;display:flex;align-items:center;gap:20px;padding:0 20px;box-sizing:border-box">
+<span style="font-size:20px;font-weight:900">레벨러 AI Helper</span>
+<span style="font-size:18px;color:#d6dbe6">코일 완료 확인 · EPD2871C01</span>
+<div style="flex:1"></div>
+<span style="background:#173a2b;color:#9fe3bf;padding:6px 12px;border-radius:999px;font-size:14px">● PLC 정지 확인됨 (2분 이상 RUN=0)</span>
+<div style="font-size:20px">11:36</div>
+</header>
+
+<main style="flex:1;padding:16px 20px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;min-height:0">
+
+<div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:19px">실측 vs ERP 계산</span><span style="background:#e3f5ea;color:#1f6b45;padding:4px 14px;border-radius:999px;font-size:16px">✓ 오차 0.9% · 정상</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<div style="background:#f6f7fb;border-radius:12px;padding:12px 16px"><div style="font-size:15px;color:#5c6478">작업 길이 (PLC)</div><div style="font-size:36px;font-weight:900">1,444 m</div><div style="font-size:14px;color:#5c6478">ERP 계산 1,431 m</div></div>
+<div style="background:#f6f7fb;border-radius:12px;padding:12px 16px"><div style="font-size:15px;color:#5c6478">절단 장수 (PLC)</div><div style="font-size:36px;font-weight:900">482 장</div><div style="font-size:14px;color:#5c6478">ERP 계산 478 장</div></div>
+<div style="background:#f6f7fb;border-radius:12px;padding:12px 16px"><div style="font-size:15px;color:#5c6478">양품 / 불량</div><div style="font-size:36px;font-weight:900">479 <span style="font-size:22px;color:#9a4a06">/ 3</span></div><div style="font-size:14px;color:#5c6478">불량: 평탄도 3장 (박스 #3)</div></div>
+</div>
+</section>
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+<div style="font-size:19px">박스별 장수 <span style="font-size:15px;color:#5c6478">· 숫자를 누르면 수정</span></div>
+<div style="display:grid;grid-template-columns:120px repeat(5,minmax(0,1fr));gap:0;font-size:18px">
+<div style="padding:10px 0;color:#5c6478;border-bottom:1.5px solid #e3e8f0">박스</div>
+<div style="padding:10px 0;border-bottom:1.5px solid #e3e8f0;text-align:center">#1</div><div style="padding:10px 0;border-bottom:1.5px solid #e3e8f0;text-align:center">#2</div><div style="padding:10px 0;border-bottom:1.5px solid #e3e8f0;text-align:center">#3</div><div style="padding:10px 0;border-bottom:1.5px solid #e3e8f0;text-align:center">#4</div><div style="padding:10px 0;border-bottom:1.5px solid #e3e8f0;text-align:center">#5</div>
+<div style="padding:12px 0;color:#5c6478">양품 장수</div>
+<div style="padding:12px 0;text-align:center;font-size:26px;font-weight:900">96</div><div style="padding:12px 0;text-align:center;font-size:26px;font-weight:900">96</div><div style="padding:12px 0;text-align:center;font-size:26px;font-weight:900;color:#9a4a06">93</div><div style="padding:12px 0;text-align:center;font-size:26px;font-weight:900">96</div><div style="padding:12px 0;text-align:center;font-size:26px;font-weight:900">98</div>
+</div>
+<div style="font-size:15px;color:#5c6478">합계 479장 = 482장 − 불량 3장 ✓</div>
+</section>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<section style="background:#0f1e33;color:#fff;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:19px">이번 코일 운전 요약</div>
+<div style="font-size:14px;color:#b9b0f0">텐션 변경 이력 (길이 위치)</div>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px"><div style="background:#2b3a55;border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:12px;color:#d6dbe6">0 m</div><div style="font-size:17px;font-weight:900">90%</div></div><div style="background:#2b3a55;border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:12px;color:#d6dbe6">863 m</div><div style="font-size:17px;font-weight:900">70.9%</div></div><div style="background:#2b3a55;border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:12px;color:#d6dbe6">[위치] m</div><div style="font-size:17px;font-weight:900">60%</div></div><div style="background:#2b3a55;border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:12px;color:#d6dbe6">[위치] m</div><div style="font-size:17px;font-weight:900">50.5%</div></div><div style="background:#2b3a55;border-radius:8px;padding:6px 2px;text-align:center"><div style="font-size:12px;color:#d6dbe6">[위치] m</div><div style="font-size:17px;font-weight:900">40.1%</div></div></div>
+<div style="display:flex;flex-direction:column;font-size:15px"><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">작업 시간</span><span>08:33 – 11:36</span></div><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">실가동 / 정지</span><span>[n]분 / [n]분</span></div><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">평균 속도 · 부하율</span><span>23.6 m/min · [n]%</span></div><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">절단설정 변경</span><span>2,994 → 50 → 2,995 mm</span></div><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">AI 안내 따름</span><span>4건 중 3건</span></div><div style="display:flex;justify-content:space-between;border-bottom:1px solid #2b3a55;padding:5px 0"><span style="color:#d6dbe6">텐션 판독</span><span>[n]건 · 실패 [n]건</span></div></div>
+</section>
+
+<section style="background:#fff;border:1.5px solid #e3e8f0;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:19px">다음 추천에 반영할까요? <span style="font-size:14px;color:#5c6478">품질 좋은 코일만</span></div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<button style="height:56px;border:2px solid #9fd5b8;background:#e3f5ea;border-radius:12px;font:inherit;font-size:18px;color:#1f6b45">좋음 — 반영</button>
+<button style="height:56px;border:1.5px solid #e3e8f0;background:#fff;border-radius:12px;font:inherit;font-size:18px;color:#0f1e33">반영 안 함</button>
+</div>
+</section>
+
+<div style="flex:1"></div>
+<a href="#Start" data-go="Start" style="height:72px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#796cbf;color:#fff;font-size:22px;font-weight:900">완료 → ERP 반영 · 다음 코일</a>
+</div>
+</main>
+</div></section></div></div>
+<script>
+const EN={"(142 m 남음)": "(142 m to go)", "(선택)": "(optional)", "/ 478장": "/ 478 sheets", "0장": "0 sheets", "1 (운전 중)": "1 (running)", "1,204 mm ✓ 중량과 일치": "1,204 mm ✓ matches weight", "1,219 mm (4자)": "1,219 mm (4-ft)", "11장": "11 sheets", "1분 전 ●": "1 min ago ●", "1행정": "Stroke", "203 / 478장": "203 / 478 sheets", "204 · 205장째": "Sheets 204 · 205", "2초 전 ●": "2 s ago ●", "3장 연속": "3 sheets in a row", "478 장": "478 sheets", "482 장": "482 sheets", "4건 중 3건": "3 of 4", "5 박스": "5 boxes", "5% 낮추기": "Lower 5%", "5% 올리기": "Raise 5%", "5%p 높은 상태로 3분": "by 5 pts for 3 minutes.", "50 mm → 2,994 mm 로 바꾸세요": "Change 50 mm → 2,994 mm", "608 m (203장째)": "608 m (sheet 203)", "7.4 초": "7.4 s", "7.4초": "7.4 s", "750 m에서 60%": "60% at 750 m", "760 µm = 0.76 mm ✓ 일치": "760 µm = 0.76 mm ✓ match", "7건": "7 coils", "96 장": "96 sheets", "ACCTM 가속시간": "ACCTM accel time", "AI 안내 따름": "Followed AI guide", "AI 안내대로": "As AI advised", "AI 추천 근거": "Basis of AI advice", "AI 판단 (추정)": "AI assessment (estimate)", "CUTLENCORR 보정": "CUTLENCORR correction", "CUTLENSET 절단설정": "CUTLENSET cut length", "CUTSPEED 속도": "CUTSPEED speed", "CYCLETM 1행정": "CYCLETM stroke time", "DECTM 감속시간": "DECTM decel time", "ERP · 미착수 3건": "ERP · 3 not started", "ERP 계산 1,431 m": "ERP calc 1,431 m", "ERP 계산 478 장": "ERP calc 478 sheets", "ERP 동기화": "ERP sync", "ERP 상태": "ERP status", "ERP 작업지시": "ERP job order", "INV.SPEEDPER 부하율": "INV.SPEEDPER load", "LEVELING_DATA 19항목": "LEVELING_DATA · 19 fields", "MOVELENECO 엔코더": "MOVELENECO encoder", "MOVELENSV 이동길이": "MOVELENSV travel", "PLC 2초 · 카메라 1분 · ERP 10분 주기로 갱신": "Refresh: PLC 2 s · camera 1 min · ERP 10 min", "PLC 수신": "PLC feed", "PLC 실시간": "PLC live", "PLC 절단길이 설정": "PLC cut length setting", "PLC가 센 박스 #3 장수": "Box #3 count from PLC", "PR-DTC-3100 카메라": "PR-DTC-3100 camera", "RUN 운전": "RUN", "SLOWLENSET 저속구간": "SLOWLENSET slow zone", "SPEEDSET 속도설정": "SPEEDSET speed set", "[n] / [n]건": "[n] / [n]", "[n]건 · 실패 [n]건": "[n] reads · [n] failed", "[n]분 / [n]분": "[n] min / [n] min", "[값]": "[value]", "[값] V": "[value] V", "[값] mm": "[value] mm", "[값] pps": "[value] pps", "[거래처명]": "[Customer]", "[납기일]": "[Due date]", "[두께 × 폭 · 중량]": "[Thickness × width · weight]", "[비고]": "[Notes]", "[비전 카메라 캡처 이미지": "[Vision camera capture", "[위치] m": "[pos] m", "[재질]": "[Grade]", "[지시 장수]": "[Ordered sheets]", "[측정] mm": "[meas.] mm", "[코일 번호]": "[Coil no.]", "[행 번호]": "[row no.]", "· PLC 정지를 감지하면 이 창이 자동으로 뜹니다": "· Opens automatically when the PLC stops", "· 두께 760 µm 일치": "· thickness 760 µm matches", "· 숫자를 누르면 수정": "· tap a number to edit", "· 여러 개 선택 가능": "· pick one or more", "· 카메라 판독": "· camera read", "· 카메라·PLC가 읽은 값과 자동 대조": "· auto-checked against camera & PLC", "· 카메라가 읽은 값이 미리 들어가 있습니다": "· pre-filled with the camera reading", "① 오늘 작업지시": "① Today's job orders", "① 텐션": "① Lower tension to", "② 다음 3장 눈으로 확인": "② Check the next 3 sheets by eye", "② 코일 확인 — EPD2871C01": "② Coil check — EPD2871C01", "③ AI 추천 시작 세팅": "③ AI start settings", "━ 이 코일 ▒ 권장 범위": "━ This coil ▒ Target band", "▲ +5%p · 3분째": "▲ +5 pts · 3 min", "▲ 높음": "▲ High", "▶ 구간2 안정부 250–750": "▶ Seg 2 steady 250–750", "● PLC 연결": "● PLC online", "● PLC 정지 확인됨 (2분 이상 RUN=0)": "● PLC stop confirmed (RUN=0 for 2+ min)", "● 비전 품질": "● Vision QC", "● 적정": "● OK", "● 코일ID": "● Coil ID", "● 텐션 카메라": "● Tension cam", "● 텐션 카메라 정상": "● Tension cam OK", "✓ 오차 0.9% · 정상": "✓ 0.9% diff · OK", "같은 규격 완료 코일 7건 중 6건이 이 구간에서 75–80%로 운전했습니다. 다음 변경:": "6 of 7 finished coils of this spec ran at 75–80% in this segment. Next change:", "같은 규격 이력": "Same-spec history", "같은 규격(두께 ±0.03 mm, 폭 1,219) 완료 코일": "Finished coils of the same spec (thickness ±0.03 mm, width 1,219):", "같은 불량이": "If the same defect hits", "거래처": "Customer", "거래처 [거래처명]": "Customer [Customer]", "거래처 [거래처명] · 2,438 mm 절단": "Customer [Customer] · cut 2,438 mm", "거래처 [거래처명] · 2,994 mm 절단": "Customer [Customer] · cut 2,994 mm", "계산값": "Calculated", "공정": "Process", "구간1 시작부 0–250": "Seg 1 start 0–250", "구간3 후반부 750–1,200": "Seg 3 late 750–1,200", "구간4 끝부분": "Seg 4 tail", "권장 조치": "Recommended action", "규격 원문": "Spec code", "그대로 유지": "Keep as is", "그때 운전 상태": "Line state at that moment", "기록 저장": "Save record", "기준 [기준] mm 이하": "Limit ≤ [limit] mm", "기타": "Other", "길이 불량": "Length defect", "길이별 텐션 — 이 코일 vs 같은 규격 이력": "Tension by length — this coil vs same-spec history", "길이별 텐션 계획": "Tension plan by length", "길이에 따른 텐션 출력: 이 코일은 608m 지점에서 85%, 권장 범위는 구간별로 90%에서 40%로 낮아짐": "Tension output by length: this coil is at 85% at 608 m; the target band steps down from 90% to 40% by segment", "끝부분": "Tail", "남은 824 m · 종료": "824 m left · ends", "남은 길이": "Remaining length", "남은 직경 (계산)": "Remaining dia. (calc)", "납기": "Due date", "녹 · 오염": "Rust · stain", "누적 길이": "Length run", "느린 행정 (평균+1σ)": "Slow strokes (mean+1σ)", "다름 — 직접 수정": "Wrong — edit", "다음 추천에 반영할까요?": "Use for future advice?", "닫기": "Close", "데이터 연결 상태": "Data links", "되고 길이 계산이 시작됩니다.": ", and length counting begins.", "두께": "Thickness", "두께 설정": "Thickness set", "라인 속도": "Line speed", "라인 정지": "Stop line", "레벨러 AI Helper": "Leveler AI Helper", "로 낮추기": "", "로 낮추세요": "", "맞음": "Correct", "미태깅 운전": "Running untagged", "바꾼 이유": "Reason", "바꾼 텐션 출력값": "New tension output", "바꿨음": "Done", "박스": "Box", "박스 #3": "Box #3", "박스 #3 마감 → 박스 #4 시작": "Close box #3 → start box #4", "박스 #3에서 빼고 완료 화면 장수에 반영": "Removed from box #3 and the final count", "박스 교체": "Box change", "박스 내 장수": "Sheets in box", "박스별 장수": "Sheets per box", "반영 안 함": "Don't use", "부하율": "Load", "부하율 · 장당 시간": "Load · time per sheet", "부하율 급변": "Load jumps", "불량 감지": "Defect detected", "불량 감지 — 평탄도 (웨이브)": "Defect — flatness (wave)", "불량 맞음 — 2장 기록": "Confirm defect — log 2 sheets", "불량 부위 표시]": "with defect marked]", "불량 장수": "Defect sheets", "불량: 평탄도 3장 (박스 #3)": "Defects: flatness 3 (box #3)", "비전 평탄도": "Vision flatness", "비전 품질측정": "Vision QC", "비전 품질측정 카메라 · 09:41:05 · 경고음 울림": "Vision QC camera · 09:41:05 · alarm sounding", "사진 찍기": "Take photo", "사행(쏠림)": "Strip walking", "설비 고장": "Breakdown", "설정과 같음 ✓": "Matches setting ✓", "세팅 조정": "Adjusting setup", "소재 문제": "Material issue", "속도": "Speed", "스크래치": "Scratch", "시스템": "System", "시작 직경": "Start diameter", "시작을 누르면": "Pressing start means", "실가동 / 정지": "Running / stopped", "실측 vs ERP 계산": "Measured vs ERP calc", "약 1,030 mm": "≈ 1,030 mm", "약 62 분": "≈ 62 min", "양품 / 불량": "Good / defect", "양품 장수": "Good sheets", "어떤 이상인가요?": "What's wrong?", "없음": "None", "엣지 손상": "Edge damage", "연속 2장째": "2nd in a row", "예": "Yes", "예상 박스": "Est. boxes", "예상 시간": "Est. time", "예상 장수": "Est. sheets", "예상 종료": "Est. finish", "오검출 (정상)": "False alarm (OK)", "오늘 3회": "3 today", "오늘 판독 / 실패": "Reads / fails today", "완료 → ERP 반영 · 다음 코일": "Finish → update ERP · next coil", "왜 멈췄나요?": "Why did it stop?", "운전 중이었습니다.": "", "운전 화면은 뒤에서 계속 갱신됩니다": "The run screen keeps updating behind this", "원중량": "Coil weight", "웨이브": "Wave", "웨이브 보임": "Wave seen", "위치": "Position", "위치 · 생산": "Position · output", "유사 코일 7건 기준": "Based on 7 similar coils", "의 길이 구간별 텐션·속도 중앙값. 5건 미만이면 '참고용'.": "— median tension & speed per length segment. Under 5 coils = 'reference only'.", "이 구간 권장": "Target here", "이 구간 권장 75 – 80% · 이전 값 85%": "Target here 75 – 80% · was 85%", "이 코일 불량 기록": "Defects on this coil", "이 코일로 작업 시작": "Start this coil", "이력이 5건 미만이면 '참고용'으로 표시하고, 이 코일 기록을 다음 추천에 반영합니다.": "With fewer than 5 past coils this is shown as 'reference only'; this coil's run feeds the next advice.", "이면 '라인 정지'를 권고합니다 · 응답하지 않으면 30초마다 다시 알림": ", stopping the line is advised · Re-alerts every 30 s until answered", "이번 코일 운전 요약": "Run summary", "자동 계산 (중량 ÷ 두께·폭·비중 7.85)": "Auto-calc (weight ÷ thickness·width·density 7.85)", "자동 첨부 →": "Auto-attached →", "자재 대기": "Waiting for material", "작업 길이 (PLC)": "Length run (PLC)", "작업 시간": "Work time", "작업 안내": "Guide", "작업일": "Work date", "작업자 [이름]": "Operator [name]", "작업자가 HMI에 코일번호를 따로 입력할 필요가 없습니다.": "No need to type the coil number into the HMI.", "작업중": "In progress", "작업지시": "Job order", "장 번호": "Sheet no.", "재질 · 강종": "Material · grade", "전체 데이터": "All data", "절단": "Cut", "절단 장수": "Sheets cut", "절단 장수 (PLC)": "Sheets cut (PLC)", "절단길이": "Cut length", "절단길이 편차": "Cut length deviation", "절단설정 변경": "Cut setting changes", "정상": "OK", "정상 ●": "OK ●", "정지 · 사유": "Stop · reason", "좋음 — 반영": "Good — use it", "지금 608 m": "Now 608 m", "지금 할 일": "Do this now", "지시 수량": "Ordered qty", "지시 절단길이": "Ordered cut length", "진행률": "Progress", "초/장": "s/sheet", "총 길이": "Total length", "총 길이 (ERP 환산)": "Total length (ERP calc)", "출력 (output %)": "Output %", "출력 전압": "Output voltage", "측정값": "Measured", "컨트롤러 연결": "Controller link", "코일 ID": "Coil ID", "코일 라벨 스캔 (QR · 바코드)": "Scan coil label (QR · barcode)", "코일 완료": "Coil done", "코일 완료 확인 · EPD2871C01": "Coil finish check · EPD2871C01", "코일 투입 · 작업 시작": "Load coil · start job", "코일ID 태깅": "Coil ID tagging", "코일ID가 PLC에 자동 기록": "the coil ID is written to the PLC automatically", "텐션": "Tension", "텐션 85%": "Tension 85%", "텐션 권장 이탈": "Tension off target", "텐션 변경": "Tension change", "텐션 변경 기록": "Log tension change", "텐션 변경 이력 (길이 위치)": "Tension changes (by length)", "텐션 비율": "Tension ratio", "텐션 설정값": "Tension set", "텐션 출력": "Tension output", "텐션 카메라": "Tension camera", "텐션 컨트롤러": "Tension controller", "텐션 컨트롤러 두께": "Tension controller thickness", "텐션 판독": "Tension reads", "텐션을": "Lower tension to", "텐션이 이 구간 권장(75–80%)보다": "Tension has been above this segment's target (75–80%)", "투입 전 확인": "Pre-run check", "판독 성공 (parse_ok)": "Read OK (parse_ok)", "판독 시각": "Read at", "판독 실패": "Read failed", "팝업 보기 ›": "Show popup ›", "평균 속도": "Avg speed", "평균 속도 · 부하율": "Avg speed · load", "평탄도 불량": "Flatness defect", "평탄도 편차": "Flatness deviation", "포장 · 비고": "Packing · notes", "폭": "Width", "품질 · 이상 감지": "Quality · anomaly", "품질 이상": "Quality issue", "품질 좋은 코일만": "good-quality coils only", "품질 확인": "Quality check", "합계 479장 = 482장 − 불량 3장 ✓": "Total 479 = 482 − 3 defects ✓", "현재 박스 (BOXIDX)": "Current box (BOXIDX)", "휴식 · 식사": "Break · meal", "①": "①", "S_start": "① Load coil", "S_main": "② Running", "S_data": "②-B All data", "S_defect": "②-C Defect popup", "S_event": "③ Quick log", "S_finish": "④ Coil done", "목업 · 예시 데이터": "Mockup · sample data", "① 코일 투입": "① Load coil", "② 운전 중": "② Running", "②-B 전체 데이터": "②-B All data", "②-C 불량 팝업": "②-C Defect popup", "③ 원터치 기록": "③ Quick log", "④ 코일 완료": "④ Coil done"};
+let lang='en';
+const orig=new WeakMap(), origA=new WeakMap();
+function tr(){
+  document.documentElement.lang=lang;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  let n; while(n=w.nextNode()){
+    if(n.parentNode.nodeName==='SCRIPT'||n.parentNode.nodeName==='STYLE')continue;
+    if(!orig.has(n))orig.set(n,n.nodeValue);
+    const o=orig.get(n),t=o.trim();
+    if(lang==='en'&&t&&Object.prototype.hasOwnProperty.call(EN,t)){
+      const e=EN[t]; n.nodeValue=e?o.replace(t,e):'';
+    } else n.nodeValue=o;
+  }
+  document.querySelectorAll('[aria-label]').forEach(el=>{
+    if(!origA.has(el))origA.set(el,el.getAttribute('aria-label'));
+    const o=origA.get(el); el.setAttribute('aria-label',lang==='en'&&EN[o]?EN[o]:o);
+  });
+  document.querySelectorAll('button').forEach(b=>{
+    const t=b.textContent.trim();
+    if(t==='KR'||t==='EN'){
+      const on=(t==='KR')===(lang==='ko');
+      if(b.closest('.lang')){b.classList.toggle('on',on);}
+      else{b.style.background=on?'#fff':'transparent';b.style.color=on?'#0f1e33':'#d6dbe6';b.style.fontWeight=on?'900':'700';}
+    }
+  });
+}
+function setLang(l){lang=l;tr();}
+function go(id){
+  if(!document.getElementById('s-'+id))id='Start';
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='s-'+id));
+  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
+  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+}
+function fit(){
+  const st=document.getElementById('stage'),w=st.parentNode;
+  const s=Math.min((w.clientWidth-24)/1280,(w.clientHeight-24)/800);
+  st.style.transform='scale('+Math.max(s,0.2)+')';
+}
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){e.preventDefault();go(g.dataset.go);return;}
+  const b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.lang){setLang(b.dataset.lang);return;}
+  const t=b.textContent.trim(); if(t==='KR'||t==='EN'){setLang(t==='KR'?'ko':'en');return;}
+  if(b.dataset.tab){pane(b.dataset.tab);return;}
+  if(b.dataset.act){const v=document.getElementById('tval');let x=+v.textContent;x=b.dataset.act==='inc'?Math.min(100,x+5):Math.max(0,x-5);v.textContent=x;}
+});
+function pane(id){
+  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('on',b.dataset.tab===id));
+  document.querySelectorAll('.tabpane').forEach(p=>p.style.display=p.dataset.pane===id?'contents':'none');
+}
+pane('tension');
+const q=new URLSearchParams(location.search).get('lang'); if(q==='en'||q==='ko')lang=q;
+tr(); go(location.hash.slice(1)||'Start'); fit();
+addEventListener('resize',fit); addEventListener('hashchange',()=>go(location.hash.slice(1)));
+</script>
+</body>
+</html>
