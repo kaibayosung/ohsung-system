@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leveler Job Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — shop-floor tablet tool
+   IDEA black-box replay: rewind one job on a timeline and see machine, tension, AI checks and video together
+   PICTURE 4-lane timeline (sheets, tension, AI checks, alerts) with a moving cursor
+   COLOUR white ground, navy ink, purple progress, red defects, amber stops
+   TYPE Inter + Space Grotesk figures
+   LAYOUT top: coil + event buttons / middle: the moment + video & cause / bottom: timeline. Phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fe,#0c1424);--card:light-dark(#ffffff,#142036);--ink:light-dark(#0f1e33,#e8edf6);--sub:light-dark(#4f5970,#a9b4c8);--line:light-dark(#e3e8f0,#26344d);--soft:light-dark(#eef1fb,#1b2942);--pur:light-dark(#6d5fb8,#a99cf0);--pursoft:light-dark(#efedf8,#2a2650);--red:light-dark(#c0392b,#ff7a6b);--redsoft:light-dark(#fbe3e0,#3d1d1d);--amb:light-dark(#b5700a,#f3c773);--ambsoft:light-dark(#fdf1dc,#3a2c12);--grn:light-dark(#1f7a4d,#6fd6a0);--grnsoft:light-dark(#e3f3ea,#163326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Inter','Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+.num{font-family:'Space Grotesk','Noto Sans KR',sans-serif;font-variant-numeric:tabular-nums}
+.pad{padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+header{background:#0f1e33;color:#fff;padding-block:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:40px;height:40px;border-radius:10px;background:#796cbf;display:grid;place-items:center;font-weight:900;font-size:14px}
+header h1{margin:0;font-size:22px;font-weight:900}
+.crumb{color:#c9d2e0;font-size:16px}
+.crumb b{color:#fff}
+.note{margin-left:auto;background:#22324d;color:#c9d2e0;border-radius:999px;padding:5px 14px;font-size:14px}
+.coil{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding-block:14px;border-bottom:1px solid var(--line);background:var(--card)}
+.coil .id{font-size:24px;font-weight:700}
+.coil .spec{color:var(--sub);font-size:16px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.pill{border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap;background:var(--soft)}
+.events{display:flex;gap:8px;overflow-x:auto;padding-block:12px}
+.ev{flex:0 0 auto;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer;text-align:left;min-height:52px}
+.ev small{display:block;font-size:13px;color:var(--sub)}
+.ev .num{font-weight:700}
+.ev.bad{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.ev.stop{border-color:color-mix(in srgb,var(--amb) 45%,var(--line))}
+.ev.warn{border-color:color-mix(in srgb,var(--red) 30%,var(--line))}
+.ev[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ev[aria-pressed=true] small{color:inherit;opacity:.8}
+.ev:focus-visible,.btn:focus-visible{outline:3px solid var(--pur);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px;padding-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.now{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.clock{font-size:clamp(40px,6vw,60px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.state{border-radius:999px;padding:6px 16px;font-weight:900;font-size:18px}
+.st-run{background:var(--grnsoft);color:var(--grn)}.st-stop{background:var(--ambsoft);color:var(--amb)}.st-idle{background:var(--soft);color:var(--sub)}
+.prog{margin-top:14px}
+.prog .row{display:flex;justify-content:space-between;font-size:16px;color:var(--sub)}
+.prog .row b{color:var(--ink);font-size:20px}
+.bar{height:14px;background:var(--soft);border-radius:999px;overflow:hidden;margin-top:6px;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--pur);border-radius:999px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.tile{background:var(--soft);border-radius:14px;padding:10px 12px;border:2px solid transparent}
+.tile .k{font-size:14px;color:var(--sub)}
+.tile .v{font-size:26px;font-weight:700;line-height:1.2;white-space:nowrap}
+.tile .s{font-size:13px;color:var(--sub)}
+.tile.hot{background:var(--redsoft);border-color:var(--red)}.tile.hot .v{color:var(--red)}
+.tile.amb{background:var(--ambsoft)}
+.sofar{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.sofar .k{font-size:14px;color:var(--sub);margin-bottom:6px}
+.sf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sf div{font-size:14px;color:var(--sub)}.sf b{display:block;font-size:22px;color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:16px}
+.video{border-radius:16px;background:#1d2636;color:#fff;aspect-ratio:16/8;position:relative;overflow:hidden}
+.video svg{position:absolute;inset:0;width:100%;height:100%}
+.vlab{position:absolute;left:12px;top:10px;background:rgba(0,0,0,.55);border-radius:8px;padding:3px 10px;font-size:13px}
+.vpos{position:absolute;left:12px;bottom:10px;right:12px;display:flex;justify-content:space-between;font-size:15px;gap:8px;flex-wrap:wrap}
+.vpos b{font-size:18px}
+.cause h2{margin:0;font-size:22px;font-weight:900;line-height:1.3}
+.cause .when{font-size:14px;color:var(--sub)}
+.cause ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.cause li{background:var(--soft);border-radius:10px;padding:7px 12px;font-size:15px}
+.cause li b{white-space:nowrap}
+.guess{margin-top:10px;border-radius:12px;padding:10px 14px;background:var(--ambsoft);font-size:16px}
+.guess small{display:block;color:var(--sub);font-size:13px}
+.tl{padding-bottom:18px}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.btn{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:700;padding:0 16px;cursor:pointer}
+.btn.pri{background:var(--pur);border-color:var(--pur);color:#fff;min-width:120px}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctrl .legend{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--sub)}
+.ctrl .legend span::before{content:'';display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.fig{position:relative;height:300px;touch-action:none;cursor:pointer}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:'Inter','Noto Sans KR',sans-serif;font-size:13px;fill:var(--sub)}
+.fig .lane{font-size:14px;font-weight:700;fill:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:#6d5fb8;margin:4px 0 0}
+.finds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-bottom:28px}
+.find{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:15px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit}
+.find b{display:block;font-size:17px;margin-bottom:4px}
+.find .go{color:var(--pur);font-weight:700;font-size:14px;margin-top:6px;display:block}
+.sec{font-size:19px;font-weight:900;margin:6px 0 10px}
+footer{color:var(--sub);font-size:13px;padding-bottom:28px}
+@media(max-width:980px){.main{grid-template-columns:minmax(0,1fr)}.finds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.finds{grid-template-columns:minmax(0,1fr)}.note{margin-left:0}.fig{height:260px}.tile .v{font-size:22px}.ctrl .legend{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="pad">
+<div class="logo">OS</div>
+<h1>Leveler AI Helper</h1>
+<div class="crumb">Past jobs › <b>Replay</b></div>
+<div class="note">Mockup · replaying real records from Nov 27</div>
+</header>
+
+<div class="coil pad">
+<div><span class="id num">CQK1793AA</span> <span class="spec">Gangjin Band · 0.90 × 919.7 mm · 2,690 kg · Fri, Nov 27</span></div>
+<div class="pills"><span class="pill num">344 sheets · 416 m</span><span class="pill" style="background:var(--redsoft);color:var(--red)">9 defect checks</span><span class="pill" style="background:var(--ambsoft);color:var(--amb)">3 stops · 28 min</span></div>
+</div>
+
+<nav class="events pad" id="events" aria-label="Events in this job"></nav>
+
+<div class="main pad">
+<section class="card" aria-label="Machine state at this moment">
+<div class="now"><div class="clock num" id="clock">10:17:12</div><div class="state" id="state">Cutting</div></div>
+<div class="prog"><div class="row"><span id="progL">Sheets cut</span><span><b class="num" id="cum">0</b> / 344</span></div><div class="bar"><i id="bar"></i></div></div>
+<div class="tiles" id="tiles"></div>
+<div class="sofar"><div class="k">Up to this moment</div><div class="sf" id="sofar"></div></div>
+</section>
+<div class="side">
+<section class="video" aria-label="Recorded video">
+<svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="200" fill="#232e40"/><rect x="40" y="62" width="320" height="76" fill="#3a475b" rx="3"/><path d="M40 100H360" stroke="#5c6b80" stroke-width="2"/><g id="vbox"></g><circle cx="200" cy="100" r="26" fill="rgba(255,255,255,.18)"/><path d="M193 88l18 12-18 12z" fill="#fff"/></svg>
+<div class="vlab" id="vlab">Video placeholder</div>
+<div class="vpos"><span id="vseg">SEG</span><b class="num" id="voff">0:00</b></div>
+</section>
+<section class="card cause" aria-live="polite" id="cause"></section>
+</div>
+</div>
+
+<section class="tl pad" aria-label="Timeline">
+<div class="card">
+<div class="ctrl">
+<button class="btn" id="prev" type="button" aria-label="Previous event">◀ Prev</button>
+<button class="btn pri" id="play" type="button">▶ Play</button>
+<button class="btn" id="next" type="button" aria-label="Next event">Next ▶</button>
+<button class="btn" data-sp="30" type="button" aria-pressed="false">×30</button>
+<button class="btn" data-sp="60" type="button" aria-pressed="true">×60</button>
+<button class="btn" data-sp="180" type="button" aria-pressed="false">×180</button>
+<div class="legend"><span style="--c:var(--pur)">Sheets cut</span><span style="--c:var(--ambsoft)">Stopped</span><span style="--c:var(--grn)">AI pass</span><span style="--c:var(--red)">AI defect</span></div>
+</div>
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="Sheets per minute, tension, AI checks and camera alerts from 08:28 to 10:46"></svg></div>
+<label for="range" style="font-size:14px;color:var(--sub)">Move through time (you can also tap the chart)</label>
+<input type="range" id="range" min="0" max="100" step="5">
+</div>
+</section>
+
+<section class="pad">
+<div class="sec">What the replay showed <span style="font-weight:500;font-size:14px;color:var(--sub)">· estimates from the data, tap to jump to that moment</span></div>
+<div class="finds" id="finds"></div>
+</section>
+
+<footer class="pad">Machine records (sheets, settings and load per minute), tension readings (every 5 minutes, failed readings left out), AI flatness checks, camera alerts and video times are all real records from Nov 27. The video screen is a placeholder. No sales or price information.</footer>
+
+<script>
+{
+const D={"mins":[["08:29",0,0,0,1904,20],["08:30",0,0,0,1904,20],["08:31",0,0,0,1904,20],["08:32",0,0,0,1904,20],["08:33",0,0,0,1904,20],["08:34",0,0,0,1904,20],["08:35",0,0,0,1904,20],["08:36",0,0,0,1904,20],["08:37",0,0,0,1904,20],["08:38",0,0,0,1904,20],["08:39",0,0,0,1904,20],["08:40",0,0,0,1904,20],["08:41",0,0,0,1904,20],["08:42",0,0,0,1904,20],["08:43",0,0,0,1904,20],["08:44",0,0,0,1904,20],["08:45",0,0,0,1904,20],["08:46",0,0,0,1904,20],["08:47",0,0,0,1904,20],["08:48",0,0,0,1904,20],["08:49",0,0,0,1904,20],["08:50",0,0,0,1904,20],["08:51",0,0,0,1904,20],["08:52",0,0,0,1904,20],["08:53",0,0,0,1210,20],["08:54",1,4,0,1211,20],["08:55",0,3,0,1211,20],["08:56",0,3,0,1211,20],["08:57",0,3,0,1211,20],["08:58",1,6,0,1211,20],["08:59",0,3,0,1211,20],["09:00",0,3,0,1211,20],["09:01",1,6,0,1211,20],["09:02",2,9,0,1211,20],["09:03",0,3,0,1211,20],["09:04",5,18,0,1211,20],["09:05",0,3,0,1211,20],["09:06",0,3,0,1211,20],["09:07",3,12,0,1211,20],["09:08",0,3,0,1211,20],["09:09",1,9,0,1211,20],["09:10",4,12,0,1211,20],["09:11",3,12,0,1211,20],["09:12",1,6,0,1211,20],["09:13",5,22,0,1211,20],["09:14",1,3,0,1211,20],["09:15",0,3,0,1211,20],["09:16",0,3,0,1211,20],["09:17",4,17,0,1211,20],["09:18",9,33,0,1211,20],["09:19",3,9,0,1211,20],["09:20",4,15,0,1211,20],["09:21",6,15,0,1211,20],["09:22",1,8,0,1211,20],["09:23",9,30,0,1211,20],["09:24",0,3,0,1211,20],["09:25",7,27,0,1211,20],["09:26",10,33,0,1211,20],["09:27",9,32,0,1211,20],["09:28",10,35,0,1211,20],["09:29",9,30,0,1211,20],["09:30",2,6,0,1211,20],["09:31",0,3,0,1211,20],["09:32",2,11,0,1211,20],["09:33",10,32,0,1211,20],["09:34",9,32,0,1211,20],["09:35",10,33,0,1211,20],["09:36",10,31,0,1211,20],["09:37",9,35,0,1211,20],["09:38",10,30,0,1211,20],["09:39",0,3,0,1211,20],["09:40",0,3,0,1211,20],["09:41",0,3,0,1211,20],["09:42",0,3,0,1211,20],["09:43",0,3,0,1211,20],["09:44",0,3,0,1211,20],["09:45",0,3,0,1211,20],["09:46",0,3,0,1211,20],["09:47",0,3,0,1211,20],["09:48",0,3,0,1211,20],["09:49",0,3,0,1211,20],["09:50",0,3,0,1211,20],["09:51",0,3,0,1211,20],["09:52",0,3,0,1211,20],["09:53",1,6,0,1211,20],["09:54",0,3,0,1211,20],["09:55",0,3,0,1211,20],["09:56",4,14,0,1211,20],["09:57",0,3,0,1211,20],["09:58",4,16,1,1211,20],["09:59",9,32,1,1211,20],["10:00",10,33,1,1211,20],["10:01",9,32,1,1211,20],["10:02",10,30,1,1211,20],["10:03",9,32,1,1211,20],["10:04",10,33,1,1211,20],["10:05",6,18,1,1211,20],["10:06",0,3,1,1211,20],["10:07",0,3,1,1211,20],["10:08",0,5,1,1211,20],["10:09",10,34,1,1211,20],["10:10",10,30,1,1211,20],["10:11",9,30,1,1211,20],["10:12",9,31,1,1211,20],["10:13",10,34,1,1211,20],["10:14",10,36,1,1211,20],["10:15",9,33,1,1211,20],["10:16",10,32,1,1211,20],["10:17",9,33,1,1211,20],["10:18",9,29,1,1211,20],["10:19",0,3,1,1211,20],["10:20",0,3,1,1211,20],["10:21",0,3,1,1211,20],["10:22",0,3,1,1211,20],["10:23",0,3,1,1211,20],["10:24",0,3,1,1211,20],["10:25",0,3,1,1211,20],["10:26",0,3,1,1211,20],["10:27",0,3,1,1211,20],["10:28",0,3,1,1211,20],["10:29",0,3,1,1211,20],["10:30",6,22,1,1211,20],["10:31",0,3,1,1211,20],["10:32",0,3,1,1211,20],["10:33",0,3,1,1211,20],["10:34",0,3,1,1211,20],["10:35",0,3,1,1211,20],["10:36",0,3,1,1211,20],["10:37",0,3,1,1211,20],["10:38",0,3,1,1211,20],["10:39",0,3,1,1211,20],["10:40",0,3,1,1211,20],["10:41",0,3,1,1211,20],["10:42",0,3,1,1211,20],["10:43",0,3,1,1211,20],["10:44",0,3,1,1211,20],["10:45",0,3,1,1211,20]],"plates":[["09:58:38",0,"O",2.44,0.43,0,"jump"],["09:59:06",1,"O",2.29,0.59,0,"jump"],["09:59:33",2,"O",2.29,0.52,0,"jump"],["10:00:00",3,"O",2.19,0.4,0,"local_dev"],["10:00:27",4,"O",2.15,0.45,0,"jump"],["10:00:54",5,"O",2.17,0.63,0,"jump"],["10:01:21",6,"O",2.25,0.57,0,"jump"],["10:01:48",7,"O",2.19,0.51,0,"local_dev"],["10:02:16",8,"O",2.25,0.61,0,"jump"],["10:02:43",9,"O",2.25,0.51,0,"local_dev"],["10:03:10",10,"O",2.27,0.51,0,"jump"],["10:03:37",11,"O",2.34,0.47,0,"jump"],["10:04:04",12,"O",2.31,0.42,0,"jump"],["10:04:31",13,"O",2.29,0.49,0,"jump"],["10:04:59",14,"O",2.27,0.63,0,"jump"],["10:05:26",15,"O",2.23,0.38,0,"local_dev"],["10:05:53",16,"O",2.2,0.46,0,"local_dev"],["10:06:20",17,"O",0.34,0.31,0,"jump"],["10:06:47",18,"O",0.34,0.32,0,"jump"],["10:07:14",19,"O",0.34,0.37,0,"jump"],["10:07:41",20,"O",0.35,0.38,0,"jump"],["10:08:09",21,"O",0.35,0.37,0,"jump"],["10:08:36",22,"O",0.34,0.33,0,"jump"],["10:09:03",23,"O",2.46,0.36,0,"bow"],["10:09:30",24,"O",2.19,0.66,0,"jump"],["10:09:57",25,"O",2.19,0.51,0,"jump"],["10:10:24",26,"O",2.22,0.42,0,"local_dev"],["10:10:51",27,"O",2.28,0.49,0,"jump"],["10:11:19",28,"O",2.3,0.49,0,"jump"],["10:11:46",29,"O",2.26,0.52,0,"jump"],["10:12:13",30,"O",2.24,0.33,0,"local_dev"],["10:12:40",31,"O",2.23,0.5,0,"local_dev"],["10:13:07",32,"O",2.27,0.46,0,"jump"],["10:13:34",33,"O",2.25,0.5,0,"jump"],["10:14:02",34,"O",2.38,0.35,0,"local_dev"],["10:14:29",35,"O",2.56,0.51,0,"local_dev"],["10:14:56",36,"O",2.62,0.52,0,"jump"],["10:15:23",37,"O",2.45,0.6,0,"jump"],["10:15:50",38,"O",2.27,0.6,0,"jump"],["10:16:17",39,"O",2.41,0.49,0,"jump"],["10:16:44",40,"O",3.08,0.54,0,"jump"],["10:17:12",41,"N",2.68,0.85,0,"jump"],["10:17:39",42,"N",2.59,1.13,0,"jump"],["10:18:06",43,"N",2.71,2.45,0,"jump"],["10:18:33",44,"N",3.78,4.41,0,"jump"],["10:19:00",45,"N",5.25,5.11,0,"jump"],["10:19:27",46,"O",2.71,0.18,0,"bow"],["10:19:55",47,"O",2.71,0.31,0,"bow"],["10:20:22",48,"O",2.37,0.22,0,"bow"],["10:20:49",49,"N",2.56,0.24,26,"gap"],["10:21:16",50,"O",2.37,0.23,0,"bow"],["10:21:43",51,"O",2.37,0.24,0,"bow"],["10:22:10",52,"O",2.36,0.28,0,"bow"],["10:22:37",53,"O",2.35,0.25,0,"bow"],["10:23:05",54,"O",2.35,0.23,0,"bow"],["10:23:32",55,"O",2.35,0.26,0,"bow"],["10:23:59",56,"O",2.34,0.24,0,"bow"],["10:24:26",57,"O",2.34,0.23,0,"bow"],["10:24:53",58,"O",2.34,0.23,0,"bow"],["10:25:20",59,"O",2.34,0.23,0,"bow"],["10:25:47",60,"O",2.35,0.23,0,"bow"],["10:26:15",61,"O",2.34,0.24,0,"bow"],["10:26:42",62,"O",2.34,0.24,0,"bow"],["10:27:09",63,"O",2.34,0.23,0,"bow"],["10:27:36",64,"O",2.33,0.23,0,"bow"],["10:28:03",65,"O",2.31,0.22,0,"bow"],["10:28:30",66,"O",2.27,0.24,0,"bow"],["10:28:57",67,"O",2.28,0.22,0,"bow"],["10:29:25",68,"O",2.3,0.23,0,"bow"],["10:29:52",69,"O",2.29,0.2,0,"bow"],["10:30:19",70,"N",3.98,6.33,0,"jump"],["10:30:46",71,"N",6.68,9.66,2,"jump"],["10:31:13",72,"B",96.25,43.51,33,"jump"],["10:31:40",73,"N",5.83,0.97,0,"jump"],["10:32:08",74,"O",2.35,0.22,0,"bow"],["10:32:35",75,"O",2.34,0.24,0,"bow"],["10:33:02",76,"O",2.33,0.24,0,"bow"],["10:33:29",77,"O",2.33,0.24,0,"bow"],["10:33:56",78,"O",2.32,0.25,0,"bow"],["10:34:23",79,"O",2.32,0.24,0,"bow"],["10:34:50",80,"O",2.32,0.26,0,"bow"],["10:35:18",81,"O",2.32,0.27,0,"bow"],["10:35:45",82,"O",2.31,0.26,0,"bow"],["10:36:12",83,"O",2.31,0.24,0,"bow"],["10:36:39",84,"O",2.3,0.26,0,"bow"],["10:37:06",85,"O",2.29,0.27,0,"bow"],["10:37:33",86,"O",2.28,0.26,0,"bow"],["10:38:01",87,"O",2.29,0.26,0,"bow"],["10:38:28",88,"O",2.29,0.27,0,"bow"],["10:38:55",89,"O",2.28,0.27,0,"bow"],["10:39:22",90,"O",2.28,0.28,0,"bow"],["10:39:49",91,"O",2.29,0.27,0,"bow"],["10:40:16",92,"O",2.28,0.26,0,"bow"],["10:40:43",93,"O",2.29,0.26,0,"bow"],["10:41:11",94,"O",2.28,0.26,0,"bow"],["10:41:38",95,"O",2.29,0.26,0,"bow"],["10:42:05",96,"O",2.28,0.27,0,"bow"],["10:42:32",97,"O",2.28,0.28,0,"bow"],["10:42:59",98,"O",2.28,0.28,0,"bow"],["10:43:26",99,"O",2.29,0.28,0,"bow"],["10:43:53",100,"O",2.28,0.29,0,"bow"],["10:44:21",101,"O",2.28,0.28,0,"bow"],["10:44:48",102,"O",2.28,0.29,0,"bow"],["10:45:15",103,"O",2.28,0.28,0,"bow"],["10:45:42",104,"O",2.28,0.3,0,"bow"],["10:46:09",105,"O",2.28,0.29,0,"bow"]],"alerts":{"09:58":[0,4],"09:59":[0,11],"10:00":[0,11],"10:01":[1,11],"10:02":[0,12],"10:03":[0,11],"10:04":[0,11],"10:05":[0,6],"10:08":[0,1],"10:09":[0,11],"10:10":[0,11],"10:11":[0,11],"10:12":[0,11],"10:13":[1,11],"10:14":[0,11],"10:15":[0,11],"10:16":[3,11],"10:17":[0,10],"10:18":[0,11],"10:19":[0,5],"10:20":[0,1],"10:30":[0,6],"10:31":[0,5]}};
+const TEN=[['08:28',95.9,770],['08:55',79.8,900],['09:05',79.5,900],['09:25',77.2,900],['09:55',73.1,900],['10:10',69.3,900],['10:30',64.8,900]];
+const SEGS=[['IDL-20261127-0001','08:29:43','08:59:47','Idle recording · no coil ID'],['IDL-20261127-0002','08:59:46','09:29:47','Idle recording · no coil ID'],['IDL-20261127-0003','09:29:47','09:58:01','Idle recording · no coil ID'],['SEG-20261127-0001','09:58:01','09:58:11','Box 1'],['SEG-20261127-0002','09:58:11','10:46:15','Box 2']];
+const sec=s=>{const p=s.split(':').map(Number);return p[0]*3600+p[1]*60+(p[2]||0)};
+const hms=x=>{x=Math.round(x);const h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=x%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')};
+const mmss=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+const T0=sec('08:28:00'),T1=sec('10:46:30');
+const M={};let c=0;D.mins.forEach(r=>{M[r[0]]={s:r[1],ld:r[2],tag:r[3],cl:r[4],sp:r[5],before:c};c+=r[1]});
+const PL=D.plates.map(p=>({t:sec(p[0]),seq:p[1],j:p[2],bow:p[3],jump:p[4],gap:p[5],f:p[6]}));
+PL.forEach(p=>{const m=M[hms(p.t).slice(0,5)];p.still=!m||m.s===0});
+const EV=[
+{a:'08:28:00',b:'08:28:40',k:'warn',t:'Tension thickness 770',sub:'Left from last coil',h:'Before start, the tension panel showed thickness 770',li:['This coil is <b>0.90 mm (900)</b>','Panel showed <b>770</b> — the last coil\'s value','By the 08:55 photo it was set to <b>900</b>'],g:'Fixed before starting. With the helper, this moment would show a red warning first'},
+{a:'08:53:00',b:'08:53:50',k:'info',t:'Cut length changed',sub:'1,904 → 1,211',h:'Cut length changed to this coil\'s value',li:['08:29–08:52: <b>1,904 mm</b> (last coil\'s value)','08:53 <b>1,210</b> → 08:54 adjusted to <b>1,211</b>','Work order: 1,210 mm × 170 sheets + rest'],g:'The only setting change. Speed 20 and cut 1,211 stayed the same until the end'},
+{a:'08:54:00',b:'08:56:00',k:'info',t:'Job started',sub:'No coil ID',h:'Cutting started — no coil ID entered',li:['<b>176 sheets</b> recorded without an ID until 09:57','First 20 min: 0–5 sheets a minute (slow start)','From 09:25: about 10 sheets a minute'],g:'The part without an ID was matched to this coil by time and size. The screen should remind the operator to enter the ID at start'},
+{a:'09:39:00',b:'09:52:59',k:'stop',t:'Stopped 14 min',sub:'At sheet 171',h:'Stopped for 14 minutes at sheet 171',li:['Machine records <b>don\'t say why</b>','Only one tension reading in this time, and it failed','Idle recording IDL-0003 still has the video'],g:'To know why, someone has to watch the video. A "stop reason" button on the floor would have shown it right away'},
+{a:'09:58:00',b:'09:59:00',k:'info',t:'Coil ID entered',sub:'Box 2 starts',h:'Coil ID entered and box 2 starts',li:['From here, <b>AI flatness checks</b> and box recording start','From sheet 176, 168 sheets recorded with the ID','First check 09:58:38: pass (bow 2.44)'],g:'With the ID from the start, AI would have checked the first 176 sheets too'},
+{a:'10:06:00',b:'10:08:30',k:'stop',t:'Stopped 3 min',sub:'At sheet 243',h:'Stopped for 3 minutes at sheet 243',li:['AI checks just before and after: all pass','No setting change','Video at about 8 min'],g:'Looks like a short stop not related to quality (e.g. stacking sheets)'},
+{a:'10:17:12',b:'10:19:10',k:'bad',t:'5 defects in a row',sub:'Jump 0.85 → 5.11',h:'AI found 5 defects in a row',li:['Jump value grows each sheet: <b>0.85 → 1.13 → 2.45 → 4.41 → 5.11</b>','Speed 20 · cut 1,211 — <b>unchanged from the start</b>','Tension <b>69.3%</b> (10:10) → 64.8% (10:30), the lowest part','Position: about sheet 322 · <b>about 20 left</b>'],g:'Flatness gets worse at the end of the coil (where tension is lowest). Check the video at 19:01'},
+{a:'10:19:00',b:'10:29:59',k:'stop',t:'Stopped 11 min',sub:'Right after defects',h:'Stopped 11 minutes right after the defects',li:['Last defect check 10:19:00 → stopped right away','While stopped, AI kept checking the same sheet every 27 s','10:20:49 one defect (gap 26) — maybe someone touched the sheet'],g:'Looks like the operator saw the defects and stopped. Nothing records what was done, so we can\'t learn from it next time'},
+{a:'10:30:00',b:'10:31:50',k:'bad',t:'Last 6 sheets',sub:'Defects again',h:'Restarted for the last 6 sheets — defects again',li:['Jump <b>6.33, 9.66</b> — the highest on this coil','10:31:13 <b>obstruction</b> (value 96 — something blocked the camera)','Tension <b>64.8%</b> — the lowest'],g:'All 9 defects came after 10:17, in the last 20 or so sheets. For this size, decide ahead how to handle the coil end (speed, tension)'},
+{a:'10:31:00',b:'10:46:15',k:'info',t:'Job done',sub:'344 sheets',h:'Cutting finished — 344 sheets · 416 m',li:['Almost the same as the weight estimate: 342 sheets · 414 m','Recording continued until 10:46:15','32 AI checks in this time were the same stopped sheet'],g:'Checks made while stopped should be left out of the pass rate'}
+].map(e=>({...e,A:sec(e.a),B:sec(e.b)}));
+const FIND=[[6,'All defects at the coil end','All 9 defect checks came after 10:17, in the last 20 or so sheets'],[1,'Settings changed only once','After cut 1,904 → 1,211 at 08:53, cut and speed 20 stayed the same'],[7,'No stop reasons saved','3 stops, 28 min — machine records don\'t say why → needs a floor button'],[9,'Stopped sheet checked again and again','Over 60 of 106 AI checks happened while the machine was stopped']];
+let t=sec('10:17:12'),sp=60,timer=null,cur=-1;
+const $=id=>document.getElementById(id);
+$('range').min=T0;$('range').max=T1;
+$('events').innerHTML=EV.map((e,i)=>`<button class="ev ${e.k}" type="button" data-i="${i}" aria-pressed="false"><span class="num">${e.a.slice(0,5)}</span> ${e.t}<small>${e.sub}</small></button>`).join('');
+$('finds').innerHTML=FIND.map(f=>`<button class="find" type="button" data-i="${f[0]}"><b>${f[1]}</b>${f[2]}<span class="go">Go to this moment →</span></button>`).join('');
+const minAt=x=>M[hms(x).slice(0,5)];
+function cumAt(x){const m=minAt(x);if(!m)return 0;return Math.min(344,Math.round(m.before+m.s*((x%60)+1)/60))}
+function tenAt(x){let r=null;TEN.forEach(v=>{if(sec(v[0])<=x)r=v});return r}
+function plateAt(x){let r=null;PL.forEach(p=>{if(p.t<=x&&x-p.t<40)r=p});return r}
+function segAt(x){return SEGS.find(s=>x>=sec(s[1])&&x<=sec(s[2]))}
+function evAt(x){let r=-1;EV.forEach((e,i)=>{if(x>=e.A-20&&x<=e.B+30)r=i});return r}
+function stateAt(x){const m=minAt(x);if(!m)return['Before records','st-idle'];if(x<sec('08:54:00'))return['Waiting to start','st-idle'];if(x>=sec('10:31:00'))return['Job done','st-idle'];if(m.s>0)return['Cutting','st-run'];const e=EV.find(e=>e.k==='stop'&&x>=e.A&&x<=e.B);if(e)return['Stopped · min '+(Math.floor((x-e.A)/60)+1),'st-stop'];return['Short pause','st-stop']}
+function tile(k,v,s,cls){return`<div class="tile ${cls||''}"><div class="k">${k}</div><div class="v num">${v}</div><div class="s">${s}</div></div>`}
+function render(){
+const m=minAt(t),st=stateAt(t),cu=cumAt(t),tn=tenAt(t),p=plateAt(t),sg=segAt(t),al=D.alerts[hms(t).slice(0,5)]||[0,0];
+$('clock').textContent=hms(t);$('state').textContent=st[0];$('state').className='state '+st[1];
+$('cum').textContent=cu;$('bar').style.width=(cu/344*100)+'%';
+$('progL').textContent=cu?'Sheets cut · '+(344-cu)+' left':'Sheets cut';
+const tags=m&&m.tag?'Box 2':'No ID';
+$('tiles').innerHTML=
+tile('Speed setting',m?m.sp:'–','Same all job')+
+tile('Cut length',m?m.cl.toLocaleString():'–',m&&m.cl!==1211?'Last coil value':'mm',m&&m.cl!==1211?'hot':'')+
+tile('Motor load',m?m.ld+'%':'–',m&&m.s>0?m.s+' sheets / min':'Not cutting',m&&m.s===0&&t>sec('08:54:00')&&t<sec('10:31:00')?'amb':'')+
+tile('Coil ID',m&&m.tag?'Yes':'None',tags,m&&!m.tag&&t>sec('08:54:00')&&t<sec('09:58:00')?'amb':'')+
+tile('Tension',tn?tn[1]+'%':'–',tn?('Read '+Math.round((t-sec(tn[0]))/60)+' min ago'):'No reading yet')+
+tile('Thickness set',tn?tn[2]:'–',tn&&tn[2]!==900?'This coil is 900':'Matches this coil',tn&&tn[2]!==900?'hot':'')+
+tile('AI check',p?(p.j==='O'?'Pass':p.j==='N'?'Defect':'Blocked'):'–',p?('Bow '+p.bow+' · jump '+p.jump+(p.still?' · stopped':'')):'No check',p&&p.j!=='O'?'hot':'')+
+tile('Camera alerts',al[0]+al[1],'In this minute',al[0]+al[1]>15?'amb':'');
+if(sg){$('vlab').textContent=sg[3];$('vseg').textContent=sg[0];$('voff').textContent='at '+mmss(t-sec(sg[1]))}else{$('vlab').textContent='No recording';$('vseg').textContent='No video at this time';$('voff').textContent=''}
+$('vbox').innerHTML=p&&p.j!=='O'?'<rect x="250" y="52" width="90" height="96" fill="none" stroke="#ff6b5e" stroke-width="4" rx="6"/>':'';
+const ei=evAt(t);
+if(ei!==cur){cur=ei;document.querySelectorAll('.ev').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===ei)));
+if(ei>=0){const e=EV[ei];$('cause').innerHTML=`<div class="when num">${e.a.slice(0,5)}${e.B-e.A>90?' ~ '+e.b.slice(0,5):''}</div><h2>${e.h}</h2><ul>${e.li.map(x=>'<li>'+x+'</li>').join('')}</ul><div class="guess"><small>${e.k==='bad'?'Possible cause (estimate from data · check the video)':'What this moment tells us'}</small>${e.g}</div>`}
+else $('cause').innerHTML=`<div class="when">This moment</div><h2>Nothing special</h2><ul><li>Tap an event button above or a ▼ mark on the chart to jump there</li><li>Tap Play to fast-forward through the job</li></ul>`}
+const ng=PL.filter(q=>q.t<=t&&q.j==='N').length,stops=EV.filter(e=>e.k==='stop'&&e.A<=t).reduce((a,e)=>a+Math.round((Math.min(t,e.B)-e.A)/60),0),ok=PL.filter(q=>q.t<=t&&!q.still&&q.j==='O').length;
+$('sofar').innerHTML=`<div><b class="num" style="color:${ng?'var(--red)':'var(--ink)'}">${ng}</b>Defect checks</div><div><b class="num">${stops} min</b>Stopped time</div><div><b class="num">${ok}</b>Passes while running</div>`;
+$('range').value=t;draw();
+}
+const fig=$('fig'),svg=$('svg');let geo=null;
+function draw(){
+const W=fig.clientWidth,H=fig.clientHeight,L=W<520?56:84,R=12,top=24,x=v=>L+(v-T0)/(T1-T0)*(W-L-R);
+const lanes=[['Sheets',top,H*.30],['Tension',top+H*.32,H*.22],['AI check',top+H*.56,H*.12],['Alerts',top+H*.70,H*.12]];
+geo={x,L,R,W};let s='';
+EV.filter(e=>e.k==='stop').forEach(e=>{s+=`<rect x="${x(e.A)}" y="${top-6}" width="${x(e.B)-x(e.A)}" height="${H-top-22}" fill="var(--ambsoft)"/>`});
+lanes.forEach(l=>{s+=`<text class="lane" x="0" y="${l[1]+14}">${l[0]}</text><line x1="${L}" x2="${W-R}" y1="${l[1]+l[2]}" y2="${l[1]+l[2]}" stroke="var(--line)"/>`});
+const [_,y1,h1]=lanes[0];const bw=Math.max(1,(W-L-R)/(T1-T0)*60-1);
+D.mins.forEach(r=>{if(!r[1])return;const xx=x(sec(r[0]));const hh=r[1]/11*h1;s+=`<rect x="${xx}" y="${y1+h1-hh}" width="${bw}" height="${hh}" fill="${r[3]?'var(--pur)':'color-mix(in srgb,var(--pur) 45%,var(--bg))'}"/>`});
+const [__,y2,h2]=lanes[1];const ty=v=>y2+h2-(v-60)/40*h2;let path='';TEN.forEach((v,i)=>{const xx=x(sec(v[0]));path+=(i?`H${xx}V${ty(v[1])}`:`M${xx} ${ty(v[1])}`)});path+=`H${x(T1)}`;
+s+=`<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+TEN.forEach((v,i)=>{const xx=x(sec(v[0]));s+=`<circle cx="${xx}" cy="${ty(v[1])}" r="4" fill="${v[2]!==900?'var(--red)':'var(--ink)'}"/>`;if(W>=520||i%2===0)s+=`<text x="${xx+5}" y="${ty(v[1])-6}" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">${v[1]}</text>`});
+const [___,y3,h3]=lanes[2];PL.forEach(p=>{const col=p.j==='O'?'var(--grn)':p.j==='N'?'var(--red)':'var(--sub)';s+=p.still?`<circle cx="${x(p.t)}" cy="${y3+h3/2}" r="3.5" fill="none" stroke="${col}" stroke-width="1.5"/>`:`<circle cx="${x(p.t)}" cy="${y3+h3/2}" r="${p.j==='O'?3.5:5}" fill="${col}"/>`});
+const [____,y4,h4]=lanes[3];Object.entries(D.alerts).forEach(([m,a])=>{const n=a[0]+a[1];const hh=Math.min(1,n/12)*h4;s+=`<rect x="${x(sec(m))}" y="${y4+h4-hh}" width="${bw}" height="${hh}" fill="var(--amb)"/>`});
+EV.forEach((e,i)=>{const xx=x(e.A);s+=`<path d="M${xx-6} ${top-18}h12l-6 9z" fill="${e.k==='bad'||e.k==='warn'?'var(--red)':e.k==='stop'?'var(--amb)':'var(--sub)'}" data-i="${i}" style="cursor:pointer"/>`});
+const step=W<520?1800:600;for(let v=Math.ceil(T0/step)*step;v<=T1;v+=step)s+=`<text x="${x(v)}" y="${H-4}" text-anchor="middle">${hms(v).slice(0,5)}</text>`;
+const cx=x(t);s+=`<line x1="${cx}" x2="${cx}" y1="${top-10}" y2="${H-20}" stroke="var(--ink)" stroke-width="2"/><rect x="${Math.min(Math.max(cx-34,L),W-R-68)}" y="${H-38}" width="68" height="18" rx="9" fill="var(--ink)"/><text x="${Math.min(Math.max(cx,L+34),W-R-34)}" y="${H-24}" text-anchor="middle" style="fill:var(--bg);font-weight:700">${hms(t).slice(0,5)}</text>`;
+svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+function go(x){t=Math.max(T0,Math.min(T1,x));render()}
+function jump(i){stop();go(EV[i].A)}
+function seekPt(ev){const r=fig.getBoundingClientRect();const v=T0+(ev.clientX-r.left-geo.L)/(r.width-geo.L-geo.R)*(T1-T0);go(v)}
+let drag=false;
+fig.addEventListener('pointerdown',ev=>{const d=ev.target.dataset&&ev.target.dataset.i;if(d){jump(+d);return}drag=true;stop();seekPt(ev);fig.setPointerCapture(ev.pointerId)});
+fig.addEventListener('pointermove',ev=>{if(drag)seekPt(ev)});
+fig.addEventListener('pointerup',()=>{drag=false});
+$('range').addEventListener('input',e=>{stop();go(+e.target.value)});
+$('events').addEventListener('click',e=>{const b=e.target.closest('.ev');if(b)jump(+b.dataset.i)});
+$('finds').addEventListener('click',e=>{const b=e.target.closest('.find');if(b){jump(+b.dataset.i);window.scrollTo({top:0,behavior:'smooth'})}});
+$('prev').onclick=()=>{const i=[...EV].reverse().findIndex(e=>e.A<t-2);if(i>=0)jump(EV.length-1-i)};
+$('next').onclick=()=>{const i=EV.findIndex(e=>e.A>t+2);if(i>=0)jump(i)};
+function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}}
+$('play').onclick=()=>{if(timer){stop();return}if(t>=T1-1)t=T0;$('play').textContent='❚❚ Pause';timer=setInterval(()=>{t+=sp/10;if(t>=T1){t=T1;stop()}render()},100)};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{sp=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+render();
+}
+</script>
+</body>
+</html>
