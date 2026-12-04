@@ -132,7 +132,7 @@ const ICON={
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
 const L={ko:{now:'지금 작업',def:'불량',hist:'지난 작업',plant:'설비·추세',rec:'기록하기',ok:'● 데이터 정상',stop:'● 멈춤',need:'● 불량 확인 필요',idle:'작업 대기 중',today:'오늘 작업',erp:'ERP 작업지시 · 미착수',scan:'코일 라벨 찍어서 고르기',picked:'고른 작업',len:'길이',sheets:'장수 · 박스',time:'예상 시간',airec:'AI 추천 시작값',basis:'같은 규격 지난 작업',tension:'텐션',speed:'속도',cut:'절단 길이',start:'작업 시작 · 코일번호 자동 기록',left:'남은 길이',end:'끝',boxnow:'지금 박스 · 눌러서 바꾸기',todo:'지금 할 일',changed:'바꿨음',keep:'그대로 유지',good:'좋음',high:'높음',low:'낮음',load:'인버터 부하',quality:'품질',flat:'평탄도',scratch:'흠집',defects:'불량',more:'불량 탭에서 자세히',finish:'코일 완료',done:'정상 완료',goodp:'좋은 제품',q:'이번 코일 품질이 좋았나요?',yes:'좋았음',no:'아니요',next:'완료 · 다음 코일',coil:'이 코일',d7:'7일',isdef:'불량 맞음',notdef:'불량 아님',stopm:'기계 멈춤',video:'▶ 영상 보기',later:'나중에 (30초 뒤 다시)',doit:'이렇게 하세요',same:'같은 규격',week:'이번 주',all:'전체',use:'이 설정을 다음 작업에 쓰기',dur:'걸린 시간',used:'그때 쓴 텐션',resume:'다시 시작',paused:'멈춤 중',save:'저장',reason:'이유',count:'장수',plc:'PLC가 센 장수',right:'맞음',fix:'고쳐서 저장',recent:'최근 기록',close:'닫기',sample:'예시 데이터로 움직이는 목업',empty:'불량 기록이 없습니다',nojob:'오늘 남은 작업이 없습니다',settings:'셋팅값',trend:'길이별 추세',where:'위치',box:'박스',run:'연속',src:'찾은 곳',none:'선택한 항목이 없습니다'},
 en:{now:'Now',def:'Defects',hist:'Past jobs',plant:'Machine',rec:'Log',ok:'● Data OK',stop:'● Stopped',need:'● Check defect',idle:'Waiting for a job',today:'Today\'s jobs',erp:'ERP orders · not started',scan:'Scan coil label',picked:'Selected job',len:'Length',sheets:'Sheets · boxes',time:'Est. time',airec:'AI start settings',basis:'Same spec past jobs',tension:'Tension',speed:'Speed',cut:'Cut length',start:'Start job · coil ID saved',left:'Left',end:'ends',boxnow:'Current box · tap to change',todo:'Do now',changed:'Done',keep:'Keep as is',good:'Good',high:'High',low:'Low',load:'Inverter load',quality:'Quality',flat:'Flatness',scratch:'Scratches',defects:'Defects',more:'See Defects tab',finish:'Finish coil',done:'Finished OK',goodp:'Good sheets',q:'Was this coil\'s quality good?',yes:'Good',no:'Not good',next:'Finish · next coil',coil:'This coil',d7:'7 days',isdef:'Defect',notdef:'Not a defect',stopm:'Stop machine',video:'▶ Watch clip',later:'Later (again in 30 s)',doit:'Do this',same:'Same spec',week:'This week',all:'All',use:'Use these settings next',dur:'Took',used:'Tension used',resume:'Resume',paused:'Stopped',save:'Save',reason:'Reason',count:'Sheets',plc:'PLC count',right:'Correct',fix:'Save fix',recent:'Recent logs',close:'Close',sample:'Mock-up running on sample data',empty:'No defects',nojob:'No jobs left today',settings:'Settings',trend:'Trend by length',where:'At',box:'Box',run:'In a row',src:'Found by',none:'Nothing selected'}};
-const DEFT={'평탄도 웨이브':'Flatness wave','엣지 웨이브':'Edge wave','절단 길이 편차':'Cut length off','텐션 범위 이탈':'Tension out of range','스크래치':'Scratch','코일번호 없이 운전':'Running without coil ID','길이':'Length','웨이브':'Wave','엣지':'Edge','녹':'Rust','사진':'Photo','기타':'Other','평탄도':'Flatness'};
+const DEFT={'평탄도 웨이브':'Flatness wave','엣지 웨이브':'Edge wave','절단 길이 편차':'Cut length off','텐션 범위 이탈':'Tension out of range','스크래치':'Scratch','코일번호 없이 운전':'Running without coil ID','길이':'Length','웨이브':'Wave','엣지':'Edge','녹':'Rust','사진':'Photo','기타':'Other','평탄도':'Flatness','AI 카메라':'AI camera','텐션 OCR':'Tension camera','작업자 기록':'Operator','오른쪽 끝':'right edge','왼쪽 끝':'left edge'};
 const S={lang:'ko',tab:'now',phase:'select',sel:0,mult:60,run:false,paused:false,len:0,tension:90,speed:16,load:35,keepRec:null,boxOver:null,defects:[],defF:'coil',defSel:null,histF:'same',histSel:0,log:[],sheet:null,sk:{tk:'tension',tv:90,tr:'AI 안내대로',dt:'평탄도',dn:1,sr:'',bn:0},alert:null,snooze:0,autoDef:0.52,fired:false,trend:[],toast:'',rated:null,jobsDone:[],nextBoost:null};
 const t=k=>(L[S.lang][k]??L.ko[k]??k);
 const tt=s=>S.lang==='en'?(DEFT[s]||s):s;
@@ -158,9 +158,9 @@ const SEED=[
  {id:103,coil:'CRH3381B',day:'11/30',time:'11:05',type:'텐션 범위 이탈',box:2,m:640,n:0,st:'no',src:'텐션 OCR'},
  {id:104,coil:'CRH3381B',day:'11/30',time:'11:31',type:'엣지 웨이브',box:3,m:812,n:3,st:'yes',src:'AI 카메라'}];
 const AL=[
- {type:'평탄도 웨이브',src:'AI 카메라',side:'오른쪽 끝',ko:'속도를 16 → 12 m/min로 낮추세요',en:'Lower speed 16 → 12 m/min',why:'같은 규격에서 웨이브가 났을 때 속도를 낮춘 4번 중 3번은 다음 10장 안에 정상으로 돌아왔습니다'},
- {type:'절단 길이 편차',src:'PLC',side:'—',ko:'절단 길이 설정을 확인하세요 (+3 mm)',en:'Check cut length setting (+3 mm)',why:'지시 절단 길이보다 3 mm 길게 잘렸습니다. 허용 오차는 아직 정해지지 않았습니다'},
- {type:'엣지 웨이브',src:'AI 카메라',side:'왼쪽 끝',ko:'텐션을 5% 낮춰 보세요',en:'Lower tension by 5%',why:'엣지 웨이브는 코일 끝 구간에서 텐션이 높을 때 자주 나왔습니다'}];
+ {type:'평탄도 웨이브',src:'AI 카메라',side:'오른쪽 끝',ko:'속도를 16 → 12 m/min로 낮추세요',en:'Lower speed 16 → 12 m/min',why:'같은 규격에서 웨이브가 났을 때 속도를 낮춘 4번 중 3번은 다음 10장 안에 정상으로 돌아왔습니다',whyEn:'On the same spec, lowering the speed fixed the wave within 10 sheets in 3 of 4 past cases'},
+ {type:'절단 길이 편차',src:'PLC',side:'—',ko:'절단 길이 설정을 확인하세요 (+3 mm)',en:'Check cut length setting (+3 mm)',why:'지시 절단 길이보다 3 mm 길게 잘렸습니다. 허용 오차는 아직 정해지지 않았습니다',whyEn:'Sheets are 3 mm longer than the job sheet. The allowed tolerance is not set yet'},
+ {type:'엣지 웨이브',src:'AI 카메라',side:'왼쪽 끝',ko:'텐션을 5% 낮춰 보세요',en:'Lower tension by 5%',why:'엣지 웨이브는 코일 끝 구간에서 텐션이 높을 때 자주 나왔습니다',whyEn:'Edge wave often appeared when tension stayed high near the end of the coil'}];
 let alIdx=0,nextId=1;
 const job=()=>JOBS[S.sel];
 const frac=()=>S.len/job().total;
@@ -244,7 +244,7 @@ function viewRun(){
   ${st(IC,K?'이송 · 절단':'Feed · cut',S.speed,'m/min',sj,fmt(j.cut)+' mm')}
   <div class="eqst ${coilDefs||needCount()?'warn':'ok'}"><div class="eqv"><div class="sub">${K?'적재 · 품질':'Stack · quality'}</div><div class="num v">${K?'박스 ':'Box '}${cb+1}</div><button class="qbtn" data-act="tab" data-v="def"><span style="color:${needCount()?'var(--red)':'var(--grn)'}">●</span> ${t('flat')} ${needCount()?(K?'확인':'check'):'OK'} · ${t('defects')} <b class="num">${coilDefs}</b></button></div><div class="eqi" aria-hidden="true">${IS}</div></div>
  </section>
- ${todo}
+ ${done?'':todo}
  </div>`;
 }
 function nextStepM(){const f=frac();for(const [a] of STEPS){if(a>f)return a*job().total}return job().total}
@@ -275,13 +275,13 @@ function viewDefects(){
  ${list.length?list.map(x=>`<button class="item ${x.id===S.defSel?(x.st==='need'?'selr':'sel'):''}" data-act="defsel" data-v="${x.id}"><span style="width:14px;height:14px;border-radius:50%;flex:none;background:${x.st==='need'?'var(--red)':x.st==='yes'?'var(--amb)':'var(--line)'}"></span><div style="flex:1"><div style="font-size:21px;font-weight:900">${esc(tt(x.type))}</div><div class="sub">${x.day==='오늘'?'':esc(x.day)+' · '}${t('box')} ${x.box} · ${fmt(x.m)} m · ${x.time}${x.n?' · '+x.n+(S.lang==='ko'?'장':' sh'):''}</div></div><span class="pill ${P[x.st][0]}">${P[x.st][1]}</span></button>`).join(''):`<div class="card sub" style="text-align:center;padding:40px">${t('empty')}</div>`}
  </section>
  <section class="card stack" style="${d&&d.st==='need'?'border:2px solid var(--red)':''}">${d?`
-  <div class="line"><div><div class="h2" style="font-size:30px">${esc(tt(d.type))}</div><div class="sub">${esc(d.coil)} · ${d.time} · ${t('src')}: ${esc(d.src)}</div></div><span class="pill ${P[d.st][0]}">${P[d.st][1]}</span></div>
+  <div class="line"><div><div class="h2" style="font-size:30px">${esc(tt(d.type))}</div><div class="sub">${esc(d.coil)} · ${d.time} · ${t('src')}: ${esc(tt(d.src))}</div></div><span class="pill ${P[d.st][0]}">${P[d.st][1]}</span></div>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">${photo(d.side||'오른쪽 끝')}
    <div class="grid2" style="grid-template-columns:1fr 1fr;align-content:start;gap:10px">
     <div class="stat"><div class="sub">${t('where')}</div><div class="num v" style="font-size:26px">${fmt(d.m)} m</div></div>
     <div class="stat"><div class="sub">${t('box')}</div><div class="num v" style="font-size:26px">${d.box}</div></div>
     <div class="stat"><div class="sub">${t('run')}</div><div class="num v" style="font-size:26px">${d.n}</div></div>
-    <div class="stat"><div class="sub">${t('src')}</div><div style="font-size:19px;font-weight:700">${esc(d.src)}</div></div></div></div>
+    <div class="stat"><div class="sub">${t('src')}</div><div style="font-size:19px;font-weight:700">${esc(tt(d.src))}</div></div></div></div>
   ${d.adv?`<div style="background:var(--ambsoft);border-radius:14px;padding:12px 16px;font-size:19px"><b>AI</b> · ${esc(S.lang==='ko'?d.adv.ko:d.adv.en)}</div>`:''}
   <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn b-red" data-act="defst" data-v="yes">${t('isdef')}</button><button class="btn b-line" data-act="defst" data-v="no">${t('notdef')}</button><button class="btn b-line" data-act="toast" data-v="${S.lang==='ko'?'영상은 실제 버전에서 박스별 녹화와 연결됩니다':'Clips link to box recordings in the real version'}">${t('video')}</button></div>`:`<div class="sub" style="padding:40px;text-align:center">${t('none')}</div>`}
  </section></div>`;
@@ -326,7 +326,7 @@ function viewPlant(){
   <div class="line">${node(S.lang==='ko'?'언코일러':'Uncoiler',running?S.tension:'—','%',S.lang==='ko'?'텐션 (OCR)':'tension')}<div class="arrow">→</div>${node(S.lang==='ko'?'레벨러 7롤':'Leveler',running?S.load:'—','%',t('load'))}<div class="arrow">→</div>${node(S.lang==='ko'?'이송·절단':'Feed · cut',running?S.speed:'—','m/min',fmt(j.cut)+' mm')}<div class="arrow">→</div>${node(S.lang==='ko'?'적재':'Stack',running?curBox()+1:'—',S.lang==='ko'?'박스':'box',running?fmt(sheetsNow())+(S.lang==='ko'?'장':' sh'):'')}</div></section>
  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
  <section class="card"><div class="h2" style="font-size:20px;margin-bottom:8px">${t('settings')} · PLC</div><div class="scroll"><table>
-  <tr><td>CUTLENSET</td><td class="num">${fmt(j.cut)} mm</td></tr><tr><td>SPEEDSET</td><td class="num">${S.speed} m/min</td></tr><tr><td>ACCTM / DECTM</td><td class="num">[값]</td></tr><tr><td>SLOWLENSET</td><td class="num">[값]</td></tr><tr><td>INVERTERSPEEDPER</td><td class="num">${running?S.load+'%':'—'}</td></tr><tr><td>BOXIDX</td><td class="num">${running?curBox()+1:'—'}</td></tr></table></div></section>
+  <tr><td>CUTLENSET</td><td class="num">${fmt(j.cut)} mm</td></tr><tr><td>SPEEDSET</td><td class="num">${S.speed} m/min</td></tr><tr><td>ACCTM / DECTM</td><td class="num">${S.lang==='ko'?'[값]':'[value]'}</td></tr><tr><td>SLOWLENSET</td><td class="num">${S.lang==='ko'?'[값]':'[value]'}</td></tr><tr><td>INVERTERSPEEDPER</td><td class="num">${running?S.load+'%':'—'}</td></tr><tr><td>BOXIDX</td><td class="num">${running?curBox()+1:'—'}</td></tr></table></div></section>
  <section class="card"><div class="line"><div class="h2" style="font-size:20px">${t('trend')}</div><span class="sub"><span style="color:var(--acc)">━</span> ${t('tension')} <span style="color:var(--amb)">━</span> ${t('load')}</span></div>
   ${tr.length>1?`<svg viewBox="0 0 600 175" style="width:100%;height:auto;display:block" role="img" aria-label="trend"><line x1="20" y1="160" x2="580" y2="160" stroke="var(--line)" stroke-width="2"/><path d="${pl('tension',100)}" fill="none" stroke="var(--acc)" stroke-width="4"/><path d="${pl('load',100)}" fill="none" stroke="var(--amb)" stroke-width="3"/><text x="20" y="174" font-size="14" fill="var(--muted)">0 m</text><text x="520" y="174" font-size="14" fill="var(--muted)">${fmt(j.total)} m</text></svg>`:`<div class="sub" style="padding:40px;text-align:center">${S.lang==='ko'?'작업이 시작되면 그려집니다':'Starts drawing when a job runs'}</div>`}
  </section></div></div>`;
@@ -358,7 +358,7 @@ function alertView(){
  return `<div class="overlay"><section class="modal" role="dialog" aria-label="alert">
  <div class="mhead">${ICON.def.replace('<svg','<svg width="44" height="44"')}<div style="flex:1"><div style="font-size:clamp(26px,3vw,34px);font-weight:900;line-height:1.1">${esc(tt(a.type))}</div><div style="font-size:19px">${t('box')} ${a.box} · ${fmt(a.m)} m · ${a.n}${S.lang==='ko'?'장 연속':' in a row'}</div></div><div class="num" style="font-size:22px">${a.time}</div></div>
  <div style="padding:20px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px">${photo(a.side)}
- <div class="stack"><div style="background:var(--ambsoft);border-radius:16px;padding:14px 18px"><div style="font-weight:900;color:var(--ambink)">${t('doit')}</div><div style="font-size:clamp(24px,2.6vw,30px);font-weight:900;line-height:1.25">${esc(S.lang==='ko'?a.adv.ko:a.adv.en)}</div></div><div class="sub" style="font-size:17px">${esc(a.why)}</div></div></div>
+ <div class="stack"><div style="background:var(--ambsoft);border-radius:16px;padding:14px 18px"><div style="font-weight:900;color:var(--ambink)">${t('doit')}</div><div style="font-size:clamp(24px,2.6vw,30px);font-weight:900;line-height:1.25">${esc(S.lang==='ko'?a.adv.ko:a.adv.en)}</div></div><div class="sub" style="font-size:17px">${esc(S.lang==='ko'?a.why:a.whyEn)}</div></div></div>
  <div style="padding:0 24px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="btn b-red b-big" data-act="al" data-v="yes">${t('isdef')}</button><button class="btn b-line b-big" data-act="al" data-v="no">${t('notdef')}</button><button class="btn b-dark b-big" data-act="al" data-v="stop">${t('stopm')}</button></div>
  <div style="background:var(--soft);padding:12px 24px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:16px"><button data-act="al" data-v="later" style="text-decoration:underline;min-height:40px">${t('later')}</button><span>${S.lang==='ko'?'같은 불량 3장 연속이면 <b style="color:var(--red)">정지 권고</b>':'3 in a row → <b style="color:var(--red)">stop advised</b>'}</span></div>
  </section></div>`;
@@ -379,7 +379,7 @@ function fireDefect(){
  if(S.phase!=='run'||S.alert)return;
  const a=AL[alIdx++%AL.length];const now=new Date();
  const d={id:nextId++,coil:job().id,day:'오늘',time:hhmm(now),type:a.type,box:curBox()+1,m:Math.round(S.len),n:2,st:'need',src:a.src,side:a.side,adv:a};
- S.defects.unshift(d);S.alert={...d,why:a.why};S.defSel=d.id;render();
+ S.defects.unshift(d);S.alert={...d,why:a.why,whyEn:a.whyEn};S.defSel=d.id;render();
 }
 function startJob(){
  const j=job();S.phase='run';S.run=true;S.paused=false;S.len=0;S.tension=S.nextBoost?.tension??j.tension;S.speed=S.nextBoost?.speed??j.speed;S.keepRec=null;S.boxOver=null;S.trend=[];S.fired=false;S.autoDef=0.45+Math.random()*0.15;S.rated=null;S.nextBoost=null;
