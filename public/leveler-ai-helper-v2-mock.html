@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>레벨러 AI 헬퍼 v2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a factory floor tablet, big and calm
+   IDEA the operator's panel on the leveler: one job on screen, big numbers, gloves-friendly buttons
+   PICTURE the live coil progress bar with its boxes, and the "지금 할 일" card
+   COLOUR navy header/nav chrome, white cards on blue-grey ground, purple for state, amber for action, red for defects
+   TYPE Noto Sans KR + Space Grotesk numerals
+   LAYOUT header, one working area, bottom tab bar; columns stack below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f8,#0c121d);--card:light-dark(#ffffff,#161f2f);--ink:light-dark(#0f1e33,#e9eef7);--muted:light-dark(#566078,#9fabc0);--line:light-dark(#dfe4ee,#2a3650);--soft:light-dark(#f3f5fb,#1c2638);--acc:light-dark(#6b5db8,#a497ea);--accsoft:light-dark(#ece9f8,#2a2650);--amb:#e3a93b;--ambsoft:light-dark(#fff3df,#3a2c12);--ambink:light-dark(#7a4a00,#f3c97a);--red:light-dark(#c0392b,#ef6a5a);--redsoft:light-dark(#fbe3e0,#3d1d1a);--grn:light-dark(#1f7a4a,#5fd39a);--grnsoft:light-dark(#e2f3e9,#173327);--chrome:#0f1e33;--chromeink:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 'Noto Sans KR',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.num{font-family:'Space Grotesk','Noto Sans KR',sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+header{background:var(--chrome);color:var(--chromeink);display:flex;align-items:center;gap:14px;padding:10px max(20px,env(safe-area-inset-right,0px)) 10px max(20px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.logo{width:40px;height:40px;border-radius:10px;background:#6b5db8;display:grid;place-items:center;font-weight:900;font-size:14px;flex:none}
+.brand{font-size:21px;font-weight:900;white-space:nowrap}
+.coilchip{color:#c9d2e0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.status{font-weight:700;font-size:16px;border-radius:999px;padding:6px 14px;white-space:nowrap}
+.st-ok{background:#1d3a2b;color:#7be0a6}.st-warn{background:#3d2c10;color:#f3c97a}.st-bad{background:#4a1f1f;color:#ff9a8f}
+.lang{display:flex;background:#22324d;border-radius:10px;padding:3px}
+.lang button{color:#c9d2e0;font-weight:700;font-size:15px;border-radius:8px;padding:6px 12px;min-height:36px}
+.lang button.on{background:#fff;color:#0f1e33}
+.clock{font-size:21px}
+main{overflow-y:auto;padding:18px max(20px,env(safe-area-inset-right,0px)) 18px max(20px,env(safe-area-inset-left,0px))}
+nav{background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tab{flex:1;min-height:68px;border-radius:16px;font-size:19px;font-weight:700;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+.tab.on{background:var(--acc);color:#fff;font-weight:900}
+.tab svg,.rec svg{width:26px;height:26px;flex:none}
+.badge{background:var(--red);color:#fff;border-radius:999px;font-size:14px;padding:1px 8px;font-weight:900}
+.rec{width:220px;min-height:68px;border-radius:16px;background:var(--amb);color:#0f1e33;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 22px}
+.h2{font-size:24px;font-weight:900;margin:0}
+.sub{color:var(--muted);font-size:15px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.split{display:grid;grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px}
+.btn{min-height:64px;border-radius:16px;font-size:21px;font-weight:900;padding:0 18px}
+.b-main{background:var(--acc);color:#fff}.b-dark{background:var(--ink);color:var(--bg)}.b-red{background:var(--red);color:#fff}.b-amb{background:var(--amb);color:#0f1e33}
+.b-line{border:2px solid var(--line);background:var(--card);font-weight:700}
+.b-big{min-height:76px;font-size:25px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.seg button{flex:1;min-height:52px;border-radius:11px;font-size:18px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:900}
+.item{width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:14px;min-height:80px}
+.item.sel{border:3px solid var(--acc);background:color-mix(in srgb,var(--accsoft) 60%,var(--card))}
+.item.selr{border:3px solid var(--red)}
+.pill{font-size:15px;font-weight:900;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.p-need{background:var(--redsoft);color:var(--red)}.p-yes{background:var(--ambsoft);color:var(--ambink)}.p-no{background:var(--soft);color:var(--muted)}.p-good{background:var(--grnsoft);color:var(--grn)}
+.stat{background:var(--soft);border-radius:14px;padding:10px 14px}
+.stat .v{font-size:30px}
+.big{font-size:clamp(40px,5vw,54px);line-height:1}
+.bar{display:flex;gap:4px;height:24px}
+.bar>div{border-radius:5px;background:var(--accsoft);overflow:hidden}
+.bar>div>i{display:block;height:100%;background:var(--acc)}
+.boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px}
+.boxb{min-height:70px;border-radius:14px;border:2px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px}
+.boxb b{font-size:28px}
+.boxb.now{background:var(--acc);color:#fff;border-color:var(--acc)}.boxb.done{background:var(--soft);color:var(--muted);border-color:transparent}
+.todo{background:var(--ambsoft);border:3px solid var(--amb);border-radius:22px;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.todo.ok{background:var(--grnsoft);border-color:var(--grn)}
+.todo .say{font-size:clamp(28px,3.2vw,38px);font-weight:900;line-height:1.25}
+.gauge{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gauge .v{font-size:40px;line-height:1.1}
+.photo{border-radius:14px;background:#2f3b4d;overflow:hidden;aspect-ratio:3/2}
+.photo svg{width:100%;height:100%;display:block}
+.overlay{position:fixed;inset:0;background:rgba(10,18,30,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal{background:var(--card);border-radius:26px;overflow:hidden;width:min(980px,100%);max-height:100%;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.mhead{background:var(--red);color:#fff;padding:18px 24px;display:flex;gap:14px;align-items:center}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--card);border-radius:26px 26px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);padding:18px max(20px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));max-height:88%;overflow-y:auto}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.chip{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:19px;font-weight:700}
+.chip.on{border:3px solid var(--acc);background:var(--accsoft)}
+.stepper{display:flex;align-items:center;gap:16px;justify-content:center}
+.stepper button{width:76px;height:76px;border-radius:18px;background:var(--soft);font-size:36px;font-weight:900}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:14px;font-weight:700;z-index:40;max-width:90%}
+.demo{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:12;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:14px;max-width:calc(100% - 24px)}
+.demo b{color:var(--muted);padding:0 4px}
+.demo .tog{background:var(--ink);color:var(--bg)}
+.demo button{background:var(--soft);border-radius:10px;padding:8px 10px;font-weight:700;min-height:40px}
+.demo button.on{background:var(--amb);color:#0f1e33}
+.line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.node{flex:1;text-align:center;background:var(--soft);border-radius:16px;padding:12px 8px}
+.node .v{font-size:28px}
+.arrow{color:var(--muted);font-size:24px;flex:none}
+table{border-collapse:collapse;width:100%;font-size:17px}td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}td.num{text-align:right}
+.scroll{overflow-x:auto}
+.hide-n{display:inline}
+@media(max-width:900px){.split,.grid2{grid-template-columns:minmax(0,1fr)}.coilchip{display:none}.rec{width:auto;padding:0 14px}}
+@media(max-width:600px){body{font-size:16px}.tab{flex-direction:column;gap:2px;font-size:13px;min-height:60px}.rec{font-size:14px;flex-direction:column;gap:2px;min-height:60px}.hide-n{display:none}.brand{font-size:17px}.clock{display:none}.status{font-size:13px;padding:5px 10px}.demo{bottom:calc(84px + env(safe-area-inset-bottom,0px))}.line{flex-direction:column}.arrow{transform:rotate(90deg)}}
+@media(prefers-reduced-motion:no-preference){.bar>div>i{transition:width .8s linear}}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <header id="hdr"></header>
+  <main id="main"></main>
+  <nav id="nav" aria-label="화면 이동"></nav>
+</div>
+<div id="layer"></div>
+<div class="demo" id="demo"></div>
+
+<script>
+{
+const ICON={
+ now:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M10 8l6 4-6 4z"/></svg>',
+ def:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h0"/></svg>',
+ hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/></svg>',
+ plant:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
+const L={ko:{now:'지금 작업',def:'불량',hist:'지난 작업',plant:'설비·추세',rec:'기록하기',ok:'● 데이터 정상',stop:'● 멈춤',need:'● 불량 확인 필요',idle:'작업 대기 중',today:'오늘 작업',erp:'ERP 작업지시 · 미착수',scan:'코일 라벨 찍어서 고르기',picked:'고른 작업',len:'길이',sheets:'장수 · 박스',time:'예상 시간',airec:'AI 추천 시작값',basis:'같은 규격 지난 작업',tension:'텐션',speed:'속도',cut:'절단 길이',start:'작업 시작 · 코일번호 자동 기록',left:'남은 길이',end:'끝',boxnow:'지금 박스 · 눌러서 바꾸기',todo:'지금 할 일',changed:'바꿨음',keep:'그대로 유지',good:'좋음',high:'높음',low:'낮음',load:'인버터 부하',quality:'품질',flat:'평탄도',scratch:'흠집',defects:'불량',more:'불량 탭에서 자세히',finish:'코일 완료',done:'정상 완료',goodp:'좋은 제품',q:'이번 코일 품질이 좋았나요?',yes:'좋았음',no:'아니요',next:'완료 · 다음 코일',coil:'이 코일',d7:'7일',isdef:'불량 맞음',notdef:'불량 아님',stopm:'기계 멈춤',video:'▶ 영상 보기',later:'나중에 (30초 뒤 다시)',doit:'이렇게 하세요',same:'같은 규격',week:'이번 주',all:'전체',use:'이 설정을 다음 작업에 쓰기',dur:'걸린 시간',used:'그때 쓴 텐션',resume:'다시 시작',paused:'멈춤 중',save:'저장',reason:'이유',count:'장수',plc:'PLC가 센 장수',right:'맞음',fix:'고쳐서 저장',recent:'최근 기록',close:'닫기',sample:'예시 데이터로 움직이는 목업',empty:'불량 기록이 없습니다',nojob:'오늘 남은 작업이 없습니다',settings:'셋팅값',trend:'길이별 추세',where:'위치',box:'박스',run:'연속',src:'찾은 곳',none:'선택한 항목이 없습니다'},
+en:{now:'Now',def:'Defects',hist:'Past jobs',plant:'Machine',rec:'Log',ok:'● Data OK',stop:'● Stopped',need:'● Check defect',idle:'Waiting for a job',today:'Today\'s jobs',erp:'ERP orders · not started',scan:'Scan coil label',picked:'Selected job',len:'Length',sheets:'Sheets · boxes',time:'Est. time',airec:'AI start settings',basis:'Same spec past jobs',tension:'Tension',speed:'Speed',cut:'Cut length',start:'Start job · coil ID saved',left:'Left',end:'ends',boxnow:'Current box · tap to change',todo:'Do now',changed:'Done',keep:'Keep as is',good:'Good',high:'High',low:'Low',load:'Inverter load',quality:'Quality',flat:'Flatness',scratch:'Scratches',defects:'Defects',more:'See Defects tab',finish:'Finish coil',done:'Finished OK',goodp:'Good sheets',q:'Was this coil\'s quality good?',yes:'Good',no:'Not good',next:'Finish · next coil',coil:'This coil',d7:'7 days',isdef:'Defect',notdef:'Not a defect',stopm:'Stop machine',video:'▶ Watch clip',later:'Later (again in 30 s)',doit:'Do this',same:'Same spec',week:'This week',all:'All',use:'Use these settings next',dur:'Took',used:'Tension used',resume:'Resume',paused:'Stopped',save:'Save',reason:'Reason',count:'Sheets',plc:'PLC count',right:'Correct',fix:'Save fix',recent:'Recent logs',close:'Close',sample:'Mock-up running on sample data',empty:'No defects',nojob:'No jobs left today',settings:'Settings',trend:'Trend by length',where:'At',box:'Box',run:'In a row',src:'Found by',none:'Nothing selected'}};
+const DEFT={'평탄도 웨이브':'Flatness wave','엣지 웨이브':'Edge wave','절단 길이 편차':'Cut length off','텐션 범위 이탈':'Tension out of range','스크래치':'Scratch','코일번호 없이 운전':'Running without coil ID','길이':'Length','웨이브':'Wave','엣지':'Edge','녹':'Rust','사진':'Photo','기타':'Other','평탄도':'Flatness'};
+const S={lang:'ko',tab:'now',phase:'select',sel:0,mult:60,run:false,paused:false,len:0,tension:90,speed:16,load:35,keepRec:null,boxOver:null,defects:[],defF:'coil',defSel:null,histF:'same',histSel:0,log:[],sheet:null,sk:{tk:'tension',tv:90,tr:'AI 안내대로',dt:'평탄도',dn:1,sr:'',bn:0},alert:null,snooze:0,autoDef:0.52,fired:false,trend:[],toast:'',rated:null,jobsDone:[],nextBoost:null};
+const t=k=>(L[S.lang][k]??L.ko[k]??k);
+const tt=s=>S.lang==='en'?(DEFT[s]||s):s;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const JOBS=[
+ {id:'EPD2871C01',cust:'신진스틸',th:0.76,w:1219,kg:10410,cut:2994,nb:4},
+ {id:'FG3UQAB',cust:'태경스틸',th:1.55,w:1219,kg:2450,cut:2438,nb:2},
+ {id:'H3D269004102',cust:'강진밴드',th:1.55,w:1219,kg:10000,cut:2438,nb:4}];
+JOBS.forEach(j=>{j.total=j.kg/(j.th*j.w/1000*7.85);j.sheets=Math.floor(j.total*1000/j.cut);j.speed=j.th<1?16:12;j.tension=90;const per=Math.ceil(j.sheets/j.nb);j.caps=Array.from({length:j.nb},(_,i)=>i<j.nb-1?per:j.sheets-per*(j.nb-1));});
+const STEPS=[[0,90],[0.6,70],[0.73,60],[0.84,50],[0.93,40]];
+const recT=f=>{let v=90;for(const [a,b] of STEPS){if(f>=a)v=b}return v};
+const HIST=[
+ {date:'12/02',id:'CQK1793AA',cust:'대한강재',th:0.76,kg:2690,len:371,sh:124,dur:'0:42',def:0,res:'good',steps:[[0,90],[0.62,72],[0.8,58]],speed:16},
+ {date:'12/01',id:'G26H200002B',cust:'유창',th:1.55,kg:1760,len:119,sh:48,dur:'0:28',def:0,res:'good',steps:[[0,88],[0.7,70]],speed:12},
+ {date:'11/12',id:'H3D269003892',cust:'강진밴드',th:1.55,kg:10000,len:674,sh:276,dur:'3:40',def:1,res:'good',steps:[[0,90],[0.42,72],[0.6,60],[0.78,50]],speed:12},
+ {date:'10/28',id:'H3D269003882',cust:'강진밴드',th:1.55,kg:10000,len:674,sh:276,dur:'5:30',def:3,res:'warn',steps:[[0,92],[0.7,80]],speed:15},
+ {date:'10/21',id:'CRH3381B',cust:'대한강재',th:0.76,kg:8200,len:1127,sh:376,dur:'1:35',def:0,res:'good',steps:[[0,90],[0.58,72],[0.75,60],[0.88,48]],speed:16},
+ {date:'09/03',id:'EPD2871C00',cust:'신진스틸',th:0.76,kg:10410,len:1444,sh:482,dur:'1:48',def:0,res:'good',steps:[[0,90],[0.6,71],[0.73,60],[0.84,50],[0.93,40]],speed:16}];
+const SEED=[
+ {id:101,coil:'CQK1793AA',day:'12/02',time:'10:12',type:'절단 길이 편차',box:1,m:88,n:1,st:'yes',src:'PLC'},
+ {id:102,coil:'G26H200002B',day:'12/01',time:'14:40',type:'평탄도 웨이브',box:1,m:61,n:2,st:'no',src:'AI 카메라'},
+ {id:103,coil:'CRH3381B',day:'11/30',time:'11:05',type:'텐션 범위 이탈',box:2,m:640,n:0,st:'no',src:'텐션 OCR'},
+ {id:104,coil:'CRH3381B',day:'11/30',time:'11:31',type:'엣지 웨이브',box:3,m:812,n:3,st:'yes',src:'AI 카메라'}];
+const AL=[
+ {type:'평탄도 웨이브',src:'AI 카메라',side:'오른쪽 끝',ko:'속도를 16 → 12 m/min로 낮추세요',en:'Lower speed 16 → 12 m/min',why:'같은 규격에서 웨이브가 났을 때 속도를 낮춘 4번 중 3번은 다음 10장 안에 정상으로 돌아왔습니다'},
+ {type:'절단 길이 편차',src:'PLC',side:'—',ko:'절단 길이 설정을 확인하세요 (+3 mm)',en:'Check cut length setting (+3 mm)',why:'지시 절단 길이보다 3 mm 길게 잘렸습니다. 허용 오차는 아직 정해지지 않았습니다'},
+ {type:'엣지 웨이브',src:'AI 카메라',side:'왼쪽 끝',ko:'텐션을 5% 낮춰 보세요',en:'Lower tension by 5%',why:'엣지 웨이브는 코일 끝 구간에서 텐션이 높을 때 자주 나왔습니다'}];
+let alIdx=0,nextId=1;
+const job=()=>JOBS[S.sel];
+const frac=()=>S.len/job().total;
+const sheetsNow=()=>Math.min(job().sheets,Math.floor(S.len*1000/job().cut));
+const boxOf=n=>{let c=0;const caps=job().caps;for(let i=0;i<caps.length;i++){c+=caps[i];if(n<c)return i}return caps.length-1};
+const curBox=()=>S.boxOver??boxOf(sheetsNow());
+const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const needCount=()=>S.defects.filter(d=>d.st==='need').length;
+const toast=m=>{S.toast=m;renderLayer();clearTimeout(toast.h);toast.h=setTimeout(()=>{S.toast='';renderLayer()},2600)};
+const addLog=(kind,text)=>{S.log.unshift({kind,text,m:Math.round(S.len),box:curBox()+1,time:hhmm(new Date())});};
+
+function header(){
+ const st=needCount()?['st-bad',t('need')]:S.paused?['st-warn',t('stop')]:['st-ok',t('ok')];
+ const j=job();const chip=S.phase==='select'?t('idle'):`${esc(j.cust)} · ${esc(j.id)} · ${j.th.toFixed(2)} × ${fmt(j.w)}`;
+ return `<div class="logo">오성</div><div class="brand">${S.lang==='ko'?'레벨러 AI 헬퍼':'Leveler AI Helper'}</div><div class="coilchip">${chip}</div>
+ <div class="status ${st[0]}">${st[1]}</div>
+ <div class="lang"><button data-act="lang" data-v="ko" class="${S.lang==='ko'?'on':''}">한</button><button data-act="lang" data-v="en" class="${S.lang==='en'?'on':''}">EN</button></div>
+ <div class="clock num">${hhmm(new Date())}</div>`;
+}
+function navbar(){
+ const tabs=[['now'],['def'],['hist'],['plant']];
+ return tabs.map(([k])=>`<button class="tab ${S.tab===k?'on':''}" data-act="tab" data-v="${k}">${ICON[k]}<span>${t(k)}</span>${k==='def'&&needCount()?`<span class="badge">${needCount()}</span>`:''}</button>`).join('')+`<button class="rec" data-act="sheet" data-v="tension">${ICON.plus}<span>${t('rec')}</span></button>`;
+}
+function viewSelect(){
+ const left=JOBS.map((j,i)=>({j,i})).filter(o=>!S.jobsDone.includes(o.j.id));
+ if(!left.length)return `<div class="card" style="text-align:center;padding:60px"><div class="h2">${t('nojob')}</div><p class="sub">${t('sample')}</p></div>`;
+ if(S.jobsDone.includes(job().id))S.sel=left[0].i;
+ const j=job();const ten=S.nextBoost?.tension??j.tension;const spd=S.nextBoost?.speed??j.speed;
+ const mins=Math.round(j.total/spd);
+ return `<div class="split"><section class="stack">
+  <div class="line"><div class="h2">${t('today')} <span style="color:var(--acc)">${left.length}</span></div><div class="sub">${t('erp')}</div></div>
+  ${left.map(({j:x,i},n)=>`<button class="item ${i===S.sel?'sel':''}" data-act="pick" data-v="${i}"><div style="flex:1"><div style="font-size:24px;font-weight:900">${esc(x.cust)}</div><div style="color:var(--muted)">${x.th.toFixed(2)} × ${fmt(x.w)} · ${fmt(x.kg)} kg · ${x.nb}${S.lang==='ko'?'박스':' boxes'}</div></div><div class="num sub">#${n+1}</div></button>`).join('')}
+  <button class="btn b-line" data-act="toast" data-v="${S.lang==='ko'?'카메라 스캔은 실제 버전에서 연결됩니다':'Camera scan comes in the real version'}">${t('scan')}</button>
+ </section>
+ <section class="card stack" style="border:2px solid var(--acc)">
+  <div><div class="sub">${t('picked')} · ${esc(j.id)}</div><div style="font-size:clamp(26px,3vw,34px);font-weight:900">${esc(j.cust)} · ${j.th.toFixed(2)} × ${fmt(j.w)} · ${fmt(j.kg)} kg</div></div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+   <div class="stat"><div class="sub">${t('len')}</div><div class="num v">${fmt(j.total)} m</div></div>
+   <div class="stat"><div class="sub">${t('sheets')}</div><div class="num v">${fmt(j.sheets)} · ${j.nb}</div></div>
+   <div class="stat"><div class="sub">${t('time')}</div><div class="num v">${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')}</div></div>
+  </div>
+  <div><div class="line"><b style="font-size:20px">${t('airec')}</b><span class="sub">${S.nextBoost?esc(S.nextBoost.from):t('basis')+' 6'}</span></div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:8px">
+   <div class="stat" style="background:var(--accsoft)"><div class="sub">${t('tension')}</div><div class="num v" style="color:var(--acc)">${ten}%</div></div>
+   <div class="stat" style="background:var(--accsoft)"><div class="sub">${t('speed')}</div><div class="num v" style="color:var(--acc)">${spd} m/min</div></div>
+   <div class="stat" style="background:var(--accsoft)"><div class="sub">${t('cut')}</div><div class="num v" style="color:var(--acc)">${fmt(j.cut)} mm</div></div>
+  </div></div>
+  <button class="btn b-main b-big" data-act="start">${t('start')}</button>
+ </section></div>`;
+}
+function viewRun(){
+ const j=job(),n=sheetsNow(),f=frac(),cb=curBox(),rec=recT(f);
+ const left=Math.max(0,j.total-S.len),eta=new Date(Date.now()+left/S.speed*60000);
+ let acc=0;const segs=j.caps.map((c,i)=>{const fill=Math.max(0,Math.min(1,(n-acc)/c));acc+=c;return `<div style="flex:${c} 1 0"><i style="width:${fill*100}%"></i></div>`}).join('');
+ acc=0;const boxes=j.caps.map((c,i)=>{const got=Math.max(0,Math.min(c,n-acc));acc+=c;const cls=i===cb?'now':got>=c?'done':'';const lab=i===cb?(S.lang==='ko'?'진행중':'now'):got>=c?(S.lang==='ko'?'완료':'done'):(S.lang==='ko'?'대기':'next');return `<button class="boxb ${cls}" data-act="box" data-v="${i}"><b class="num">${i+1}</b>${lab} · ${got}/${c}</button>`}).join('');
+ const off=S.tension-rec;const needAdv=Math.abs(off)>=5&&S.keepRec!==rec;
+ const todo=S.paused?`<div class="todo"><div><span class="pill p-yes">${t('paused')}</span></div><div class="say">${S.lang==='ko'?'라인이 멈췄습니다':'Line stopped'}</div><div class="sub">${S.lang==='ko'?'멈춘 이유는 기록하기 › 멈춤에 남겨 주세요':'Log the reason under Log › Stop'}</div><div style="margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="btn b-dark" data-act="resume">${t('resume')}</button><button class="btn b-line" data-act="sheet" data-v="stop">${S.lang==='ko'?'멈춤 기록':'Log stop'}</button></div></div>`
+  :needAdv?`<div class="todo"><div><span class="pill" style="background:var(--amb);color:#0f1e33">${t('todo')}</span> <span class="sub">AI · ${t('basis')} 6</span></div><div class="say">${S.lang==='ko'?`텐션을 <span style="color:var(--ambink)">${S.tension}% → ${rec}%</span>로 ${off>0?'낮추세요':'올리세요'}`:`${off>0?'Lower':'Raise'} tension <span style="color:var(--ambink)">${S.tension}% → ${rec}%</span>`}</div><div class="sub" style="font-size:18px">${S.lang==='ko'?`지난 같은 규격 작업은 ${fmt(S.len)} m 근처에서 ${rec}%로 맞췄습니다`:`Past same-spec jobs used ${rec}% around ${fmt(S.len)} m`}</div><div style="margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="btn b-dark" data-act="adv-yes" data-v="${rec}">${t('changed')}</button><button class="btn b-line" data-act="adv-keep" data-v="${rec}">${t('keep')}</button></div></div>`
+  :`<div class="todo ok"><div><span class="pill p-good">${t('todo')}</span></div><div class="say">${S.lang==='ko'?'지금 설정 그대로 두세요':'Keep current settings'}</div><div class="sub" style="font-size:18px">${S.lang==='ko'?`텐션 ${S.tension}% · 속도 ${S.speed} m/min · 다음 변경은 ${fmt(nextStepM())} m 지점`:`Tension ${S.tension}% · ${S.speed} m/min · next change at ${fmt(nextStepM())} m`}</div></div>`;
+ const g=(name,v,unit,judge,cls,ref)=>`<div class="card gauge"><div><div class="sub">${name}</div><div class="num v">${v}<span style="font-size:19px;color:var(--muted)"> ${unit}</span></div></div><div style="text-align:right"><span class="pill ${cls}">${judge}</span><div class="sub" style="margin-top:6px">${ref}</div></div></div>`;
+ const tj=off>=5?[t('high'),'p-yes']:off<=-5?[t('low'),'p-yes']:[t('good'),'p-good'];
+ const coilDefs=S.defects.filter(d=>d.coil===j.id&&d.st!=='no').reduce((a,d)=>a+d.n,0);
+ const done=S.len>=j.total-0.01;
+ return `<div class="stack">
+ <section class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:center">
+  <div class="stack" style="gap:10px"><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><div class="num big">${fmt(n)} <span style="font-size:24px;color:var(--muted)">/ ${fmt(j.sheets)}${S.lang==='ko'?'장':''}</span></div><div class="num" style="font-size:30px;color:var(--acc)">${Math.floor(f*100)}%</div></div>
+  <div class="bar">${segs}</div>
+  <div style="font-size:19px">${t('left')} <b class="num">${fmt(left)} m</b> · ${t('end')} <b class="num">${done?'—':hhmm(eta)}</b> · <span class="num">${fmt(S.len)} m</span></div></div>
+  <div><div class="sub" style="margin-bottom:8px">${t('boxnow')}</div><div class="boxes">${boxes}</div></div>
+ </section>
+ ${done?`<section class="card" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border:3px solid var(--grn)"><div class="h2">${S.lang==='ko'?'다 감았습니다 · 라인 정지 확인됨':'Coil done · line stopped'}</div><button class="btn b-main b-big" data-act="finish">${t('finish')}</button></section>`:''}
+ <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+  ${todo}
+  <section class="stack" style="gap:12px">
+   ${g(t('tension')+(S.lang==='ko'?' (카메라 판독)':' (camera)'),S.tension,'%',tj[0],tj[1],(S.lang==='ko'?'권장 ':'target ')+rec+'%')}
+   ${g(t('load'),S.load,'%',t('good'),'p-good',(S.lang==='ko'?'평소 ':'usual ')+'32~38%')}
+   ${g(t('speed'),S.speed,'m/min',S.speed>j.speed?t('high'):t('good'),S.speed>j.speed?'p-yes':'p-good',(S.lang==='ko'?'권장 ':'target ')+j.speed)}
+  </section>
+ </div>
+ <section class="card" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;font-size:19px"><b>${t('quality')}</b>
+  <span><span style="color:${needCount()?'var(--red)':'var(--grn)'}">●</span> ${t('flat')} ${needCount()?(S.lang==='ko'?'확인 필요':'check'):(S.lang==='ko'?'정상':'OK')}</span>
+  <span><span style="color:var(--grn)">●</span> ${t('scratch')} 0</span>
+  <span><span style="color:${coilDefs?'var(--ambink)':'var(--grn)'}">●</span> ${t('defects')} <b class="num">${coilDefs}</b>${S.lang==='ko'?'장':''}</span>
+  <button class="btn b-line" style="margin-left:auto;min-height:52px;font-size:17px" data-act="tab" data-v="def">${t('more')}</button></section>
+ </div>`;
+}
+function nextStepM(){const f=frac();for(const [a] of STEPS){if(a>f)return a*job().total}return job().total}
+function viewDone(){
+ const j=job(),defs=S.defects.filter(d=>d.coil===j.id&&d.st==='yes').reduce((a,d)=>a+d.n,0);
+ return `<div class="card stack" style="max-width:900px;margin:0 auto;gap:18px">
+ <div style="background:var(--grnsoft);color:var(--grn);border-radius:16px;padding:16px 20px;font-size:28px;font-weight:900">✓ ${t('done')} · ${esc(j.cust)} ${esc(j.id)}</div>
+ <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+  <div class="stat"><div class="sub">${t('len')}</div><div class="num v">${fmt(j.total)} m</div></div>
+  <div class="stat"><div class="sub">${t('goodp')}</div><div class="num v">${fmt(j.sheets-defs)}</div></div>
+  <div class="stat"><div class="sub">${t('defects')}</div><div class="num v">${defs}</div></div></div>
+ <div style="font-size:24px;font-weight:900">${t('q')}</div>
+ <div class="grid2"><button class="btn ${S.rated==='good'?'b-main':'b-line'}" data-act="rate" data-v="good">${t('yes')}</button><button class="btn ${S.rated==='bad'?'b-dark':'b-line'}" data-act="rate" data-v="bad">${t('no')}</button></div>
+ <div class="sub">${S.lang==='ko'?'좋았음이면 이 코일의 텐션·속도가 다음 추천 계산에 들어갑니다':'If good, this coil\'s settings feed the next recommendation'}</div>
+ <button class="btn b-main b-big" data-act="next" ${S.rated?'':'disabled style="opacity:.45"'}>${t('next')}</button></div>`;
+}
+const photo=(side)=>`<div class="photo"><svg viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="camera"><path d="M10 60 C 60 35, 110 85, 150 60 S 240 35, 290 60" stroke="#9aa6bd" stroke-width="3" fill="none"/><path d="M10 100 L290 100" stroke="#5c6b80" stroke-width="2"/><path d="M10 140 C 60 115, 110 165, 150 140 S 240 115, 290 140" stroke="#9aa6bd" stroke-width="3" fill="none"/>${side==='—'?'':`<rect x="${side==='왼쪽 끝'?15:190}" y="25" width="95" height="60" fill="none" stroke="#ff6b5e" stroke-width="4" rx="6"/>`}</svg></div>`;
+function viewDefects(){
+ const cid=S.phase==='select'?null:job().id;
+ const all=[...S.defects,...SEED];
+ const list=all.filter(d=>S.defF==='coil'?d.coil===cid:S.defF==='today'?d.day==='오늘':true);
+ const cnt={coil:all.filter(d=>d.coil===cid).length,today:all.filter(d=>d.day==='오늘').length,d7:all.length};
+ if(!list.find(d=>d.id===S.defSel))S.defSel=list[0]?.id??null;
+ const d=list.find(x=>x.id===S.defSel);
+ const P={need:['p-need',S.lang==='ko'?'확인 필요':'Check'],yes:['p-yes',S.lang==='ko'?'불량 맞음':'Defect'],no:['p-no',S.lang==='ko'?'불량 아님':'Not defect']};
+ return `<div class="split"><section class="stack">
+ <div class="seg">${[['coil',t('coil')],['today',S.lang==='ko'?'오늘':'Today'],['d7',t('d7')]].map(([k,l])=>`<button class="${S.defF===k?'on':''}" data-act="deff" data-v="${k}">${l} ${cnt[k]}</button>`).join('')}</div>
+ ${list.length?list.map(x=>`<button class="item ${x.id===S.defSel?(x.st==='need'?'selr':'sel'):''}" data-act="defsel" data-v="${x.id}"><span style="width:14px;height:14px;border-radius:50%;flex:none;background:${x.st==='need'?'var(--red)':x.st==='yes'?'var(--amb)':'var(--line)'}"></span><div style="flex:1"><div style="font-size:21px;font-weight:900">${esc(tt(x.type))}</div><div class="sub">${x.day==='오늘'?'':esc(x.day)+' · '}${t('box')} ${x.box} · ${fmt(x.m)} m · ${x.time}${x.n?' · '+x.n+(S.lang==='ko'?'장':' sh'):''}</div></div><span class="pill ${P[x.st][0]}">${P[x.st][1]}</span></button>`).join(''):`<div class="card sub" style="text-align:center;padding:40px">${t('empty')}</div>`}
+ </section>
+ <section class="card stack" style="${d&&d.st==='need'?'border:2px solid var(--red)':''}">${d?`
+  <div class="line"><div><div class="h2" style="font-size:30px">${esc(tt(d.type))}</div><div class="sub">${esc(d.coil)} · ${d.time} · ${t('src')}: ${esc(d.src)}</div></div><span class="pill ${P[d.st][0]}">${P[d.st][1]}</span></div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">${photo(d.side||'오른쪽 끝')}
+   <div class="grid2" style="grid-template-columns:1fr 1fr;align-content:start;gap:10px">
+    <div class="stat"><div class="sub">${t('where')}</div><div class="num v" style="font-size:26px">${fmt(d.m)} m</div></div>
+    <div class="stat"><div class="sub">${t('box')}</div><div class="num v" style="font-size:26px">${d.box}</div></div>
+    <div class="stat"><div class="sub">${t('run')}</div><div class="num v" style="font-size:26px">${d.n}</div></div>
+    <div class="stat"><div class="sub">${t('src')}</div><div style="font-size:19px;font-weight:700">${esc(d.src)}</div></div></div></div>
+  ${d.adv?`<div style="background:var(--ambsoft);border-radius:14px;padding:12px 16px;font-size:19px"><b>AI</b> · ${esc(S.lang==='ko'?d.adv.ko:d.adv.en)}</div>`:''}
+  <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn b-red" data-act="defst" data-v="yes">${t('isdef')}</button><button class="btn b-line" data-act="defst" data-v="no">${t('notdef')}</button><button class="btn b-line" data-act="toast" data-v="${S.lang==='ko'?'영상은 실제 버전에서 박스별 녹화와 연결됩니다':'Clips link to box recordings in the real version'}">${t('video')}</button></div>`:`<div class="sub" style="padding:40px;text-align:center">${t('none')}</div>`}
+ </section></div>`;
+}
+function stepPath(steps,W,H,x0,y0){let p='';steps.forEach(([f,v],i)=>{const x=x0+f*W,y=y0+(100-v)/70*H;p+=(i?` L${x} ${steps[i-1]?y0+(100-steps[i-1][1])/70*H:y} L${x} ${y}`:`M${x} ${y}`)});return p+` L${x0+W} ${y0+(100-steps[steps.length-1][1])/70*H}`}
+function viewHist(){
+ const th=job().th;
+ const list=HIST.filter(h=>S.histF==='same'?Math.abs(h.th-th)<=0.03:S.histF==='week'?['12/01','12/02','12/03','12/04','11/30'].includes(h.date):true);
+ if(S.histSel>=list.length)S.histSel=0;
+ const h=list[S.histSel];
+ const W=560,H=90,x0=20,y0=14;
+ const cur=S.phase==='run'&&S.trend.length>1?S.trend.map((p,i)=>`${i?'L':'M'}${x0+p.f*W} ${y0+(100-p.tension)/70*H}`).join(' '):'';
+ return `<div class="split"><section class="stack">
+ <div class="seg">${[['same',`${t('same')} ${th.toFixed(2)}`],['week',t('week')],['all',t('all')]].map(([k,l])=>`<button class="${S.histF===k?'on':''}" data-act="histf" data-v="${k}">${l}</button>`).join('')}</div>
+ ${list.length?list.map((x,i)=>`<button class="item ${i===S.histSel?'sel':''}" data-act="histsel" data-v="${i}"><div class="num" style="width:64px;font-size:19px;color:var(--muted)">${x.date}</div><div style="flex:1"><div style="font-size:21px;font-weight:900">${esc(x.cust)}</div><div class="sub">${x.th.toFixed(2)} · ${fmt(x.kg)} kg · ${fmt(x.len)} m · ${x.dur}</div></div><span class="pill ${x.res==='good'?'p-good':'p-yes'}">${x.res==='good'?t('good'):(S.lang==='ko'?'불량 ':'defects ')+x.def}</span></button>`).join(''):`<div class="card sub" style="text-align:center;padding:40px">${t('empty')}</div>`}
+ </section>
+ <section class="card stack">${h?`
+  <div><div class="sub">${h.date} · ${esc(h.id)} · ${h.th.toFixed(2)} × 1,219</div><div class="h2" style="font-size:30px">${esc(h.cust)} · ${fmt(h.kg)} kg</div></div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px">
+   <div class="stat"><div class="sub">${t('len')}</div><div class="num v" style="font-size:26px">${fmt(h.len)} m</div></div>
+   <div class="stat"><div class="sub">${t('count')}</div><div class="num v" style="font-size:26px">${fmt(h.sh)}</div></div>
+   <div class="stat"><div class="sub">${t('dur')}</div><div class="num v" style="font-size:26px">${h.dur}</div></div>
+   <div class="stat"><div class="sub">${t('defects')}</div><div class="num v" style="font-size:26px">${h.def}</div></div></div>
+  <div style="border:1px solid var(--line);border-radius:16px;padding:12px 16px"><div class="line"><b style="font-size:19px">${t('used')}</b><span class="sub">${cur?(S.lang==='ko'?'점선 = 지금 코일':'dashed = current coil'):''}</span></div>
+   <svg viewBox="0 0 600 120" style="width:100%;height:auto;display:block" role="img" aria-label="tension steps">
+    <line x1="20" y1="110" x2="580" y2="110" stroke="var(--line)" stroke-width="2"/>
+    <path d="${stepPath(h.steps,W,H,x0,y0)}" fill="none" stroke="var(--acc)" stroke-width="5" stroke-linejoin="round"/>
+    ${cur?`<path d="${cur}" fill="none" stroke="var(--amb)" stroke-width="4" stroke-dasharray="8 6"/>`:''}
+    ${h.steps.map(([f,v])=>`<text x="${x0+f*W+6}" y="${y0+(100-v)/70*H-6}" font-size="18" font-weight="700" fill="var(--ink)" font-family="Space Grotesk,sans-serif" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">${v}%</text>`).join('')}
+   </svg></div>
+  <div style="font-size:19px">${t('speed')} <b>${h.speed} m/min</b> · ${S.lang==='ko'?'텐션 변경':'tension changes'} <b>${h.steps.length-1}${S.lang==='ko'?'번':''}</b></div>
+  <div class="grid2" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)"><button class="btn b-main" data-act="usehist">${t('use')}</button><button class="btn b-line" data-act="histdef">${S.lang==='ko'?`불량 ${h.def}장 보기`:`See ${h.def} defects`}</button></div>`:`<div class="sub" style="padding:40px;text-align:center">${t('none')}</div>`}
+ </section></div>`;
+}
+function viewPlant(){
+ const running=S.phase==='run';const j=job();
+ const tr=S.trend;const W=560,H=150,x0=20,y0=10;
+ const pl=(k,max)=>tr.map((p,i)=>`${i?'L':'M'}${x0+p.f*W} ${y0+H-(p[k]/max)*H}`).join(' ');
+ const node=(name,v,u,sub)=>`<div class="node"><div class="sub">${name}</div><div class="num v">${v}<span style="font-size:16px"> ${u}</span></div><div class="sub">${sub}</div></div>`;
+ return `<div class="stack">
+ <section class="card stack"><div class="h2">${S.lang==='ko'?'라인 지금 상태':'Line now'}</div>
+  <div class="line">${node(S.lang==='ko'?'언코일러':'Uncoiler',running?S.tension:'—','%',S.lang==='ko'?'텐션 (OCR)':'tension')}<div class="arrow">→</div>${node(S.lang==='ko'?'레벨러 7롤':'Leveler',running?S.load:'—','%',t('load'))}<div class="arrow">→</div>${node(S.lang==='ko'?'이송·절단':'Feed · cut',running?S.speed:'—','m/min',fmt(j.cut)+' mm')}<div class="arrow">→</div>${node(S.lang==='ko'?'적재':'Stack',running?curBox()+1:'—',S.lang==='ko'?'박스':'box',running?fmt(sheetsNow())+(S.lang==='ko'?'장':' sh'):'')}</div></section>
+ <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+ <section class="card"><div class="h2" style="font-size:20px;margin-bottom:8px">${t('settings')} · PLC</div><div class="scroll"><table>
+  <tr><td>CUTLENSET</td><td class="num">${fmt(j.cut)} mm</td></tr><tr><td>SPEEDSET</td><td class="num">${S.speed} m/min</td></tr><tr><td>ACCTM / DECTM</td><td class="num">[값]</td></tr><tr><td>SLOWLENSET</td><td class="num">[값]</td></tr><tr><td>INVERTERSPEEDPER</td><td class="num">${running?S.load+'%':'—'}</td></tr><tr><td>BOXIDX</td><td class="num">${running?curBox()+1:'—'}</td></tr></table></div></section>
+ <section class="card"><div class="line"><div class="h2" style="font-size:20px">${t('trend')}</div><span class="sub"><span style="color:var(--acc)">━</span> ${t('tension')} <span style="color:var(--amb)">━</span> ${t('load')}</span></div>
+  ${tr.length>1?`<svg viewBox="0 0 600 175" style="width:100%;height:auto;display:block" role="img" aria-label="trend"><line x1="20" y1="160" x2="580" y2="160" stroke="var(--line)" stroke-width="2"/><path d="${pl('tension',100)}" fill="none" stroke="var(--acc)" stroke-width="4"/><path d="${pl('load',100)}" fill="none" stroke="var(--amb)" stroke-width="3"/><text x="20" y="174" font-size="14" fill="var(--muted)">0 m</text><text x="520" y="174" font-size="14" fill="var(--muted)">${fmt(j.total)} m</text></svg>`:`<div class="sub" style="padding:40px;text-align:center">${S.lang==='ko'?'작업이 시작되면 그려집니다':'Starts drawing when a job runs'}</div>`}
+ </section></div></div>`;
+}
+function sheetView(){
+ const k=S.sheet,sk=S.sk;
+ const tabs=[['tension',t('tension')],['defect',S.lang==='ko'?'불량':'Defect'],['stop',S.lang==='ko'?'멈춤':'Stop'],['box',t('box')]];
+ let body='';
+ if(k==='tension'){body=`<div class="stepper"><button data-act="sk" data-v="tv-">−</button><div class="num" style="font-size:64px;min-width:170px;text-align:center">${sk.tv}%</div><button data-act="sk" data-v="tv+">+</button></div>
+  <div class="sub" style="text-align:center">${S.lang==='ko'?'카메라 판독값을 미리 넣어 두었습니다':'Pre-filled from the camera reading'}</div>
+  <div class="chips">${['AI 안내대로','웨이브','사행','기타'].map(r=>`<button class="chip ${sk.tr===r?'on':''}" data-act="sk" data-v="tr:${r}">${S.lang==='ko'?r:({'AI 안내대로':'As AI said','웨이브':'Wave','사행':'Walking','기타':'Other'}[r])}</button>`).join('')}</div>`}
+ if(k==='defect'){body=`<div class="chips">${['평탄도','길이','웨이브','스크래치','엣지','녹','사진','기타'].map(r=>`<button class="chip ${sk.dt===r?'on':''}" data-act="sk" data-v="dt:${r}">${esc(tt(r))}</button>`).join('')}</div>
+  <div class="stepper"><button data-act="sk" data-v="dn-">−</button><div class="num" style="font-size:56px;min-width:150px;text-align:center">${sk.dn}${S.lang==='ko'?'장':''}</div><button data-act="sk" data-v="dn+">+</button></div>`}
+ if(k==='stop'){const rs=['코일 교체','칼·롤 점검','판 끊김','크레인 대기','품질 확인','점심·휴식','설비 고장','기타'];body=`<div class="chips">${rs.map(r=>`<button class="chip ${sk.sr===r?'on':''}" data-act="sk" data-v="sr:${r}">${S.lang==='ko'?r:({'코일 교체':'Coil change','칼·롤 점검':'Knife/roll check','판 끊김':'Strip break','크레인 대기':'Waiting crane','품질 확인':'Quality check','점심·휴식':'Break','설비 고장':'Breakdown','기타':'Other'}[r])}</button>`).join('')}</div>`}
+ if(k==='box'){const cb=S.phase==='run'?curBox():0;let acc=0;const caps=job().caps;for(let i=0;i<cb;i++)acc+=caps[i];const got=S.phase==='run'?Math.max(0,sheetsNow()-acc):0;
+  body=`<div style="text-align:center;font-size:20px">${t('box')} ${cb+1} · ${t('plc')}</div><div class="stepper"><button data-act="sk" data-v="bn-">−</button><div class="num" style="font-size:64px;min-width:170px;text-align:center">${sk.bn||got}</div><button data-act="sk" data-v="bn+">+</button></div>`}
+ const last=S.log.slice(0,3);
+ return `<div class="overlay" data-act="closesheet" style="align-items:flex-end;padding:0"></div><div class="sheet stack" role="dialog" aria-label="${t('rec')}">
+ <div class="line"><div class="h2">${t('rec')}</div><button class="btn b-line" style="min-height:48px;font-size:17px" data-act="closesheet">${t('close')}</button></div>
+ <div class="seg">${tabs.map(([v,l])=>`<button class="${k===v?'on':''}" data-act="sheet" data-v="${v}">${l}</button>`).join('')}</div>
+ ${body}
+ <div class="grid2">${k==='box'?`<button class="btn b-main" data-act="save" data-v="box-ok">${t('right')}</button><button class="btn b-line" data-act="save" data-v="box-fix">${t('fix')}</button>`:`<button class="btn b-main" data-act="save" data-v="${k}" style="grid-column:1/-1">${t('save')}</button>`}</div>
+ <div class="sub">${S.lang==='ko'?'코일번호 · 현재 m · 박스 · 시각이 자동으로 붙습니다':'Coil ID, metre, box and time are attached'}</div>
+ ${last.length?`<div><b>${t('recent')}</b>${last.map(l=>`<div class="sub" style="font-size:16px">${l.time} · ${fmt(l.m)} m · ${t('box')} ${l.box} · ${esc(l.text)}</div>`).join('')}</div>`:''}
+ </div>`;
+}
+function alertView(){
+ const a=S.alert;if(!a)return '';
+ return `<div class="overlay"><section class="modal" role="dialog" aria-label="alert">
+ <div class="mhead">${ICON.def.replace('<svg','<svg width="44" height="44"')}<div style="flex:1"><div style="font-size:clamp(26px,3vw,34px);font-weight:900;line-height:1.1">${esc(tt(a.type))}</div><div style="font-size:19px">${t('box')} ${a.box} · ${fmt(a.m)} m · ${a.n}${S.lang==='ko'?'장 연속':' in a row'}</div></div><div class="num" style="font-size:22px">${a.time}</div></div>
+ <div style="padding:20px 24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px">${photo(a.side)}
+ <div class="stack"><div style="background:var(--ambsoft);border-radius:16px;padding:14px 18px"><div style="font-weight:900;color:var(--ambink)">${t('doit')}</div><div style="font-size:clamp(24px,2.6vw,30px);font-weight:900;line-height:1.25">${esc(S.lang==='ko'?a.adv.ko:a.adv.en)}</div></div><div class="sub" style="font-size:17px">${esc(a.why)}</div></div></div>
+ <div style="padding:0 24px 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="btn b-red b-big" data-act="al" data-v="yes">${t('isdef')}</button><button class="btn b-line b-big" data-act="al" data-v="no">${t('notdef')}</button><button class="btn b-dark b-big" data-act="al" data-v="stop">${t('stopm')}</button></div>
+ <div style="background:var(--soft);padding:12px 24px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:16px"><button data-act="al" data-v="later" style="text-decoration:underline;min-height:40px">${t('later')}</button><span>${S.lang==='ko'?'같은 불량 3장 연속이면 <b style="color:var(--red)">정지 권고</b>':'3 in a row → <b style="color:var(--red)">stop advised</b>'}</span></div>
+ </section></div>`;
+}
+function demoBar(){
+ if(!S.demoOpen)return `<button class="tog" data-act="demo">${S.lang==='ko'?'시연 도구 ▴':'Demo ▴'}</button>`;
+ return `<button class="tog" data-act="demo">▾</button><b>${S.lang==='ko'?'시연':'Demo'}</b>${[20,60,150].map(m=>`<button class="${S.mult===m?'on':''}" data-act="mult" data-v="${m}">×${m}</button>`).join('')}<button data-act="fire">${S.lang==='ko'?'불량 발생':'Defect'}</button><button data-act="pause">${S.paused?(S.lang==='ko'?'재개':'Resume'):(S.lang==='ko'?'멈춤':'Stop')}</button><button data-act="reset">${S.lang==='ko'?'처음부터':'Reset'}</button>`;
+}
+const $=id=>document.getElementById(id);
+function render(){
+ document.documentElement.lang=S.lang;
+ $('hdr').innerHTML=header();$('nav').innerHTML=navbar();$('demo').innerHTML=demoBar();
+ const v=S.tab==='now'?(S.phase==='select'?viewSelect():S.phase==='done'?viewDone():viewRun()):S.tab==='def'?viewDefects():S.tab==='hist'?viewHist():viewPlant();
+ $('main').innerHTML=v;renderLayer();
+}
+function renderLayer(){$('layer').innerHTML=(S.sheet?sheetView():'')+alertView()+(S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:'')}
+function fireDefect(){
+ if(S.phase!=='run'||S.alert)return;
+ const a=AL[alIdx++%AL.length];const now=new Date();
+ const d={id:nextId++,coil:job().id,day:'오늘',time:hhmm(now),type:a.type,box:curBox()+1,m:Math.round(S.len),n:2,st:'need',src:a.src,side:a.side,adv:a};
+ S.defects.unshift(d);S.alert={...d,why:a.why};S.defSel=d.id;render();
+}
+function startJob(){
+ const j=job();S.phase='run';S.run=true;S.paused=false;S.len=0;S.tension=S.nextBoost?.tension??j.tension;S.speed=S.nextBoost?.speed??j.speed;S.keepRec=null;S.boxOver=null;S.trend=[];S.fired=false;S.autoDef=0.45+Math.random()*0.15;S.rated=null;S.nextBoost=null;
+ addLog('start',(S.lang==='ko'?'작업 시작 · 코일번호 기록 ':'Job start · coil ID ')+j.id);S.sk.tv=S.tension;toast(S.lang==='ko'?`${j.id} 시작 · 코일번호를 PLC에 기록했습니다`:`${j.id} started · coil ID written`);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+ if(a==='lang')S.lang=v;
+ else if(a==='tab'){S.tab=v;$('main').scrollTop=0}
+ else if(a==='pick')S.sel=+v;
+ else if(a==='start')startJob();
+ else if(a==='box'){S.boxOver=+v;addLog('box',(S.lang==='ko'?'박스 직접 변경 → ':'Box set → ')+(+v+1));toast((S.lang==='ko'?'박스 ':'Box ')+(+v+1)+(S.lang==='ko'?'로 바꿨습니다':' set'))}
+ else if(a==='adv-yes'){S.tension=+v;S.sk.tv=+v;addLog('ai_ack',(S.lang==='ko'?'AI 안내대로 텐션 ':'Tension per AI ')+v+'%');toast(S.lang==='ko'?'텐션 변경을 기록했습니다':'Tension change logged')}
+ else if(a==='adv-keep'){S.keepRec=+v;addLog('ai_ack',(S.lang==='ko'?'AI 안내 무시 · 그대로 유지 ':'Kept ')+S.tension+'%')}
+ else if(a==='resume'){S.paused=false;addLog('stop',S.lang==='ko'?'재개':'Resumed')}
+ else if(a==='finish')S.phase='done';
+ else if(a==='rate')S.rated=v;
+ else if(a==='next'){const j=job();S.jobsDone.push(j.id);HIST.unshift({date:'12/04',id:j.id,cust:j.cust,th:j.th,kg:j.kg,len:Math.round(j.total),sh:j.sheets,dur:'—',def:S.defects.filter(d=>d.coil===j.id&&d.st==='yes').reduce((x,d)=>x+d.n,0),res:S.rated==='good'?'good':'warn',steps:[[0,90],...STEPS.slice(1)],speed:S.speed});S.phase='select';S.run=false;S.trend=[];toast(S.lang==='ko'?'ERP에 완료를 보냈습니다 (목업)':'Sent to ERP (mock)')}
+ else if(a==='deff')S.defF=v;
+ else if(a==='defsel')S.defSel=+v;
+ else if(a==='defst'){const d=S.defects.find(x=>x.id===S.defSel);if(d){d.st=v}else{toast(S.lang==='ko'?'지난 기록은 바꿀 수 없습니다 (목업)':'Past records are read-only (mock)')}if(S.alert&&S.alert.id===S.defSel)S.alert=null}
+ else if(a==='histf'){S.histF=v;S.histSel=0}
+ else if(a==='histsel')S.histSel=+v;
+ else if(a==='usehist'){const list=HIST.filter(h=>S.histF==='same'?Math.abs(h.th-job().th)<=0.03:true);const h=list[S.histSel]||HIST[0];S.nextBoost={tension:h.steps[0][1],speed:h.speed,from:`${h.date} ${h.cust} ${S.lang==='ko'?'설정':'settings'}`};if(S.phase!=='run'){S.tab='now'}toast(S.lang==='ko'?'다음 작업 추천값에 넣었습니다':'Added to next job settings')}
+ else if(a==='histdef'){S.tab='def';S.defF='d7'}
+ else if(a==='sheet'){S.sheet=v;if(v==='tension')S.sk.tv=S.tension;if(v==='box')S.sk.bn=0}
+ else if(a==='closesheet')S.sheet=null;
+ else if(a==='sk'){const sk=S.sk;if(v==='tv-')sk.tv=Math.max(0,sk.tv-1);else if(v==='tv+')sk.tv=Math.min(100,sk.tv+1);else if(v==='dn-')sk.dn=Math.max(1,sk.dn-1);else if(v==='dn+')sk.dn++;else if(v==='bn-'||v==='bn+'){let base=sk.bn;if(!base){const cb=S.phase==='run'?curBox():0;let acc=0;for(let i=0;i<cb;i++)acc+=job().caps[i];base=S.phase==='run'?Math.max(0,sheetsNow()-acc):0}sk.bn=Math.max(0,base+(v==='bn+'?1:-1))}else{const [f,val]=v.split(':');sk[f]=val}}
+ else if(a==='save'){const sk=S.sk;
+  if(v==='tension'){S.tension=sk.tv;addLog('tension',`${sk.tv}% · ${sk.tr}`)}
+  if(v==='defect'){if(S.phase==='run'){S.defects.unshift({id:nextId++,coil:job().id,day:'오늘',time:hhmm(new Date()),type:sk.dt,box:curBox()+1,m:Math.round(S.len),n:sk.dn,st:'yes',src:S.lang==='ko'?'작업자 기록':'Operator'})}addLog('defect',`${sk.dt} ${sk.dn}`)}
+  if(v==='stop'){if(!sk.sr){toast(S.lang==='ko'?'멈춘 이유를 골라 주세요':'Pick a reason');return render()}S.paused=S.phase==='run';addLog('stop',sk.sr)}
+  if(v==='box-ok')addLog('box',S.lang==='ko'?'PLC 장수 맞음':'PLC count OK');
+  if(v==='box-fix')addLog('box',(S.lang==='ko'?'장수 수정 → ':'Count fixed → ')+sk.bn);
+  S.sheet=null;toast(S.lang==='ko'?'기록했습니다':'Saved')}
+ else if(a==='al'){const d=S.defects.find(x=>x.id===S.alert?.id);
+  if(v==='later'){S.snooze=Date.now()+30000;S.alertHold=S.alert;S.alert=null}
+  else{if(d)d.st=v==='no'?'no':'yes';if(v==='stop'){S.paused=true;S.sheet='stop';S.sk.sr=S.lang==='ko'?'품질 확인':'Quality check'}S.alert=null}}
+ else if(a==='demo')S.demoOpen=!S.demoOpen;
+ else if(a==='mult')S.mult=+v;
+ else if(a==='fire')fireDefect();
+ else if(a==='pause'){if(S.phase==='run'){S.paused=!S.paused;addLog('stop',S.paused?(S.lang==='ko'?'시연 멈춤':'Demo stop'):(S.lang==='ko'?'재개':'Resume'))}}
+ else if(a==='reset'){location.hash='';Object.assign(S,{phase:'select',tab:'now',run:false,paused:false,len:0,defects:[],log:[],alert:null,sheet:null,jobsDone:[],trend:[],nextBoost:null,sel:0});HIST.splice(0,HIST.length-6)}
+ else if(a==='toast'){toast(v);return}
+ render();
+});
+setInterval(()=>{
+ if(S.phase==='run'&&S.run&&!S.paused&&!S.alert){
+  const j=job();S.len=Math.min(j.total,S.len+S.speed*S.mult/60);
+  S.load=Math.round(33+Math.random()*4+(S.speed>j.speed?4:0));
+  const nb=boxOf(sheetsNow());if(S.boxOver!==null&&nb>S.boxOver)S.boxOver=null;
+  S.trend.push({f:frac(),tension:S.tension,load:S.load});if(S.trend.length>400)S.trend.splice(0,S.trend.length-400);
+  if(!S.fired&&frac()>=S.autoDef){S.fired=true;fireDefect()}
+  if(S.len>=j.total){S.run=false;addLog('end',S.lang==='ko'?'다 감음 · RUN=0':'Coil end · RUN=0')}
+ }
+ if(S.alertHold&&Date.now()>=S.snooze){const d=S.defects.find(x=>x.id===S.alertHold.id);if(d&&d.st==='need')S.alert=S.alertHold;S.alertHold=null}
+ if(!S.sheet)render();else{$('hdr').innerHTML=header()}
+},1000);
+render();
+}
+</script>
+
+</body>
+</html>
