@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leveler AI Helper v4</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — 현장 태블릿 도구, 시연본(leveler-ai-helper-demo) 화면 언어 그대로
+   IDEA 왼쪽 메뉴 4개: 작업 선택 → 지금 작업 → 불량 → 지난 작업(다시 보기)
+   PICTURE 지금 작업의 설비 띠(언코일러·레벨러·절단·적재), 지난 작업의 4줄 시간 막대
+   COLOUR 바탕 #eef1f8, 네이비 #1a3a6b, 파랑 #2451a0, 호박 #f5a623(할 일), 빨강 #d5331f(불량), 초록 #1f9d57(정상)
+   TYPE Pretendard → Noto Sans KR, 숫자 IBM Plex Mono
+   LAYOUT 태블릿 가로: 왼쪽 메뉴 214px + 본문 / 폰: 메뉴가 위쪽 가로 줄 */
+:root{color-scheme:light;--navy:#1a3a6b;--navy2:#142d54;--blue:#2451a0;--amber:#f5a623;--amb2:#9a6a12;--ambbg:#fff4df;--ink:#17233b;--sec:#51607a;--mut:#6f7c93;--line:#e2e7f0;--soft:#f4f6fb;--bg:#eef1f8;--ok:#1f8a4e;--okbg:#e9f8f0;--okln:#bfe6cf;--warn:#c4670f;--warnbg:#fdf3e6;--bad:#d5331f;--badbg:#fdecea}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif;font-weight:700;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.app{display:flex;min-height:100vh;max-width:1440px;margin:0 auto}
+.side{width:214px;flex:0 0 214px;background:#fff;border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 4px 8px}
+.brand .lg{width:38px;height:38px;border-radius:9px;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:900}
+.brand b{font-size:18px;font-weight:900;color:var(--navy);line-height:1.1}.brand small{display:block;font-size:11px;color:var(--mut)}
+.nav{display:flex;flex-direction:column;gap:10px}
+.snav{border:2px solid var(--line);border-radius:14px;padding:13px 15px;background:#fff;text-align:left;position:relative}
+.snav .t{display:block;font-size:20px;font-weight:900}.snav .s{display:block;font-size:13px;color:var(--mut)}
+.snav[aria-current=page]{background:var(--navy);border-color:var(--navy);color:#fff}.snav[aria-current=page] .s{color:#adc2e6}
+.snav .bd{position:absolute;right:12px;top:12px;background:var(--bad);color:#fff;border-radius:999px;font-size:15px;padding:1px 10px}
+.lng{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;margin-top:auto}
+.lng button{flex:1;border:0;background:#fff;color:var(--sec);font-size:15px;font-weight:900;min-height:44px}
+.lng button[aria-pressed=true]{background:var(--navy);color:#fff}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kp div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}.kp b{display:block;font-size:22px;color:var(--ink)}
+.demo{border:1.5px dashed #c9b3e6;background:#f6f1fb;border-radius:12px;padding:9px 10px}
+.demo .l{font-size:12px;color:#6b4fa0;margin-bottom:6px}
+.demo .r{display:flex;gap:6px;flex-wrap:wrap}
+.demo button{flex:1;border:0;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:900;color:#fff;background:#6b4fa0;min-height:40px}
+.demo button.w{background:var(--bad)}.demo button[aria-pressed=true]{background:var(--navy)}
+.foot{font-size:12.5px;color:var(--mut);line-height:1.6;padding:0 4px}
+main{flex:1;padding:12px 20px 24px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.top h1{margin:0;font-size:22px;font-weight:900;color:var(--navy)}
+.top .r{font-size:13px;color:var(--mut)}
+.alertbar{display:flex;align-items:center;gap:12px;background:var(--bad);color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:19px;font-weight:900;text-align:left;width:100%}
+.alertbar[hidden]{display:none}
+.alertbar .go{margin-left:auto;background:#fff;color:var(--bad);border-radius:10px;padding:6px 14px;font-size:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.ct{font-size:16px;font-weight:900;color:var(--sec);margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ct small{color:var(--mut);font-size:13px}
+.view[hidden]{display:none!important}.view{display:flex;flex-direction:column;gap:12px}
+/* 작업 선택 */
+.sel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;align-items:start}
+.jobs{display:flex;flex-direction:column;gap:10px}
+.job{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 18px;text-align:left;position:relative}
+.job .c{font-size:24px;font-weight:900}.job .sp{font-size:18px;color:var(--sec)}.job .m{font-size:14px;color:var(--mut)}
+.job .tg{position:absolute;right:14px;top:14px;border-radius:8px;padding:3px 10px;font-size:13px;background:var(--soft);color:var(--sec)}
+.job .tg.run{background:var(--ok);color:#fff}.job .tg.done{background:#e3e8f0;color:var(--mut)}
+.job[aria-pressed=true]{border-color:var(--amber);background:#fffcf3;box-shadow:0 4px 14px rgba(245,166,35,.18)}
+.chk{width:100%;border-collapse:collapse;font-size:16px}
+.chk th{font-size:13px;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.chk td{padding:10px 8px;border-bottom:1px solid var(--line)}
+.chk .ok{color:var(--ok)}.chk .no{color:var(--bad)}.chk .mid{color:var(--warn)}
+.chk tr.bad td{background:var(--badbg)}
+.big{min-height:64px;border:0;border-radius:14px;background:var(--navy);color:#fff;font-size:20px;font-weight:900;width:100%}
+.big:disabled{background:#c8d0de;cursor:not-allowed}
+.big.amb{background:var(--amber);color:#3b2a00}
+.ghost{min-height:52px;border:2px solid var(--line);border-radius:12px;background:#fff;font-weight:900;padding:0 16px}
+.ref{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:15px;color:var(--sec);text-align:left;border:0;width:100%}
+.ref b{color:var(--ink)}
+/* 지금 작업 */
+.chead{display:flex;align-items:center;gap:14px 20px;flex-wrap:wrap}
+.chead .nm{font-size:25px;font-weight:900}.chead .meta{font-size:15px;color:var(--sec)}
+.chead .bx{background:#eaf0fb;color:var(--blue);border-radius:9px;padding:4px 12px;font-size:17px;font-weight:900}
+.verdict{margin-left:auto;border-radius:12px;padding:8px 18px;font-size:20px;font-weight:900;border:2px solid}
+.v-ok{background:var(--okbg);color:var(--ok);border-color:var(--okln)}.v-bad{background:var(--badbg);color:var(--bad);border-color:#f3b6ad}.v-stop{background:var(--warnbg);color:var(--warn);border-color:#f3cf9c}
+.prog{display:flex;align-items:center;gap:14px;margin-top:10px;font-size:16px;color:var(--sec);flex-wrap:wrap}
+.prog .pt{height:16px;border-radius:8px;background:#e8edf6;flex:1 1 200px;overflow:hidden}.prog .pf{height:100%;background:var(--blue);transition:width .4s}
+.row2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px}
+.todo{background:var(--ambbg);border:3px solid var(--amber);border-radius:18px;padding:14px 20px;display:flex;flex-direction:column;gap:8px}
+.todo.red{background:var(--badbg);border-color:var(--bad)}
+.todo .k{font-size:15px;color:var(--amb2)}.todo.red .k{color:var(--bad)}
+.todo .a{font-size:30px;font-weight:900;line-height:1.25}
+.todo .w{font-size:15px;color:var(--sec)}
+.todo .bt{display:flex;gap:8px;flex-wrap:wrap}
+.todo .bt button{min-height:52px;border:0;border-radius:12px;padding:0 18px;font-size:17px;font-weight:900;background:var(--navy);color:#fff}
+.todo .bt button.lt{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.q .dots{display:flex;gap:5px;margin:6px 0 10px}
+.q .dots i{flex:1;height:26px;border-radius:5px;background:var(--ok)}.q .dots i.n{background:var(--bad)}.q .dots i.e{background:#e3e8f0}
+.q .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.q .g div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}.q .g b{display:block;font-size:24px;color:var(--ink)}
+.q .g .r b{color:var(--bad)}
+.eq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;position:relative}
+.eq::before{content:'';position:absolute;left:6%;right:6%;top:62px;border-top:3px dashed #b9c4d8;z-index:0}
+.st{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.st svg{width:110px;height:90px;background:#fff}
+.st .n{font-size:16px;font-weight:900}.st .n small{font-size:12px;color:var(--mut);display:block}
+.st .v{border:2px solid var(--okln);background:var(--okbg);border-radius:12px;padding:6px 12px;min-width:140px}
+.st .v b{font-size:30px;color:var(--ok);display:block;line-height:1.1}.st .v span{font-size:13px;color:var(--sec)}
+.st .v.w{border-color:#f3cf9c;background:var(--warnbg)}.st .v.w b{color:var(--warn)}
+.boxes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.bxc{border:2.5px solid var(--line);border-radius:14px;padding:10px;background:var(--soft);text-align:center}
+.bxc .n{font-size:34px;font-weight:900;line-height:1}.bxc .m{font-size:13px;color:var(--mut)}
+.bxc .tg{display:inline-block;font-size:12.5px;border-radius:8px;padding:2px 10px;margin-top:4px;background:#eef1f7;color:var(--sec)}
+.bxc.on{border-color:var(--navy);background:#eaf0fb}.bxc.on .tg{background:var(--navy);color:#fff}.bxc.done{opacity:.65}
+.stopr{display:flex;gap:8px;flex-wrap:wrap}.stopr button{min-height:52px;border:2px solid #f3cf9c;background:#fff;border-radius:12px;padding:0 16px;font-weight:900}
+/* 불량 */
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:48px;border:0;border-radius:11px;background:transparent;font-size:17px;font-weight:900;color:var(--sec)}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.dl{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:14px;align-items:start}
+.di{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px 16px;text-align:left;margin-bottom:8px}
+.di[aria-pressed=true]{border-color:var(--bad);border-width:3px}
+.di .dot{width:14px;height:14px;border-radius:50%;flex:0 0 14px}
+.di .tt{font-size:19px;font-weight:900}.di .w{font-size:14px;color:var(--mut)}
+.pill{border-radius:999px;padding:4px 12px;font-size:14px;font-weight:900;white-space:nowrap;margin-left:auto}
+.p-need{background:var(--badbg);color:var(--bad)}.p-yes{background:var(--warnbg);color:var(--warn)}.p-no{background:#eef1f6;color:var(--sec)}
+.photo{height:210px;border-radius:14px;background:#26303f;overflow:hidden;position:relative}.photo svg{width:100%;height:100%;display:block}
+.photo span{position:absolute;left:10px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:8px;padding:2px 10px;font-size:13px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.facts div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}.facts b{display:block;font-size:22px;color:var(--ink)}
+.advice{background:var(--ambbg);border-radius:12px;padding:10px 14px;font-size:18px;margin-bottom:10px}
+.b3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.b3 button{min-height:60px;border-radius:14px;font-size:18px;font-weight:900;border:2px solid var(--line);background:#fff}
+.b3 .r{background:var(--bad);border-color:var(--bad);color:#fff}.b3 .n{background:var(--navy);border-color:var(--navy);color:#fff}
+/* 팝업 */
+.ov{position:fixed;inset:0;background:rgba(15,25,45,.6);display:grid;place-items:center;padding:16px;z-index:30}
+.pop{width:min(920px,100%);background:#fff;border-radius:22px;overflow:hidden;max-height:calc(100vh - 32px);overflow-y:auto}
+.pop .hd{background:var(--bad);color:#fff;padding:16px 24px;display:flex;gap:14px;align-items:center}
+.pop .hd b{font-size:30px;font-weight:900;display:block;line-height:1.15}.pop .hd small{font-size:16px}
+.pop .hd .x{margin-left:auto;border:0;background:transparent;color:#fff;font-size:30px;width:48px;height:48px}
+.pop .bd{padding:18px 24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.pop .ft{background:var(--soft);padding:10px 24px;font-size:14px;color:var(--sec);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 20px;z-index:40;font-size:16px;max-width:90vw}
+/* 지난 작업 */
+.tbl{width:100%;border-collapse:collapse;font-size:16px}
+.tbl th{font-size:13px;color:var(--mut);text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:12px 10px;border-bottom:1px solid var(--line)}
+.tbl tr.go{cursor:pointer}.tbl tr.go:hover td{background:#f7f9fd}
+.tbl .na{font-size:13px;color:var(--mut)}
+.scroll{overflow-x:auto}
+.evs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.ev{flex:0 0 auto;border:2px solid var(--line);background:#fff;border-radius:12px;padding:7px 12px;font-size:15px;text-align:left;min-height:50px}
+.ev small{display:block;font-size:12.5px;color:var(--mut)}
+.ev.bad{border-color:#f3b6ad}.ev.stop{border-color:#f3cf9c}
+.ev[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}.ev[aria-pressed=true] small{color:#adc2e6}
+.rp{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:12px}
+.now2{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.clock{font-size:46px;font-weight:700;line-height:1}
+.stt{border-radius:999px;padding:5px 14px;font-size:17px;font-weight:900}
+.s-run{background:var(--okbg);color:var(--ok)}.s-stop{background:var(--warnbg);color:var(--warn)}.s-idle{background:var(--soft);color:var(--sec)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.tile{background:var(--soft);border-radius:12px;padding:8px 10px;border:2px solid transparent}
+.tile .k{font-size:13px;color:var(--mut)}.tile .v{font-size:24px;font-weight:700;white-space:nowrap}.tile .s{font-size:12.5px;color:var(--mut)}
+.tile.hot{background:var(--badbg);border-color:var(--bad)}.tile.hot .v{color:var(--bad)}.tile.amb{background:var(--warnbg)}
+.cause h3{margin:2px 0 8px;font-size:20px;font-weight:900;line-height:1.3}
+.cause ul{margin:0;padding:0;list-style:none;display:grid;gap:5px}.cause li{background:var(--soft);border-radius:9px;padding:6px 10px;font-size:14.5px}
+.guess{margin-top:8px;background:var(--ambbg);border-radius:10px;padding:8px 12px;font-size:15px}.guess small{display:block;font-size:12.5px;color:var(--amb2)}
+.vid{display:flex;justify-content:space-between;gap:8px;background:#232e40;color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px;flex-wrap:wrap}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.ctrl button{min-height:48px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:0 14px;font-weight:900}
+.ctrl .pl{background:var(--navy);border-color:var(--navy);color:#fff;min-width:110px}
+.ctrl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.lg2{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--sec)}
+.lg2 span::before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;background:var(--c)}
+.fig{position:relative;height:280px;touch-action:none;cursor:pointer}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-size:13px;fill:var(--sec);font-family:Pretendard,'Noto Sans KR',sans-serif}
+input[type=range]{width:100%;height:44px;accent-color:#1a3a6b}
+.finds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.find{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;font-size:14.5px;color:var(--sec)}
+.find b{display:block;font-size:16px;color:var(--ink);margin-bottom:2px}
+@media(max-width:1100px){.sel,.dl,.row2,.rp{grid-template-columns:minmax(0,1fr)}.finds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.app{flex-direction:column}.side{position:static;width:auto;flex:none;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px max(3vw,12px)}.brand{padding:0}.nav{flex-direction:row;overflow-x:auto;width:100%;gap:6px}.snav{flex:0 0 auto;padding:8px 14px}.snav .t{font-size:17px}.snav .s{display:none}.snav .bd{position:static;margin-left:6px}.foot{display:none}.demo{margin:0;flex:1 1 220px}.lng{margin:0;flex:0 0 110px}main{padding:12px max(3vw,16px) 24px}.eq{grid-template-columns:repeat(2,minmax(0,1fr))}.eq::before{display:none}.boxes{grid-template-columns:repeat(2,minmax(0,1fr))}.pop .bd{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.tiles,.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.finds{grid-template-columns:minmax(0,1fr)}.todo .a{font-size:24px}.b3{grid-template-columns:minmax(0,1fr)}.tbl{font-size:14px}.verdict{margin-left:0}.lg2{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.prog .pf{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+<div class="brand"><div class="lg">OS</div><div><b data-t="brand">레벨러 AI 헬퍼</b><small data-t="brandS">v4 목업</small></div></div>
+<nav class="nav" aria-label="Menu">
+<button class="snav" data-v="select" type="button"><span class="t" data-t="nSel">작업 선택</span><span class="s" id="s-select"></span></button>
+<button class="snav" data-v="now" type="button"><span class="t" data-t="nNow">지금 작업</span><span class="s" id="s-now">-</span></button>
+<button class="snav" data-v="defect" type="button"><span class="t" data-t="nDef">불량</span><span class="s" data-t="nDefS">이 코일 · 오늘</span><span class="bd" id="bd" hidden>1</span></button>
+<button class="snav" data-v="past" type="button"><span class="t" data-t="nPast">지난 작업</span><span class="s" data-t="nPastS">다시 보기</span></button>
+</nav>
+<div class="lng" role="group" aria-label="언어 Language"><button type="button" data-lang="ko">한</button><button type="button" data-lang="en">EN</button></div>
+<div class="demo"><div class="l" data-t="demoL">시연 도구 (목업 전용)</div><div class="r"><button class="w" id="d-def" type="button" data-t="demoDef">불량 발생</button><button id="d-fast" type="button" aria-pressed="false" data-t="demoFast">빨리 ×20</button></div></div>
+<div class="foot" data-t="foot">PLC 연결 정상 · 텐션 판독 5분마다</div>
+</aside>
+
+<main>
+<div class="top"><h1 id="vt"></h1><div class="r" id="clk"></div></div>
+<button class="alertbar" id="abar" type="button" hidden><span id="abt"></span><span class="go" data-t="see">보기</span></button>
+
+<section class="view" id="v-select" hidden>
+<div class="sel"><div class="jobs" id="jobs"></div><div class="card" id="jdet"></div></div>
+</section>
+
+<section class="view" id="v-now">
+<div class="card">
+<div class="chead"><span class="nm" id="n-cust"></span><span class="meta" id="n-meta"></span><span class="bx" id="n-box"></span><span class="verdict v-ok" id="n-ver"></span></div>
+<div class="prog"><span class="mono" id="n-pl"></span><div class="pt"><div class="pf" id="n-pf"></div></div><span id="n-pr"></span></div>
+</div>
+<div class="row2">
+<div class="todo" id="todo"></div>
+<div class="card q"><div class="ct"><span data-t="q12">품질 · 최근 12장</span> <small data-t="aiCam">AI 카메라</small></div><div class="dots" id="dots"></div><div class="g" id="qg"></div></div>
+</div>
+<div class="card"><div class="ct"><span data-t="eqT">장비 운행 상태</span> <small data-t="eqS">초록 = 평소 범위 · 주황 = 확인</small></div><div class="eq" id="eq"></div></div>
+<div class="card"><div class="ct"><span data-t="bxT">박스</span> <small data-t="bxS">지금 박스가 진하게</small></div><div class="boxes" id="boxes"></div></div>
+</section>
+
+<section class="view" id="v-defect" hidden>
+<div class="seg" id="dseg"><button type="button" data-f="coil" aria-pressed="true"></button><button type="button" data-f="today" aria-pressed="false"></button></div>
+<div class="dl"><div id="dlist"></div><div class="card" id="ddet"></div></div>
+</section>
+
+<section class="view" id="v-past" hidden>
+<div id="plist"></div>
+<div id="pdet" hidden></div>
+</section>
+</main>
+</div>
+<div id="popwrap"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const D={"mins":[["08:29",0,0,0,1904,20],["08:30",0,0,0,1904,20],["08:31",0,0,0,1904,20],["08:32",0,0,0,1904,20],["08:33",0,0,0,1904,20],["08:34",0,0,0,1904,20],["08:35",0,0,0,1904,20],["08:36",0,0,0,1904,20],["08:37",0,0,0,1904,20],["08:38",0,0,0,1904,20],["08:39",0,0,0,1904,20],["08:40",0,0,0,1904,20],["08:41",0,0,0,1904,20],["08:42",0,0,0,1904,20],["08:43",0,0,0,1904,20],["08:44",0,0,0,1904,20],["08:45",0,0,0,1904,20],["08:46",0,0,0,1904,20],["08:47",0,0,0,1904,20],["08:48",0,0,0,1904,20],["08:49",0,0,0,1904,20],["08:50",0,0,0,1904,20],["08:51",0,0,0,1904,20],["08:52",0,0,0,1904,20],["08:53",0,0,0,1210,20],["08:54",1,4,0,1211,20],["08:55",0,3,0,1211,20],["08:56",0,3,0,1211,20],["08:57",0,3,0,1211,20],["08:58",1,6,0,1211,20],["08:59",0,3,0,1211,20],["09:00",0,3,0,1211,20],["09:01",1,6,0,1211,20],["09:02",2,9,0,1211,20],["09:03",0,3,0,1211,20],["09:04",5,18,0,1211,20],["09:05",0,3,0,1211,20],["09:06",0,3,0,1211,20],["09:07",3,12,0,1211,20],["09:08",0,3,0,1211,20],["09:09",1,9,0,1211,20],["09:10",4,12,0,1211,20],["09:11",3,12,0,1211,20],["09:12",1,6,0,1211,20],["09:13",5,22,0,1211,20],["09:14",1,3,0,1211,20],["09:15",0,3,0,1211,20],["09:16",0,3,0,1211,20],["09:17",4,17,0,1211,20],["09:18",9,33,0,1211,20],["09:19",3,9,0,1211,20],["09:20",4,15,0,1211,20],["09:21",6,15,0,1211,20],["09:22",1,8,0,1211,20],["09:23",9,30,0,1211,20],["09:24",0,3,0,1211,20],["09:25",7,27,0,1211,20],["09:26",10,33,0,1211,20],["09:27",9,32,0,1211,20],["09:28",10,35,0,1211,20],["09:29",9,30,0,1211,20],["09:30",2,6,0,1211,20],["09:31",0,3,0,1211,20],["09:32",2,11,0,1211,20],["09:33",10,32,0,1211,20],["09:34",9,32,0,1211,20],["09:35",10,33,0,1211,20],["09:36",10,31,0,1211,20],["09:37",9,35,0,1211,20],["09:38",10,30,0,1211,20],["09:39",0,3,0,1211,20],["09:40",0,3,0,1211,20],["09:41",0,3,0,1211,20],["09:42",0,3,0,1211,20],["09:43",0,3,0,1211,20],["09:44",0,3,0,1211,20],["09:45",0,3,0,1211,20],["09:46",0,3,0,1211,20],["09:47",0,3,0,1211,20],["09:48",0,3,0,1211,20],["09:49",0,3,0,1211,20],["09:50",0,3,0,1211,20],["09:51",0,3,0,1211,20],["09:52",0,3,0,1211,20],["09:53",1,6,0,1211,20],["09:54",0,3,0,1211,20],["09:55",0,3,0,1211,20],["09:56",4,14,0,1211,20],["09:57",0,3,0,1211,20],["09:58",4,16,1,1211,20],["09:59",9,32,1,1211,20],["10:00",10,33,1,1211,20],["10:01",9,32,1,1211,20],["10:02",10,30,1,1211,20],["10:03",9,32,1,1211,20],["10:04",10,33,1,1211,20],["10:05",6,18,1,1211,20],["10:06",0,3,1,1211,20],["10:07",0,3,1,1211,20],["10:08",0,5,1,1211,20],["10:09",10,34,1,1211,20],["10:10",10,30,1,1211,20],["10:11",9,30,1,1211,20],["10:12",9,31,1,1211,20],["10:13",10,34,1,1211,20],["10:14",10,36,1,1211,20],["10:15",9,33,1,1211,20],["10:16",10,32,1,1211,20],["10:17",9,33,1,1211,20],["10:18",9,29,1,1211,20],["10:19",0,3,1,1211,20],["10:20",0,3,1,1211,20],["10:21",0,3,1,1211,20],["10:22",0,3,1,1211,20],["10:23",0,3,1,1211,20],["10:24",0,3,1,1211,20],["10:25",0,3,1,1211,20],["10:26",0,3,1,1211,20],["10:27",0,3,1,1211,20],["10:28",0,3,1,1211,20],["10:29",0,3,1,1211,20],["10:30",6,22,1,1211,20],["10:31",0,3,1,1211,20],["10:32",0,3,1,1211,20],["10:33",0,3,1,1211,20],["10:34",0,3,1,1211,20],["10:35",0,3,1,1211,20],["10:36",0,3,1,1211,20],["10:37",0,3,1,1211,20],["10:38",0,3,1,1211,20],["10:39",0,3,1,1211,20],["10:40",0,3,1,1211,20],["10:41",0,3,1,1211,20],["10:42",0,3,1,1211,20],["10:43",0,3,1,1211,20],["10:44",0,3,1,1211,20],["10:45",0,3,1,1211,20]],"plates":[["09:58:38",0,"O",2.44,0.43,0,"jump"],["09:59:06",1,"O",2.29,0.59,0,"jump"],["09:59:33",2,"O",2.29,0.52,0,"jump"],["10:00:00",3,"O",2.19,0.4,0,"local_dev"],["10:00:27",4,"O",2.15,0.45,0,"jump"],["10:00:54",5,"O",2.17,0.63,0,"jump"],["10:01:21",6,"O",2.25,0.57,0,"jump"],["10:01:48",7,"O",2.19,0.51,0,"local_dev"],["10:02:16",8,"O",2.25,0.61,0,"jump"],["10:02:43",9,"O",2.25,0.51,0,"local_dev"],["10:03:10",10,"O",2.27,0.51,0,"jump"],["10:03:37",11,"O",2.34,0.47,0,"jump"],["10:04:04",12,"O",2.31,0.42,0,"jump"],["10:04:31",13,"O",2.29,0.49,0,"jump"],["10:04:59",14,"O",2.27,0.63,0,"jump"],["10:05:26",15,"O",2.23,0.38,0,"local_dev"],["10:05:53",16,"O",2.2,0.46,0,"local_dev"],["10:06:20",17,"O",0.34,0.31,0,"jump"],["10:06:47",18,"O",0.34,0.32,0,"jump"],["10:07:14",19,"O",0.34,0.37,0,"jump"],["10:07:41",20,"O",0.35,0.38,0,"jump"],["10:08:09",21,"O",0.35,0.37,0,"jump"],["10:08:36",22,"O",0.34,0.33,0,"jump"],["10:09:03",23,"O",2.46,0.36,0,"bow"],["10:09:30",24,"O",2.19,0.66,0,"jump"],["10:09:57",25,"O",2.19,0.51,0,"jump"],["10:10:24",26,"O",2.22,0.42,0,"local_dev"],["10:10:51",27,"O",2.28,0.49,0,"jump"],["10:11:19",28,"O",2.3,0.49,0,"jump"],["10:11:46",29,"O",2.26,0.52,0,"jump"],["10:12:13",30,"O",2.24,0.33,0,"local_dev"],["10:12:40",31,"O",2.23,0.5,0,"local_dev"],["10:13:07",32,"O",2.27,0.46,0,"jump"],["10:13:34",33,"O",2.25,0.5,0,"jump"],["10:14:02",34,"O",2.38,0.35,0,"local_dev"],["10:14:29",35,"O",2.56,0.51,0,"local_dev"],["10:14:56",36,"O",2.62,0.52,0,"jump"],["10:15:23",37,"O",2.45,0.6,0,"jump"],["10:15:50",38,"O",2.27,0.6,0,"jump"],["10:16:17",39,"O",2.41,0.49,0,"jump"],["10:16:44",40,"O",3.08,0.54,0,"jump"],["10:17:12",41,"N",2.68,0.85,0,"jump"],["10:17:39",42,"N",2.59,1.13,0,"jump"],["10:18:06",43,"N",2.71,2.45,0,"jump"],["10:18:33",44,"N",3.78,4.41,0,"jump"],["10:19:00",45,"N",5.25,5.11,0,"jump"],["10:19:27",46,"O",2.71,0.18,0,"bow"],["10:19:55",47,"O",2.71,0.31,0,"bow"],["10:20:22",48,"O",2.37,0.22,0,"bow"],["10:20:49",49,"N",2.56,0.24,26,"gap"],["10:21:16",50,"O",2.37,0.23,0,"bow"],["10:21:43",51,"O",2.37,0.24,0,"bow"],["10:22:10",52,"O",2.36,0.28,0,"bow"],["10:22:37",53,"O",2.35,0.25,0,"bow"],["10:23:05",54,"O",2.35,0.23,0,"bow"],["10:23:32",55,"O",2.35,0.26,0,"bow"],["10:23:59",56,"O",2.34,0.24,0,"bow"],["10:24:26",57,"O",2.34,0.23,0,"bow"],["10:24:53",58,"O",2.34,0.23,0,"bow"],["10:25:20",59,"O",2.34,0.23,0,"bow"],["10:25:47",60,"O",2.35,0.23,0,"bow"],["10:26:15",61,"O",2.34,0.24,0,"bow"],["10:26:42",62,"O",2.34,0.24,0,"bow"],["10:27:09",63,"O",2.34,0.23,0,"bow"],["10:27:36",64,"O",2.33,0.23,0,"bow"],["10:28:03",65,"O",2.31,0.22,0,"bow"],["10:28:30",66,"O",2.27,0.24,0,"bow"],["10:28:57",67,"O",2.28,0.22,0,"bow"],["10:29:25",68,"O",2.3,0.23,0,"bow"],["10:29:52",69,"O",2.29,0.2,0,"bow"],["10:30:19",70,"N",3.98,6.33,0,"jump"],["10:30:46",71,"N",6.68,9.66,2,"jump"],["10:31:13",72,"B",96.25,43.51,33,"jump"],["10:31:40",73,"N",5.83,0.97,0,"jump"],["10:32:08",74,"O",2.35,0.22,0,"bow"],["10:32:35",75,"O",2.34,0.24,0,"bow"],["10:33:02",76,"O",2.33,0.24,0,"bow"],["10:33:29",77,"O",2.33,0.24,0,"bow"],["10:33:56",78,"O",2.32,0.25,0,"bow"],["10:34:23",79,"O",2.32,0.24,0,"bow"],["10:34:50",80,"O",2.32,0.26,0,"bow"],["10:35:18",81,"O",2.32,0.27,0,"bow"],["10:35:45",82,"O",2.31,0.26,0,"bow"],["10:36:12",83,"O",2.31,0.24,0,"bow"],["10:36:39",84,"O",2.3,0.26,0,"bow"],["10:37:06",85,"O",2.29,0.27,0,"bow"],["10:37:33",86,"O",2.28,0.26,0,"bow"],["10:38:01",87,"O",2.29,0.26,0,"bow"],["10:38:28",88,"O",2.29,0.27,0,"bow"],["10:38:55",89,"O",2.28,0.27,0,"bow"],["10:39:22",90,"O",2.28,0.28,0,"bow"],["10:39:49",91,"O",2.29,0.27,0,"bow"],["10:40:16",92,"O",2.28,0.26,0,"bow"],["10:40:43",93,"O",2.29,0.26,0,"bow"],["10:41:11",94,"O",2.28,0.26,0,"bow"],["10:41:38",95,"O",2.29,0.26,0,"bow"],["10:42:05",96,"O",2.28,0.27,0,"bow"],["10:42:32",97,"O",2.28,0.28,0,"bow"],["10:42:59",98,"O",2.28,0.28,0,"bow"],["10:43:26",99,"O",2.29,0.28,0,"bow"],["10:43:53",100,"O",2.28,0.29,0,"bow"],["10:44:21",101,"O",2.28,0.28,0,"bow"],["10:44:48",102,"O",2.28,0.29,0,"bow"],["10:45:15",103,"O",2.28,0.28,0,"bow"],["10:45:42",104,"O",2.28,0.3,0,"bow"],["10:46:09",105,"O",2.28,0.29,0,"bow"]],"alerts":{"09:58":[0,4],"09:59":[0,11],"10:00":[0,11],"10:01":[1,11],"10:02":[0,12],"10:03":[0,11],"10:04":[0,11],"10:05":[0,6],"10:08":[0,1],"10:09":[0,11],"10:10":[0,11],"10:11":[0,11],"10:12":[0,11],"10:13":[1,11],"10:14":[0,11],"10:15":[0,11],"10:16":[3,11],"10:17":[0,10],"10:18":[0,11],"10:19":[0,5],"10:20":[0,1],"10:30":[0,6],"10:31":[0,5]}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let LANG='ko';try{LANG=localStorage.getItem('lvh-lang')||'ko'}catch(e){}
+const L=(k,e)=>LANG==='en'?e:k;
+const fmt=n=>Number(n).toLocaleString('en-US');
+const NM={'태경스틸':'Taekyung Steel','대한강재':'Daehan Steel','유창':'Yuchang','강진밴드산업':'Gangjin Band','정현철강':'Jeonghyun Steel'};
+const nm=s=>LANG==='en'?(NM[s]||s):s;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+const TX={brand:['레벨러 AI 헬퍼','Leveler AI Helper'],brandS:['v4 목업','v4 mockup'],nSel:['작업 선택','Pick job'],nNow:['지금 작업','Current job'],nDef:['불량','Defects'],nDefS:['이 코일 · 오늘','This coil · today'],nPast:['지난 작업','Past jobs'],nPastS:['다시 보기','Replay'],demoL:['시연 도구 (목업 전용)','Demo tools (mockup only)'],demoDef:['불량 발생','Make defect'],demoFast:['빨리 ×20','Fast ×20'],foot:['PLC 연결 정상 · 텐션 판독 5분마다','PLC connected · tension read every 5 min'],see:['보기','View'],q12:['품질 · 최근 12장','Quality · last 12 sheets'],aiCam:['AI 카메라','AI camera'],eqT:['장비 운행 상태','Machine status'],eqS:['초록 = 평소 범위 · 주황 = 확인','Green = normal range · orange = check'],bxT:['박스','Boxes'],bxS:['지금 박스가 진하게','Current box is dark']};
+function applyStatic(){document.documentElement.lang=LANG;document.querySelectorAll('[data-t]').forEach(el=>{const v=TX[el.dataset.t];if(v)el.textContent=v[LANG==='en'?1:0]});document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===LANG)))}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{LANG=b.dataset.lang;try{localStorage.setItem('lvh-lang',LANG)}catch(e){}applyStatic();cur=-1;render();if(S.view==='past'){if($('pdet').hidden)pastList();else openReplay()}});
+
+/* ── 오늘 작업 (시연 데이터) ── */
+const JOBS=[
+{id:'FG3UQAB',cust:'태경스틸',spec:'1.55X4XC',kg:2450,th:1550,boxes:[[1260,131],[2438,180],[2438,160],[2438,140]],speed:11.3,ref:{d:'11/23',c:'정현철강',s:'1.55X4XC',ng:36,n:260,note:['같은 두께 · AI 불량 판정이 많았던 코일 — 끝부분 주의','Same thickness · many AI defect checks — watch the coil end']}},
+{id:'2632500711',cust:'대한강재',spec:'0.45X4XC',kg:10760,th:450,boxes:[[2438,340],[2438,340],[2438,345]],speed:14,ref:{d:'12/03',c:'태경스틸',s:'0.50X4XC',ng:null,n:null,note:['비슷한 두께 2건 · AI 판정 기록 없음','2 jobs of similar thickness · no AI check records']}},
+{id:'EPD2871C01',cust:'유창',spec:'0.76X4XC',kg:6100,th:760,boxes:[[1830,229],[2438,172]],speed:12,ref:{d:'11/25',c:'태경스틸',s:'0.77X4XC',ng:28,n:121,note:['비슷한 두께 · 불량 판정 28건','Similar thickness · 28 defect checks']}}];
+JOBS.forEach(j=>{j.total=j.boxes.reduce((a,b)=>a+b[1],0);j.len=Math.round(j.boxes.reduce((a,b)=>a+b[0]*b[1]/1000,0))});
+const S={view:'now',job:0,sel:1,done:282,speed:1,stopped:false,stopWhy:null,tenStep:0,fixed:{},defects:[],dfilter:'coil',dsel:0,pop:null,recent:Array(12).fill('o'),clock:14*3600+44*60};
+const STEPS=[[0,90],[0.5,70],[0.65,60],[0.8,50],[0.92,42]];
+const DT={scratch:['표면 흠집','Surface scratch'],wave:['평탄도 웨이브','Flatness wave'],cut:['절단 길이 +3 mm','Cut length +3 mm']};
+S.defects=[
+{id:1,k:'scratch',cam:'CAM1',job:0,box:1,m:120,sheet:84,time:'11:52',st:'no',why:['먼지로 확인','Checked: dust'],adv:['롤 표면 닦기','Wipe the roll surface']},
+{id:2,k:'wave',cam:'CAM2',job:0,box:2,m:402,sheet:221,time:'14:02',st:'yes',why:['2장 연속','2 in a row'],adv:['속도 11 → 9 m/min','Speed 11 → 9 m/min']},
+{id:3,k:'cut',cam:'PLC',job:-1,box:1,m:610,sheet:250,time:'09:41',st:'yes',why:['오전 다른 코일','Earlier coil this morning'],adv:['절단 보정값 확인','Check the cut correction value']}];
+const curJob=()=>JOBS[S.job];
+function boxAt(j,n){let a=0;for(let i=0;i<j.boxes.length;i++){if(n<a+j.boxes[i][1])return i;a+=j.boxes[i][1]}return j.boxes.length-1}
+function boxStart(j,i){return j.boxes.slice(0,i).reduce((a,b)=>a+b[1],0)}
+function lenAt(j,n){let m=0,a=0;for(const b of j.boxes){m+=Math.min(b[1],Math.max(0,n-a))*b[0]/1000;a+=b[1]}return m}
+const hhmm=s=>String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0');
+const pick=a=>Array.isArray(a)?a[LANG==='en'?1:0]:a;
+
+/* ── 화면 전환 ── */
+const TITLES={select:['작업 선택','Pick job'],now:['지금 작업','Current job'],defect:['불량','Defects'],past:['지난 작업','Past jobs']};
+function show(v){S.view=v;document.querySelectorAll('.snav').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));['select','now','defect','past'].forEach(x=>$('v-'+x).hidden=x!==v);render();if(v==='past')pastList();window.scrollTo({top:0})}
+document.querySelectorAll('.snav').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* ── 작업 선택 ── */
+function renderSelect(){
+$('jobs').innerHTML=JOBS.map((j,i)=>`<button class="job" type="button" data-j="${i}" aria-pressed="${S.sel===i}"><span class="tg ${i===S.job?'run':''}">${i===S.job?L('작업중','Running'):L('대기','Waiting')}</span><div class="c">${esc(nm(j.cust))}</div><div class="sp mono">${j.spec}</div><div class="m">${L('코일','Coil')} ${j.id} · ${fmt(j.kg)} kg · ${j.boxes.length}${L('박스',' boxes')} · ${L('약','about')} ${fmt(j.total)}${L('장',' sheets')}</div></button>`).join('');
+document.querySelectorAll('.job').forEach(b=>b.onclick=()=>{S.sel=+b.dataset.j;render()});
+const j=JOBS[S.sel];
+if(S.sel===S.job){$('jdet').innerHTML=`<div class="ct">${esc(nm(j.cust))} · ${j.spec} <small>${L('지금 작업 중','Running now')}</small></div><p style="margin:0 0 12px;color:var(--sec)">${L('이 코일은 이미 돌아가고 있습니다. 셋팅 확인을 마치고 시작한 작업입니다.','This coil is already running. It was started after the setting check.')}</p><button class="big" type="button" id="goNow">${L('지금 작업 보기 →','Go to current job →')}</button>`;$('goNow').onclick=()=>show('now');return}
+const f=!!S.fixed[S.sel],prev=JOBS[S.job];
+const mc=f?j.boxes[0][0]:prev.boxes[boxAt(prev,S.done)][0],mt=f?j.th:prev.th,ms=f?j.speed:prev.speed;
+const rows=[[L('코일번호','Coil ID'),j.id,f?j.id:L('(비어 있음)','(empty)'),f?'ok':'no',L('기계에 코일번호 입력','Enter coil ID on machine')],[L('절단 길이','Cut length'),fmt(j.boxes[0][0])+' mm',fmt(mc),mc===j.boxes[0][0]?'ok':'no',L('앞 코일 값 — 바꾸세요','Last coil value — change it')],[L('텐션 두께','Tension thickness'),j.th,mt,mt===j.th?'ok':'no',L('계기판이 앞 코일 값','Panel shows last coil value')],[L('속도','Speed'),j.speed+L(' 권장',' advised'),ms,ms===j.speed?'ok':'mid',L('권장과 다름 (괜찮음)','Differs from advice (OK)')]];
+const bad=rows.filter(r=>r[3]==='no').length;
+$('jdet').innerHTML=`<div class="ct">${esc(nm(j.cust))} · <span class="mono">${j.spec}</span> <small>${L('코일','Coil')} ${j.id}</small></div>
+<div class="kp">${[[L('무게','Weight'),fmt(j.kg)+' kg'],[L('예상 길이','Est. length'),L('약 ','~')+fmt(j.len)+' m'],[L('예상 장수','Est. sheets'),L('약 ','~')+fmt(j.total)]].map(x=>`<div>${x[0]}<b class="mono">${x[1]}</b></div>`).join('')}</div>
+<div class="ct">${L('시작 전 셋팅 확인','Setting check before start')} ${bad?`<small style="color:var(--bad)">${L(bad+'개 맞춰야 함',bad+' to fix')}</small>`:`<small style="color:var(--ok)">${L('모두 맞음','All match')}</small>`}</div>
+<div class="scroll"><table class="chk"><thead><tr><th>${L('항목','Item')}</th><th>${L('작업지시','Work order')}</th><th>${L('지금 기계','Machine now')}</th><th>${L('결과','Result')}</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r[3]==='no'?'bad':''}"><td>${r[0]}</td><td class="mono">${r[1]}</td><td class="mono">${r[2]}</td><td class="${r[3]}">${r[3]==='ok'?L('✓ 맞음','✓ Match'):(r[3]==='no'?'✕ ':'△ ')+r[4]}</td></tr>`).join('')}</tbody></table></div>
+<div style="display:flex;gap:8px;margin:12px 0;flex-wrap:wrap"><button class="ghost" type="button" id="reread">${L('기계 값 다시 읽기','Read machine again')}</button><span style="font-size:13px;color:var(--mut);align-self:center">${L('목업: 누르면 작업자가 고친 것으로 처리','Mockup: tap to act as if the operator fixed it')}</span></div>
+<button class="ref" type="button" id="refgo">${L('지난 비슷한 작업','Similar past job')} · <b>${j.ref.d} ${esc(nm(j.ref.c))} ${j.ref.s}</b>${j.ref.ng!=null?` · ${L('AI 불량 판정','AI defect checks')} <b>${j.ref.ng}</b>/${j.ref.n}`:''}<br>${esc(pick(j.ref.note))} →</button>
+<div style="margin-top:12px"><button class="big amb" type="button" id="start" ${bad?'disabled':''}>${bad?L('셋팅을 맞추면 시작할 수 있어요','Fix the settings to start'):L('이 코일로 시작 ▶','Start this coil ▶')}</button></div>`;
+$('reread').onclick=()=>{S.fixed[S.sel]=true;toast(L('기계 값을 다시 읽었습니다 — 모두 맞음','Machine read again — all match'));render()};
+$('refgo').onclick=()=>show('past');
+$('start').onclick=()=>{S.job=S.sel;S.done=0;S.tenStep=0;S.recent=Array(12).fill('e');S.stopped=false;S.stopWhy=null;toast(nm(j.cust)+L(' 코일 시작 — 박스 1',' coil started — box 1'));show('now')};
+}
+
+/* ── 지금 작업 ── */
+function needTen(j){const k=STEPS.filter(s=>s[0]<=S.done/j.total).length-1;return k>S.tenStep?k:-1}
+const WHY=[['판 걸림','Sheet jam'],['롤 청소','Roll cleaning'],['불량 확인','Checking defect'],['자재·박스 교체','Material / box change'],['기타','Other']];
+function renderNow(){
+const j=curJob(),p=S.done/j.total,bi=boxAt(j,S.done),bs=boxStart(j,bi);
+const minsLeft=Math.round((j.len-lenAt(j,S.done))/j.speed);
+$('n-cust').textContent=nm(j.cust);$('n-meta').innerHTML=`<span class="mono">${j.spec}</span> · ${fmt(j.kg)} kg · ${L('코일','coil')} ${j.id}`;
+$('n-box').textContent=`${L('박스','Box')} ${bi+1} / ${j.boxes.length}`;
+const need=S.defects.find(d=>d.st==='need');
+const ver=S.stopped?['v-stop',L('■ 멈춤','■ Stopped')]:need?['v-bad',L('● 불량 확인','● Check defect')]:['v-ok',L('● 정상','● Normal')];
+$('n-ver').className='verdict '+ver[0];$('n-ver').textContent=ver[1];
+$('n-pl').textContent=`${Math.round(p*100)}% · ${S.done}/${fmt(j.total)}${L('장','')}`;$('n-pf').style.width=(p*100)+'%';
+$('n-pr').textContent=S.done>=j.total?L('코일 끝','Coil done'):`${L('남음 ~','~')}${minsLeft}${L('분',' min left')} · ${fmt(Math.round(lenAt(j,S.done)))} / ${fmt(j.len)} m`;
+const ten=STEPS[S.tenStep][1],nt=needTen(j);
+let td;
+if(need)td={c:'red',k:L('지금 할 일 · 불량','Do now · defect'),a:pick(DT[need.k])+L(' — 확인해 주세요',' — please check'),w:`${L('박스','Box')} ${need.box} · ${need.m} m · ${L('AI 안내','AI advice')}: ${pick(need.adv)}`,b:[[L('불량 보기','See defect'),'pop']]};
+else if(S.stopped&&!S.stopWhy)td={k:L('지금 할 일 · 멈춤','Do now · stopped'),a:L('왜 멈췄는지 골라 주세요','Pick why it stopped'),w:L('한 번만 누르면 지난 작업 다시 보기에 남습니다','One tap — it is saved for the replay later'),why:1};
+else if(S.stopped)td={k:L('멈춤 · ','Stopped · ')+pick(S.stopWhy),a:L('준비되면 다시 시작','Restart when ready'),w:L('멈춘 이유가 기록됐습니다','Stop reason saved'),b:[[L('다시 시작','Restart'),'resume']]};
+else if(S.done>=j.total)td={k:L('지금 할 일','Do now'),a:L('코일 끝 — 마지막 박스 정리','Coil done — finish the last box'),w:`${L('총','Total')} ${fmt(j.total)}${L('장',' sheets')} · ${L('불량 판정','defect checks')} ${S.defects.filter(d=>d.job===S.job&&d.st==='yes').length}`,b:[[L('다음 작업 고르기','Pick next job'),'next']]};
+else if(nt>=0)td={k:L('지금 할 일 · 텐션','Do now · tension'),a:L(`텐션을 ${STEPS[nt][1]}%로 낮추세요`,`Lower tension to ${STEPS[nt][1]}%`),w:L(`코일이 ${Math.round(STEPS[nt][0]*100)}% 풀림 · 지금 ${ten}% · 지난 같은 규격도 이 시점에 낮춤`,`Coil ${Math.round(STEPS[nt][0]*100)}% unwound · now ${ten}% · same size was lowered here before`),b:[[L('낮췄어요','Done'),'ten'],[L('나중에','Later'),'later']]};
+else if(bs+j.boxes[bi][1]-S.done<=5){const r=bs+j.boxes[bi][1]-S.done;td={k:L('지금 할 일 · 박스','Do now · box'),a:L(`박스 ${bi+1} 거의 참 — ${r}장 남음`,`Box ${bi+1} almost full — ${r} left`),w:bi+1<j.boxes.length?L(`다음 박스 ${bi+2}: ${fmt(j.boxes[bi+1][0])} mm × ${j.boxes[bi+1][1]}장`,`Next box ${bi+2}: ${fmt(j.boxes[bi+1][0])} mm × ${j.boxes[bi+1][1]}`):L('마지막 박스입니다','This is the last box')}}
+else{const nx=STEPS.find(s=>s[0]>p);const at=nx?Math.ceil(nx[0]*j.total):0;const mn=nx?Math.max(1,Math.round((lenAt(j,at)-lenAt(j,S.done))/j.speed)):0;td={k:L('지금 할 일','Do now'),a:L('그대로 진행','Keep going'),w:nx?L(`다음: 텐션 ${nx[1]}%로 낮추기 · ${at}장째 (약 ${mn}분 후)`,`Next: lower tension to ${nx[1]}% at sheet ${at} (in about ${mn} min)`):L('남은 텐션 조정 없음','No more tension changes')}}
+$('todo').className='todo '+(td.c||'');
+$('todo').innerHTML=`<div class="k">${td.k}</div><div class="a">${esc(td.a)}</div><div class="w">${esc(td.w)}</div>${td.why?`<div class="stopr">${WHY.map((x,i)=>`<button type="button" data-why="${i}">${pick(x)}</button>`).join('')}</div>`:''}${td.b?`<div class="bt">${td.b.map((x,i)=>`<button type="button" class="${i?'lt':''}" data-act="${x[1]}">${x[0]}</button>`).join('')}</div>`:''}`;
+$('dots').innerHTML=S.recent.map(x=>`<i class="${x==='n'?'n':x==='e'?'e':''}"></i>`).join('');
+const mine=S.defects.filter(d=>d.job===S.job),cnt=c=>mine.filter(d=>d.cam===c&&d.st!=='no').length;
+$('qg').innerHTML=`<div>${L('평탄도','Flatness')}<b>${cnt('CAM2')}</b>${L('불량 판정','defects')}</div><div>${L('흠집','Scratch')}<b>${cnt('CAM1')}</b>${L('불량 판정','defects')}</div><div class="${need?'r':''}">${L('확인 필요','To check')}<b>${mine.filter(d=>d.st==='need').length}</b>${L('불량 탭 →','Defects tab →')}</div>`;
+const load=S.stopped?2:need?41:34,spd=S.stopped?0:j.speed;
+const st=[[L('언코일러','Uncoiler'),L('Uncoiler',''),ten+'%',L('텐션 · 잔여경 ','Tension · coil dia ')+Math.round(1050-560*p)+' mm',nt>=0,'<circle cx="55" cy="45" r="36" fill="none" stroke="#1a3a6b" stroke-width="6"/><circle cx="55" cy="45" r="16" fill="none" stroke="#9fb0cf" stroke-width="4"/><circle cx="55" cy="45" r="6" fill="#1a3a6b"/>'],
+[L('레벨러','Leveler'),L('7롤','7 rolls'),load+'%',L('모터 부하 · 평소 30~38','Motor load · usual 30–38'),load>38,'<g fill="none" stroke="#1a3a6b" stroke-width="4">'+[0,1,2,3].map(i=>`<circle cx="${16+i*26}" cy="30" r="11"/>`).join('')+[0,1,2].map(i=>`<circle cx="${29+i*26}" cy="58" r="11"/>`).join('')+'</g>'],
+[L('이송·절단','Feed · cut'),L('Cut',''),spd.toFixed(1),L('m/min · 절단 ','m/min · cut ')+fmt(j.boxes[bi][0])+' mm',S.stopped,'<rect x="47" y="10" width="16" height="70" rx="3" fill="#d5331f"/><path d="M5 50H105" stroke="#9fb0cf" stroke-width="4" stroke-dasharray="8 6"/>'],
+[L('적재','Stack'),L('Stack',''),L('박스 ','Box ')+(bi+1),(S.done-bs)+' / '+j.boxes[bi][1]+L('장',''),false,'<g fill="#2451a0">'+[0,1,2,3].map(i=>`<rect x="15" y="${20+i*14}" width="80" height="9" rx="2"/>`).join('')+'</g>']];
+$('eq').innerHTML=st.map(s=>`<div class="st"><svg viewBox="0 0 110 90" aria-hidden="true">${s[5]}</svg><div class="n">${s[0]}<small>${s[1]}</small></div><div class="v ${s[4]?'w':''}"><b class="mono">${s[2]}</b><span>${s[3]}</span></div></div>`).join('');
+$('boxes').innerHTML=j.boxes.map((b,i)=>{const dn=Math.max(0,Math.min(b[1],S.done-boxStart(j,i)));return`<div class="bxc ${i<bi?'done':i===bi?'on':''}"><div class="n mono">${i+1}</div><div class="m mono">${fmt(b[0])} mm · ${dn}/${b[1]}</div><span class="tg">${i<bi?L('완료','Done'):i===bi?L('진행중','Running'):L('대기','Waiting')}</span></div>`}).join('');
+document.querySelectorAll('#todo [data-why]').forEach(b=>b.onclick=()=>{S.stopWhy=WHY[+b.dataset.why];toast(L('멈춤 이유 기록: ','Stop reason saved: ')+pick(S.stopWhy));render()});
+document.querySelectorAll('#todo [data-act]').forEach(b=>b.onclick=()=>{const a=b.dataset.act;
+if(a==='pop')openPop(need);if(a==='resume'){S.stopped=false;S.stopWhy=null;toast(L('다시 시작','Restarted'))}
+if(a==='ten'){S.tenStep=nt;toast(L('텐션 '+STEPS[nt][1]+'% 기록됨','Tension '+STEPS[nt][1]+'% saved'))}if(a==='later'){S.tenStep=nt;toast(L('다음 단계에서 다시 알려드려요','Will remind you at the next step'))}
+if(a==='next')show('select');render()});
+}
+
+/* ── 불량 ── */
+const ST={need:[['확인 필요','To check'],'p-need','#d5331f'],yes:[['불량 맞음','Defect'],'p-yes','#c4670f'],no:[['불량 아님','Not a defect'],'p-no','#8995ab']};
+const stl=s=>pick(ST[s][0]);
+function photo(d){const wave=d.cam==='CAM2';return`<svg viewBox="0 0 400 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="210" fill="#2f3b4d"/>${wave?'<path d="M10 70 C 80 40,140 100,200 70 S 320 40,390 70" stroke="#9aa6bd" stroke-width="3" fill="none"/><path d="M10 150 C 80 120,140 180,200 150 S 320 120,390 150" stroke="#9aa6bd" stroke-width="3" fill="none"/><rect x="260" y="30" width="120" height="70" fill="none" stroke="#ff6b5e" stroke-width="4" rx="6"/>':'<rect x="20" y="40" width="360" height="130" fill="#3a475b"/><path d="M150 90l40 12M160 110l28 6" stroke="#cfd6e2" stroke-width="3"/><rect x="130" y="70" width="80" height="60" fill="none" stroke="#ff6b5e" stroke-width="4" rx="6"/>'}</svg><span>${d.cam} ${L('사진 자리','photo placeholder')}</span>`}
+function renderDefect(){
+document.querySelectorAll('#dseg button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.f===S.dfilter));const n=S.defects.filter(d=>b.dataset.f==='today'||d.job===S.job).length;b.textContent=(b.dataset.f==='coil'?L('이 코일 ','This coil '):L('오늘 전체 ','All today '))+n});
+const Ls=S.defects.filter(d=>S.dfilter==='today'||d.job===S.job).slice().reverse();if(!Ls.find(d=>d.id===S.dsel))S.dsel=Ls[0]?Ls[0].id:0;
+$('dlist').innerHTML=Ls.length?Ls.map(d=>`<button class="di" type="button" data-d="${d.id}" aria-pressed="${d.id===S.dsel}"><span class="dot" style="background:${ST[d.st][2]}"></span><span><span class="tt">${pick(DT[d.k])}</span><br><span class="w">${L('박스','Box')} ${d.box} · ${d.m} m · ${d.time}${d.job!==S.job?L(' · 다른 코일',' · other coil'):''}</span></span><span class="pill ${ST[d.st][1]}">${stl(d.st)}</span></button>`).join(''):`<div class="card">${L('이 코일에서는 아직 불량이 없습니다','No defects on this coil yet')}</div>`;
+document.querySelectorAll('.di').forEach(b=>b.onclick=()=>{S.dsel=+b.dataset.d;render()});
+const d=S.defects.find(x=>x.id===S.dsel);
+if(!d){$('ddet').innerHTML=`<div class="ct">${L('불량을 고르면 사진과 위치가 나옵니다','Pick a defect to see its photo and position')}</div>`;return}
+$('ddet').innerHTML=`<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px"><div><div style="font-size:26px;font-weight:900">${pick(DT[d.k])}</div><div style="font-size:15px;color:var(--mut)">${d.time} · ${d.cam==='PLC'?L('설비 기록이 찾음','Found by machine records'):L('AI 카메라가 찾음','Found by AI camera')} · ${d.job<0?L('오전 다른 코일','earlier coil'):esc(nm(JOBS[d.job].cust))}</div></div><span class="pill ${ST[d.st][1]}">${stl(d.st)}</span></div>
+<div class="photo">${photo(d)}</div>
+<div class="facts"><div>${L('위치','Position')}<b class="mono">${d.m} m</b></div><div>${L('박스','Box')}<b class="mono">${d.box}</b></div><div>${L('몇 번째 장','Sheet no.')}<b class="mono">${d.sheet}</b></div><div>${L('메모','Note')}<b style="font-size:15px">${esc(pick(d.why)||'-')}</b></div></div>
+<div class="advice"><b>${L('AI 안내','AI advice')}</b> · ${esc(pick(d.adv))}</div>
+<div class="b3"><button class="r" type="button" data-s="yes">${L('불량 맞음','Defect')}</button><button type="button" data-s="no">${L('불량 아님','Not a defect')}</button><button type="button" id="vclip">${L('▶ 이 구간 영상','▶ Video clip')}</button></div>`;
+document.querySelectorAll('#ddet [data-s]').forEach(b=>b.onclick=()=>{d.st=b.dataset.s;toast(L('기록됨: ','Saved: ')+stl(d.st));render()});
+$('vclip').onclick=()=>toast(L(`영상 재생 (목업) — 박스 ${d.box} 녹화의 ${d.time} 지점`,`Play video (mockup) — box ${d.box} recording at ${d.time}`));
+}
+document.querySelectorAll('#dseg button').forEach(b=>b.onclick=()=>{S.dfilter=b.dataset.f;render()});
+
+/* ── 불량 팝업 ── */
+let nid=10,popTimer=null;
+function addDefect(){const j=curJob();const wave=S.defects.filter(d=>d.job===S.job).length%2===0;const ns=Math.round(j.speed*0.8);
+const d={id:++nid,k:wave?'wave':'scratch',cam:wave?'CAM2':'CAM1',job:S.job,box:boxAt(j,S.done)+1,m:Math.round(lenAt(j,S.done)),sheet:S.done,time:hhmm(S.clock),st:'need',why:wave?['2장 연속','2 in a row']:['',''],adv:wave?[`속도를 ${j.speed} → ${ns} m/min로 낮추세요`,`Lower speed ${j.speed} → ${ns} m/min`]:['다음 판에서 같은 자리면 롤 표면 확인','If the next sheet has it in the same spot, check the roll']};
+S.defects.push(d);S.recent.push('n','n');S.recent=S.recent.slice(-12);S.dsel=d.id;openPop(d)}
+function openPop(d){if(!d)return;S.pop=d.id;clearTimeout(popTimer);const wave=d.cam==='CAM2';
+$('popwrap').innerHTML=`<div class="ov"><section class="pop" role="dialog" aria-modal="true" aria-label="${L('불량 알림','Defect alert')}"><div class="hd"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h0"/></svg><div><b>${pick(DT[d.k])}</b><small>${esc(nm(curJob().cust))} · ${L('박스','box')} ${d.box} · ${d.m} m · ${esc(pick(d.why)||L('1장','1 sheet'))}</small></div><button class="x" type="button" aria-label="${L('나중에 (30초 뒤 다시 알림)','Later (alert again in 30 s)')}" id="px">×</button></div>
+<div class="bd"><div><div class="photo" style="height:230px">${photo(d)}</div>${wave?`<div style="display:flex;justify-content:space-around;margin-top:8px;font-size:15px;color:var(--sec)"><span>${L('좌','L')} <b class="mono" style="color:var(--warn)">+1.0</b></span><span>${L('중','C')} <b class="mono" style="color:var(--warn)">+0.7</b></span><span>${L('우','R')} <b class="mono" style="color:var(--warn)">+0.8</b></span></div><div style="font-size:14px;color:var(--sec);text-align:center">${L('가장자리가 솟은 엣지 웨이브','Edge wave — the edges are raised')}</div>`:''}</div>
+<div style="display:flex;flex-direction:column;gap:12px"><div class="advice" style="margin:0"><div style="font-size:15px;color:var(--amb2)">${L('이렇게 하세요','Do this')}</div><div style="font-size:26px;font-weight:900;line-height:1.3">${esc(pick(d.adv))}</div></div><div style="font-size:16px;color:var(--sec)">${wave?L('같은 두께에서 웨이브가 났을 때, 코일 끝 15% 구간이면 속도를 낮춘 뒤 다음 10장 안에 대부분 정상으로 돌아왔습니다 (11/27 다시 보기 참고).','When a wave appears in the last 15% of a coil of this thickness, slowing down usually brought it back to normal within 10 sheets (see the Nov 27 replay).'):L('흠집은 같은 자리에 반복되면 롤 문제, 한 번이면 먼지인 경우가 많습니다.','A scratch that repeats in the same spot is often the roll; a single one is often dust.')}</div>
+<div class="b3" style="margin-top:auto"><button class="r" type="button" data-p="yes">${L('불량 맞음','Defect')}</button><button type="button" data-p="no">${L('불량 아님','Not a defect')}</button><button class="n" type="button" data-p="stop">${L('기계 멈춤','Stop machine')}</button></div></div></div>
+<div class="ft"><span>${L('누를 때까지 30초마다 다시 알림','Alerts again every 30 s until you answer')}</span><span>${L('같은 불량 3장 연속이면 ','3 in a row → ')}<b style="color:var(--bad)">${L('정지 권고','stop advised')}</b></span></div></section></div>`;
+$('px').onclick=()=>{closePop();popTimer=setTimeout(()=>{const n=S.defects.find(x=>x.id===d.id);if(n&&n.st==='need')openPop(n)},30000)};
+document.querySelectorAll('.pop [data-p]').forEach(b=>b.onclick=()=>{const a=b.dataset.p;d.st=a==='stop'?'yes':a;if(a==='stop'){S.stopped=true;S.stopWhy=WHY[2];d.why=[(d.why[0]?d.why[0]+' · ':'')+'기계 멈춤',(d.why[1]?d.why[1]+' · ':'')+'machine stopped']}toast(a==='stop'?L('기계 멈춤 · 이유 "불량 확인"으로 기록','Machine stopped · reason saved as "Checking defect"'):L('기록됨: ','Saved: ')+stl(d.st));closePop();render()});
+$('px').focus()}
+function closePop(){$('popwrap').innerHTML='';S.pop=null}
+$('d-def').onclick=()=>{if(S.view==='past')show('now');addDefect();render()};
+$('d-fast').onclick=()=>{S.speed=S.speed===1?20:1;$('d-fast').setAttribute('aria-pressed',String(S.speed>1))};
+$('abar').onclick=()=>openPop(S.defects.find(d=>d.st==='need'));
+
+/* ── 지난 작업: 목록 (실제 작업) ── */
+const PAST=[['12/03','SYB2610120019','태경스틸','0.50X4XC',2950,'11:23~13:32',null],['12/03','HSP231117002301','태경스틸','0.50X4XC',4860,'16:44~17:10',null],['11/27','CQK1793AA','강진밴드산업','0.90X919.7XC',2690,'08:54~10:31',[9,106],true],['11/25','G26H200002B','태경스틸','0.77X4XC',11320,'11:37~11:55',[28,121]],['11/23','H3D269033622','정현철강','1.55X4XC',9615,'-',[36,260]]];
+function pastList(){$('pdet').hidden=true;$('plist').hidden=false;stopPlay();
+$('plist').innerHTML=`<div class="card"><div class="ct">${L('최근 레벨링 작업','Recent leveling jobs')} <small>${L('실제 작업 목록 · 다시 보기는 11/27 코일로 시연','Real job list · replay demo uses the Nov 27 coil')}</small></div><div class="scroll"><table class="tbl"><thead><tr><th>${L('날짜','Date')}</th><th>${L('코일','Coil')}</th><th>${L('거래처','Customer')}</th><th>${L('규격','Size')}</th><th>${L('무게','Weight')}</th><th>${L('시간(코일번호 기록)','Time (coil ID logged)')}</th><th>${L('AI 불량 판정','AI defect checks')}</th><th></th></tr></thead><tbody>${PAST.map(r=>`<tr class="${r[7]?'go':''}" ${r[7]?'tabindex="0" data-row="1"':''}><td class="mono">${r[0]}</td><td class="mono">${r[1]}</td><td>${esc(nm(r[2]))}</td><td class="mono">${r[3]}</td><td class="mono">${fmt(r[4])} kg</td><td class="mono">${r[5]}</td><td>${r[6]?`<span class="pill ${r[6][0]?'p-need':'p-no'}" style="margin:0">${r[6][0]} / ${r[6][1]}</span>`:`<span class="na">${L('판정 기록 없음','No check records')}</span>`}</td><td>${r[7]?`<b style="color:var(--blue)">${L('다시 보기 ›','Replay ›')}</b>`:`<span class="na">${L('목업에선 준비 중','Not in mockup yet')}</span>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+document.querySelectorAll('[data-row]').forEach(tr=>{tr.onclick=openReplay;tr.onkeydown=e=>{if(e.key==='Enter')openReplay()}})}
+
+/* ── 지난 작업: 다시 보기 (11/27 실제 기록) ── */
+const TEN=[['08:28',95.9,770],['08:55',79.8,900],['09:05',79.5,900],['09:25',77.2,900],['09:55',73.1,900],['10:10',69.3,900],['10:30',64.8,900]];
+const SEGS=[['IDL-20261127-0001','08:29:43','08:59:47',['대기 녹화','Idle recording']],['IDL-20261127-0002','08:59:46','09:29:47',['대기 녹화','Idle recording']],['IDL-20261127-0003','09:29:47','09:58:01',['대기 녹화','Idle recording']],['SEG-20261127-0001','09:58:01','09:58:11',['박스 1','Box 1']],['SEG-20261127-0002','09:58:11','10:46:15',['박스 2','Box 2']]];
+const sec=s=>{const p=s.split(':').map(Number);return p[0]*3600+p[1]*60+(p[2]||0)};
+const hms=x=>{x=Math.round(x);return String(Math.floor(x/3600)).padStart(2,'0')+':'+String(Math.floor(x%3600/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
+const mmss=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+const T0=sec('08:28:00'),T1=sec('10:46:30');
+const M={};let cc=0;D.mins.forEach(r=>{M[r[0]]={s:r[1],ld:r[2],tag:r[3],cl:r[4],sp:r[5],before:cc};cc+=r[1]});
+const PL=D.plates.map(p=>({t:sec(p[0]),j:p[2],bow:p[3],jump:p[4]}));PL.forEach(p=>{const m=M[hms(p.t).slice(0,5)];p.still=!m||m.s===0});
+const EV=[
+{a:'08:28:00',b:'08:28:40',k:'bad',t:['텐션 두께 770','Tension thickness 770'],sub:['앞 코일 값','Last coil value'],h:['작업 전 계기판 두께 770 (이번 코일 900)','Before start the panel showed 770 (this coil is 900)'],li:[['계기판 <b>770</b> — 앞 코일 값','Panel <b>770</b> — last coil value'],['08:55 사진에서는 <b>900</b>으로 맞춰짐','Set to <b>900</b> by the 08:55 photo']],g:['시작 전에 바로잡음. v4에서는 작업 선택의 셋팅 확인에서 먼저 잡아냄','Fixed before start. In v4 the setting check on Pick job catches it first']},
+{a:'08:53:00',b:'08:53:50',k:'info',t:['절단 길이 바꿈','Cut length changed'],sub:['1,904 → 1,211','1,904 → 1,211'],h:['절단 길이를 이번 코일 값으로 바꿈','Cut length changed to this coil’s value'],li:[['08:52까지 <b>1,904 mm</b> (앞 코일)','Until 08:52: <b>1,904 mm</b> (last coil)'],['08:53 1,210 → 08:54 <b>1,211</b>','08:53 1,210 → 08:54 <b>1,211</b>']],g:['셋팅 변경은 이 한 번. 이후 속도 20 · 1,211 그대로','The only setting change. Speed 20 and 1,211 stayed the same after']},
+{a:'08:54:00',b:'08:56:00',k:'info',t:['작업 시작','Job started'],sub:['코일번호 없이','No coil ID'],h:['자르기 시작 — 코일번호 안 들어감','Cutting started — no coil ID entered'],li:[['09:57까지 <b>176장</b> 번호 없이 기록','<b>176 sheets</b> logged without an ID until 09:57'],['처음 20분은 1분에 0~5장','First 20 min: 0–5 sheets a minute']],g:['시작할 때 번호 입력을 화면이 챙겨야 함 (v4 셋팅 확인 첫 줄)','The screen should check the ID at start (first line of the v4 setting check)']},
+{a:'09:39:00',b:'09:52:59',k:'stop',t:['멈춤 14분','Stopped 14 min'],sub:['171장째','At sheet 171'],h:['171장째에서 14분 멈춤','Stopped 14 minutes at sheet 171'],li:[['기계 기록에 <b>이유 없음</b>','Machine records give <b>no reason</b>'],['대기 녹화 IDL-0003에 장면 있음','Idle recording IDL-0003 has the scene']],g:['v4의 "멈춤 이유" 버튼이 있었다면 바로 보였을 정보','The v4 "stop reason" buttons would have shown this right away']},
+{a:'09:58:00',b:'09:59:00',k:'info',t:['코일번호 입력','Coil ID entered'],sub:['박스 2 시작','Box 2 starts'],h:['코일번호 입력 · 박스 2 시작','Coil ID entered · box 2 starts'],li:[['이때부터 <b>AI 평탄도 판정</b>과 박스 녹화','From here: <b>AI flatness checks</b> and box recording'],['첫 판정 09:58:38 합격 (휨 2.44)','First check 09:58:38: pass (bow 2.44)']],g:['번호가 처음부터 있었다면 앞 176장도 AI가 봤을 것','With the ID from the start, AI would have checked the first 176 sheets too']},
+{a:'10:06:00',b:'10:08:30',k:'stop',t:['멈춤 3분','Stopped 3 min'],sub:['243장째','At sheet 243'],h:['243장째에서 3분 멈춤','Stopped 3 minutes at sheet 243'],li:[['앞뒤 AI 판정 모두 합격','AI checks before and after: all pass'],['셋팅 변화 없음','No setting change']],g:['품질과 관계없는 짧은 멈춤으로 보임','Looks like a short stop not related to quality']},
+{a:'10:17:12',b:'10:19:10',k:'bad',t:['불량 5장 연속','5 defects in a row'],sub:['튐 0.85 → 5.11','Jump 0.85 → 5.11'],h:['AI가 불량 5장 연속 판정','AI found 5 defects in a row'],li:[['튐: <b>0.85 → 1.13 → 2.45 → 4.41 → 5.11</b>','Jump: <b>0.85 → 1.13 → 2.45 → 4.41 → 5.11</b>'],['속도 20 · 절단 1,211 — <b>처음부터 그대로</b>','Speed 20 · cut 1,211 — <b>unchanged from start</b>'],['텐션 <b>69.3%</b> → 64.8%, 가장 낮은 구간','Tension <b>69.3%</b> → 64.8%, the lowest part'],['약 322장째 · <b>남은 20여 장</b>','About sheet 322 · <b>about 20 left</b>']],g:['코일 끝부분에서 평탄도가 나빠짐 (텐션 가장 낮은 구간). 영상 19:01 지점에서 확인','Flatness gets worse at the coil end (lowest tension). Check the video at 19:01']},
+{a:'10:19:00',b:'10:29:59',k:'stop',t:['멈춤 11분','Stopped 11 min'],sub:['불량 직후','Right after defects'],h:['불량 연속 직후 11분 멈춤','Stopped 11 minutes right after the defects'],li:[['마지막 불량 10:19:00 → 바로 멈춤','Last defect 10:19:00 → stopped right away'],['멈춘 동안 AI가 같은 판을 27초마다 판정','While stopped, AI checked the same sheet every 27 s']],g:['작업자가 불량을 보고 세운 것으로 보임. 무엇을 했는지는 기록 없음','The operator likely stopped after seeing defects. Nothing records what was done']},
+{a:'10:30:00',b:'10:31:50',k:'bad',t:['마지막 6장','Last 6 sheets'],sub:['불량 다시','Defects again'],h:['다시 돌려 마지막 6장 — 불량 또 발생','Restarted for the last 6 sheets — defects again'],li:[['튐 <b>6.33, 9.66</b> — 이 코일 최대','Jump <b>6.33, 9.66</b> — highest on this coil'],['텐션 <b>64.8%</b> — 가장 낮음','Tension <b>64.8%</b> — the lowest']],g:['불량 9건 모두 10:17 이후 코일 끝 20여 장 구간. 같은 규격은 끝부분 대응을 미리 정해두기','All 9 defects came after 10:17 in the last ~20 sheets. Decide ahead how to handle the coil end for this size']},
+{a:'10:31:00',b:'10:46:15',k:'info',t:['작업 끝','Job done'],sub:['344장','344 sheets'],h:['자르기 끝 — 344장 · 416 m','Cutting done — 344 sheets · 416 m'],li:[['무게 계산 342장 · 414 m와 거의 같음','Almost the same as the weight estimate: 342 sheets · 414 m'],['이 사이 AI 판정 32번은 멈춘 판','32 AI checks in this time were the stopped sheet']],g:['멈춘 동안 판정은 합격률에서 빼야 정확함','Checks while stopped should be left out of the pass rate']}].map(e=>({...e,A:sec(e.a),B:sec(e.b)}));
+const FIND=[[6,['불량은 모두 코일 끝부분','All defects at the coil end'],['9건 전부 10:17 이후, 마지막 20여 장','All 9 after 10:17, in the last ~20 sheets']],[1,['셋팅은 한 번만 바뀜','Settings changed only once'],['08:53 절단 1,904 → 1,211 이후 그대로','After cut 1,904 → 1,211 at 08:53, unchanged']],[7,['멈춘 이유가 안 남음','No stop reasons saved'],['멈춤 3번 28분, 이유 기록 없음','3 stops, 28 min, no reason recorded']],[9,['멈춘 판을 반복 판정','Stopped sheet checked again and again'],['AI 판정 106번 중 60번 넘게 멈춘 동안','Over 60 of 106 AI checks while stopped']]];
+let t=sec('10:17:12'),sp=60,timer=null,cur=-1,geo=null,ro=null;
+function openReplay(){$('plist').hidden=true;$('pdet').hidden=false;cur=-1;
+$('pdet').innerHTML=`<div class="card"><div style="display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap"><button class="ghost" type="button" id="back">${L('‹ 목록','‹ List')}</button><span style="font-size:24px;font-weight:900" class="mono">CQK1793AA</span><span style="color:var(--sec)">${esc(nm('강진밴드산업'))} · 0.90 × 919.7 · 2,690 kg · ${L('11/27','Nov 27')}</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><span class="pill p-no" style="margin:0">${L('344장 · 416 m','344 sheets · 416 m')}</span><span class="pill p-need" style="margin:0">${L('불량 판정 9','9 defect checks')}</span><span class="pill p-yes" style="margin:0">${L('멈춤 3번 · 28분','3 stops · 28 min')}</span></span></div></div>
+<div class="evs" id="evs">${EV.map((e,i)=>`<button class="ev ${e.k}" type="button" data-i="${i}" aria-pressed="false"><span class="mono">${e.a.slice(0,5)}</span> ${pick(e.t)}<small>${pick(e.sub)}</small></button>`).join('')}</div>
+<div class="rp"><div class="card"><div class="now2"><div class="clock mono" id="rc"></div><div class="stt" id="rs"></div></div>
+<div class="prog"><span id="rpl"></span><div class="pt"><div class="pf" id="rpf"></div></div></div><div class="tiles" id="rt"></div></div>
+<div class="card cause"><div class="vid"><span id="vs"></span><b class="mono" id="vo"></b></div><div id="cz"></div></div></div>
+<div class="card"><div class="ctrl"><button type="button" id="pv">${L('◀ 이전','◀ Prev')}</button><button class="pl" type="button" id="pp">${L('▶ 재생','▶ Play')}</button><button type="button" id="nx">${L('다음 ▶','Next ▶')}</button><button type="button" data-sp="30" aria-pressed="${sp===30}">×30</button><button type="button" data-sp="60" aria-pressed="${sp===60}">×60</button><button type="button" data-sp="180" aria-pressed="${sp===180}">×180</button>
+<div class="lg2"><span style="--c:var(--blue)">${L('자른 장수','Sheets cut')}</span><span style="--c:var(--warnbg)">${L('멈춤','Stopped')}</span><span style="--c:var(--ok)">${L('AI 합격','AI pass')}</span><span style="--c:var(--bad)">${L('AI 불량','AI defect')}</span></div></div>
+<div class="fig" id="fig"><svg id="svg" role="img" aria-label="${L('분당 장수, 텐션, AI 판정, 카메라 알림 시간 막대','Timeline of sheets per minute, tension, AI checks and camera alerts')}"></svg></div>
+<label for="rg" style="font-size:13px;color:var(--mut)">${L('시간 옮기기 (막대를 눌러도 됩니다)','Move through time (you can also tap the chart)')}</label><input type="range" id="rg" min="${T0}" max="${T1}" step="5"></div>
+<div class="ct" style="margin:4px 0 0">${L('다시 보기로 알게 된 것','What the replay showed')} <small>${L('데이터로 본 추정 · 누르면 그 순간으로','Estimates from data · tap to jump')}</small></div>
+<div class="finds">${FIND.map(f=>`<button class="find" type="button" data-i="${f[0]}"><b>${pick(f[1])}</b>${pick(f[2])}</button>`).join('')}</div>`;
+$('back').onclick=pastList;
+$('evs').onclick=e=>{const b=e.target.closest('.ev');if(b)jump(+b.dataset.i)};
+document.querySelectorAll('.find').forEach(b=>b.onclick=()=>{jump(+b.dataset.i);window.scrollTo({top:0,behavior:'smooth'})});
+$('rg').oninput=e=>{stopPlay();go(+e.target.value)};
+$('pv').onclick=()=>{const i=[...EV].reverse().findIndex(e=>e.A<t-2);if(i>=0)jump(EV.length-1-i)};
+$('nx').onclick=()=>{const i=EV.findIndex(e=>e.A>t+2);if(i>=0)jump(i)};
+$('pp').onclick=()=>{if(timer){stopPlay();return}if(t>=T1-1)t=T0;$('pp').textContent=L('❚❚ 멈춤','❚❚ Pause');timer=setInterval(()=>{t+=sp/10;if(t>=T1){t=T1;stopPlay()}rRender()},100)};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{sp=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+const fig=$('fig');let drag=false;
+fig.onpointerdown=ev=>{const d=ev.target.dataset&&ev.target.dataset.i;if(d){jump(+d);return}drag=true;stopPlay();seek(ev);fig.setPointerCapture(ev.pointerId)};
+fig.onpointermove=ev=>{if(drag)seek(ev)};fig.onpointerup=()=>{drag=false};
+if(ro)ro.disconnect();ro=new ResizeObserver(draw);ro.observe(fig);rRender()}
+function stopPlay(){if(timer){clearInterval(timer);timer=null;const b=$('pp');if(b)b.textContent=L('▶ 재생','▶ Play')}}
+function go(x){t=Math.max(T0,Math.min(T1,x));rRender()}
+function jump(i){stopPlay();go(EV[i].A)}
+function seek(ev){const r=$('fig').getBoundingClientRect();go(T0+(ev.clientX-r.left-geo.L)/(r.width-geo.L-geo.R)*(T1-T0))}
+const minAt=x=>M[hms(x).slice(0,5)];
+function cumAt(x){const m=minAt(x);if(!m)return 0;return Math.min(344,Math.round(m.before+m.s*((x%60)+1)/60))}
+function tenAt(x){let r=null;TEN.forEach(v=>{if(sec(v[0])<=x)r=v});return r}
+function plateAt(x){let r=null;PL.forEach(p=>{if(p.t<=x&&x-p.t<40)r=p});return r}
+function evAt(x){let r=-1;EV.forEach((e,i)=>{if(x>=e.A-20&&x<=e.B+30)r=i});return r}
+function rState(x){const m=minAt(x);if(!m||x<sec('08:54:00'))return[L('작업 전','Before start'),'s-idle'];if(x>=sec('10:31:00'))return[L('작업 끝','Job done'),'s-idle'];if(m.s>0)return[L('자르는 중','Cutting'),'s-run'];const e=EV.find(e=>e.k==='stop'&&x>=e.A&&x<=e.B);const n=e?Math.floor((x-e.A)/60)+1:0;return e?[L('멈춤 '+n+'분째','Stopped · min '+n),'s-stop']:[L('잠깐 쉼','Short pause'),'s-stop']}
+function tl(k,v,s,c){return`<div class="tile ${c||''}"><div class="k">${k}</div><div class="v mono">${v}</div><div class="s">${s}</div></div>`}
+function rRender(){if(!$('rc'))return;
+const m=minAt(t),st=rState(t),cu=cumAt(t),tn=tenAt(t),p=plateAt(t),sg=SEGS.find(s=>t>=sec(s[1])&&t<=sec(s[2])),al=D.alerts[hms(t).slice(0,5)]||[0,0];
+$('rc').textContent=hms(t);$('rs').textContent=st[0];$('rs').className='stt '+st[1];
+$('rpl').innerHTML=`<b class="mono" style="color:var(--ink)">${cu}</b> / 344 · ${L('남은 '+(344-cu)+'장',(344-cu)+' left')}`;$('rpf').style.width=(cu/344*100)+'%';
+$('rt').innerHTML=tl(L('속도 설정','Speed setting'),m?m.sp:'–',L('작업 내내 같음','Same all job'))+tl(L('절단 길이','Cut length'),m?fmt(m.cl):'–',m&&m.cl!==1211?L('앞 코일 값','Last coil value'):'mm',m&&m.cl!==1211?'hot':'')+tl(L('모터 부하','Motor load'),m?m.ld+'%':'–',m&&m.s>0?L('1분에 '+m.s+'장',m.s+' sheets / min'):L('자르지 않음','Not cutting'))+tl(L('코일번호','Coil ID'),m&&m.tag?L('있음','Yes'):L('없음','None'),m&&m.tag?L('박스 2','Box 2'):L('번호 없음','No ID'),m&&!m.tag&&t>sec('08:54:00')&&t<sec('09:58:00')?'amb':'')+
+tl(L('텐션','Tension'),tn?tn[1]+'%':'–',tn?L(Math.round((t-sec(tn[0]))/60)+'분 전 판독','Read '+Math.round((t-sec(tn[0]))/60)+' min ago'):L('판독 전','No reading yet'))+tl(L('두께 설정','Thickness set'),tn?tn[2]:'–',tn&&tn[2]!==900?L('이번 코일은 900','This coil is 900'):L('맞음','Matches'),tn&&tn[2]!==900?'hot':'')+tl(L('AI 판정','AI check'),p?(p.j==='O'?L('합격','Pass'):p.j==='N'?L('불량','Defect'):L('가림','Blocked')):'–',p?L('휨 ','Bow ')+p.bow+L(' · 튐 ',' · jump ')+p.jump+(p.still?L(' · 멈춘 판',' · stopped'):''):L('판정 없음','No check'),p&&p.j!=='O'?'hot':'')+tl(L('카메라 알림','Camera alerts'),al[0]+al[1],L('이 1분 동안','In this minute'));
+$('vs').textContent=sg?sg[0]+' · '+pick(sg[3]):L('이 시간 녹화 없음','No recording at this time');$('vo').textContent=sg?L(mmss(t-sec(sg[1]))+' 지점','at '+mmss(t-sec(sg[1]))):'';
+const ei=evAt(t);if(ei!==cur){cur=ei;document.querySelectorAll('.ev').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===ei)));
+$('cz').innerHTML=ei>=0?(e=>`<div style="font-size:13px;color:var(--mut)" class="mono">${e.a.slice(0,5)}${e.B-e.A>90?' ~ '+e.b.slice(0,5):''}</div><h3>${pick(e.h)}</h3><ul>${e.li.map(x=>'<li>'+pick(x)+'</li>').join('')}</ul><div class="guess"><small>${e.k==='bad'?L('원인 후보 · 데이터로 본 추정, 영상으로 확인','Possible cause · estimate from data, check the video'):L('이 순간이 말해주는 것','What this moment tells us')}</small>${pick(e.g)}</div>`)(EV[ei]):`<h3>${L('특별한 일 없음','Nothing special')}</h3><ul><li>${L('위 사건 버튼이나 막대의 ▼를 누르면 그 순간으로 갑니다','Tap an event above or a ▼ on the chart to jump there')}</li><li>${L('재생을 누르면 빨리 감기로 흘러갑니다','Tap Play to fast-forward')}</li></ul>`}
+$('rg').value=t;draw()}
+function draw(){const fig=$('fig');if(!fig)return;const svg=$('svg'),W=fig.clientWidth,H=fig.clientHeight,Lm=W<520?60:88,R=12,top=24,x=v=>Lm+(v-T0)/(T1-T0)*(W-Lm-R);
+const ln=[[L('장수','Sheets'),top,H*.30],[L('텐션','Tension'),top+H*.32,H*.22],[L('AI 판정','AI check'),top+H*.56,H*.12],[L('알림','Alerts'),top+H*.70,H*.12]];geo={L:Lm,R};let s='';
+EV.filter(e=>e.k==='stop').forEach(e=>{s+=`<rect x="${x(e.A)}" y="${top-6}" width="${x(e.B)-x(e.A)}" height="${H-top-22}" fill="#fdf3e6"/>`});
+ln.forEach(l=>{s+=`<text x="0" y="${l[1]+14}" style="font-weight:900;fill:#17233b">${l[0]}</text><line x1="${Lm}" x2="${W-R}" y1="${l[1]+l[2]}" y2="${l[1]+l[2]}" stroke="#e2e7f0"/>`});
+const bw=Math.max(1,(W-Lm-R)/(T1-T0)*60-1);
+D.mins.forEach(r=>{if(!r[1])return;const hh=r[1]/11*ln[0][2];s+=`<rect x="${x(sec(r[0]))}" y="${ln[0][1]+ln[0][2]-hh}" width="${bw}" height="${hh}" fill="${r[3]?'#2451a0':'#a9bce0'}"/>`});
+const ty=v=>ln[1][1]+ln[1][2]-(v-60)/40*ln[1][2];let path='';TEN.forEach((v,i)=>{const xx=x(sec(v[0]));path+=i?`H${xx}V${ty(v[1])}`:`M${xx} ${ty(v[1])}`});path+=`H${x(T1)}`;
+s+=`<path d="${path}" fill="none" stroke="#17233b" stroke-width="2"/>`;
+TEN.forEach((v,i)=>{const xx=x(sec(v[0]));s+=`<circle cx="${xx}" cy="${ty(v[1])}" r="4" fill="${v[2]!==900?'#d5331f':'#17233b'}"/>`;if(W>=520||i%2===0)s+=`<text x="${xx+5}" y="${ty(v[1])-6}" style="paint-order:stroke;stroke:#fff;stroke-width:4px">${v[1]}</text>`});
+const y3=ln[2][1]+ln[2][2]/2;PL.forEach(p=>{const c=p.j==='O'?'#1f8a4e':p.j==='N'?'#d5331f':'#8995ab';s+=p.still?`<circle cx="${x(p.t)}" cy="${y3}" r="3.5" fill="none" stroke="${c}" stroke-width="1.5"/>`:`<circle cx="${x(p.t)}" cy="${y3}" r="${p.j==='O'?3.5:5}" fill="${c}"/>`});
+Object.entries(D.alerts).forEach(([m,a])=>{const hh=Math.min(1,(a[0]+a[1])/12)*ln[3][2];s+=`<rect x="${x(sec(m))}" y="${ln[3][1]+ln[3][2]-hh}" width="${bw}" height="${hh}" fill="#e0a040"/>`});
+EV.forEach((e,i)=>{const xx=x(e.A);s+=`<path d="M${xx-7} ${top-19}h14l-7 10z" fill="${e.k==='bad'?'#d5331f':e.k==='stop'?'#e07b1a':'#8995ab'}" data-i="${i}" style="cursor:pointer"/>`});
+const step=W<520?1800:600;for(let v=Math.ceil(T0/step)*step;v<=T1;v+=step)s+=`<text x="${x(v)}" y="${H-4}" text-anchor="middle">${hms(v).slice(0,5)}</text>`;
+const cx=x(t);s+=`<line x1="${cx}" x2="${cx}" y1="${top-10}" y2="${H-20}" stroke="#1a3a6b" stroke-width="2"/><rect x="${Math.min(Math.max(cx-34,Lm),W-R-68)}" y="${H-38}" width="68" height="18" rx="9" fill="#1a3a6b"/><text x="${Math.min(Math.max(cx,Lm+34),W-R-34)}" y="${H-24}" text-anchor="middle" style="fill:#fff;font-weight:700">${hms(t).slice(0,5)}</text>`;
+svg.innerHTML=s}
+
+/* ── 공통 렌더 + 시뮬레이션 ── */
+function render(){
+const j=curJob(),needs=S.defects.filter(d=>d.st==='need');
+$('vt').textContent=pick(TITLES[S.view]);
+$('s-select').textContent=L('오늘 3건','3 today');
+$('s-now').textContent=nm(j.cust)+L(' · 박스 ',' · box ')+(boxAt(j,S.done)+1);
+$('bd').hidden=!needs.length;$('bd').textContent=needs.length;
+$('abar').hidden=!needs.length||S.view==='defect';
+$('abt').textContent=needs.length?L(`불량 확인 필요 ${needs.length}건 — `,`${needs.length} defect${needs.length>1?'s':''} to check — `)+pick(DT[needs[0].k]):'';
+$('clk').textContent='PLC · '+hhmm(S.clock)+(S.stopped?L(' · 멈춤',' · stopped'):L(' · 정상',' · normal'));
+if(S.view==='select')renderSelect();if(S.view==='now')renderNow();if(S.view==='defect')renderDefect()}
+let acc=0;
+setInterval(()=>{S.clock+=S.speed;if(S.stopped||S.pop)return;const j=curJob();if(S.done>=j.total)return;
+acc+=S.speed*j.speed/60/(j.boxes[boxAt(j,S.done)][0]/1000);let moved=false;
+while(acc>=1&&S.done<j.total){acc-=1;S.done++;S.recent.push('o');moved=true}
+S.recent=S.recent.slice(-12);if(S.view!=='past'&&(moved||S.clock%30===0))render()},1000);
+S.tenStep=STEPS.filter(s=>s[0]<=S.done/JOBS[0].total).length-1;
+applyStatic();show('now');
+}
+</script>
+</body>
+</html>
