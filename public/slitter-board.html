@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slitter Coil Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;700&family=Inter:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — field tablet (landscape), as simple as possible
+   IDEA a two-column board: Slitter 1 | Slitter 2 for one date; tap a Ready coil to send it to the other side
+   PICTURE the two columns themselves, coloured by line, side by side at every width
+   COLOUR ground #eef1f8, navy #1a3a6b, Slitter 1 teal #0f7a8a, Slitter 2 purple #6b4fa0, amber move button
+   TYPE Inter, coil IDs and numbers IBM Plex Mono
+   LAYOUT one screen: top bar (date) + two equal columns that scroll inside */
+:root{color-scheme:light;--navy:#1a3a6b;--ink:#17233b;--sec:#4e5b73;--mut:#6b778d;--line:#e2e7f0;--bg:#eef1f8;--ok:#1f8a4e;--okbg:#e6f6ee;--bad:#c9301c;--amber:#f5a623;--l1:#0f7a8a;--l1bg:#e2f4f6;--l2:#6b4fa0;--l2bg:#efeafa}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;font-weight:500;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #2451a0;outline-offset:2px}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.app{height:100%;display:flex;flex-direction:column}
+.top{flex:0 0 auto;background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(2vw,12px)}
+.top h1{margin:0;font-size:clamp(17px,2vw,22px);font-weight:900;margin-right:auto}
+.dt{display:flex;align-items:center;gap:6px}
+.dt button,.top .rf{min-height:48px;min-width:48px;border:2px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:12px;padding:0 12px;font-weight:900;font-size:17px}
+.dt button.today[aria-pressed=true]{background:#fff;color:var(--navy);border-color:#fff}
+.dt input{min-height:48px;border:0;border-radius:12px;padding:0 12px;font-size:17px;font-weight:700;color:var(--ink);background:#fff}
+.dt .day{font-size:15px;color:#c9d4e8;font-weight:700;min-width:36px}
+.upd{font-size:13px;color:#c9d4e8}
+.msg{flex:0 0 auto;font-size:14px;font-weight:700;padding:6px max(2vw,12px)}
+.msg.off{background:#fff7e6;color:#8a5a00;border-bottom:2px dashed var(--amber)}
+.msg.err{background:#fdecea;color:var(--bad)}
+.board{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px max(2vw,12px) 12px}
+.col{background:#fff;border-radius:18px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.ch{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;color:#fff;font-size:clamp(18px,2.2vw,24px);font-weight:900}
+.ch span{font-size:14px;font-weight:700;background:rgba(255,255,255,.2);border-radius:999px;padding:3px 12px;white-space:nowrap}
+.c1 .ch{background:var(--l1)}.c2 .ch{background:var(--l2)}
+.cards{flex:1 1 auto;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;-webkit-overflow-scrolling:touch}
+.cd{width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.cd .id{font-size:clamp(15px,1.7vw,20px);font-weight:700;overflow-wrap:anywhere}
+.cd .co{font-size:14px;color:var(--sec)}
+.cd .rule{grid-column:1/-1;font-size:clamp(13px,1.3vw,15px);background:#f4f6fb;border-radius:8px;padding:5px 9px;overflow-wrap:anywhere}
+.cd .kg{font-size:clamp(14px,1.5vw,17px);font-weight:700;text-align:right;white-space:nowrap}
+.st{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:900;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.s-ready{background:#f4f6fb;color:var(--sec);border:1.5px solid var(--line)}.s-run{background:var(--okbg);color:var(--ok)}.s-done{background:#eef0f4;color:var(--mut)}
+.old{display:inline-block;background:#fff4df;color:#8a5a00;border-radius:6px;padding:0 6px;font-size:12.5px;font-weight:900}
+.cd.run{border-color:var(--ok)}.cd.done{opacity:.55}
+.c1 .cd:not(.done):hover{border-color:var(--l1)}.c2 .cd:not(.done):hover{border-color:var(--l2)}
+.empty{padding:18px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px}
+.more{border:0;background:transparent;color:#2451a0;font-weight:900;min-height:44px}
+.ov{position:fixed;inset:0;background:rgba(15,25,45,.55);display:grid;place-items:center;padding:16px;z-index:30}
+.modal{width:min(620px,100%);max-height:calc(100% - 20px);overflow-y:auto;background:#fff;border-radius:22px;padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.modal h2{margin:0;font-size:24px;font-weight:900}
+.info{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:16px;background:#f4f6fb;border-radius:14px;padding:12px 16px}
+.info span{color:var(--mut)}.info b{overflow-wrap:anywhere}
+.mv{display:flex;align-items:center;justify-content:center;gap:16px;font-size:24px;font-weight:900}
+.mv b{border-radius:12px;padding:8px 20px}
+.b1{background:var(--l1bg);color:var(--l1)}.b2{background:var(--l2bg);color:var(--l2)}
+.btns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.btns button{min-height:64px;border-radius:14px;font-weight:900;font-size:19px;border:2px solid var(--line);background:#fff}
+.btns .go{background:var(--amber);border-color:var(--amber);color:#3b2a00}
+.btns button:disabled{opacity:.6;cursor:wait}
+.why{background:#fdf3e6;color:#8a5a00;border-radius:12px;padding:10px 14px;font-size:15px;font-weight:700}
+.why.err{background:#fdecea;color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 20px;z-index:40;font-weight:700;max-width:92vw}
+@media(max-width:560px){.top h1{width:100%}.board{gap:8px;padding:8px}.cards{padding:6px}.cd{grid-template-columns:minmax(0,1fr)}.cd .kg{text-align:left}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<h1>Slitter 1 / 2 — Coil board</h1>
+<div class="dt" role="group" aria-label="Date">
+<button type="button" id="prev" aria-label="Previous day">◀</button>
+<input type="date" id="date" aria-label="Work date">
+<button type="button" id="next" aria-label="Next day">▶</button>
+<span class="day" id="dow"></span>
+<button type="button" class="today" id="today">Today</button>
+</div>
+<span class="upd" id="upd"></span>
+<button type="button" class="rf" id="reload" aria-label="Refresh">↻</button>
+</header>
+<div class="msg" id="msg" hidden></div>
+<main class="board" id="board"></main>
+</div>
+<div id="modal"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const SNAP=[[4334,"2026-12-04","(주)미래이엔아이","SLITING2","H3D269049932","0.76X4XC",9965,9965,"162=2, 177=1, 212=1, 143=1, 178=1, 60=3, 로스=5(실어감), 한번감음    3묶음   Y자밴딩, 철밴딩     밴딩할때 중간에 나무토막 끼우고 밴딩 하시요",null,null,"진행중","14:22"],[4333,"2026-12-04","(주)미래이엔아이","SLITING2","H3D269049862","0.76X4XC",9965,9965,"162=1, 177=2, 212=1, 128=2, 228=1, 로스=7(실어감), 밴딩할때 중간에 나무토막 대고 밴딩하시요, 한번감음  3묶음   Y자밴딩  철밴딩",null,null,"완료","14:04"],[4332,"2026-12-04","(주)아이에스스틸","SLITING2","QJ36DB","1.6X1094XC",10180,10180,"275=1, 265=2, 285=1, 로스=4, 한번감음  두묶음, 기름 묻으면 절대 안됨, 종이포장   철밴딩, 기스특히 주의(밑면 윗면)",null,null,"완료","13:00"],[4331,"2026-12-04","(주)휘(HWI CO.,LTD.","SLITING","HQH0646001","1.8X1055XC",3370,3370,"130=8, 로스=15, 한번감음",null,null,"완료","14:00"],[4330,"2026-12-04","(주)대한강재","SLITING","CQJ4521B","0.75X4XC",10370,10370,"160=6, 250=1",null,null,"완료","11:43"],[4329,"2026-12-04","(주)대한강재","SLITING","CQJ7469A","0.75X4XC",10280,10280,"160=6, 250=1",null,null,"완료","13:02"],[4328,"2026-12-04","(주)대한강재","SLITING","CQJ8248C","0.75X4XC",10100,10100,"165=6, 225=1",null,null,"완료",null],[4327,"2026-12-04","(주)대한강재","SLITING","CQJ6417C","0.75X4XC",10260,10260,"165=6, 225=1",null,null,"완료","10:53"],[4326,"2026-12-04","(주)대한강재","SLITING","CQJ4382C","0.75X4XC",10080,10080,"150=7, 165=1",null,null,"완료","10:40"],[4325,"2026-12-04","(주)대한강재","SLITING","CQJ4961C","0.75X4XC",10080,10080,"150=7, 165=1",null,null,"완료","10:01"],[4324,"2026-12-04","(주)대한강재","SLITING","CQJ8248D","0.75X4XC",10010,10010,"128=8, 190=1",null,null,"완료","09:33"],[4323,"2026-12-04","(주)대한강재","SLITING","CQJ6119C","0.75X4XC",8920,8920,"122=7, 200=1, 160=1",null,null,"완료","09:32"],[4322,"2026-12-04","태경스틸(주)","SLITING2","G26J140002A","0.95X4XC",10740,10740,"116=4, 94=1, 63=3, 60=3, 48=6, 테이프로 부쳐 주세요    철밴딩X, Y자 밴딩",null,null,"완료","10:34"],[4321,"2026-12-04","(주)대한강재","SLITING","CQJ1360C","0.75X4XC",9100,9100,"130=8, 175=1",null,null,"완료","13:19"],[4320,"2026-12-04","(주)유창","SLITING","H3D263017682","0.75X4XC",10430,10430,"138=7(하준), 122=2(시화)",null,null,"완료","08:48"],[4319,"2026-12-04","(주)유창","SLITING","H3D263025092","0.75X4XC",10375,10375,"138=7(하준)4+3, 122=2(시화)",null,null,"완료","08:39"],[4316,"2026-12-04","(주)대한에스엔디","SLITING2","T162204272901","0.95X4XC",11000,11000,"65=14, 141=2, 로스=27(실어감), 한번감음   두묶음",null,null,"완료","09:23"],[4315,"2026-12-04","(주)유창","SLITING","H3D263025172","0.75X4XC",10230,10230,"138=7(천광)4+3, 122=2(시화)",null,null,"완료","08:59"],[4314,"2026-12-04","(주)유창","SLITING","H3D263024992","0.75X4XC",10235,10235,"138=7(천광)4+3, 122=2(시화)",null,null,"완료","08:40"],[4309,"2026-12-03","(주)대한강재","SLITING","T241117477302","0.75X4XC",10760,10760,"122=8, 240=1",null,null,"준비",null],[4305,"2026-12-03","(주)대한강재","SLITING","2472601921","0.75X4XC",10750,10750,"122=8, 238=1",null,null,"준비",null],[4258,"2026-12-01","(주)대한강재","SLITING2","ACG2611240025","0.38X4XC",11820,11820,"75=16",null,null,"준비",null],[4257,"2026-12-01","(주)대한강재","SLITING2","ACG2611240016","0.38X4XC",11560,11560,"75=16",null,null,"준비",null],[4256,"2026-12-01","(주)대한강재","SLITING2","ACG2611240022","0.38X4XC",11120,11120,"75=16",null,null,"준비",null],[4255,"2026-12-01","(주)대한강재","SLITING2","ACG2611240021","0.38X4XC",11840,11840,"75=16",null,null,"준비",null],[4254,"2026-12-01","(주)대한강재","SLITING2","ACG2611240019","0.38X4XC",11940,11940,"75=16",null,null,"준비",null],[4253,"2026-12-01","(주)대한강재","SLITING","CQJ4520A","0.75X4XC",10400,10400,"250=4, 210=1",null,null,"준비",null],[4252,"2026-12-01","(주)대한강재","SLITING","CQJ4521A","0.75X4XC",10360,10360,"150=7, 165=1",null,null,"준비",null],[4251,"2026-12-01","(주)대한강재","SLITING","CQJ6417A","0.75X4XC",10320,10320,"150=7, 165=1",null,null,"준비",null],[4250,"2026-12-01","(주)대한강재","SLITING","CQJ4961D","0.75X4XC",10250,10250,"165=6, 225=1",null,null,"준비",null],[4249,"2026-12-01","(주)대한강재","SLITING","CQJ4521C","0.75X4XC",10240,10240,"165=6, 225=1",null,null,"준비",null],[4248,"2026-12-01","(주)대한강재","SLITING","CQHA295C","0.75X4XC",10110,10110,"143=7, 210=1",null,null,"준비",null],[4247,"2026-12-01","(주)대한강재","SLITING","CQJ4382B","0.75X4XC",10100,10100,"143=7, 210=1",null,null,"준비",null],[4246,"2026-12-01","(주)대한강재","SLITING","CQJ6418C","0.75X4XC",10070,10070,"228=4, 150=2",null,null,"준비",null],[4245,"2026-12-01","(주)대한강재","SLITING","CRH3285AA","0.75X4XC",8770,8770,"122=8, 240=1",null,null,"준비",null],[4244,"2026-12-01","(주)미래이엔아이","SLITING","H3D269004261","1.55X4XC",9750,9750,"163=6, 223=1, 로스=18(실어감), 한번감음   3묶음, 철밴딩    Y자밴딩",null,null,"준비",null]];
+const SNAP_DATE='2026-12-04';
+const API='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/leveler-explore';
+const SWAP='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/leveler-line-swap';
+const KEYS=['id','work_date','company_name','work_type','product_name','specification','original_weight','used_weight','process_rule','box_count','completed_boxes','status','started'];
+const COLS="id, DATE_FORMAT(work_date,'%Y-%m-%d') work_date, company_name, work_type, product_name, specification, original_weight, used_weight, process_rule, box_count, completed_boxes, status, DATE_FORMAT(started_at,'%H:%i') started";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'–':Number(n).toLocaleString('en-US');
+const LN={SLITING:'Slitter 1',SLITING2:'Slitter 2'};
+const CO={'(주)미래이엔아이':'Mirae ENI','(주)아이에스스틸':'IS Steel','(주)휘(HWI CO.,LTD.':'HWI Co.','(주)대한강재':'Daehan Steel','태경스틸(주)':'Taekyung Steel','(주)유창':'Yuchang','(주)대한에스엔디':'Daehan SND','강진밴드산업(주)':'Gangjin Band','(주)정현철강':'Jeonghyun Steel','정현철강(주)':'Jeonghyun Steel'};
+const co=s=>CO[s]||String(s||'').replace(/\(주\)|㈜/g,'').trim();
+function rule(r){return String(r||'').split(/,\s*/).map(p=>p.trim()).map(p=>{let m=/^(\d+(?:\.\d+)?)\s*=\s*(\d+)/.exec(p);if(m)return m[1]+'='+m[2];m=/^로스\s*=\s*(\d+(?:\.\d+)?)/.exec(p);if(m)return'Loss='+m[1];return null}).filter(Boolean).join(', ')}
+const kstToday=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+const shift=(d,n)=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const S={date:kstToday(),rows:[],live:false,showDone:{SLITING:false,SLITING2:false},busy:false};
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)}
+function msg(text,cls){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg '+(cls||'')}
+async function getJson(url,ms){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),ms||8000);try{const r=await fetch(url,{signal:ac.signal});return await r.json()}finally{clearTimeout(tm)}}
+
+async function load(){
+const d=S.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
+const isToday=d===kstToday();
+$('date').value=d;$('dow').textContent=DOW[new Date(d+'T00:00:00Z').getUTCDay()];$('today').setAttribute('aria-pressed',String(isToday));
+$('upd').textContent='Loading…';
+const where=isToday?`(work_date='${d}' OR (status<>'완료' AND work_date>='${shift(d,-7)}' AND work_date<'${d}'))`:`work_date='${d}'`;
+const sql=`SELECT ${COLS} FROM erp_data WHERE work_type IN ('SLITING','SLITING2') AND ${where} ORDER BY work_date DESC, id DESC`;
+let rows=null;
+try{const j=await getJson(API+'?sql='+encodeURIComponent(sql));if(j&&Array.isArray(j.rows))rows=j.rows}catch(e){}
+if(rows){S.live=true;S.rows=rows.map(r=>{const o={};KEYS.forEach(k=>o[k]=r[k]??null);return o});msg('');$('upd').textContent='Updated '+new Date(Date.now()+9*3600000).toISOString().slice(11,16)}
+else{S.live=false;S.rows=d===SNAP_DATE?SNAP.map(a=>{const o={};KEYS.forEach((k,i)=>o[k]=a[i]);return o}):[];
+msg(d===SNAP_DATE?"Can't reach the plant data — showing a saved copy from Dec 4, 14:23. Moving coils is off.":"Can't reach the plant data. Check the network and tap ↻.",d===SNAP_DATE?'off':'err');$('upd').textContent=''}
+render()}
+
+const ORDER={'진행중':0,'준비':1,'완료':2};
+function card(r){const st=r.status==='진행중'?['Running'+(r.started?' '+r.started:''),'s-run','run']:r.status==='완료'?['Done','s-done','done']:r.status==='준비'?['Ready','s-ready','']:[r.status,'s-ready',''];
+const old=r.work_date<S.date;
+return`<button class="cd ${st[2]}" type="button" data-id="${r.id}"><div><span class="id mono">${esc(r.product_name)}</span><span class="st ${st[1]}">${esc(st[0])}</span><div class="co">${esc(co(r.company_name))}${old?` · <span class="old">from ${r.work_date.slice(5).replace('-','/')}</span>`:''}</div></div><div class="kg mono">${fmt(r.original_weight)} kg</div><div class="rule mono">${esc(r.specification)} · ${esc(rule(r.process_rule))||'–'}</div></button>`}
+function column(l,cls){const all=S.rows.filter(r=>r.work_type===l).sort((a,b)=>(ORDER[a.status]??1)-(ORDER[b.status]??1)||(a.work_date<b.work_date?1:-1)||a.id-b.id);
+const open=all.filter(r=>r.status!=='완료'),done=all.filter(r=>r.status==='완료');
+const sd=S.showDone[l]||!open.length;
+return`<section class="col ${cls}" aria-label="${LN[l]}"><div class="ch">${LN[l]}<span>${open.filter(r=>r.status==='준비').length} ready · ${done.length} done</span></div><div class="cards">${open.length?open.map(card).join(''):'<div class="empty">No coils waiting</div>'}${done.length&&open.length?`<button class="more" type="button" data-more="${l}">${sd?'Hide':'Show'} done (${done.length})</button>`:''}${done.length&&sd?done.map(card).join(''):''}</div></section>`}
+function render(){$('board').innerHTML=column('SLITING','c1')+column('SLITING2','c2');
+document.querySelectorAll('.cd').forEach(b=>b.onclick=()=>openMove(S.rows.find(r=>r.id===+b.dataset.id)));
+document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.showDone[b.dataset.more]=!S.showDone[b.dataset.more];render()})}
+
+function openMove(r,err){if(!r)return;const to=r.work_type==='SLITING'?'SLITING2':'SLITING',can=r.status==='준비'&&S.live;
+const reason=r.status==='진행중'?'It is running now.':r.status==='완료'?'It is already done.':!S.live?'The plant data is not connected.':'';
+$('modal').innerHTML=`<div class="ov"><section class="modal" role="dialog" aria-modal="true" aria-label="Move coil"><h2>${can?'Move this coil?':'This coil can’t move'}</h2>
+<div class="info"><span>Coil ID</span><b class="mono">${esc(r.product_name)}</b><span>Company</span><b>${esc(co(r.company_name))}</b><span>Size</span><b class="mono">${esc(r.specification)}</b><span>Slit plan</span><b class="mono">${esc(rule(r.process_rule))||'–'}</b><span>Weight</span><b class="mono">${fmt(r.original_weight)} kg</b><span>Date</span><b class="mono">${esc(r.work_date)}</b></div>
+${can?`<div class="mv"><b class="${r.work_type==='SLITING'?'b1':'b2'}">${LN[r.work_type]}</b>→<b class="${to==='SLITING'?'b1':'b2'}">${LN[to]}</b></div>`:`<div class="why">${reason} Only Ready coils can move.</div>`}
+${err?`<div class="why err">${esc(err)}</div>`:''}
+<div class="btns">${can?`<button type="button" id="no">Cancel</button><button class="go" type="button" id="yes">Move to ${LN[to]}</button>`:`<button type="button" id="no" style="grid-column:1/-1">Close</button>`}</div></section></div>`;
+$('no').onclick=()=>{if(!S.busy)$('modal').innerHTML=''};
+if(can){$('yes').focus();$('yes').onclick=()=>doMove(r,to)}else $('no').focus()}
+async function doMove(r,to){if(S.busy)return;S.busy=true;const y=$('yes'),n=$('no');y.disabled=n.disabled=true;y.textContent='Moving…';
+let res=null;try{res=await getJson(`${SWAP}?id=${encodeURIComponent(r.id)}&to=${to}&coil_id=${encodeURIComponent(r.product_name)}&commit=true`,15000)}catch(e){}
+S.busy=false;
+if(!res||!res.ok){openMove(r,(res&&res.error)?'Not moved: '+res.error:'Not moved: no answer from the plant system. Try again.');return}
+$('modal').innerHTML='';toast(`${r.product_name} moved to ${LN[to]}`);load()}
+
+$('date').onchange=e=>{if(e.target.value){S.date=e.target.value;load()}};
+$('prev').onclick=()=>{S.date=shift(S.date,-1);load()};
+$('next').onclick=()=>{S.date=shift(S.date,1);load()};
+$('today').onclick=()=>{S.date=kstToday();load()};
+$('reload').onclick=load;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+setInterval(()=>{if(!document.hidden&&!$('modal').innerHTML)load()},60000);
+load();
+}
+</script>
+</body>
+</html>
