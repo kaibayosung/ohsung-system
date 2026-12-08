@@ -63,6 +63,10 @@
     {
       "source": "/slitter-board",
       "destination": "/slitter-board.html"
+    },
+    {
+      "source": "/leveler-helper",
+      "destination": "/leveler-helper.html"
     }
   ]
 }
