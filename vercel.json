@@ -77,6 +77,10 @@
       "destination": "/leveling-flat-live.html?lang=en"
     },
     {
+      "source": "/flat-3d-live",
+      "destination": "/leveling-flat-3d-live.html"
+    },
+    {
       "source": "/flat-3d",
       "destination": "/leveling-flat-3d.html"
     },
