@@ -495,7 +495,7 @@
 <div class="app">
 <!-- 좌측 사이드바 -->
 <div class="side">
-  <div class="brand"><div class="logo">오성</div><div class="bt">레벨러 AI 헬퍼<small>Leveler AI Helper · ver 2026-12-09 16:40</small></div></div>
+  <div class="brand"><div class="logo">오성</div><div class="bt">레벨러 AI 헬퍼<small>Leveler AI Helper · ver 2026-12-09 16:35</small></div></div>
   <div class="snav" data-v="select"><div class="t"><span class="ko">작업 선택</span><span class="en">Select job</span></div><div class="s" id="nav-sel-s">태경스틸 외 3건</div></div>
   <div class="snav on" data-v="now"><div class="t"><span class="ko">현재 상태</span><span class="en">Status</span></div><div class="s" id="nav-now-s">태경스틸 · 박스2</div></div>
   <div class="snav" data-v="settings"><div class="t"><span class="ko">장비 셋팅값</span><span class="en">Settings</span></div><div class="s"><span class="ko">장비 확인</span><span class="en">Check machine</span></div></div>
@@ -506,7 +506,7 @@
 </div>
 
 <div class="main">
-<div class="mtopbar"><span class="tt" id="vtitle">현재 작업 Current</span><span id="appver" style="margin-left:14px;font-size:13px;font-weight:900;color:#796cbf;background:#efecfa;border:1px solid #d7cff0;border-radius:9px;padding:4px 11px">🛠 수정 2026-12-09 16:40</span><span class="date" id="h-date"><span class="ko">지시일자</span><span class="en">Instructed</span> 2026-11-16 · PLC 14:44</span></div>
+<div class="mtopbar"><span class="tt" id="vtitle">현재 작업 Current</span><span id="appver" style="margin-left:14px;font-size:13px;font-weight:900;color:#796cbf;background:#efecfa;border:1px solid #d7cff0;border-radius:9px;padding:4px 11px">🛠 수정 2026-12-09 16:35</span><span class="date" id="h-date"><span class="ko">지시일자</span><span class="en">Instructed</span> 2026-11-16 · PLC 14:44</span></div>
 <div class="wrap">
 
 <!-- ================= 현재 작업 ================= -->
@@ -1355,10 +1355,12 @@ var PADAPI='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/leveler-pad',P
 function padFetch(){if(ASOF)return Promise.resolve(null);return fetch(PADAPI+'?action=state',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)PADST=j;return j;}).catch(function(){return null;});}
 function padRow(coil){if(!PADST||!coil)return null;return (PADST.rows||[]).filter(function(r){return r.product_name===coil;})[0]||null;}
 function padDone(row){var s={};String((row&&row.completed_boxes)||'').split(',').forEach(function(x){var n=parseInt(x,10);if(n)s[n]=1;});
-  // 완료된 작업을 다시 시작하면 한줌이 completed_boxes(예: 1,2,3)를 지우지 않음 → 지금 시작된 ING 박스보다 뒤 박스까지 '완료'로 남아 있으면
-  // 그 기록은 지난 것으로 보고 ING 박스부터는 미완료로 본다(12/09 JC4830J: ING 박스2인데 화면이 박스3으로 바뀌던 문제).
-  var ing=PADST&&PADST.ing;if(row&&ing&&ing.coil===row.product_name&&ing.box){var b=+ing.box,later=false;Object.keys(s).forEach(function(k){if(+k>b)later=true;});
-    if(later)Object.keys(s).forEach(function(k){if(+k>=b)delete s[k];});}
+  // 한줌은 완료된 작업을 다시 시작해도 completed_boxes(예: 1,2,3)를 지우지 않음. 박스 완료(complete-box)는 작업지시 update_time을 바꾸므로,
+  // 지금 ING 박스가 시작된 뒤로 작업지시가 바뀐 적이 없으면(=그 뒤 완료 처리 없음) ING 박스부터 뒤 박스의 '완료'는 지난 기록으로 본다.
+  // (12/09 JC4830J: ING 박스2인데 완료 1,2,3이 남아 화면이 박스3으로 바뀌던 문제)
+  var ing=PADST&&PADST.ing;if(row&&ing&&ing.coil===row.product_name&&ing.box&&ing.at&&row.update_time){
+    var tu=Date.parse(String(row.update_time).replace(' ','T')),ti=Date.parse(String(ing.at).replace(' ','T'));
+    if(isFinite(tu)&&isFinite(ti)&&tu<=ti+3000){var b=+ing.box;Object.keys(s).forEach(function(k){if(+k>=b)delete s[k];});}}
   return s;}
 function padActiveCoil(){if(!PADST)return null;var r=(PADST.rows||[]).filter(function(x){return x.status==='진행중';})[0];return r?r.product_name:null;}
 function padTotal(job){return (job&&((job.planBoxes&&job.planBoxes.length)||(job.boxes&&job.boxes.length)))||1;}
