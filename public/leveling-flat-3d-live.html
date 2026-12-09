@@ -53,7 +53,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .views{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
 .views button{background:#fff;border:2px solid var(--line);border-radius:10px;padding:0 13px;font-size:15px;font-weight:900;min-height:42px}
 .views button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.prog{position:absolute;right:12px;top:12px;background:rgba(255,255,255,.92);border-radius:12px;padding:6px 12px;font-size:14px;color:var(--sec);text-align:right}
+.prog{position:absolute;left:12px;top:64px;background:rgba(255,255,255,.92);border-radius:12px;padding:6px 12px;font-size:14px;color:var(--sec);text-align:right}
 .prog[hidden]{display:none}
 .prog b{color:var(--ink)}
 .scale{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.92);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--sec);display:flex;flex-direction:column;gap:4px}
@@ -105,6 +105,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .zoom[hidden]{display:none}
 .zoom img{max-width:100%;max-height:100%;object-fit:contain}
 .zoom button{position:absolute;right:16px;top:16px;background:#fff;color:var(--ink);border-radius:12px;min-height:48px;padding:0 18px;font-size:18px;font-weight:900}
+.mini{position:absolute;right:12px;top:12px;background:rgba(255,255,255,.95);border:2px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;width:270px}
+.mini[hidden]{display:none}
+.mini .h{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.mini .pl{position:relative;height:86px;background:#e6f6ee;border:2px solid #9fd8b9;border-radius:4px;margin:12px 0 12px}
+.mini .pl .z{position:absolute;background:rgba(213,51,31,.85);border-radius:3px}
+.mini .pl .z.any{background:repeating-linear-gradient(45deg,rgba(213,51,31,.75) 0 6px,rgba(213,51,31,.35) 6px 12px)}
+.mini .pl .d{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--bad);border:3px solid #fff;box-shadow:0 0 0 2px var(--bad);transform:translate(-50%,-50%)}
+.mini .pl .t{position:absolute;font-size:11px;color:var(--mut);white-space:nowrap}
+.mini b{font-size:15px;font-weight:900;line-height:1.3;color:var(--bad)}
+.mini b.ok{color:var(--ok)}.mini b.obs{color:var(--obs)}
 @media(max-width:900px){body{overflow:auto}.app{height:auto}.main{grid-template-columns:minmax(0,1fr)}.stage{height:62vw;min-height:340px}}
 </style>
 </head>
@@ -129,6 +139,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       <div class="views" role="group" aria-label="보는 방향"><button type="button" data-v="iso" class="on">비스듬히</button><button type="button" data-v="top">위에서</button><button type="button" data-v="side">폭 단면</button></div>
       <div class="prog" id="prog" hidden></div>
       <div class="scale"><b style="color:var(--ink);font-size:13px">기준 대비</b><div class="bar"></div><div class="ticks"><span>평평</span><span>절반</span><span>기준</span><span>2배↑</span></div></div>
+      <div class="mini" id="mini" hidden></div>
       <div class="hint" id="hint"></div>
       <div class="msg" id="msg"><b id="msgB">불러오는 중…</b><span id="msgS"></span><button type="button" id="msgBtn" hidden>마지막 작업 보기</button></div>
     </div>
@@ -168,6 +179,7 @@ const WK={jump:'ju',local_dev:'ld',resid:'re',bow:'bo',gap:'ga',edge_dev:'ed'};
 const OBR={implausible_magnitude:'값이 너무 커서 측정 오류로 봄',repeated_pattern:'같은 무늬가 반복돼 가림·반사로 봄'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cw=c=>`coil_id=${qs(c)}${S.since?` AND captured_at>='${S.since}'`:''}`;
 const qs=s=>"'"+String(s).replace(/[^A-Za-z0-9_\-]/g,'')+"'";
 async function sql(q){const r=await fetch(EXP+'?sql='+encodeURIComponent(q),{cache:'no-store'});const j=await r.json();if(!j||!Array.isArray(j.rows))throw new Error((j&&j.error)||'sql');return j.rows;}
 const S={coil:Q.get('coil')||null,fixed:!!Q.get('coil'),running:false,info:null,P:[],last:0,sel:null,follow:'ng',view:'iso',img:{},center:null,idle:false,viewLast:false,cnt:null,
@@ -215,7 +227,7 @@ function field(p,u,s,xc){
   const fall=w==='ju'||w==='ld'?.03:.015;
   const inBand=kind==='all'?1:(s>=s0&&s<=s1?1:Math.exp(-Math.pow((s<s0?s0-s:s-s1)/fall,2)));
   let z=0,sev=0;const bw=4*u*(1-u);
-  if(g(p,'bo')>.7||(p.j===1&&w==='bo')){z+=(p.v.bo||0)*bw;sev=Math.max(sev,g(p,'bo')*Math.pow(bw,1.6));}
+  if(g(p,'bo')>.7||(p.j===1&&w==='bo')){z+=(p.v.bo||0)*bw;{const sb=g(p,'bo')*Math.pow(bw,1.6);sev=Math.max(sev,p.j===1&&w!=='bo'?Math.min(sb,.9):sb);}}
   if(p.j!==1||w==='bo')return [z,sev];
   if(xc==null){ // 폭 위치 아직 모름(실시간): 그 길이 구간 전체를 칠함, 가장자리 종류는 양쪽 끝
     const k=w==='ed'?Math.exp(-Math.min(u,1-u)/.06):1;
@@ -235,6 +247,22 @@ function sevColor(r){
   for(let i=1;i<st.length;i++){if(t<=st[i][0]||i===st.length-1){const [a,ca]=st[i-1],[b,cb]=st[i];const f=Math.min(1,Math.max(0,(t-a)/(b-a)));return ca.map((c,j)=>(c+(cb[j]-c)*f)/255);}}
 }
 
+// ----- 위치 한눈에 (위에서 본 판, 위=왼쪽 끝, 오른쪽=앞 끝) -----
+const sideWord=u=>u<.15?'왼쪽 끝':u<.4?'왼쪽':u<=.6?'가운데':u<=.85?'오른쪽':'오른쪽 끝';
+function mini(p,xc,b0,b1,kind){
+  const el=$('mini');if(!p){el.hidden=true;return;}
+  el.hidden=false;
+  if(p.j!==1){el.innerHTML=`<div class="h"><span>위치 한눈에</span><span>위에서 본 판</span></div><b class="${p.j===2?'obs':'ok'}">${p.j===2?'가림 의심 — 판정 보류':'문제 없음'}</b>`;return;}
+  const bo=p.w==='bo',all=kind==='all'||bo;
+  const L=(all?0:b0)*100,Wd=Math.max(3,((all?1:b1)-(all?0:b0))*100);
+  let z='',txt;
+  if(bo){z=`<div class="z" style="left:0;width:100%;top:25%;height:50%;opacity:.8"></div>`;txt='판 전체 · 폭 가운데가 솟음';}
+  else if(xc==null){z=`<div class="z any" style="left:${L}%;width:${Wd}%;top:0;height:100%"></div>`;txt=`${all?'판 전체 길이':'앞 끝에서 약 '+Math.round((1-b1)*100)+'~'+Math.round((1-b0)*100)+'%'} · 폭 위치 확인 중`;}
+  else{z=`<div class="z" style="left:${L}%;width:${Wd}%;top:${Math.max(0,xc*100-9)}%;height:18%"></div><div class="d" style="left:${all?50:(b0+b1)*50}%;top:${xc*100}%"></div>`;
+    txt=`${sideWord(xc)} 쪽 · ${all?'판 전체 길이':'앞 끝에서 약 '+Math.round((1-(b0+b1)/2)*100)+'%'}`;}
+  el.innerHTML=`<div class="h"><span>위치 한눈에</span><span>위에서 본 판</span></div>
+  <div class="pl">${z}<span class="t" style="left:4px;top:-16px">왼쪽 끝</span><span class="t" style="left:4px;bottom:-16px">오른쪽 끝</span><span class="t" style="right:4px;top:-16px">앞 끝 →</span><span class="t" style="right:4px;bottom:-16px">이송 방향</span></div><b>${txt}</b>`;
+}
 // ----- three.js -----
 let R=null;
 function init3d(){
@@ -260,7 +288,7 @@ function build(p){
   const L=plateLen(p),W=plateW(),T=(S.info&&S.info.T)||1;
   let maxZ=0;const [b0,b1]=band(p),sm=(b0+b1)/2;
   for(let i=0;i<=40;i++)for(const s of [sm,sm-.02,sm+.02,.5])maxZ=Math.max(maxZ,field(p,i/40,s,xc)[0]);
-  const ex=Math.max(8,Math.round(W*.09/(Math.max(maxZ,6)*MMPX)));
+  const ex=Math.max(8,Math.round(W*.06/(Math.max(maxZ,6)*MMPX)));
   const nx=Math.min(220,Math.round(L/16)),ny=110;
   const geo=new THREE.PlaneGeometry(L,W,nx,ny);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,col=new Float32Array(pos.count*3);
@@ -278,6 +306,7 @@ function build(p){
     const sl=line(a,0x2563eb,false);R.scene.add(sl);R.objs.push(sl);}
   const [zz]=field(p,xc==null?.5:xc,sm,xc);
   R.meta={p,L,W,T,ex,xc,sm,top:zz*MMPX*ex};
+  mini(p,xc,b0,b1,band(p)[2]);
   $('hint').innerHTML=`판 ${L.toLocaleString()} × ${W.toLocaleString()}mm<br>높이 ×${ex} 과장`;
   if(keepCam)draw();else setView(S.view);
 }
@@ -302,7 +331,7 @@ function draw(){
   if(T)put(L/2+120,0,-W/2-60,'두께 '+T+'mm');
   put(-L/2+60,0,-W/2-90,'왼쪽 끝');put(-L/2+60,0,W/2+90,'오른쪽 끝');
   let t,cls='';
-  if(p.j===1){const k=p.w,r=g(p,k);t=`<b>${p.conf?'':'의심 · '}${FN[k]} ${fmt(p.v[k],k)}px<small>기준 ${TH[k]} · ${r.toFixed(1)}배${xc==null&&k!=='bo'?' · 폭 위치 확인 중':''}</small></b><i></i>`;}
+  if(p.j===1){const k=p.w,r=g(p,k);t=`<b>${p.conf?'':'의심 · '}${FN[k]} ${fmt(p.v[k],k)}px<small>기준 ${TH[k]} · ${r.toFixed(1)}배${k==='bo'?' · 판 전체':xc==null?' · 폭 위치 확인 중':' · '+sideWord(xc)+' 쪽'}</small></b><i></i>`;}
   else if(p.j===2){cls=' obs';t=`<b>가림 의심<small>판정 보류</small></b><i></i>`;}
   else{cls=' ok';t=`<b>${p.live&&!p.done?'판정 중 · 정상':'정상'}<small>모든 항목 기준 안</small></b><i></i>`;}
   const [a,b,vis]=proj((sm-.5)*L,m.top+10,xc==null?0:xc*W-W/2);if(vis)h+=`<div class="pin${cls}" style="left:${a}px;top:${b}px">${t}</div>`;
@@ -329,7 +358,7 @@ function panel(p){
   const L=plateLen(p),[b0,b1,bk]=band(p);
   const rows=[['판 크기',`${S.info&&S.info.T?S.info.T+' × ':''}${plateW().toLocaleString()} × ${L.toLocaleString()}mm`,'m','규격']];
   if(p.j===1){
-    rows.push(['폭 방향',p.w==='bo'?'폭 전체 (가운데가 솟음)':wp?whereText(wp):'확인 중 (최종 판정 뒤 표시)',wp&&wp.out?'w':wp||p.w==='bo'?'m':'e',wp&&wp.out?'확인':wp||p.w==='bo'?'측정':'대기']);
+    rows.push(['폭 방향',p.w==='bo'?'폭 전체 (가운데가 솟음)':wp?whereText(wp):'확인 중 (영상 판독 또는 최종 판정 뒤)',wp&&wp.out?'w':p.xsrc==='frame'?'l':wp||p.w==='bo'?'m':'e',wp&&wp.out?'확인':p.xsrc==='frame'?'영상 판독':wp||p.w==='bo'?'측정':'대기']);
     if(p.lb){const f0=1-b1,f1=1-b0,mm0=Math.round(f0*L/10)*10,mm1=Math.round(f1*L/10)*10;
       rows.push(['길이 방향',`앞 끝에서 약 ${Math.round(f0*100)}~${Math.max(Math.round(f0*100)+1,Math.round(f1*100))}% (${mm0.toLocaleString()}~${mm1.toLocaleString()}mm)`,'l','실시간']);}
     else if(bk==='all')rows.push(['길이 방향','판 전체 길이','m','측정']);
@@ -353,7 +382,7 @@ function liveP(c){ // 실시간 판(아직 DB 없음)
   let lb=null;if(c.ng.length){const f0=Math.max(0,Math.min(...c.ng)-6),f1=Math.max(...c.ng);lb=[Math.max(0,1-f1/D),Math.min(1,1-f0/D),'live'];}
   const ks=FK.filter(k=>(c.v[k]||0)>TH[k]);
   const w=c.first?c.first.k:(c.w||'bo');
-  return {id:c.id,live:true,c,t:kst(c.t0),s:null,b:curBox(),j:c.obs?2:(c.first?1:0),w:ks.includes(c.w)?c.w:w,x:null,v:{...c.pk},pc:NPF,np:c.ng.length*6,lb,conf:false,done:c.done,scan:c.done?null:Math.min(1,c.frames/NPF)};
+  return {id:c.id,live:true,c,t:kst(c.t0),s:null,b:curBox(),j:c.obs?2:(c.first?1:0),w:ks.includes(c.w)?c.w:w,x:c.wx==null?null:c.wx,xsrc:c.wx==null?null:'frame',v:{...c.pk},pc:NPF,np:c.ng.length*6,lb,conf:false,done:c.done,scan:c.done?null:Math.min(1,c.frames/NPF)};
 }
 function allPlates(){
   const pend=S.live.L.filter(c=>!c.db).map(liveP);
@@ -386,10 +415,14 @@ function beep(){
   if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
     for(let i=0;i<3;i++){const o=AC.createOscillator(),gn=AC.createGain();o.type='square';o.frequency.value=880;gn.gain.setValueAtTime(.0001,t+i*.35);gn.gain.exponentialRampToValueAtTime(.4,t+i*.35+.02);gn.gain.exponentialRampToValueAtTime(.0001,t+i*.35+.25);o.connect(gn).connect(AC.destination);o.start(t+i*.35);o.stop(t+i*.35+.3);}}catch(e){}
 }
+function alarmText(c){
+  const k=c.first.k,L=plateLen({b:curBox()}),f=c.first.frame/NPF,wp=c.wx!=null&&k!=='bo'?widthPos(liveP(c)):null;
+  return `지금 판 · 앞 끝에서 약 ${Math.round(f*100)}% (${(Math.round(f*L/10)*10).toLocaleString()}mm)${wp?' · '+whereText(wp):''} · ${FN[k]} ${fmt(c.first.val,k)}px (기준 ${TH[k]}) · 최종 판정 기다리는 중`;
+}
 function alarmShow(c){
-  S.alarmFor=c.id;const k=c.first.k,L=plateLen({b:curBox()}),f=c.first.frame/NPF;
+  S.alarmFor=c.id;const k=c.first.k;
   $('alarm').className='alarmbar';$('aB').textContent=`불량 의심 · ${FN[k]}`;
-  $('aS').textContent=`지금 판 · 앞 끝에서 약 ${Math.round(f*100)}% (${(Math.round(f*L/10)*10).toLocaleString()}mm) · ${FN[k]} ${fmt(c.first.val,k)}px (기준 ${TH[k]}) · 최종 판정 기다리는 중`;
+  $('aS').textContent=alarmText(c);
   $('alarm').hidden=false;document.body.classList.add('alarm');beep();
 }
 function alarmResolve(c,p){
@@ -415,14 +448,14 @@ function onStatus(st){
   const noPlate=!st.plateId||/NO_PLATE/i.test(st.judge||'');
   if(noPlate){if(l.cur){const c0=l.cur;finish(c0);l.cur=null;if(S.sel&&S.sel.live&&S.sel.c===c0)show(liveP(c0));else dots();}liveChip();return;}
   let c=l.cur;
-  if(!c||c.pid!==st.plateId){if(c){finish(c);if(S.sel&&S.sel.live&&S.sel.c===c&&S.follow!=='all')show(liveP(c));}c={id:'L'+st.plateId+'_'+t,pid:st.plateId,t0:t,tLast:t,frames:0,v:{},ng:[],first:null,obs:false,done:false,db:null,w:'bo',pk:{}};l.cur=c;l.L.push(c);l.L=l.L.filter(x=>!x.db||Date.now()-x.t0<120e3).slice(-30);}
+  if(!c||c.pid!==st.plateId){if(c){finish(c);if(S.sel&&S.sel.live&&S.sel.c===c&&S.follow!=='all')show(liveP(c));}c={id:'L'+st.plateId+'_'+t,pid:st.plateId,t0:t,tLast:t,frames:0,v:{},ng:[],first:null,obs:false,done:false,db:null,w:'bo',pk:{},wx:null,wxPeak:0,fr:0,busy:false};l.cur=c;l.L.push(c);l.L=l.L.filter(x=>!x.db||Date.now()-x.t0<120e3).slice(-30);}
   c.tLast=t;c.frames=+st.plateFrames||c.frames;
   if(st.features)for(const k in st.features){const kk=WK[k];if(kk){c.v[kk]=+st.features[k].value||0;c.pk[kk]=Math.max(c.pk[kk]||0,c.v[kk]);}}
   c.w=WK[st.worstFeature]||c.w;
   c.obs=/OBSTRUCT/i.test(st.judge||'');
   const over=FK.filter(k=>(c.v[k]||0)>TH[k]);
   if(over.length&&!c.obs){
-    c.ng.push(c.frames);
+    c.ng.push(c.frames);readFrame(c);
     if(!c.first){const k=over.includes(c.w)?c.w:over.sort((a,b)=>g(c,b)-g(c,a))[0];c.first={k,frame:c.frames,val:c.v[k]};alarmShow(c);if(S.follow!=='off')show(liveP(c));}
   }
   liveChip();
@@ -430,6 +463,27 @@ function onStatus(st){
   else if(S.follow==='all')show(liveP(c));
   else if(S.follow==='ng'&&c.first&&(!S.sel||S.sel.live&&S.sel.c===c))show(liveP(c));
   else dots();
+}
+// 대략 폭 위치: 실시간 판정 그림(1280x720, 한줌이 그린 빨간 이상 구간·원)을 읽어 검사영역 안 빨간 세로선 위치를 찾음.
+// 검사영역 x 252~990px(11/27 이후), 세로 41~57%. 저장 사진 9장으로 DB worst_x와 ±7px(약 ±13mm) 일치 확인(12/09).
+const RX0=252/1280,RX1=990/1280,RY0=.41,RY1=.57;
+let CV=null;
+async function readFrame(c){
+  if(c.busy||c.fr>=4||c.done||c.obs)return;c.busy=true;c.fr++;
+  try{
+    const r=await fetch(OCR+'/levlive/frame?kind=flat&_='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+    const bm=await createImageBitmap(await r.blob());
+    const W=640,H=Math.round(bm.height*W/bm.width);CV=CV||document.createElement('canvas');CV.width=W;CV.height=H;
+    const cx=CV.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,0,0,W,H);
+    const x0=Math.round(W*RX0),x1=Math.round(W*RX1),y0=Math.round(H*RY0),y1=Math.round(H*RY1),d=cx.getImageData(x0,y0,x1-x0,y1-y0).data,n=x1-x0,col=new Float32Array(n);
+    for(let i=0;i<d.length;i+=4){const rr=d[i],m=Math.max(d[i+1],d[i+2]);if(rr>100&&rr-m>40)col[(i/4)%n]+=rr-m-40;}
+    let best=0,bi=-1,sum=0;for(let i=0;i<n;i++){const k=((col[i-1]||0)+col[i]+(col[i+1]||0))/3/(y1-y0);sum+=col[i]/(y1-y0);if(k>best){best=k;bi=i;}}
+    const mean=sum/n;
+    if(bi>=0&&best>20&&best>4*mean&&best>c.wxPeak){c.wxPeak=best;c.wx=Math.round(bi*1280/W);
+      if(S.alarmFor===c.id&&!c.db)$('aS').textContent=alarmText(c);
+      if(S.sel&&S.sel.live&&S.sel.c===c)show(liveP(c));}
+  }catch(e){}
+  c.busy=false;
 }
 async function pollLive(){
   if(document.hidden||!S.coil||S.idle||S.viewLast||(S.fixed&&!S.running))return;
@@ -448,14 +502,15 @@ function matchLive(newP){ // 끝난 실시간 판 ↔ DB 판 (DB 시각 = 판 �
       if(S.sel&&S.sel.live&&S.sel.c===best)S.sel=p;}
   }
 }
-async function loadCoil(c){
+async function loadCoil(c,o){
+  o=o||{};S.unassigned=!!o.un;S.since=o.since||null;S.guess=o.spec||null;
   S.coil=c;S.cnt=null;S.P=[];S.last=0;S.img={};S.center=null;S.info=null;S.sel=null;if(R)R.key='';
   const [inf,rows,cen,ngs,cnt]=await Promise.all([
-    sql(`SELECT product_name p,company_name c,specification s,process_rule r FROM erp_data WHERE work_type='LEVELLING' AND product_name=${qs(c)} ORDER BY id DESC LIMIT 1`),
-    sql(`SELECT ${COLS} FROM flatness_plate WHERE coil_id=${qs(c)} ORDER BY id DESC LIMIT 120`),
-    sql(`SELECT worst_x x FROM flatness_plate WHERE coil_id=${qs(c)} AND worst_feature='bow' ORDER BY id DESC LIMIT 40`),
-    sql(`SELECT ${COLS} FROM flatness_plate WHERE coil_id=${qs(c)} AND final_judge='NG' ORDER BY id DESC LIMIT 150`),
-    sql(`SELECT COUNT(*) n,SUM(final_judge='NG') ng,SUM(final_judge NOT IN ('OK','NG')) ob FROM flatness_plate WHERE coil_id=${qs(c)}`)
+    sql(`SELECT product_name p,company_name c,specification s,process_rule r FROM erp_data WHERE work_type='LEVELLING' AND product_name=${qs(o.spec||c)} ORDER BY id DESC LIMIT 1`),
+    sql(`SELECT ${COLS} FROM flatness_plate WHERE ${cw(c)} ORDER BY id DESC LIMIT 120`),
+    sql(`SELECT worst_x x FROM flatness_plate WHERE ${cw(c)} AND worst_feature='bow' ORDER BY id DESC LIMIT 40`),
+    sql(`SELECT ${COLS} FROM flatness_plate WHERE ${cw(c)} AND final_judge='NG' ORDER BY id DESC LIMIT 150`),
+    sql(`SELECT COUNT(*) n,SUM(final_judge='NG') ng,SUM(final_judge NOT IN ('OK','NG')) ob FROM flatness_plate WHERE ${cw(c)}`)
   ]);
   S.info=inf[0]?parseInfo(inf[0]):{cu:'',spec:'',T:null,W:1219,L:{}};
   const xs=cen.map(r=>+r.x).filter(x=>x>0).sort((a,b)=>a-b);if(xs.length>=3)S.center=xs[Math.floor(xs.length/2)];
@@ -467,12 +522,12 @@ async function loadCoil(c){
 }
 async function loadImgs(){
   if(!S.coil)return;
-  try{const a=await sql(`SELECT id,DATE_FORMAT(captured_at,'%Y-%m-%d %H:%i:%s') t FROM detection_alert WHERE coil_id=${qs(S.coil)} AND camera_id=2 ORDER BY id DESC LIMIT 200`);a.forEach(x=>{S.img[x.t]=x.id;});}catch(e){}
+  try{const a=await sql(`SELECT id,DATE_FORMAT(captured_at,'%Y-%m-%d %H:%i:%s') t FROM detection_alert WHERE ${cw(S.coil)} AND camera_id=2 ORDER BY id DESC LIMIT 200`);a.forEach(x=>{S.img[x.t]=x.id;});}catch(e){}
 }
 async function pollDB(){
   if(!S.coil||S.idle||document.hidden)return;
   try{
-    const rows=await sql(`SELECT ${COLS} FROM flatness_plate WHERE coil_id=${qs(S.coil)} AND id>${S.last|0} ORDER BY id LIMIT 50`);
+    const rows=await sql(`SELECT ${COLS} FROM flatness_plate WHERE ${cw(S.coil)} AND id>${S.last|0} ORDER BY id LIMIT 50`);
     if(!rows.length)return;
     const add=rows.map(dbP);S.P=S.P.concat(add).slice(-400);S.last=add[add.length-1].did;
     if(S.cnt)add.forEach(p=>{S.cnt.n++;if(p.j===1)S.cnt.ng++;else if(p.j===2)S.cnt.ob++;});
@@ -492,14 +547,21 @@ async function checkJob(){
   try{
     const a=await sql("SELECT product_name p FROM erp_data WHERE work_type='LEVELLING' AND status='진행중' ORDER BY update_time DESC LIMIT 1");
     const c=a[0]&&a[0].p;
-    if(c){S.running=true;S.idle=false;S.viewLast=false;if(c!==S.coil)await loadCoil(c);else top();}
+    if(c){S.running=true;S.idle=false;S.viewLast=false;if(c!==S.coil||S.unassigned)await loadCoil(c);else top();return;}
+    // 작업 시작을 안 눌렀어도 판이 나오고 있으면(최근 3분 판정) 그 판들을 보여 줌 — 코일 미지정(0000000000)은 오늘 것만
+    const b=await sql("SELECT coil_id c,DATE_FORMAT(captured_at,'%Y-%m-%d %H:%i:%s') t FROM flatness_plate ORDER BY id DESC LIMIT 1");
+    if(b[0]&&Date.now()-kms(b[0].t)<180e3){
+      const bc=b[0].c||'',un=!bc||/^0+$/.test(bc);S.running=true;S.idle=false;S.viewLast=false;
+      if(bc!==S.coil){let sp=null;if(un){try{const r=await sql("SELECT product_name p FROM erp_data WHERE work_type='LEVELLING' AND status='준비' ORDER BY update_time DESC LIMIT 1");sp=r[0]&&r[0].p;}catch(x){}}
+        await loadCoil(bc,{un,since:un?kst(Date.now()).slice(0,10)+' 00:00:00':null,spec:sp});}else top();
+    }
     else{S.running=false;if(!S.idle&&!S.viewLast){S.idle=true;top();msg('작업 없음','진행 중인 레벨링 작업이 없어요',true);}}
   }catch(e){if(!S.coil)msg('데이터를 읽지 못했어요','잠시 후 다시 시도해요');}
   liveChip();
 }
 function top(){
-  $('cCoil').textContent=S.coil||'작업 없음';
-  const i=S.info;$('cSpec').hidden=!i||!(i.cu||i.spec);if(i)$('cSpec').textContent=[i.cu,i.spec].filter(Boolean).join(' · ');
+  $('cCoil').textContent=S.unassigned?'코일 미지정 · 작업 시작 안 됨':(S.coil||'작업 없음');$('cCoil').style.cssText=S.unassigned?'background:#fff8e8;border-color:#f5dcaa;color:#8a5a00':'';
+  const i=S.info;$('cSpec').hidden=!i||!(i.cu||i.spec);if(i)$('cSpec').textContent=(S.guess?`규격 추정: ${S.guess}(준비) · `:'')+[i.cu,i.spec].filter(Boolean).join(' · ');
   const c=S.cnt||{n:S.P.length,ng:S.P.filter(p=>p.j===1).length,ob:S.P.filter(p=>p.j===2).length};
   $('cCnt').hidden=!c.n;$('cCnt').innerHTML=`판 ${c.n} · <span style="color:var(--bad)">불량 ${c.ng}</span> · 가림 ${c.ob}`;
 }
