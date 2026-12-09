@@ -286,15 +286,18 @@ PIN_FORM = """<!doctype html><meta charset=utf-8><meta name=viewport content="wi
 <button style="font-size:20px;padding:10px">들어가기</button></form>"""
 
 
+def _authed(request: Request) -> bool:
+    return not MON_PIN or request.cookies.get("mon_pin") == MON_PIN
+
+
 @app.middleware("http")
 async def pin_guard(request: Request, call_next):
-    if not MON_PIN or request.url.path in ("/health", "/robots.txt"):
-        return await call_next(request)
-    if request.cookies.get("mon_pin") == MON_PIN:
+    if _authed(request) or request.url.path in ("/health", "/robots.txt"):
         return await call_next(request)
     if request.query_params.get("pin") == MON_PIN:
-        resp = RedirectResponse(str(request.url.remove_query_params("pin")), status_code=302)
-        resp.set_cookie("mon_pin", MON_PIN, max_age=180 * 86400, httponly=True, samesite="lax", secure=request.url.scheme == "https")
+        # 공개 주소는 /mon 아래로 들어오므로(앞부분이 잘려 전달됨) 같은 폴더 기준 상대 주소로 되돌림
+        resp = RedirectResponse(request.url.path.rsplit("/", 1)[-1] or "./", status_code=302)
+        resp.set_cookie("mon_pin", MON_PIN, max_age=180 * 86400, httponly=True, samesite="lax", secure=True)
         return resp
     if request.url.path.startswith("/api") or request.url.path.startswith("/det"):
         return JSONResponse({"error": "pin"}, status_code=401)
@@ -326,7 +329,9 @@ def _j(obj, status=200):
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
+    if not _authed(request):  # 접속 코드 없이는 살아있는지만(내부 정보 숨김)
+        return {"ok": True}
     st = LL.status["flat"]
     return {"ok": True, "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
             "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls,
