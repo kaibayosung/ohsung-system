@@ -7,6 +7,7 @@
 param([switch]$Auto, [switch]$Force, [switch]$NoRestart)
 
 $ErrorActionPreference = 'Continue'
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }   # git 출력(커밋 제목) 한글 깨짐 방지
 $Mon  = 'C:\ohs-monitor'
 $Repo = 'C:\ohs-repo'
 $Url  = 'https://github.com/kaibayosung/ohsung-system.git'
