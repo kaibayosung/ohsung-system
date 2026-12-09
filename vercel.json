@@ -67,6 +67,10 @@
     {
       "source": "/leveler-helper",
       "destination": "/leveler-helper.html"
+    },
+    {
+      "source": "/flat-live",
+      "destination": "/leveling-flat-live.html"
     }
   ]
 }

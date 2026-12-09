@@ -210,6 +210,38 @@ def levvid_play(seg: str, file: str, off: int = 0):
     return StreamingResponse(_LV.stream(seg, file, off), media_type="video/mp4",
                              headers={"Cache-Control": "no-store"})
 
+# ──────────────── 레벨러 실시간 카메라 중계 (2026-12-09) ────────────────
+# 한줌 실시간 화면과 같은 스냅샷(판정 그림 burn-in)을 https로 넘겨줌. 한줌 서버는 읽기만.
+# 보는 사람이 많아도 위로는 최근 1장만 받음(캐시) → AI 서버 부담은 한줌 화면 1대 수준.
+from levlive_relay import LevLive  # noqa: E402
+_LL = LevLive(VISION_SRC)
+
+
+def _ascii(s):
+    return str(s or "").encode("ascii", "ignore").decode()[:80]
+
+
+@app.get("/levlive/frame")
+def levlive_frame(kind: str = "flat"):
+    try:
+        body, inf = _LL.frame(kind)
+    except KeyError:
+        raise HTTPException(400, "kind")
+    h = {"Cache-Control": "no-store", "X-Frame-Age": str(inf.get("age")), "X-Frame-Err": _ascii(inf.get("err"))}
+    if body is None:
+        return Response(status_code=503, content=b"no frame", media_type="text/plain", headers=h)
+    return Response(content=body, media_type="image/jpeg", headers=h)
+
+
+@app.get("/levlive/state")
+def levlive_state(kind: str = "flat"):
+    try:
+        return Response(content=json.dumps(_LL.state(kind), ensure_ascii=False), media_type="application/json",
+                        headers={"Cache-Control": "no-store"})
+    except KeyError:
+        raise HTTPException(400, "kind")
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("DEFECT_PORT", "8099")))

@@ -1,0 +1,148 @@
+# -*- coding: utf-8 -*-
+"""
+레벨러 실시간 카메라 중계 (2026-12-09)
+
+왜 필요한가
+- 한줌 실시간 화면(38080 /leveling-defect-live)은 AI 서버(12080)의 스냅샷 이미지를 0.25초마다
+  새로 받아 <img>에 갈아 끼우는 방식이다(카메라 실측 약 4.7fps). 이미지 주소가 http라서
+  https인 우리 화면(vercel)에서는 브라우저가 막는다(혼합 콘텐츠).
+- 그래서 개발 PC(https, Tailscale Funnel)가 대신 받아서 넘겨준다. 한줌 서버·소스는 건드리지 않는다(읽기만).
+
+한줌 소스에서 확인한 구조 (ohsung-frontend src/api/index.js, LevelingDefectLive*.jsx)
+- 이미지: 38080 /api/leveling/live/{cam}/stream-url-v2 가 12080 서명 URL(exp/sig, 1시간)을 준다.
+  그 URL을 그대로 GET하면 '판정 그림이 이미 그려진(burn-in)' JPEG 한 장이 온다
+  (laserline draw_profile: ROI·레이저선·이상구간·잔차그래프). 판 없음/녹화 꺼짐이면 오류 응답.
+- 숫자: 38080 /api/leveling/live/{cam}/flatness2-status (백엔드가 AI 서버 X-API-Key로 대신 호출).
+  이미지와 숫자는 따로 오므로 같은 순간이 아닐 수 있다(최대 1초 차). plateId로 맞춰 본다.
+
+설계 (AI 서버 부담을 한줌 화면 1대 수준으로 고정)
+- 보는 사람이 몇 명이든 위로는 '최근 프레임 1장'만 받는다: 종류별 캐시 + 잠금.
+  프레임은 FRAME_TTL(0.2초), 상태는 STATUS_TTL(0.8초) 동안 재사용 → 위쪽 요청은 최대 초당 5장/1.25회.
+- 아무도 안 보면 아무것도 안 한다(백그라운드 반복 없음, 요청이 올 때만 받음).
+- JPEG는 다시 압축하지 않고 바이트 그대로 넘긴다(가는 선·글씨가 뭉개지지 않게).
+- 서명 URL은 만료 2분 전 또는 403이면 다시 발급.
+"""
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+
+UA = {"User-Agent": "ohsung-levlive-relay"}
+FRAME_TTL = 0.2
+STATUS_TTL = 0.8
+FAIL_BACKOFF = 1.0   # 위쪽이 오류(판 없음 등)면 1초 동안은 다시 묻지 않음
+TIMEOUT = 4
+
+# 허용 목록: 종류 → (카메라, URL 발급 경로, 상태 경로)
+KINDS = {
+    "flat":    (2, "stream-url-v2", "flatness2-status"),   # 평탄도 v2 (laserline 판정 그림)
+    "flatraw": (2, "stream-url",    "flatness2-status"),   # 평탄도 카메라 원본
+    "scratch": (1, "stream-url-defect2", "defect2-status"),  # 흠집 검사
+}
+
+
+class _Slot:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.data = None      # bytes 또는 dict
+        self.at = 0.0         # 받은 시각(epoch)
+        self.err = None       # 마지막 오류 문구
+        self.err_at = 0.0
+        self.upstream = 0     # 위쪽 실제 요청 수(점검용)
+
+
+class LevLive:
+    def __init__(self, vision_src: str):
+        self.src = vision_src.rstrip("/")
+        self.urls = {}            # kind → (url, exp)
+        self.url_lock = threading.Lock()
+        self.frames = {k: _Slot() for k in KINDS}
+        self.status = {k: _Slot() for k in KINDS}
+
+    # ---- 서명 URL ----
+    def _signed(self, kind, force=False):
+        cam, path, _ = KINDS[kind]
+        with self.url_lock:
+            u = self.urls.get(kind)
+            if u and not force and u[1] - time.time() > 120:
+                return u[0]
+            req = urllib.request.Request(f"{self.src}/api/leveling/live/{cam}/{path}", headers=UA)
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            url, exp = j.get("url"), float(j.get("expiresAt") or (time.time() + 1800))
+            if not url:
+                raise RuntimeError("no url")
+            self.urls[kind] = (url, exp)
+            return url
+
+    def _get(self, url):
+        sep = "&" if "?" in url else "?"
+        req = urllib.request.Request(f"{url}{sep}_={int(time.time() * 1000)}", headers=UA)
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return r.read(), (r.headers.get("Content-Type") or "")
+
+    # ---- 프레임 ----
+    def frame(self, kind):
+        """(jpeg bytes | None, 정보 dict). 여러 명이 동시에 불러도 위로는 한 번만 받는다."""
+        if kind not in KINDS:
+            raise KeyError(kind)
+        s = self.frames[kind]
+        with s.lock:
+            now = time.time()
+            if s.data is not None and now - s.at < FRAME_TTL:
+                return s.data, self._info(s, now, cached=True)
+            if s.err and now - s.err_at < FAIL_BACKOFF:
+                return None, self._info(s, now, cached=True)
+            try:
+                for attempt in (0, 1):
+                    try:
+                        s.upstream += 1
+                        body, ctype = self._get(self._signed(kind, force=attempt == 1))
+                        break
+                    except urllib.error.HTTPError as e:
+                        if e.code == 403 and attempt == 0:
+                            continue  # 서명 만료 → 새로 발급해서 한 번 더
+                        raise
+                if not ctype.startswith("image/") or len(body) < 500:
+                    raise RuntimeError("no frame")  # 판 없음·녹화 꺼짐이면 이미지가 아님
+                s.data, s.at, s.err = body, time.time(), None
+                return body, self._info(s, time.time(), cached=False)
+            except Exception as e:  # noqa: BLE001
+                s.err, s.err_at = self._why(e), time.time()
+                return None, self._info(s, time.time(), cached=False)
+
+    @staticmethod
+    def _why(e):
+        if isinstance(e, urllib.error.HTTPError):
+            return f"upstream {e.code}"
+        return str(e)[:80] or e.__class__.__name__
+
+    @staticmethod
+    def _info(s, now, cached):
+        return {"age": round(now - s.at, 2) if s.at else None, "err": s.err, "cached": cached,
+                "frameAt": s.at or None, "upstream": s.upstream}
+
+    # ---- 판정 숫자 ----
+    def state(self, kind):
+        if kind not in KINDS:
+            raise KeyError(kind)
+        cam, _, spath = KINDS[kind]
+        s = self.status[kind]
+        with s.lock:
+            now = time.time()
+            if s.data is None or now - s.at >= STATUS_TTL:
+                try:
+                    s.upstream += 1
+                    req = urllib.request.Request(f"{self.src}/api/leveling/live/{cam}/{spath}", headers=UA)
+                    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                        s.data = json.loads(r.read().decode("utf-8") or "{}")
+                    s.at, s.err = time.time(), None
+                except Exception as e:  # noqa: BLE001
+                    s.err, s.err_at = self._why(e), time.time()
+            f = self.frames[kind]
+            out = dict(s.data or {})
+            out["_relay"] = {"statusAge": round(time.time() - s.at, 2) if s.at else None, "statusErr": s.err,
+                             "frameAge": round(time.time() - f.at, 2) if f.at else None, "frameErr": f.err,
+                             "serverTime": time.time()}
+            return out

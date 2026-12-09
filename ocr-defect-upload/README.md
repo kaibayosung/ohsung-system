@@ -61,3 +61,12 @@ tailscale funnel 8099
 
 - 1년 보관 기준 예상 7~12GB(압축 시). 저장 폴더 드라이브 여유 확인.
 - 오래된 폴더는 날짜 기준으로 주기적으로 정리(예: 1년 경과분 삭제).
+
+
+## 레벨러 실시간 카메라 중계 (2026-12-09)
+- 파일: `levlive_relay.py`(새 파일) + `defect_upload_service.py` 맨 아래 `/levlive/*` 경로 추가 (기존 경로는 그대로)
+- `GET /levlive/frame?kind=flat` → 한줌 38080 `stream-url-v2`로 서명 주소를 받아 12080 스냅샷(판정 그림 burn-in JPEG)을 **다시 압축하지 않고** 그대로 전달
+- `GET /levlive/state?kind=flat` → 38080 `flatness2-status` 중계 (+ `_relay` 점검 정보)
+- 여러 대가 봐도 위로는 최근 1장만 받음(프레임 0.2초·상태 0.8초 캐시) → AI 서버 부담은 한줌 화면 1대 수준. 아무도 안 보면 요청 없음
+- 판 없음/녹화 꺼짐이면 503 → 화면이 '판 없음' 안내
+- 개발 PC 반영: `C:\image upload`에 두 파일 복사 → 8099 서비스 재시작
