@@ -24,6 +24,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -66,6 +67,56 @@ LR.STATUS_TTL = 0.4  # 판정 신호는 0.4초까지만 재사용(실시간 경�
 app = FastAPI(title="오성철강 레벨러 모니터링 (개발 PC)")
 LL = LR.LevLive(VISION_SRC)
 STARTED = time.time()
+
+
+def _deployed() -> str:
+    """update.ps1이 기록한 배포 버전(ohs-monitor 폴더의 git 트리 해시 앞 7자리)."""
+    try:
+        return (BASE / "deployed.txt").read_text(encoding="utf-8").strip()[:7]
+    except Exception:  # noqa: BLE001
+        return "manual"
+
+
+DEPLOYED = _deployed()
+
+
+def _watch_restart():
+    """update.ps1이 restart.flag를 만들면 스스로 종료 → start_monitor.bat 반복문이 5초 뒤 새 코드로 다시 실행.
+    (관리자 권한 없이도 재시작 가능)"""
+    flag = BASE / "restart.flag"
+    try:
+        flag.unlink()  # 시작 전에 남아 있던 신호는 무시
+    except Exception:  # noqa: BLE001
+        pass
+    while True:
+        time.sleep(2)
+        if flag.exists():
+            try:
+                flag.unlink()
+            except Exception:  # noqa: BLE001
+                pass
+            os._exit(0)
+
+
+def _auto_update():
+    """5분마다 update.ps1 -Auto 실행: GitHub에 새 커밋(ohs-monitor 폴더)이 있으면 받아서 검사 후 배포·재시작, 실패 시 되돌림.
+    끄려면 사용자 환경 변수 OHS_AUTO_UPDATE=0."""
+    if (_env("OHS_AUTO_UPDATE", "1") or "1").strip() == "0" or os.name != "nt":
+        return
+    time.sleep(60)
+    while True:
+        try:
+            ps = BASE / "update.ps1"
+            if ps.exists():
+                subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps), "-Auto"],
+                                 creationflags=0x00000008 | 0x00000200, close_fds=True)  # 창 없이, 이 프로그램과 분리
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(300)
+
+
+threading.Thread(target=_watch_restart, daemon=True).start()
+threading.Thread(target=_auto_update, daemon=True).start()
 
 
 # ───────────────────────── 시간(KST, DB는 KST naive) ─────────────────────────
@@ -328,12 +379,25 @@ def _j(obj, status=200):
     return JSONResponse(obj, status_code=status, headers=NOCACHE)
 
 
+def _db_state() -> str:
+    """감시용 DB 상태(60초 캐시): direct=공장DB 직접 정상, explore/fallback=Supabase 경유로 대체 중, down=조회 실패."""
+    def ping():
+        try:
+            db.q("SELECT 1 AS x")
+        except Exception:  # noqa: BLE001
+            return "down"
+        if DB_MODE == "explore":
+            return "explore"
+        return "fallback" if time.time() < db.down_until else "direct"
+    return cached("dbping", 60, ping)
+
+
 @app.get("/health")
 def health(request: Request):
-    if not _authed(request):  # 접속 코드 없이는 살아있는지만(내부 정보 숨김)
-        return {"ok": True}
+    if not _authed(request):  # 접속 코드 없이는 살아있는지만(내부 정보 숨김) + 배포 버전 + DB 상태(외부 감시용)
+        return {"ok": True, "v": DEPLOYED, "db": _db_state()}
     st = LL.status["flat"]
-    return {"ok": True, "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
+    return {"ok": True, "v": DEPLOYED, "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
             "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls,
             "fallback": db.fallback},
             "vision": {"err": st.err, "age": round(time.time() - st.at, 1) if st.at else None, "upstream": st.upstream}}
