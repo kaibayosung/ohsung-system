@@ -75,6 +75,14 @@
     {
       "source": "/flat-live-en",
       "destination": "/leveling-flat-live.html?lang=en"
+    },
+    {
+      "source": "/flat-live2",
+      "destination": "/leveling-flat-live2.html"
+    },
+    {
+      "source": "/flat-live2-en",
+      "destination": "/leveling-flat-live2.html?lang=en"
     }
   ]
 }
