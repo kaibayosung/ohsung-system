@@ -40,12 +40,27 @@ import levlive_relay as LR
 BASE = pathlib.Path(__file__).resolve().parent
 STATIC = BASE / "static"
 VISION_SRC = os.environ.get("OHS_VISION_SRC", "http://osungsteel.servehttp.com:38080").rstrip("/")
+def _env(name, default=None):
+    """환경 변수. 이미 떠 있던 실행 창에서 시작되면 새 사용자 변수를 못 받으므로 Windows 레지스트리(HKCU\\Environment)도 확인."""
+    v = os.environ.get(name)
+    if v:
+        return v
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+                return winreg.QueryValueEx(k, name)[0] or default
+        except Exception:  # noqa: BLE001
+            pass
+    return default
+
+
 # direct(운영: 공장 DB 직접) | explore(임시: Supabase 조회 함수 경유) | auto(DB 계정이 설정돼 있으면 direct)
 DB_MODE = os.environ.get("OHS_DB_MODE", "auto")
 if DB_MODE == "auto":
-    DB_MODE = "direct" if os.environ.get("OHS_DB_USER") and os.environ.get("OHS_DB_PASS") else "explore"
+    DB_MODE = "direct" if _env("OHS_DB_USER") and _env("OHS_DB_PASS") else "explore"
 EXPLORE_URL = os.environ.get("OHS_EXPLORE_URL", "https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/leveler-explore")
-MON_PIN = os.environ.get("MON_PIN", "").strip()
+MON_PIN = (_env("MON_PIN", "") or "").strip()
 LR.STATUS_TTL = 0.4  # 판정 신호는 0.4초까지만 재사용(실시간 경보용)
 
 app = FastAPI(title="오성철강 레벨러 모니터링 (개발 PC)")
@@ -97,13 +112,15 @@ class DB:
         self.err = None
         self.last_ok = 0.0
         self.calls = 0
+        self.fallback = 0
+        self.down_until = 0.0
 
     def _connect(self):
         import pymysql  # 운영 모드에서만 필요
         c = pymysql.connect(
-            host=os.environ.get("OHS_DB_HOST", "osungsteel.servehttp.com"), port=int(os.environ.get("OHS_DB_PORT", "33306")),
-            user=os.environ["OHS_DB_USER"], password=os.environ["OHS_DB_PASS"],
-            database=os.environ.get("OHS_DB_NAME", "ohsung"), charset="utf8mb4", autocommit=True,
+            host=_env("OHS_DB_HOST", "osungsteel.servehttp.com"), port=int(_env("OHS_DB_PORT", "33306")),
+            user=_env("OHS_DB_USER"), password=_env("OHS_DB_PASS"),
+            database=_env("OHS_DB_NAME", "ohsung"), charset="utf8mb4", autocommit=True,
             connect_timeout=5, read_timeout=15, write_timeout=15,
             cursorclass=pymysql.cursors.DictCursor)
         with c.cursor() as cur:
@@ -117,6 +134,9 @@ class DB:
         self.calls += 1
         if DB_MODE == "explore":
             return self._explore(sql)
+        if time.time() < self.down_until:  # 직접 연결 실패 뒤 60초는 다시 로그인 시도하지 않음(계정 잠김 방지)
+            self.fallback += 1
+            return self._explore(sql, keep_err=True)
         with self.lock:
             for attempt in (0, 1):
                 try:
@@ -136,15 +156,21 @@ class DB:
                         pass
                     self.conn = None
                     if attempt == 1:
-                        raise
+                        break
+        self.down_until = time.time() + 60
+        # 공장 DB 직접 연결이 안 되면(계정 오류·네트워크) 화면이 멈추지 않게 임시로 Supabase 조회 함수 경유
+        self.fallback += 1
+        return self._explore(sql, keep_err=True)
 
-    def _explore(self, sql):
+    def _explore(self, sql, keep_err=False):
         u = EXPLORE_URL + "?sql=" + urllib.parse.quote(sql)
         with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "ohs-monitor"}), timeout=30) as r:
             j = json.loads(r.read().decode("utf-8"))
         if not isinstance(j.get("rows"), list):
             raise RuntimeError(str(j.get("error"))[:160])
-        self.err, self.last_ok = None, time.time()
+        if not keep_err:
+            self.err = None
+        self.last_ok = time.time()
         return j["rows"]
 
 
@@ -303,7 +329,8 @@ def _j(obj, status=200):
 def health():
     st = LL.status["flat"]
     return {"ok": True, "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
-            "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls},
+            "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls,
+            "fallback": db.fallback},
             "vision": {"err": st.err, "age": round(time.time() - st.at, 1) if st.at else None, "upstream": st.upstream}}
 
 
