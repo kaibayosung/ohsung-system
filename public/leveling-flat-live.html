@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .verdict .meta{font-size:15px;opacity:.9;margin-top:2px}
 .verdict .pos{text-align:right;font-size:15px;white-space:nowrap}
 .verdict .pos b{display:block;font-size:28px;font-weight:900;line-height:1.1}
-.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
 .card{background:#fff;border:2px solid var(--line);border-radius:18px;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
 .card h2{font-size:19px;font-weight:900;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .card h2 small{font-size:14px;color:var(--mut);font-weight:700}
@@ -57,6 +57,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .bar .t{position:relative;height:13px;border-radius:7px;background:#eef1f7;margin-top:3px;overflow:hidden}
 .bar .t i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
 .bar .t:after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;width:3px;background:var(--ink);opacity:.55}
+.strip{display:grid;grid-template-columns:repeat(40,minmax(0,1fr));gap:2px}
+.strip button{height:30px;border-radius:4px;padding:0}
+.strip button.cur{outline:3px solid var(--ink);outline-offset:1px}
+.k-ok{background:#8fd3ac}.k-ng{background:var(--bad)}.k-obs{background:repeating-linear-gradient(135deg,#b9c0cc 0 4px,#dfe3ea 4px 8px)}.k-fut{background:#eef1f7}
 .back{min-height:50px;border-radius:12px;background:var(--ink);color:#fff;font-size:18px;font-weight:900}
 .back[hidden]{display:none}
 .lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.3fr);gap:6px 18px}
@@ -118,16 +122,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 </section>
 
 <div class="main">
-  <section class="card camcard">
-    <h2><span data-t="카메라|Camera">카메라</span> <small style="color:var(--acc)" data-t="누르면 크게|tap to enlarge">누르면 크게</small> <small id="camSub"></small></h2>
-    <div class="cam" id="cam"><div id="camView"></div><span class="tag" id="camTag"></span><div class="msg" id="camMsg" hidden></div></div>
-    <div class="zoom" id="bigView" hidden><img id="bigImg" alt=""><span data-t="✕ 닫기|✕ Close">✕ 닫기</span></div>
-  </section>
   <section class="card shape">
     <h2><span data-t="지금 판 — 옆에서 본 모양|This sheet — side view">지금 판 — 옆에서 본 모양</span> <small data-t="높이는 크게 과장|height exaggerated">높이는 크게 과장</small></h2>
     <div class="fig" id="fig"><svg id="prof" role="img" aria-label="profile"></svg></div>
     <div class="bars" id="bars"></div>
     <button type="button" class="back" id="back" hidden data-t="● 실시간으로 돌아가기|● Back to live">● 실시간으로 돌아가기</button>
+  </section>
+  <section class="card camcard">
+    <h2><span data-t="카메라|Camera">카메라</span> <small style="color:var(--acc)" data-t="누르면 크게|tap to enlarge">누르면 크게</small> <small id="camSub"></small></h2>
+    <div class="cam" id="cam"><div id="camView"></div><span class="tag" id="camTag"></span><div class="msg" id="camMsg" hidden></div></div>
+    <h2 style="font-size:16px"><span data-t="최근 40장|Last 40 sheets">최근 40장</span> <small data-t="누르면 그 판을 다시 봐요|tap to review">누르면 그 판을 다시 봐요</small></h2>
+    <div class="strip" id="strip"></div>
+    <div class="zoom" id="bigView" hidden><img id="bigImg" alt=""><span data-t="✕ 닫기|✕ Close">✕ 닫기</span></div>
   </section>
 </div>
 
@@ -263,8 +269,14 @@ function camSaved(i){
   if(id){$('camView').innerHTML=`<img src="${OCR}/det/${encodeURIComponent(id)}" alt="">`;$('camTag').textContent=L('이 판의 판정 사진','Saved photo of this sheet');camMsg('');$('camSub').textContent=L('판정 순간 저장된 사진','saved at the moment of judgment');}
   else{$('camView').innerHTML='';$('camTag').textContent=L('저장 사진 없음','No saved photo');camMsg(L('정상 판은 사진을 저장하지 않아요','Photos are not saved for good sheets'),L('불량·가림 의심 판만 판정 순간 사진이 남아요','Only defect or blocked-view sheets keep a photo'));$('camSub').textContent='';}
 }
-// ---- 코일 지도·요약 ----
+// ---- 최근 40장 줄·코일 지도·요약 ----
+function strip(sel){
+  const n=P.length,a=Math.max(0,n-40);let h='';
+  for(let k=a;k<a+40;k++){const p=P[k];h+=p?`<button type="button" class="${K(p[3])}${k===sel?' cur':''}" data-i="${k}" aria-label="${esc(p[0])}"></button>`:'<button type="button" class="k-fut" disabled tabindex="-1"></button>';}
+  $('strip').innerHTML=h;
+}
 function overview(sel){
+  strip(sel);
   if(S.job==='idle'&&!S.showLast){
     $('find').innerHTML=esc(L('진행 중인 작업이 없어요','No job is running'))+(LASTCOIL?`<button type="button" class="lastbtn" data-last="1">${esc(L('마지막 작업 보기 · ','Show last job · ')+LASTCOIL)}</button>`:'');
     $('cmap').innerHTML='';$('sum').innerHTML='';$('types').innerHTML='';return;}
@@ -369,7 +381,7 @@ async function loadCoil(){
         if(!LASTCOIL){const r=await sql("SELECT coil_id c FROM flatness_plate WHERE coil_id<>'' ORDER BY id DESC LIMIT 1");if(r[0])LASTCOIL=r[0].c;}
         COIL=S.showLast?LASTCOIL:null;}
     }
-    if(!COIL){P=[];IMG={};INFO=null;PLAN={};BOXES=[];$('cCoil').textContent=L('작업 없음','no job');$('cSpec').textContent='—';S.loadedAt=new Date();noteText();if(S.live)renderLive();return;}
+    if(!COIL){P=[];IMG={};INFO=null;PLAN={};BOXES=[];$('cCoil').parentElement.hidden=true;$('cSpec').parentElement.hidden=true;S.loadedAt=new Date();noteText();if(S.live)renderLive();return;}
     const rows=await sql(`SELECT DATE_FORMAT(captured_at,'%m-%d %H:%i:%s') t,plate_seq s,box_idx b,final_judge j,worst_feature w,worst_x x,jump_value ju,local_dev_value ld,resid_value re,bow_value bo,gap_value ga,edge_dev_value ed,segment_id g FROM flatness_plate WHERE coil_id=${qs(COIL)} ORDER BY captured_at`);
     const n=x=>x==null?null:+x;
     P=rows.map(r=>[r.t,+r.s,+r.b||1,r.j==='OK'?0:r.j==='NG'?1:2,WK[r.w]||'bo',n(r.x),n(r.ju),n(r.ld),n(r.re),n(r.bo),n(r.ga),n(r.ed),String(r.g||'')]);
@@ -379,6 +391,7 @@ async function loadCoil(){
       INFO={coil:COIL,cu:e[0]?e[0].c:'',spec:e[0]?e[0].s:''};PLAN={};
       String(e[0]?e[0].r:'').split(',').forEach((x,ix)=>{const m=/^\s*[\d.]+X\d+\s*=\s*(\d*)/.exec(x);if(m)PLAN[ix+1]=m[1]?+m[1]:0;});}
     const mb=Math.max(Object.keys(PLAN).length,...P.map(p=>p[2]),1);BOXES=Array.from({length:mb},(_,k)=>k+1);
+    $('cCoil').parentElement.hidden=false;$('cSpec').parentElement.hidden=false;
     $('cCoil').textContent=COIL;$('cSpec').textContent=(LANG==='en'?'':(INFO.cu||'')+(INFO.spec?' · ':''))+(INFO.spec||'');
     S.loadedAt=new Date();noteText();
     if(S.live)renderLive();else overview(S.sel);
