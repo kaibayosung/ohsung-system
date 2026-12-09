@@ -19,7 +19,9 @@
 - 보는 사람이 몇 명이든 위로는 '최근 프레임 1장'만 받는다: 종류별 캐시 + 잠금.
   프레임은 FRAME_TTL(0.2초), 상태는 STATUS_TTL(0.8초) 동안 재사용 → 위쪽 요청은 최대 초당 5장/1.25회.
 - 아무도 안 보면 아무것도 안 한다(백그라운드 반복 없음, 요청이 올 때만 받음).
-- JPEG는 다시 압축하지 않고 바이트 그대로 넘긴다(가는 선·글씨가 뭉개지지 않게).
+- 해상도는 그대로(1280x720) 두고 JPEG 품질만 70으로 다시 저장해 크기를 약 1/4로 줄인다(원본 약 140~240KB → 30~60KB).
+  Funnel 경유 전송이 초당 수십 KB 수준이라 원본 그대로면 1장에 6~13초 걸림(12/9 실측). 선·글씨는 육안상 차이 없음.
+  원본 바이트가 필요하면 hq=True. 다시 저장은 프레임당 1번만(보는 사람 수와 무관).
 - 서명 URL은 만료 2분 전 또는 403이면 다시 발급.
 """
 import json
@@ -28,11 +30,17 @@ import time
 import urllib.error
 import urllib.request
 
+try:
+    from PIL import Image  # 서비스가 이미 쓰는 pillow
+except Exception:  # noqa: BLE001
+    Image = None
+
 UA = {"User-Agent": "ohsung-levlive-relay"}
 FRAME_TTL = 0.2
 STATUS_TTL = 0.8
 FAIL_BACKOFF = 1.0   # 위쪽이 오류(판 없음 등)면 1초 동안은 다시 묻지 않음
 TIMEOUT = 4
+JPEG_Q, MAX_W = 70, 1280
 
 # 허용 목록: 종류 → (카메라, URL 발급 경로, 상태 경로)
 KINDS = {
@@ -46,6 +54,7 @@ class _Slot:
     def __init__(self):
         self.lock = threading.Lock()
         self.data = None      # bytes 또는 dict
+        self.small = None     # 품질 70으로 다시 저장한 프레임
         self.at = 0.0         # 받은 시각(epoch)
         self.err = None       # 마지막 오류 문구
         self.err_at = 0.0
@@ -82,8 +91,24 @@ class LevLive:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return r.read(), (r.headers.get("Content-Type") or "")
 
+    @staticmethod
+    def _shrink(body):
+        if Image is None:
+            return body
+        try:
+            import io
+            im = Image.open(io.BytesIO(body)); im.draft('RGB', (MAX_W, MAX_W)); im = im.resize((MAX_W, round(im.height * MAX_W / im.width))) if im.width > MAX_W else im
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=JPEG_Q, optimize=True)
+            b = out.getvalue()
+            return b if len(b) < len(body) else body
+        except Exception:  # noqa: BLE001
+            return body
+
     # ---- 프레임 ----
-    def frame(self, kind):
+    def frame(self, kind, hq=False):
         """(jpeg bytes | None, 정보 dict). 여러 명이 동시에 불러도 위로는 한 번만 받는다."""
         if kind not in KINDS:
             raise KeyError(kind)
@@ -91,7 +116,7 @@ class LevLive:
         with s.lock:
             now = time.time()
             if s.data is not None and now - s.at < FRAME_TTL:
-                return s.data, self._info(s, now, cached=True)
+                return (s.data if hq else s.small), self._info(s, now, cached=True)
             if s.err and now - s.err_at < FAIL_BACKOFF:
                 return None, self._info(s, now, cached=True)
             try:
@@ -106,8 +131,8 @@ class LevLive:
                         raise
                 if not ctype.startswith("image/") or len(body) < 500:
                     raise RuntimeError("no frame")  # 판 없음·녹화 꺼짐이면 이미지가 아님
-                s.data, s.at, s.err = body, time.time(), None
-                return body, self._info(s, time.time(), cached=False)
+                s.data, s.small, s.at, s.err = body, self._shrink(body), time.time(), None
+                return (s.data if hq else s.small), self._info(s, time.time(), cached=False)
             except Exception as e:  # noqa: BLE001
                 s.err, s.err_at = self._why(e), time.time()
                 return None, self._info(s, time.time(), cached=False)

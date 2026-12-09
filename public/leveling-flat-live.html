@@ -232,22 +232,32 @@ function bars(p){
 const camImg=new Image();camImg.alt='평탄도 카메라 실시간';
 function camMsg(t,sub){$('camMsg').hidden=!t;$('camMsg').innerHTML=t?`${esc(t)}${sub?'<small>'+esc(sub)+'</small>':''}`:'';}
 function camLive(){
-  $('camSub').textContent='평탄도 카메라 2 · 판정 그림이 그려진 실시간 화면';$('camTag').textContent='● 실시간';$('camTag').className='tag live';
+  $('camTag').className='tag live';if(!/실시간/.test($('camTag').textContent))$('camTag').textContent='● 실시간';
   if(!$('camView').contains(camImg)){$('camView').innerHTML='';$('camView').appendChild(camImg);}
 }
-let frameBusy=false;
-function nextFrame(){
-  if(frameBusy)return;
-  if(!S.live||document.hidden){setTimeout(nextFrame,500);return;}
-  frameBusy=true;const t0=performance.now(),im=new Image();
-  im.onload=()=>{frameBusy=false;S.frameOk=true;camImg.src=im.src;camMsg('');setTimeout(nextFrame,Math.max(0,250-(performance.now()-t0)));};
-  im.onerror=()=>{frameBusy=false;S.frameOk=false;
+// 사진 받기: 두 줄로 번갈아 요청(Funnel 왕복 지연이 1초 안팎이라 한 줄이면 초당 1장 미만) — 더 최근에 요청한 사진만 화면에 씀
+let lastShownT=0;const FPS={n:0,t:performance.now()};
+function frameLoop(){
+  if(!S.live||document.hidden){setTimeout(frameLoop,500);return;}
+  const kind=(S.st&&S.st.judge==='NO_PLATE')||S.rawNext?'flatraw':'flat';
+  const t0=performance.now(),im=new Image();
+  im.onload=()=>{S.frameOk=true;
+    if(t0>lastShownT){lastShownT=t0;camImg.src=im.src;camMsg('');FPS.n++;
+      const raw=kind==='flatraw',el=(performance.now()-FPS.t)/1000,fps=el>3?(FPS.n/el):null;if(el>6){FPS.n=0;FPS.t=performance.now();}
+      $('camTag').textContent=(raw?'● 실시간 · 카메라 원본':'● 실시간 · 판정 그림')+(fps?' · 초당 '+fps.toFixed(1)+'장':'');
+      $('camSub').textContent=raw?'평탄도 카메라 2 · 판이 들어오면 판정 그림으로 바뀌어요':'평탄도 카메라 2 · 판정 그림이 그려진 실시간 화면';}
+    setTimeout(frameLoop,Math.max(0,250-(performance.now()-t0)));};
+  im.onerror=()=>{S.frameOk=false;
+    if(kind==='flat'){S.rawNext=true;setTimeout(frameLoop,100);return;}
+    S.rawNext=false;
     const idle=S.st&&S.st.judge==='NO_PLATE';
-    camMsg(!S.stOk?'중계 서버(개발 PC)에 연결되지 않아요':idle?'판 없음 — 작업 대기 중':'카메라 화면을 받지 못했어요',
+    if(performance.now()-lastShownT>3000)camMsg(!S.stOk?'중계 서버(개발 PC)에 연결되지 않아요':idle?'판 없음 — 작업 대기 중':'카메라 화면을 받지 못했어요',
       !S.stOk?'개발 PC가 켜져 있는지 확인해 주세요':idle?'박스를 시작하고 판이 들어오면 화면이 나와요':'녹화가 꺼져 있으면 화면이 안 나와요 — 레벨러 AI 헬퍼에서 박스 시작 확인');
-    setTimeout(nextFrame,1500);};
-  im.src=OCR+'/levlive/frame?kind=flat&_='+Date.now();
+    setTimeout(frameLoop,1500);};
+  if(kind==='flatraw')S.rawNext=false;
+  im.src=OCR+'/levlive/frame?kind='+kind+'&_='+Date.now()+Math.random().toString(36).slice(2,6);
 }
+function nextFrame(){frameLoop();setTimeout(frameLoop,600);}
 function camSaved(i){
   const id=IMG[i];$('camTag').className='tag';
   if(id){$('camView').innerHTML=`<img src="${OCR}/det/${encodeURIComponent(id)}" alt="이 판의 판정 사진">`;$('camTag').textContent='이 판의 판정 사진';camMsg('');$('camSub').textContent='평탄도 카메라 2 · 판정 순간 저장된 사진';}

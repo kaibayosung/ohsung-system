@@ -222,9 +222,9 @@ def _ascii(s):
 
 
 @app.get("/levlive/frame")
-def levlive_frame(kind: str = "flat"):
+def levlive_frame(kind: str = "flat", hq: int = 0):
     try:
-        body, inf = _LL.frame(kind)
+        body, inf = _LL.frame(kind, hq=bool(hq))
     except KeyError:
         raise HTTPException(400, "kind")
     h = {"Cache-Control": "no-store", "X-Frame-Age": str(inf.get("age")), "X-Frame-Err": _ascii(inf.get("err"))}
