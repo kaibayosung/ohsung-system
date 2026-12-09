@@ -1,0 +1,20 @@
+erp-detail-probe	false	7	1	0	그린ERP 작업지시서 상세(엑셀) 엔드포인트 응답 형식을 진단하는 읽기 전용 프로브
+leveler-flatness	false	3	1	1	레벨러 MariaDB flatness_plate/detection_alert에서 코일별 평탄도 판정·불량 알림 집계 조회
+admin-delete-account	true	8	1	0	관리자 전용 직원/고객사 계정(auth 사용자) 삭제
+ceo-overview-public	false	7	1	0	대표 챗봇용 공개 요약 조회(미출고·미수금 상위·대시보드 동기화 상태)
+work-status-dashboard	false	8	1	0	작업현황 대시보드 정적 HTML(base64 내장, 샘플 데이터) 서빙
+greenp-joborder-detail-sync	false	14	1	0	그린ERP 작업지시서 상세 엑셀 수집 후 greenp_joborder_detail·sales_records upsert
+leveler-sync	false	8	1	1	레벨러 MariaDB erp_data 최근 3일분을 leveler_jobs로 미러링(창 밖 stale 행 삭제)
+leveler-explore	false	28	1	1	레벨러 MariaDB 다목적 조회(슬리터/레벨링 PLC 분석·속도 추천·거래처 검색·SELECT 전용 SQL)
+mail-briefing-sync	false	9	1	0	Gmail·네이버·캘린더 수집 후 Claude로 분류·요약한 데일리 브리핑 + 답장 초안/발송·Google OAuth
+enfax-send-discover	false	13	1	0	엔팩스 로그인 세션으로 팩스 발송 화면/엔드포인트 탐색(진단용)
+sync-health	false	4	1	0	그린ERP↔대시보드 연동 점검(누락·사라진 줄·날짜/상태 불일치·중복) + 정리 목록 처리
+greenp-explore	false	9	1	0	그린ERP 화면 HTML/JS 구조 탐색(쓰기 계열 submitType 차단)
+ceo-chatbot-search	false	7	1	0	대표 챗봇 tool-calling용 화이트리스트 그린ERP 미러 테이블 조회
+dashboard-reconcile	true	6	1	0	날짜별 그린ERP 미러 vs 대시보드 erp_data 차이(miss/gone/diff/dup) 읽기 전용 비교
+greenp-login-debug	false	13	1	0	그린ERP 로그인 페이지 HTML·스크립트 덤프(디버그)
+leveling-rec	false	4	1	1	레벨링 코일과 같은 규격의 양품 이력으로 PLC 설정 추천값 계산
+dashboard-instant-sync-next	true	5	1	0	은퇴한 dry-run 검증용 함수(항상 410 반환)
+dashboard-price-backfill	false	7	1	1	대시보드 erp_data 단가/금액 일회성 백필(기본 dry-run, commit=true면 UPDATE)
+leveling-quality	false	12	2	0	레벨링 품질 조회(표면·평탄도 불량, 박스/매수 매핑, 이미지·영상 프록시) + 캐시 + PLC 미러(lvmirror.ts)
+work-status-public	false	11	1	0	작업현황 대시보드3용 공개 라인별 진행/완료 집계(마감 후 그린ERP 일계표 기준)

@@ -1,0 +1,23 @@
+jobid	jobname	schedule(UTC)	active	target
+11	greenp-sync-v2-morning	0,10,20,30,40,50 23 * * *	true	POST greenp-sync-v2?mode=hourly
+12	greenp-sync-v2-day	*/10 0-7 * * *	true	POST greenp-sync-v2?mode=hourly
+13	greenp-sync-v2-evening	0 8 * * *	true	POST greenp-sync-v2?mode=hourly
+14	greenp-joborder-detail-morning	0,10,20,30,40,50 23 * * *	true	POST greenp-joborder-detail-sync?mode=hourly
+15	greenp-joborder-detail-day	*/10 0-7 * * *	true	POST greenp-joborder-detail-sync?mode=hourly
+16	greenp-joborder-detail-evening	0 8 * * *	true	POST greenp-joborder-detail-sync?mode=hourly
+17	greenp-unshipped-morning	0,10,20,30,40,50 23 * * *	true	GET greenp-unshipped-sync
+18	greenp-unshipped-day	*/10 0-7 * * *	true	GET greenp-unshipped-sync
+19	greenp-unshipped-evening	0 8 * * *	true	GET greenp-unshipped-sync
+20	leveler-sync-business-hours	*/2 23,0-8 * * *	true	POST leveler-sync
+21	dashboard-instant-sync-early	* 23 * * 0-4	true	POST dashboard-instant-sync?commit=true
+22	dashboard-instant-sync-daytime	* 0-7 * * 1-5	true	POST dashboard-instant-sync?commit=true
+23	dashboard-instant-sync-late	0 8 * * 1-5	true	POST dashboard-instant-sync?commit=true
+24	dashboard-price-backfill-day	5,15,25,35,45,55 0-7 * * 1-5	true	POST dashboard-price-backfill?commit=true
+25	dashboard-price-backfill-evening	5,15,25,35,45 8 * * 1-5	false	POST dashboard-price-backfill?commit=true
+26	dashboard-price-backfill-morning	5,15,25,35,45,55 23 * * 0-4	true	POST dashboard-price-backfill?commit=true
+27	greenp-joborders-refresh	3 23,4 * * *	true	GET greenp-joborders-refresh
+28	dashboard-orphan-sweep	58 22,3 * * *	true	SQL public.dashboard_orphan_sweep()
+29	dashboard-sync-watchdog	*/5 * * * *	true	SQL public.dashboard_sync_watchdog()
+30	dashboard-retire-aged-logs	50 22 * * *	true	SQL public.dashboard_retire_aged_logs()
+31	mail-briefing-sync	*/10 22,23,0-11 * * *	true	POST mail-briefing-sync
+32	devpc-watch	*/5 * * * *	true	GET devpc-watch

@@ -1,0 +1,19 @@
+dashboard-instant-sync-v15test	true	5	1	0	v15 시험용 복사본 — 시험 완료(2026-10-14) 후 비활성화, 항상 410 disabled 반환
+leveler-pad	false	7	1	1	한줌 PAD 대체 브리지 — 레벨링 작업 시작/박스전환/완료를 한줌 백엔드 API로 호출하고 MariaDB에서 작업지시·ING_DATA 상태 조회
+admin-create-account	true	9	1	0	관리자 전용 신규 계정 생성 — 내부 직원(staff_users) 또는 고객사 포털(customer_users) 계정을 service role로 생성
+send-ceo-email	true	15	1	0	대표 일일 경영 브리핑 메일(오늘 매출·비용·영업이익, 월말 매출 예측)을 Resend로 발송
+temp-coil-check	false	8	1	1	임시 진단 — MariaDB plc_data/erp_data에서 오늘·24시간 코일 PLC 기록과 작업지시 건수 조회
+expense-doc-ocr	true	9	1	0	지출결의서 초안용 — 미지급금/결제건 표 이미지를 Claude Vision(Haiku→Sonnet 폴백)으로 읽어 지급 항목 JSON 추출
+vims	false	14	1	1	SAIGE VIMS(Postgres) 검사결과 + erp_data 작업지시 + PLC 작업시간 조회, 이미지/영상 프록시·302 다운로드, 코일별 영상목록
+leveler-pad-v3	false	3	1	1	레벨러 AI 헬퍼 v3·작업 점검판 전용 브리지 — PAD 시작/전환/완료 + PLC 이동길이 리셋 기반 박스별 장수 계산 + 현장 확인 기록
+dashboard-instant-sync	false	30	1	0	그린ERP→대시보드 즉시 동기화 v17 — 그린ERP 로그인 세션 재사용(25분 캐시)하며 작업지시를 MariaDB 대시보드에 반영
+leveler-helper	false	7	1	0	레벨러 AI 헬퍼 API — 현장 상태·추천 셋팅·라이브 코일 최근 불량 조회, 헬퍼 버튼 이벤트 저장, 시연용 불량 트리거
+net-probe	true	4	1	0	임시 진단 — 공장 호스트들의 TCP 포트(5432/35432/15432/0) 열림 여부만 확인
+leveler-line-swap	false	7	1	1	슬리터1(SLITING)↔슬리터2(SLITING2) 작업 라인 배정 변경 — '준비' 상태만, 기본 dry-run, commit 시 erp_data 수정+line_swap_log 이력
+enfax-sync	false	14	1	0	엔팩스 받은팩스함 목록을 세션 재사용 로그인으로 가져와 enfax_inbox에 반영(영업화면 버튼으로 수동 호출)
+leveling-live-cam	false	6	1	0	레벨러 품질 카메라 2대 실시간 스냅샷 프록시 — http 서명 주소 이미지를 받아 축소 JPEG로 https 제공
+leveling-status	false	9	2	0	레벨러 코일 품질 화면 API v6 — 일별 코일 목록·코일 상세(박스별 장수·부하·평탄·결함·텐션), 응답 캐시와 Supabase PLC 거울(lvmirror.ts) 사용
+vid-probe	false	7	1	0	영상 중계 진단 완료(2026-11-19) 후 비활성화, 항상 410 disabled 반환
+dashboard-restore-1014	true	7	1	0	2026-10-14 1회용 대시보드 복구 완료 후 비활성화, 항상 410 disabled 반환
+enfax-ocr	false	12	1	0	엔팩스 받은팩스 TIFF를 내려받아 PNG 변환 후 Claude Vision으로 발주서 상세(거래처·납기·품목) JSON 추출
+coil-inventory-search	false	8	1	0	greenp_inventory에서 잔량 있는 코일 재고를 거래처명·두께(소수 2자리 일치)로 검색
