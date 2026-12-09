@@ -262,7 +262,7 @@ PIN_FORM = """<!doctype html><meta charset=utf-8><meta name=viewport content="wi
 
 @app.middleware("http")
 async def pin_guard(request: Request, call_next):
-    if not MON_PIN or request.url.path in ("/health",):
+    if not MON_PIN or request.url.path in ("/health", "/robots.txt"):
         return await call_next(request)
     if request.cookies.get("mon_pin") == MON_PIN:
         return await call_next(request)
@@ -279,9 +279,14 @@ async def pin_guard(request: Request, call_next):
 NOCACHE = {"Cache-Control": "no-store"}
 
 
+@app.get("/robots.txt")
+def robots():
+    return Response("User-agent: *\nDisallow: /api/\n", media_type="text/plain")
+
+
 @app.get("/")
 def root():
-    return RedirectResponse("/flat-3d-live")
+    return RedirectResponse("flat-3d-live")
 
 
 @app.get("/flat-3d-live")

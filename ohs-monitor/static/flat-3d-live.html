@@ -374,7 +374,7 @@ function panel(p){
   $('bars').innerHTML=FK.map(k=>{const r=g(p,k),c=r>1?'var(--bad)':r>.7?'var(--warn)':'var(--ok)';return `<div class="bar"><div class="l"><b>${FN[k]}</b><span>${fmt(p.v[k],k)} / ${TH[k]}</span></div><div class="t"><i style="width:${Math.min(100,r*50)}%;background:${c}"></i></div></div>`;}).join('');
   const id=p.dbt?S.img[p.dbt]:null;
   if(($('photo').dataset.id||'')!==String(id||'')||!$('photo').firstChild){
-    $('photo').innerHTML=id?`<img src="${OCR}/det/${encodeURIComponent(id)}?thumb=1" alt="판정 사진" onerror="this.outerHTML='<div class=&quot;ph&quot;>사진을 불러오지 못했어요 (개발 PC 중계 확인)</div>'">`:`<div class="ph">${live?'최종 판정 뒤 사진이 붙어요':p.j===0?'정상 판은 사진을 저장하지 않아요':'사진 없음'}</div>`;
+    $('photo').innerHTML=id?`<img src="det/${encodeURIComponent(id)}?thumb=1" alt="판정 사진" onerror="this.outerHTML='<div class=&quot;ph&quot;>사진을 불러오지 못했어요 (개발 PC 중계 확인)</div>'">`:`<div class="ph">${live?'최종 판정 뒤 사진이 붙어요':p.j===0?'정상 판은 사진을 저장하지 않아요':'사진 없음'}</div>`;
     $('photo').dataset.id=id||'';}
 }
 
@@ -479,7 +479,7 @@ let CV=null;
 async function readFrame(c){
   if(c.busy||c.fr>=4||c.done||c.obs)return;c.busy=true;c.fr++;
   try{
-    const r=await fetch('/api/live/frame?_='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+    const r=await fetch('api/live/frame?_='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
     const bm=await createImageBitmap(await r.blob());
     const W=640,H=Math.round(bm.height*W/bm.width);CV=CV||document.createElement('canvas');CV.width=W;CV.height=H;
     const cx=CV.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,0,0,W,H);
@@ -496,14 +496,14 @@ async function readFrame(c){
 let ES=null,esAt=0;
 function startStream(){ // 서버가 먼저 보내는 실시간 판정(SSE). 6초 넘게 소식이 없으면 1초 조회로 대신함
   try{ES&&ES.close();}catch(e){}
-  ES=new EventSource('/api/live/stream');
+  ES=new EventSource('api/live/stream');
   ES.onmessage=ev=>{esAt=Date.now();if(document.hidden||!S.coil||S.idle||S.viewLast||(S.fixed&&!S.running))return;try{const st=JSON.parse(ev.data);S.live.ok=true;S.live.fail=0;onStatus(st);}catch(e){}};
   ES.onerror=()=>{};
 }
 async function pollLive(){
   if(Date.now()-esAt<6000)return;
   if(document.hidden||!S.coil||S.idle||S.viewLast||(S.fixed&&!S.running))return;
-  try{const st=await api('/api/live/state?_='+Date.now());S.live.ok=true;S.live.fail=0;onStatus(st);}
+  try{const st=await api('api/live/state?_='+Date.now());S.live.ok=true;S.live.fail=0;onStatus(st);}
   catch(e){S.live.fail++;if(S.live.fail>=3){S.live.ok=false;if(S.live.cur){finish(S.live.cur);S.live.cur=null;}}liveChip();}
   if(Date.now()-esAt>30000&&Date.now()-(S.esTry||0)>30000){S.esTry=Date.now();startStream();}
 }
@@ -522,7 +522,7 @@ function matchLive(newP){ // 끝난 실시간 판 ↔ DB 판 (DB 시각 = 판 �
 async function loadCoil(c,o){
   o=o||{};S.unassigned=!!o.un;S.since=o.since||null;S.guess=o.spec||null;
   S.coil=c;S.cnt=null;S.P=[];S.last=0;S.img={};S.center=null;S.info=null;S.sel=null;if(R)R.key='';
-  const d=await api(`/api/coil?coil=${enc(c)}${S.since?'&since='+enc(S.since):''}${o.spec?'&spec='+enc(o.spec):''}`);
+  const d=await api(`api/coil?coil=${enc(c)}${S.since?'&since='+enc(S.since):''}${o.spec?'&spec='+enc(o.spec):''}`);
   if(S.coil!==c)return;
   S.info=d.info?parseInfo(d.info):{cu:'',spec:'',T:null,W:1219,L:{}};
   S.center=d.center;
@@ -534,7 +534,7 @@ async function loadCoil(c,o){
 async function pollDB(){
   if(!S.coil||S.idle||document.hidden)return;
   try{
-    const d=await api(`/api/plates?coil=${enc(S.coil)}&after=${S.last|0}${S.since?'&since='+enc(S.since):''}`);
+    const d=await api(`api/plates?coil=${enc(S.coil)}&after=${S.last|0}${S.since?'&since='+enc(S.since):''}`);
     Object.assign(S.img,d.img||{});
     if(!d.rows.length)return;
     const add=d.rows.map(dbP);S.P=S.P.concat(add).slice(-400);S.last=add[add.length-1].did;
@@ -552,7 +552,7 @@ async function dbLoop(){await pollDB();setTimeout(dbLoop,dbDelay());}
 async function checkJob(){
   if(S.fixed){S.running=false;return;}
   try{
-    const j=await api('/api/job');S.line=j.line||S.line;
+    const j=await api('api/job');S.line=j.line||S.line;
     if(j.active){S.running=true;S.idle=false;S.viewLast=false;if(j.active.p!==S.coil||S.unassigned)await loadCoil(j.active.p);else top();liveChip();return;}
     // 작업 시작을 안 눌렀어도 판이 나오고 있으면(최근 3분 판정) 그 판들을 보여 줌 — 코일 미지정(0000000000)은 오늘 것만
     if(j.recent){
@@ -574,7 +574,7 @@ function msg(b,s,btn){
   $('msg').hidden=false;$('msgB').textContent=b;$('msgS').textContent=s||'';$('msgBtn').hidden=!btn;
 }
 async function showLast(){
-  try{const a=await api('/api/last');if(a.coil){S.viewLast=true;S.idle=false;await loadCoil(a.coil);liveChip();}}catch(e){}
+  try{const a=await api('api/last');if(a.coil){S.viewLast=true;S.idle=false;await loadCoil(a.coil);liveChip();}}catch(e){}
 }
 
 // ----- 조작 -----
@@ -586,7 +586,7 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('[data-f]');if(f){S.follow=f.dataset.f;try{localStorage.setItem('flat3dlive-follow',S.follow);}catch(x){}
     document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b===f));autoShow();return;}
   const d=e.target.closest('.dot');if(d){const p=allPlates().find(x=>x.id===d.dataset.id);if(p){S.follow='off';document.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f==='off'));show(p);}return;}
-  if(e.target.closest('#photo')){const id=$('photo').dataset.id;if(id){$('zImg').src=OCR+'/det/'+encodeURIComponent(id);$('zoom').hidden=false;}return;}
+  if(e.target.closest('#photo')){const id=$('photo').dataset.id;if(id){$('zImg').src='det/'+encodeURIComponent(id);$('zoom').hidden=false;}return;}
   if(e.target.closest('#zClose')||e.target.id==='zoom'){$('zoom').hidden=true;return;}
   if(e.target.closest('#msgBtn')){showLast();}
 });
