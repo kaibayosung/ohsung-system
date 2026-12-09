@@ -76,6 +76,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ty{display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:15px}
 .ty .t{height:16px;background:#f6f7fb;border-radius:6px;overflow:hidden}.ty .t i{display:block;height:100%;background:var(--bad);border-radius:6px}
 .ty .n{text-align:right;font-weight:900}
+.lastbtn{margin-left:10px;min-height:40px;border-radius:10px;border:2px solid var(--acc);color:var(--acc);background:#f4f2fe;padding:0 14px;font-size:16px;font-weight:900}
+.idlebox{display:flex;align-items:center;justify-content:center;height:100%;color:var(--mut);font-size:18px;font-weight:800;border:2px dashed var(--line);border-radius:14px}
 .note{font-size:12.5px;color:var(--mut);line-height:1.4}
 /* 가로 태블릿: 한 화면에 딱 맞춤(스크롤 없음) */
 @media(min-width:1000px) and (min-height:620px) and (orientation:landscape){
@@ -168,7 +170,8 @@ const WK={jump:'ju',local_dev:'ld',resid:'re',bow:'bo',gap:'ga',edge_dev:'ed'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let P=[],IMG={},BOXES=[1,2,3],PLAN={},COIL=Q.get('coil')||null,INFO=null;
-const S={live:true,sel:-1,st:null,stOk:false,lastTouch:0,frameOk:false,rawNext:false,camKind:null};
+const S={live:true,sel:-1,st:null,stOk:false,lastTouch:0,frameOk:false,rawNext:false,camKind:null,job:'unknown',showLast:false};
+let LASTCOIL=null;
 const v=(p,k)=>+p[FI[k]]||0;
 const side=x=>{if(x==null)return '';const r=x/760;return r<.33?L('왼쪽','left'):r>.66?L('오른쪽','right'):L('가운데','middle')};
 const K=j=>j===1?'k-ng':j===2?'k-obs':'k-ok';
@@ -239,6 +242,7 @@ function camLive(){if(!$('camView').contains(camImg)){$('camView').innerHTML='';
 let lastShownT=0;const FPS={n:0,t:performance.now()};
 function frameLoop(){
   if(!S.live||document.hidden){setTimeout(frameLoop,500);return;}
+  if(S.job==='idle'||S.job==='unknown'){setTimeout(frameLoop,2000);return;}
   const kind=(S.st&&S.st.judge==='NO_PLATE')||S.rawNext?'flatraw':'flat';
   if(kind==='flatraw')S.rawNext=false;
   const t0=performance.now(),im=new Image();
@@ -261,15 +265,20 @@ function camSaved(i){
 }
 // ---- 코일 지도·요약 ----
 function overview(sel){
+  if(S.job==='idle'&&!S.showLast){
+    $('find').innerHTML=esc(L('진행 중인 작업이 없어요','No job is running'))+(LASTCOIL?`<button type="button" class="lastbtn" data-last="1">${esc(L('마지막 작업 보기 · ','Show last job · ')+LASTCOIL)}</button>`:'');
+    $('cmap').innerHTML='';$('sum').innerHTML='';$('types').innerHTML='';return;}
   const ng=P.filter(p=>p[3]===1),ob=P.filter(p=>p[3]===2);
   const per={};BOXES.forEach(b=>per[b]=P.map((p,k)=>[p,k]).filter(([p])=>p[2]===b));
   drawMap(sel,per);
   const maxSeq=ng.length?Math.max(...ng.map(p=>p[1])):-1,after=P.filter(p=>p[1]>maxSeq).length;
   const okBox=BOXES.filter(b=>per[b].length&&!per[b].some(([p])=>p[3]===1));
-  $('find').innerHTML=!P.length?L('이 코일은 아직 평탄도 판정이 없어요','No flatness checks for this coil yet')
+  const pre=S.job==='idle'&&S.showLast?`<b style="color:var(--acc)">${esc(L('지난 작업 '+COIL+' · ','Last job '+COIL+' · '))}</b>`:'';
+  const post=S.job==='idle'&&S.showLast?`<button type="button" class="lastbtn" data-last="0">${esc(L('닫기','Close'))}</button>`:'';
+  $('find').innerHTML=pre+(!P.length?L('이 코일은 아직 평탄도 판정이 없어요','No flatness checks for this coil yet')
     :ng.length&&after<10?L(`지금까지 불량 <em>${ng.length}장</em> — 박스 시작 직후 구간에서 나오는 중이에요`,`<em>${ng.length} defects</em> so far — coming right after the box start`)
     :ng.length?L(`불량 ${ng.length}장이 모두 <em>박스 시작·재가동 직후 처음 ${maxSeq+1}장 안</em>에서 나왔어요. 그 뒤 ${after}장은 깨끗${okBox.length?` · 불량 0인 박스: ${okBox.join(', ')}`:''}`,`All ${ng.length} defects were in <em>the first ${maxSeq+1} sheets after a box start or restart</em>. The ${after} sheets after that were clean${okBox.length?` · boxes with no defects: ${okBox.join(', ')}`:''}`)
-    :L('아직 불량 없음 — 모든 판이 기준 안이에요','No defects yet — every sheet is within limits');
+    :L('아직 불량 없음 — 모든 판이 기준 안이에요','No defects yet — every sheet is within limits'))+post;
   const pct=P.length?Math.round((P.length-ng.length-ob.length)/P.length*100):0;
   $('sum').innerHTML=`<div><span>${L('검사','Checked')}</span><b>${P.length}</b></div><div><span>${L('불량','Defects')}</span><b style="color:var(--bad)">${ng.length}</b></div><div><span>${L('가림 의심','Blocked')}</span><b style="color:var(--obs)">${ob.length}</b></div><div><span>${L('정상 비율','Good')}</span><b style="color:var(--ok)">${P.length?pct+'%':'—'}</b></div>`;
   const ct={};ng.forEach(p=>ct[p[4]]=(ct[p[4]]||0)+1);const tot=Math.max(1,...Object.values(ct));
@@ -301,7 +310,7 @@ function drawMap(sel,per){
       h+=`<rect x="${(cx-R*.75).toFixed(1)}" y="${(cy-R*.75).toFixed(1)}" width="${(R*1.5).toFixed(1)}" height="${(R*1.5).toFixed(1)}" transform="rotate(45 ${cx.toFixed(1)} ${cy.toFixed(1)})" fill="#8a93a6" data-i="${k}"${ring}><title>${esc(P[k][0])}</title></rect>`;}
   });
   const mk=sel>=0?sel:P.length-1;
-  if(pos[mk]!=null){const cx=pos[mk];h+=`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${bandY-3}" y2="${bandY+bandH+3}" stroke="#0f1e33" stroke-width="4"/><text x="${Math.min(W-44,Math.max(44,cx)).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="14" font-weight="900" fill="#0f1e33">▲ ${sel>=0?L('보는 판','viewing'):L('지금','now')}</text>`;}
+  if(pos[mk]!=null){const cx=pos[mk];h+=`<line x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="${bandY-3}" y2="${bandY+bandH+3}" stroke="#0f1e33" stroke-width="4"/><text x="${Math.min(W-44,Math.max(44,cx)).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="14" font-weight="900" fill="#0f1e33">▲ ${sel>=0?L('보는 판','viewing'):S.job==='idle'?L('마지막 판','last sheet'):L('지금','now')}</text>`;}
   const cur=pos[mk]??-999;
   if(cur>120)h+=`<text x="${ml}" y="${H-4}" font-size="13" font-weight="800" fill="#7d8ba1">${L('코일 시작','coil start')}</text>`;
   if(cur<W-120)h+=`<text x="${W-mr}" y="${H-4}" text-anchor="end" font-size="13" font-weight="800" fill="#7d8ba1">${L('코일 끝','coil end')}</text>`;
@@ -310,7 +319,7 @@ function drawMap(sel,per){
 // ---- 판정 띠 ----
 function verdict(p,mode,extra){
   const vd=$('verdict');
-  if(!p){vd.className='verdict obs';$('vBig').textContent=mode==='off'?L('연결 끊김','Offline'):L('대기','Waiting');$('vWhat').textContent=extra||'';$('vMeta').textContent='';$('vPos').innerHTML='';return;}
+  if(!p){vd.className='verdict obs';$('vBig').textContent=mode==='off'?L('연결 끊김','Offline'):mode==='nojob'?L('작업 없음','No job'):L('대기','Waiting');$('vWhat').textContent=extra||'';$('vMeta').textContent='';$('vPos').innerHTML='';return;}
   vd.className='verdict '+(['ok','ng','obs'][p[3]]);
   $('vBig').textContent=[L('정상 ✓','OK ✓'),L('불량 ✕','DEFECT ✕'),L('가림 의심','BLOCKED')][p[3]];
   $('vWhat').textContent=describe(p);$('vMeta').textContent=extra||'';
@@ -327,7 +336,13 @@ function agoTxt(iso){if(!iso)return '';const m=(Date.now()-Date.parse(iso))/6000
   return m<1?L('방금','just now'):m<60?Math.round(m)+L('분 전',' min ago'):m<1440?Math.round(m/60)+L('시간 전',' h ago'):Math.round(m/1440)+L('일 전',' days ago');}
 function renderLive(){
   if(!S.live)return;
-  const st=S.st;camLive();
+  const st=S.st;
+  if(S.job==='idle'||S.job==='unknown'){
+    verdict(null,'nojob',S.job==='unknown'?L('작업 상태를 확인하는 중…','Checking the job status…'):L('지금 진행 중인 레벨링 작업이 없어요 — 레벨러 AI 헬퍼에서 박스를 시작하면 여기 바로 나와요','No leveling job is running — start a box in the Leveler AI Helper and it shows here'));
+    drawProf(null);bars(null);$('camView').innerHTML='';$('camTag').className='tag';$('camTag').textContent=L('카메라 꺼둠','camera off');$('camSub').textContent='';
+    camMsg(L('작업 중이 아니에요','No job running'),L('작업이 시작되면 카메라 화면이 나와요','The camera view appears when work starts'));
+    $('clock').innerHTML='○ '+L('작업 없음','no job');$('back').hidden=true;overview(-1);return;}
+  camLive();
   if(!S.stOk){verdict(null,'off',L('중계 서버(개발 PC)에 연결되지 않아요 — 개발 PC가 켜져 있는지 확인해 주세요','Cannot reach the relay server (dev PC) — check that it is on'));drawProf(null);bars(null);}
   else if(!st||st.judge==='NO_PLATE'){verdict(null,'idle',L('판 없음 — 라인에 판이 들어오면 바로 판정이 나와요','No sheet — a judgment appears as soon as a sheet comes in')+(st&&st.lastCheckedAt?' · '+L('마지막 판정 ','last check ')+agoTxt(st.lastCheckedAt):''));drawProf(null);bars(null);}
   else{const p=liveRow(st);if(p){verdict(p,'live',L('판정 중 · ','Checking · ')+(st.plateFrames||0)+L('프레임',' frames')+' · '+agoTxt(st.lastCheckedAt));drawProf(p);bars(p);}}
@@ -345,8 +360,16 @@ async function sql(q){const r=await fetch(EXP+'?sql='+encodeURIComponent(q),{cac
 const qs=s=>"'"+String(s).replace(/[^A-Za-z0-9_\-]/g,'')+"'";
 async function loadCoil(){
   try{
-    if(!Q.get('coil')){const r=await sql("SELECT coil_id c FROM flatness_plate WHERE coil_id<>'' ORDER BY id DESC LIMIT 1");if(r[0])COIL=r[0].c;}
-    if(!COIL)return;
+    if(Q.get('coil')){S.job='review';}
+    else{
+      // 지금 진행 중인 레벨링 작업(작업지시 '진행중')이 있을 때만 그 코일을 보여줌
+      const a=await sql("SELECT product_name p FROM erp_data WHERE work_type='LEVELLING' AND status='진행중' ORDER BY update_time DESC LIMIT 1");
+      if(a[0]&&a[0].p){S.job='active';COIL=a[0].p;S.showLast=false;}
+      else{S.job='idle';
+        if(!LASTCOIL){const r=await sql("SELECT coil_id c FROM flatness_plate WHERE coil_id<>'' ORDER BY id DESC LIMIT 1");if(r[0])LASTCOIL=r[0].c;}
+        COIL=S.showLast?LASTCOIL:null;}
+    }
+    if(!COIL){P=[];IMG={};INFO=null;PLAN={};BOXES=[];$('cCoil').textContent=L('작업 없음','no job');$('cSpec').textContent='—';S.loadedAt=new Date();noteText();if(S.live)renderLive();return;}
     const rows=await sql(`SELECT DATE_FORMAT(captured_at,'%m-%d %H:%i:%s') t,plate_seq s,box_idx b,final_judge j,worst_feature w,worst_x x,jump_value ju,local_dev_value ld,resid_value re,bow_value bo,gap_value ga,edge_dev_value ed,segment_id g FROM flatness_plate WHERE coil_id=${qs(COIL)} ORDER BY captured_at`);
     const n=x=>x==null?null:+x;
     P=rows.map(r=>[r.t,+r.s,+r.b||1,r.j==='OK'?0:r.j==='NG'?1:2,WK[r.w]||'bo',n(r.x),n(r.ju),n(r.ld),n(r.re),n(r.bo),n(r.ga),n(r.ed),String(r.g||'')]);
@@ -363,7 +386,7 @@ async function loadCoil(){
 }
 function noteText(){
   const t=S.loadedAt?S.loadedAt.toTimeString().slice(0,5):'';
-  $('note').textContent=(COIL?L(`코일 ${COIL} · 판정 ${P.length}장 · ${t} 갱신(10초마다). `,`Coil ${COIL} · ${P.length} checks · updated ${t} (every 10 s). `):'')+L('판 단면 그림은 장비가 남긴 판정 값으로 다시 그린 모양이에요. 실제 모양은 카메라의 초록 레이저 선으로 확인하세요.','The side view is redrawn from the inspection values; check the real shape on the green laser line in the camera view.');
+  $('note').textContent=(S.job==='idle'&&!COIL?L('진행 중인 작업이 없어서 카메라와 코일 지도를 쉬고 있어요. ','No job running, so the camera and coil map are paused. '):'')+(COIL?L(`코일 ${COIL} · 판정 ${P.length}장 · ${t} 갱신(10초마다). `,`Coil ${COIL} · ${P.length} checks · updated ${t} (every 10 s). `):'')+L('판 단면 그림은 장비가 남긴 판정 값으로 다시 그린 모양이에요. 실제 모양은 카메라의 초록 레이저 선으로 확인하세요.','The side view is redrawn from the inspection values; check the real shape on the green laser line in the camera view.');
 }
 let stBusy=false;
 async function loadState(){
@@ -377,7 +400,8 @@ function setLang(l){LANG=l;try{localStorage.setItem('flatlive-lang',l);}catch(e)
   if(INFO)$('cSpec').textContent=(LANG==='en'?'':(INFO.cu||'')+(INFO.spec?' · ':''))+(INFO.spec||'');
   if(S.live)renderLive();else showSaved(S.sel);}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)showSaved(+b.dataset.i);
-  const lb=e.target.closest('[data-lang]');if(lb)setLang(lb.dataset.lang);});
+  const lb=e.target.closest('[data-lang]');if(lb)setLang(lb.dataset.lang);
+  const lt=e.target.closest('[data-last]');if(lt){S.showLast=lt.dataset.last==='1';if(!S.showLast){S.live=true;S.sel=-1;}loadCoil();}});
 $('back').onclick=goLive;
 $('cam').onclick=()=>{const im=$('camView').querySelector('img');if(!im||!im.src)return;$('bigImg').src=im.src;$('bigView').hidden=false;};
 $('bigView').onclick=()=>{$('bigView').hidden=true;};
