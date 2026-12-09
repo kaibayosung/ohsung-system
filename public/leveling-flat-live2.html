@@ -255,10 +255,10 @@ function profile(p,n){
   const xc=p[5]==null?.5:Math.min(.97,Math.max(.03,p[5]/760)),bo=v(p,'bo'),ed=v(p,'ed'),ju=v(p,'ju'),ld=v(p,'ld'),re=v(p,'re'),ga=v(p,'ga');
   const pts=[],gw=Math.min(.25,ga/760);
   for(let k=0;k<=n;k++){const x=k/n;let y=bo*4*x*(1-x);
-    if(ed>1.2){const d=xc<.5?x:1-x;y+=(ed-1)*Math.exp(-d/.05);}
-    if(ju>.5)y+=ju*(1/(1+Math.exp(-(x-xc)/.004)))*Math.exp(-Math.max(0,x-xc)/.035);
-    if(ld>.5)y+=ld*.6*Math.exp(-(((x-xc-.04)/.025)**2));
-    y+=Math.min(re,3)*.12*Math.sin(x*Math.PI*10);
+    if(ed>TH.ed*.7){const d=xc<.5?x:1-x;y+=(ed-1)*Math.exp(-d/.05);}
+    if(ju>TH.ju*.7)y+=ju*(1/(1+Math.exp(-(x-xc)/.004)))*Math.exp(-Math.max(0,x-xc)/.035);
+    if(ld>TH.ld*.7)y+=ld*.6*Math.exp(-(((x-xc-.04)/.025)**2));
+    if(re>TH.re*.7)y+=Math.min(re,6)*.25*Math.sin(x*Math.PI*10);
     pts.push([x,ga>2&&Math.abs(x-xc)<gw/2?null:y]);}
   return pts;
 }
@@ -267,7 +267,7 @@ function drawProf(svgId,p,emptyMsg){
   if(!p){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="16" font-weight="800" fill="#8a93a6">${esc(emptyMsg||'')}</text>`;return;}
   const ml=40,mr=10,mt=20,mb=24,pw=W-ml-mr,ph=H-mt-mb;
   const pts=profile(p,200),ys=pts.filter(a=>a[1]!=null).map(a=>a[1]);
-  const mx=Math.max(6,...ys.map(Math.abs)),y0=mt+ph*.62,sc=(ph*.58)/mx;
+  const mx=Math.max(TH.bo*2,...ys.map(Math.abs)),y0=mt+ph*.62,sc=(ph*.58)/mx;
   const X=x=>ml+x*pw,Y=y=>y0-y*sc,col=p[3]===1?'#d5331f':p[3]===2?'#5d6678':'#1f9d57';
   let d='',pen=false;pts.forEach(([x,y])=>{if(y==null){pen=false;return;}d+=(pen?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1);pen=true;});
   const thY=Math.min(TH.bo*sc,ph*.62);
