@@ -117,8 +117,11 @@ def _auto_update():
         try:
             ps = BASE / "update.ps1"
             if ps.exists():
+                # CREATE_NO_WINDOW(숨은 콘솔) + 새 프로세스 그룹. 예전 DETACHED_PROCESS(콘솔 없음)로는 powershell이
+                # 아무것도 안 하고 바로 끝나서 자동 업데이트가 한 번도 돌지 않았음(2026-12-10 개발 PC에서 확인).
                 subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps), "-Auto"],
-                                 creationflags=0x00000008 | 0x00000200, close_fds=True)  # 창 없이, 이 프로그램과 분리
+                                 creationflags=0x08000000 | 0x00000200, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
         except Exception:  # noqa: BLE001
             pass
         time.sleep(300)

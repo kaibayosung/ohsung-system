@@ -15,8 +15,8 @@ $Log  = Join-Path $Mon 'update.log'
 $Lock = Join-Path $Mon 'update.lock'
 $env:GIT_TERMINAL_PROMPT = '0'      # 자동 실행 중 로그인 창이 뜨지 않게
 $env:GCM_INTERACTIVE = 'never'
-# 자동 실행은 오래 떠 있던 start_monitor.bat 창의 옛 PATH를 물려받음(git 설치 전에 뜬 창이면 git을 못 찾아 조용히 멈췄음)
-# → 레지스트리의 최신 PATH를 앞에 붙이고, 그래도 없으면 흔한 설치 위치에서 git.exe를 찾음
+# 자동 실행은 오래 떠 있던 start_monitor.bat 창의 PATH를 물려받으므로(나중에 설치한 프로그램은 안 보일 수 있음)
+# → 레지스트리의 최신 PATH를 앞에 붙이고, 그래도 없으면 흔한 설치 위치에서 git.exe를 찾음(예방)
 $env:Path = (@([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) | Where-Object { $_ }) -join ';'
 $GitExe = (Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $GitExe) {
