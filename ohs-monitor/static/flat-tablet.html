@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>레벨러 판 모양 — 현장 태블릿 (개발 PC)</title>
+<title>레벨러 평탄도 — 현장 태블릿 (개발 PC)</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
 <style>
 /* 2026-12-10 현장 태블릿(가로)용 판 모양 화면. 853×533부터 맞춤, 큰 태블릿·PC에서는 비율대로 커짐.
@@ -14,7 +14,34 @@
 html,body{height:100%;background:var(--bg);overflow:hidden}
 body{color:var(--ink);font:700 16px/1.35 Pretendard,'Noto Sans KR',system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-.app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;padding:8px 10px}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;padding:8px 10px}
+.tabs{display:flex;gap:4px;background:#e6e9f4;border-radius:12px;padding:3px;flex:none}
+.tabs button{height:40px;padding:0 14px;border-radius:9px;font-size:17px;color:var(--sec);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tabs button svg{width:20px;height:20px}
+.tabs button.on{background:#fff;color:var(--acc);font-weight:900;box-shadow:0 1px 3px rgba(15,30,51,.12)}
+.pg{display:none;min-height:0}.pg.on{display:grid}
+#pg-shape{grid-template-rows:auto minmax(0,1fr);gap:8px}
+#pg-live,#pg-map{grid-template-columns:minmax(0,1fr) clamp(210px,27vw,330px);gap:8px}
+.lbox{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;min-height:0}
+.limg{position:relative;background:#111;border-radius:10px;overflow:hidden;min-height:0}
+.limg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.limg .tag{position:absolute;left:8px;top:8px;background:rgba(15,30,51,.85);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
+.judge{border-radius:14px;padding:10px 14px;color:#fff;background:#8a93a6}
+.judge b{display:block;font-size:clamp(34px,5vw,48px);font-weight:900;line-height:1.05}
+.feat{display:flex;flex-direction:column;gap:2px;margin-top:5px;font-size:14px}
+.feat .r{display:flex;justify-content:space-between}
+.feat .bar{height:8px;border-radius:4px;background:#e6e9f4;overflow:hidden}.feat .bar i{display:block;height:8px;border-radius:4px}
+.mbox{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;position:relative;min-height:0;overflow:hidden}
+.map{position:absolute;left:14px;right:14px;top:26px;bottom:26px}
+.mk{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:2px}
+.dot{width:15px;height:15px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.dia{width:12px;height:12px;transform:rotate(45deg);border-radius:2px;border:2px solid #fff;margin:2px;box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.boxbar{position:absolute;height:52px;padding:0 2px}
+.boxbar button{width:100%;height:52px;border-radius:10px;border:2px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;line-height:1.15}
+.heat{position:absolute;height:10px;left:0;right:0;display:flex;border-radius:3px;overflow:hidden;background:#eef0f5}.heat i{height:10px}
+.mside{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.bcard{display:block;width:100%;text-align:left;border-radius:12px;border:2px solid;padding:8px 12px;font-size:14px}
+.pill{border-radius:999px;padding:1px 9px;color:#fff;font-size:12px;font-weight:900}
 .top{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .top h1{font-size:20px;font-weight:900}
 .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
@@ -47,18 +74,44 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .follow{height:44px;padding:0 14px;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;white-space:nowrap}
 .follow.on{background:#fff;color:var(--acc);border:1.5px solid var(--acc)}
 @media (max-height:560px){.ban{min-height:46px}.ban b{font-size:26px}.card{padding:6px 10px}}
+@media (max-width:1000px){.spec{display:none}}
 @media (max-width:700px){.body{grid-template-columns:1fr}.side{display:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="top">
-    <h1>레벨러 판 모양</h1>
+    <div class="tabs" role="tablist">
+      <button data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>실시간</button>
+      <button data-tab="shape" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10q4.5-3 9 0t9 0"/></svg>판 모양</button>
+      <button data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</button>
+    </div>
     <span class="chip" id="cLive">연결 중</span>
     <span class="chip" id="cCoil">-</span>
-    <span class="chip" id="cSpec" style="color:var(--sec)" hidden></span>
+    <span class="chip spec" id="cSpec" style="color:var(--sec)" hidden></span>
     <span class="sp muted" id="cCnt"></span>
   </div>
+  <section class="pg" id="pg-live">
+    <div class="lbox">
+      <div class="limg" role="img" aria-label="레이저 카메라 실시간 판정 그림"><img id="lImg" alt="" style="visibility:hidden" onload="this.style.visibility='visible'"><span class="tag" id="lTag">카메라 2 · 개발 PC 중계</span></div>
+      <div><div style="display:flex;justify-content:space-between;font-size:14px"><b>지금 판 단면 (폭 방향, 위로 솟으면 +)</b><span class="muted" id="pAge"></span></div>
+        <svg id="pChart" viewBox="0 0 800 130" style="width:100%;height:auto;max-height:110px;display:block" role="img" aria-label="실측 단면 그래프"></svg></div>
+    </div>
+    <div class="side">
+      <div class="judge" id="jCard"><b id="jBig">-</b><div id="jSub" style="font-size:14px;opacity:.92">실시간 판정 기다리는 중</div></div>
+      <div class="card"><h3>이번 판 항목 (기준 대비)</h3><div id="jFeat"><div class="muted">판정 신호 기다리는 중</div></div></div>
+      <div class="muted" id="jLine" style="padding:0 4px"></div>
+    </div>
+  </section>
+  <section class="pg" id="pg-map">
+    <div class="mbox">
+      <div style="position:absolute;left:12px;top:6px;font-size:14px;font-weight:900;display:flex;gap:12px;align-items:center"><span style="color:#b3261e;display:flex;align-items:center;gap:4px"><i class="dot" style="background:#b3261e;width:12px;height:12px"></i>위: 표면 흠집</span><span style="color:#9a5b00;display:flex;align-items:center;gap:4px"><i class="dia" style="background:#b3261e;width:10px;height:10px"></i>아래: 평탄도 불량</span><span class="muted" style="display:flex;align-items:center;gap:4px"><i class="dia" style="background:#8a93a6;width:10px;height:10px"></i>가림</span></div>
+      <div style="position:absolute;right:12px;top:6px;font-size:13px" class="muted" id="mNote"></div>
+      <div class="map" id="map"></div>
+    </div>
+    <div class="mside" id="mSide"></div>
+  </section>
+  <section class="pg on" id="pg-shape">
   <div class="ban" id="ban"><svg id="bIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><b id="bTit">-</b><span class="s" id="bSub"></span><span class="n" id="bNo"></span></div>
   <div class="body">
     <div class="plate"><svg id="pv" role="img" aria-label="철판을 위에서 본 그림 — 붉을수록 많이 휜 곳, 위아래 줄은 양쪽 가장자리를 옆에서 본 모양"></svg><div class="empty" id="empty" hidden></div></div>
@@ -68,6 +121,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       <div class="tip" id="tip" hidden></div>
     </div>
   </div>
+  </section>
   <div class="bot">
     <div class="strip" id="strip"></div>
     <button class="follow on" id="bFollow">최신 판 보는 중</button>
@@ -80,7 +134,7 @@ const $=id=>document.getElementById(id),enc=encodeURIComponent;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
 const qs=new URLSearchParams(location.search);
-const S={coil:qs.get('coil')||null,date:qs.get('date')||null,fixed:!!qs.get('coil'),map:null,sel:null,follow:true,pickedAt:0,shape:null,lastNg:null};
+const S={tab:['live','shape','map'].includes(qs.get('tab'))?qs.get('tab'):'shape',esAt:0,coil:qs.get('coil')||null,date:qs.get('date')||null,fixed:!!qs.get('coil'),map:null,sel:null,follow:true,pickedAt:0,shape:null,lastNg:null};
 
 async function findCoil(){
   if(S.fixed)return;
@@ -97,7 +151,7 @@ async function loadMap(){
   try{const d=await api(`api/map?coil=${enc(S.coil)}${S.date?'&date='+enc(S.date):''}`);if(d.error){S.map=null;return;}S.map=d;}catch(e){return;}
   if(!S.follow&&Date.now()-S.pickedAt>60000)S.follow=true;   // 1분 지나면 최신 판으로 돌아감
   if(S.follow||!S.sel)pickLatest();
-  head();strip();
+  head();strip();if(S.tab==='map')drawMap();
 }
 async function loadShape(){
   if(!S.coil||!S.sel){draw();return;}
@@ -122,6 +176,7 @@ function strip(){
   $('strip').innerHTML=last.map(s=>{const c=SJ[sheetKind(s)];return `<button data-sheet="${s.i}" style="background:${c[0]};color:${c[1]};${s.i===S.sel?'border:3px solid var(--acc)':''}" aria-label="판 ${s.i}">${s.partial?'▸':''}${s.i}</button>`;}).join('');
 }
 function draw(){
+  if(S.tab!=='shape'){return;}
   const d=S.shape,ps=S.map?S.map.plates.filter(p=>p.sheet===S.sel):[];
   const svg=$('pv'),box=svg.parentNode.getBoundingClientRect();
   // 글씨 크기가 화면마다 비슷하게: 높이 약 400 기준으로 가로를 칸 비율에 맞춤
@@ -148,11 +203,83 @@ function side(d){
   PV.cross($('cx'),d);
   const t=PV.tip(d);$('tip').hidden=!t;$('tip').textContent=t;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-sheet]');if(b){S.sel=+b.dataset.sheet;S.follow=false;S.pickedAt=Date.now();head();strip();loadShape();}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sheet]');if(b&&b.dataset.sheet){S.sel=+b.dataset.sheet;S.follow=false;S.pickedAt=Date.now();head();strip();setTab('shape');loadShape();}});
+
+// ---------- 탭 ----------
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
+function setTab(t){S.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='pg-'+t));
+  if(t==='shape')draw();if(t==='map')drawMap();if(t==='live'){liveImg();liveProf();}}
+
+// ---------- 실시간 ----------
+let imgBusy=false,lastUrl=null;
+async function liveImg(){
+  if(S.tab!=='live'||document.hidden||imgBusy)return;imgBusy=true;
+  try{const r=await fetch('api/live/frame?_='+Date.now(),{cache:'no-store'});if(r.ok){const u=URL.createObjectURL(await r.blob());$('lImg').src=u;if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=u;$('lTag').textContent='카메라 2 · '+(r.headers.get('X-Frame-Age')||'?')+'초 전';}else $('lTag').textContent='카메라 화면 없음(판 없음·녹화 꺼짐)';}catch(e){}
+  imgBusy=false;
+}
+const FN={jump:'꺾임',local_dev:'국부 굴곡',resid:'잔차',bow:'전체 휨',gap:'끊김(들뜸)',edge_dev:'가장자리'};
+function onStatus(st){
+  S.live=st;const j=st.judge,f=st.features||{};
+  $('jCard').style.background=j==='NG'?'#b3261e':j==='OK'?'#1e7a46':'#8a93a6';
+  $('jBig').textContent=j==='NG'?'불량':j==='OK'?'정상':j?'판정 보류':'-';
+  $('jSub').textContent=st.plateId!=null?`지금 판 · ${(st.lastCheckedAt||'').slice(11,19)}`:'판정 기다리는 중';
+  $('jFeat').innerHTML=Object.keys(FN).filter(k=>f[k]).map(k=>{const v=+f[k].value||0,t=+f[k].threshold||1,r=Math.min(1,v/t),c=r>=1?'#b3261e':r>=.6?'#e0a01a':'#1f9d57';
+    return `<div class="feat"><div class="r"><span>${FN[k]}</span><span style="color:${r>=.6?'#9a5b00':'inherit'}">${v.toFixed(2)} <span class="muted">/ ${t}</span></span></div><div class="bar"><i style="width:${Math.round(r*100)}%;background:${c}"></i></div></div>`;}).join('')||'<div class="muted">판정 신호 없음</div>';
+  const ln=st._line||{};S.line=ln;head();
+  $('jLine').innerHTML=`라인 <b>${ln.moving?'움직임':'멈춤'}</b> · 부하 ${ln.load??'-'}% · 판정 0.4초마다`;
+}
+let ES=null;
+function startStream(){try{ES&&ES.close();}catch(e){}ES=new EventSource('api/live/stream');ES.onmessage=ev=>{S.esAt=Date.now();try{onStatus(JSON.parse(ev.data));}catch(e){}};}
+async function pollLive(){if(Date.now()-S.esAt<6000)return;try{onStatus(await api('api/live/state'));}catch(e){} if(Date.now()-S.esAt>30000&&Date.now()-(S.esTry||0)>30000){S.esTry=Date.now();startStream();}}
+async function liveProf(){if(S.tab!=='live'||document.hidden)return;try{drawProf(await api('api/live/profile'));}catch(e){}}
+function drawProf(d){
+  const p=d.profile,sv=$('pChart'),sd=(S.shape&&S.shape.sides)||['작업자 쪽','카메라 쪽'];
+  if(!p||(d.age!=null&&d.age>20)){sv.innerHTML=`<text x="400" y="70" text-anchor="middle" font-size="22" fill="#7d8ba1">${d.stat&&d.stat.moving===false?'라인이 멈춰 있어 단면을 읽지 않습니다':'단면 기다리는 중'}</text>`;$('pAge').textContent='';return;}
+  const h=p.h,t=2,a=t,b=h.length-1-t,v=h.slice(a,b+1),mx=Math.max(2,...v.map(Math.abs))*1.15,X=i=>40+i*(720/(v.length-1)),Y=x=>62-x/mx*50,th=1.5;
+  const pts=v.map((x,i)=>X(i).toFixed(1)+','+Y(x).toFixed(1)).join(' ');
+  sv.innerHTML=`<rect x="40" y="${Y(th)}" width="720" height="${Y(-th)-Y(th)}" fill="#e7f4ec"/><line x1="40" x2="760" y1="62" y2="62" stroke="#c9cfdd"/>
+  <polyline points="${pts}" fill="none" stroke="#0f1e33" stroke-width="3" stroke-linejoin="round"/>
+  ${v.map((x,i)=>Math.abs(x)>=th?`<circle cx="${X(i)}" cy="${Y(x)}" r="4.5" fill="${PV.COL[PV.lv(x,[.6,1,1.5,2.5])]}"/>`:'').join('')}
+  <text x="40" y="126" font-size="17" font-weight="700" fill="#5c6478">${esc(sd[0])}</text><text x="760" y="126" text-anchor="end" font-size="17" font-weight="700" fill="#5c6478">${esc(sd[1])}</text>`;
+  $('pAge').textContent=d.age!=null?d.age+'초 전':'';
+}
+
+// ---------- 지도 ----------
+function drawMap(){
+  const m=S.map,box=$('map');if(!m){box.innerHTML='<div class="muted" style="padding:40px;text-align:center">지도 읽는 중…</div>';$('mSide').innerHTML='';return;}
+  const H=box.getBoundingClientRect().height||360,yb=Math.round(H*0.45),bh=52;
+  const tot=Math.max(1,(m.sheets.length?m.sheets[m.sheets.length-1].len1:m.total)),X=ln=>Math.max(0,Math.min(100,ln/tot*100));
+  let h='';
+  m.boxes.forEach(b=>{const x=X(b.len0),w=Math.max(.5,X(b.len1)-x),ng=m.plates.some(p=>p.mv!==0&&p.j==='NG'&&p.sheet>=b.s1&&p.sheet<=b.s2);
+    const c=ng?['#fbeaea','#e6a39a','#b3261e']:['#fdf6e9','#f0c98a','#9a5b00'];
+    h+=`<div class="boxbar" style="left:${x}%;width:${w}%;top:${yb}px"><button data-sheet="${b.s2}" style="background:${c[0]};border-color:${c[1]}"><b style="color:${c[2]};font-size:${w>10?17:13}px">박스 ${b.n}</b>${w>10?`<span class="muted" style="font-size:13px">${b.sheets}장</span>`:''}</button></div>`;});
+  const hc=v=>v==null?'#eef0f5':PV.COL[PV.lv(v,[.6,1,1.5,2.5])];
+  h+=`<div class="heat" style="top:${yb+bh+5}px">`+m.sheets.map(s=>`<i style="width:${(s.len1-s.len0)/tot*100}%;background:${hc(s.hmax)}"></i>`).join('')+'</div>';
+  const bucket=arr=>{const g=new Map();arr.forEach(o=>{if(o.len==null)return;const k=Math.round(X(o.len)/1.5)*1.5;const a=g.get(k)||[];a.push(o);g.set(k,a);});return g;};
+  bucket(m.defects.filter(d=>d.kind==='sf')).forEach((a,k)=>{const n=a.length,sh=Math.min(n,4);
+    h+=`<button class="mk" data-sheet="${a[0].sheet||''}" style="left:${k}%;bottom:${H-yb+4}px;flex-direction:column-reverse" aria-label="표면 흠집 ${n}건">${'<i class="dot" style="background:#b3261e"></i>'.repeat(sh)}${n>4?`<b style="font-size:11px;color:#b3261e">+${n-4}</b>`:''}</button>`;});
+  const fl=m.plates.filter(p=>p.mv!==0&&(p.j==='NG'||p.j==='OBSTRUCTION'));
+  bucket(fl).forEach((a,k)=>{const it=a.filter(p=>p.j==='NG').map(()=>'#b3261e').concat(a.filter(p=>p.j!=='NG').map(()=>'#8a93a6')),sh=it.slice(0,4);
+    h+=`<button class="mk" data-sheet="${a[0].sheet||''}" style="left:${k}%;top:${yb+bh+20}px;flex-direction:column" aria-label="평탄 불량·가림 ${it.length}건">${sh.map(c=>`<i class="dia" style="background:${c}"></i>`).join('')}${it.length>4?`<b style="font-size:11px">+${it.length-4}</b>`:''}</button>`;});
+  if(m.live&&m.sheets.length){const now=m.sheets[m.sheets.length-1].len1;h+=`<div style="position:absolute;left:${X(now)}%;top:0;bottom:0;border-left:2.5px dashed var(--acc)"></div><div style="position:absolute;left:${X(now)}%;top:0;transform:translateX(-100%);background:var(--acc);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap">지금</div>`;}
+  h+=`<div style="position:absolute;left:0;bottom:-22px;font-size:13px" class="muted">0m</div><div style="position:absolute;right:0;bottom:-22px;font-size:13px" class="muted">${m.sheets.length}장 · ${(tot/1000).toFixed(1)}m</div>`;
+  box.innerHTML=h;
+  $('mNote').textContent='누르면 그 판 모양';
+  const sfA=m.defects.filter(d=>d.kind==='sf').length,flA=m.plates.filter(p=>p.mv!==0),ngA=flA.filter(p=>p.j==='NG').length,obA=flA.filter(p=>p.j==='OBSTRUCTION').length;
+  const tj=ngA?['불량','#fbeaea','#b3261e']:sfA?['주의','#fdf3e3','#9a5b00']:['양호','#e7f4ec','#1e6b41'];
+  let side=`<div class="card" style="display:flex;gap:10px;align-items:center"><div style="background:${tj[1]};border-radius:10px;padding:4px 12px;text-align:center"><div style="font-size:22px;font-weight:900;color:${tj[2]};white-space:nowrap">${tj[0]}</div><div class="muted" style="font-size:11px;white-space:nowrap">코일 전체</div></div><div style="font-size:14px;line-height:1.45">평탄 불량 ${ngA} · 가림 ${obA}<br>표면 흠집 ${sfA} · ${m.sheets.length}장</div></div>`;
+  m.boxes.slice().reverse().forEach(b=>{const ps=flA.filter(p=>p.sheet>=b.s1&&p.sheet<=b.s2),ng=ps.filter(p=>p.j==='NG').length,ob=ps.filter(p=>p.j==='OBSTRUCTION').length,sf=m.defects.filter(d=>d.kind==='sf'&&d.sheet>=b.s1&&d.sheet<=b.s2).length;
+    const st=ng?['불량','#b3261e','#fbeaea','#e6a39a']:(sf||ob)?['주의','#c26a00','#fdf6e9','#f0c98a']:['양호','#1e7a46','#e7f4ec','#9fd1b4'];
+    side+=`<button class="bcard" data-sheet="${b.s2}" style="background:${st[2]};border-color:${st[3]}"><div style="display:flex;align-items:center;gap:6px"><b style="font-size:17px">박스 ${b.n}</b><span class="muted" style="font-size:12px">판 ${b.s1}–${b.s2}</span><span class="pill" style="margin-left:auto;background:${st[1]}">${st[0]}</span></div><div>평탄 불량 ${ng} · 가림 ${ob} · 표면 ${sf}</div></button>`;});
+  $('mSide').innerHTML=side;
+}
 $('bFollow').addEventListener('click',()=>{S.follow=true;pickLatest();head();strip();loadShape();});
-addEventListener('resize',()=>{strip();draw();});
+addEventListener('resize',()=>{strip();if(S.tab==='shape')draw();if(S.tab==='map')drawMap();});
 (async function(){
+  setTab(S.tab);
   if(S.fixed){await loadMap();await loadShape();}else await findCoil();
+  startStream();setInterval(pollLive,1000);setInterval(liveImg,450);setInterval(liveProf,1000);
   setInterval(()=>{if(!S.fixed)findCoil();},15000);
   // 라인 가동 중 3초마다 최신 판 확인(판이 레이저를 다 지나고 약 3~5초 안에 바뀜), 멈춤이면 15초마다
   let n=0;setInterval(async()=>{n++;const live=S.map&&S.map.live;if(!live&&n%5)return;const before=S.sel;await loadMap();if(S.sel!==before||S.follow||!S.shape)loadShape();},3000);

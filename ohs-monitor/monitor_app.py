@@ -389,6 +389,12 @@ def page_flat3d_live():
     return FileResponse(str(STATIC / "flat-3d-live.html"), media_type="text/html", headers=NOCACHE)
 
 
+@app.get("/flat-pc")
+def page_flat_pc():
+    """사무실 PC용 평탄도 분석 — 날짜·코일로 지난 작업까지, 판 입체 위치·판정 그림·영상·단면·확인 (2026-12-10)."""
+    return FileResponse(str(STATIC / "flat-pc.html"), media_type="text/html", headers=NOCACHE)
+
+
 @app.get("/flat-field")
 def page_flat_field():
     """현장 대형 태블릿용 — 켜 두기만 하는 화면(탭 없음). 평소 실시간, 불량이면 저절로 확인 화면 (2026-12-10)."""
@@ -973,7 +979,7 @@ def api_shape(coil: str, sheet: int, date: str | None = None):
 
 
 # ── 현장 확인(AI 판정이 맞는지 사람이 누른 결과) — 개발 PC 로컬 SQLite, 한줌 DB에는 쓰지 않음 ──
-_verify_lock = threading.Lock()
+_verify_lock = threading.RLock()   # _vdb()가 같은 잠금을 다시 잡으므로 재진입 가능해야 함
 _VERIFY = {"db": None}
 VERDICTS = {"ng": "진짜 불량", "ok": "정상(AI 틀림)", "skip": "넘김"}
 
@@ -1013,6 +1019,82 @@ async def api_verify(request: Request):
         cur = c.execute("INSERT INTO verify(at,coil,sheet,plate_seq,db_id,ai_judge,ai_feature,verdict,src,note) VALUES(?,?,?,?,?,?,?,?,?,?)", row)
         c.commit()
     return _j({"ok": True, "id": cur.lastrowid})
+
+
+@app.get("/api/verify/list")
+def api_verify_list(coil: str):
+    with _verify_lock:
+        rows = _vdb().execute("SELECT id,at,coil,sheet,plate_seq,db_id,ai_judge,ai_feature,verdict,src,note FROM verify WHERE coil=? ORDER BY id",
+                              (coil[:40],)).fetchall()
+    keys = ["id", "at", "coil", "sheet", "plate", "dbId", "aiJudge", "aiFeature", "verdict", "src", "note"]
+    return _j({"rows": [dict(zip(keys, r)) for r in rows]})
+
+
+@app.get("/api/coils")
+def api_coils(date: str | None = None):
+    """그날 평탄도 판정이 있는 코일 목록(지난 작업 보기용)."""
+    day = _day(date)
+    def f():
+        d0, d1 = day + " 00:00:00", _next_day(day) + " 00:00:00"
+        rows = db.q("SELECT coil_id c, DATE_FORMAT(MIN(captured_at),'%H:%i') a, DATE_FORMAT(MAX(captured_at),'%H:%i') b, COUNT(*) n, "
+                    "SUM(final_judge='NG') ng, SUM(final_judge='OBSTRUCTION') ob FROM flatness_plate "
+                    f"WHERE captured_at>={lit(d0)} AND captured_at<{lit(d1)} AND coil_id<>'' AND LENGTH(coil_id)>=5 AND coil_id NOT REGEXP '^0+$' GROUP BY coil_id ORDER BY MIN(captured_at)")
+        out = []
+        for r in rows:
+            info = db.q(f"SELECT company_name c, specification s FROM erp_data WHERE product_name={lit(r['c'])} ORDER BY id DESC LIMIT 1")
+            i = info[0] if info else {}
+            out.append({"coil": r["c"], "from": r["a"], "to": r["b"], "plates": int(_num(r.get("n")) or 0), "ng": int(_num(r.get("ng")) or 0),
+                        "obs": int(_num(r.get("ob")) or 0), "company": i.get("c"), "spec": i.get("s")})
+        return {"day": day, "coils": out}
+    try:
+        return _j(cached(f"coils:{day}", 20, f))
+    except Exception as e:  # noqa: BLE001
+        return _j({"error": str(e)[:160]}, 503)
+
+
+@app.get("/api/plateinfo")
+def api_plateinfo(id: int):
+    """평탄도 판정 1건 상세: 항목 값·기준, 판정 그림(검출 id), 녹화 영상 위치."""
+    def f():
+        r = db.q("SELECT id,DATE_FORMAT(captured_at,'%Y-%m-%d %H:%i:%s') t,coil_id coil,plate_seq s,box_idx b,segment_id seg,video_start_ms vs,"
+                 "worst_feature w,worst_x wx,jump_value jump,local_dev_value local_dev,resid_value resid,bow_value bow,gap_value gap,"
+                 f"edge_dev_value edge_dev,feature_thresholds th,final_judge j,rule_judge rj,model_judge mj,obstruction_reason o,profile_count pc FROM flatness_plate WHERE id={int(id)}")
+        if not r:
+            return {"error": "없음"}
+        p = r[0]
+        try:
+            th = json.loads(p.get("th") or "{}")
+        except Exception:  # noqa: BLE001
+            th = {}
+        feats = []
+        for k in ("jump", "local_dev", "resid", "bow", "gap", "edge_dev"):
+            v = _num(p.get(k))
+            feats.append({"k": k, "v": v, "th": _num(th.get(k))})
+        t = p["t"]
+        a = fmt(parse(t) - dt.timedelta(seconds=8))
+        b = fmt(parse(t) + dt.timedelta(seconds=8))
+        det = db.q("SELECT id FROM detection_alert WHERE camera_id=2 AND coil_id=" + lit(p["coil"]) +
+                   f" AND captured_at BETWEEN {lit(a)} AND {lit(b)} ORDER BY ABS(TIMESTAMPDIFF(SECOND,captured_at,{lit(t)})) LIMIT 1")
+        vid = None
+        if p.get("seg"):
+            sg = db.q("SELECT segment_id seg, DATE_FORMAT(started_at,'%H:%i:%s') st, DATE_FORMAT(ended_at,'%H:%i:%s') en, files "
+                      f"FROM recording_segment WHERE segment_id={lit(p['seg'])} LIMIT 1")
+            if sg:
+                try:
+                    files = json.loads(sg[0].get("files") or "[]")
+                except Exception:  # noqa: BLE001
+                    files = []
+                fcam = next((x for x in files if x.get("camera") == 2), files[0] if files else None)
+                if fcam:
+                    vid = {"seg": sg[0]["seg"], "file": fcam.get("name"), "st": sg[0].get("st"), "en": sg[0].get("en"),
+                           "sec": max(0, int((_num(p.get("vs")) or 0) / 1000) - 5)}
+        return {"id": p["id"], "t": t, "coil": p["coil"], "plate": p.get("s"), "box": p.get("b"), "judge": p.get("j"), "rule": p.get("rj"),
+                "model": p.get("mj"), "worst": p.get("w"), "worstX": _num(p.get("wx")), "obstruction": p.get("o"), "profiles": p.get("pc"),
+                "features": feats, "det": det[0]["id"] if det else None, "video": vid}
+    try:
+        return _j(cached(f"plateinfo:{id}", 30, f))
+    except Exception as e:  # noqa: BLE001
+        return _j({"error": str(e)[:160]}, 503)
 
 
 @app.get("/api/verify/today")
