@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨러 절단 판 입체 (개발 PC)</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+/* 2026-12-11 절단 판 입체 — 실제로 잘린 판 1장마다 레이저 실측 표면.
+   지금 작업(자동으로 새 판 따라감) · 지난 작업(날짜·코일). 박스별 판 목록, 한 장 크게 / 모아 보기.
+   데이터: 개발 PC 직접(공장 DB PLC · 개발 PC 레이저 단면 기록). 측정이 없는 곳은 지어내지 않고 '측정 없음'으로 표시. */
+:root{color-scheme:light;--bg:#f3f5fe;--ink:#0f1e33;--sec:#5c6478;--mut:#7d8ba1;--line:#e3e8f0;--acc:#796cbf;--ok:#1e7a46;--bad:#b3261e;--warn:#c26a00}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;background:var(--bg)}
+body{color:var(--ink);font:700 14px/1.35 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.app{height:100%;min-height:720px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:12px 14px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:24px;font-weight:900;white-space:nowrap}
+.tag{padding:5px 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px}
+.seg{display:inline-flex;gap:3px;background:#e6e9f4;border-radius:10px;padding:3px}
+.seg button{height:32px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:900;color:var(--sec);white-space:nowrap}
+.seg button.on{background:#fff;color:var(--acc)}
+.ctl{height:38px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:900;font-size:15px}
+.past[hidden]{display:none}
+.kpis{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.kpi{padding:4px 12px;border-radius:10px;background:#fff;border:1.5px solid var(--line);display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.kpi span{font-size:11px;color:var(--sec)}.kpi b{font-size:19px;font-weight:900;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.body{display:grid;grid-template-columns:300px minmax(0,1fr) 360px;gap:12px;min-height:0}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:16px}
+.list{padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chips button{height:30px;padding:0 10px;border-radius:15px;border:1.5px solid var(--line);background:#fff;font-size:12.5px;font-weight:900}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.boxes{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:10px;padding-right:2px}
+.bx h3{font-size:13.5px;font-weight:900;display:flex;align-items:center;gap:6px;margin:2px 2px 5px}
+.bx h3 .ck{margin-left:auto;font-size:12px;padding:1px 8px;border-radius:999px;color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tl{height:34px;border-radius:7px;border:1.5px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-size:11.5px;font-weight:900;position:relative;overflow:hidden}
+.tl i{position:absolute;left:0;right:0;bottom:0;height:6px}
+.tl small{font-size:9.5px;color:var(--mut);font-weight:700}
+.tl.on{border:2.5px solid var(--acc);background:#f1eefb}
+.tl.thin{background:repeating-linear-gradient(135deg,#fff 0 5px,#f0f2f6 5px 10px)}
+.tl.live{border-style:dashed;animation:pl 1.2s infinite}
+@keyframes pl{50%{border-color:var(--acc)}}
+.tl[hidden]{display:none}
+.mid{padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.view{position:relative;flex:1;min-height:320px;border-radius:12px;background:#1b222c;overflow:hidden}
+.view svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{position:absolute;left:10px;top:10px;display:flex;gap:6px;align-items:center;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.94);font-size:12px}
+.vbtn{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.vbtn button{height:30px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.94);font-size:12px;font-weight:900}
+.vbtn button.hl{background:#ffd166}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c9d2df;font-size:17px;white-space:pre-line;padding:20px}
+.empty[hidden]{display:none}
+.grid{position:absolute;inset:0;overflow:auto;padding:50px 10px 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;align-content:start}
+.grid[hidden]{display:none}
+.mini{border-radius:10px;background:#232c38;border:2px solid transparent;padding:4px;color:#e8ecf3;font-size:12px;text-align:left}
+.mini.on{border-color:#b9a9ff}
+.mini canvas{display:block;width:100%;height:110px}
+.mini .cap{display:flex;gap:6px;align-items:center;padding:2px 4px}
+.mini .cap b{font-size:13px}.mini .cap span{margin-left:auto}
+.secs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sec{border:1.5px solid var(--line);border-radius:12px;padding:6px 10px}
+.sec b{font-size:13px}
+.right{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.pad{padding:10px 12px}
+.kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:5px 8px;font-size:13.5px;margin-top:6px}
+.card[hidden]{display:none}
+.kv span{color:var(--sec);font-weight:700}
+.big{font-size:22px;font-weight:900}
+.acc{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:6px;line-height:1.4}
+.acc i{flex:none;width:18px;height:18px;border-radius:50%;color:#fff;font-style:normal;font-size:11px;display:grid;place-items:center;margin-top:1px}
+.bar{height:10px;border-radius:5px;background:#e6e9f4;overflow:hidden;margin-top:4px}.bar i{display:block;height:10px;border-radius:5px}
+.btab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.btab td,.btab th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}
+.btab th:first-child,.btab td:first-child{text-align:left}
+.btab th{font-size:11.5px;color:var(--sec)}
+.muted{color:var(--sec)}
+.media{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#10151c;margin-top:6px}
+.media img,.media iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
+.media .none{position:absolute;inset:0;display:grid;place-items:center;color:#9aa6b8;font-size:14px;text-align:center;padding:10px;white-space:pre-line}
+.thumbs{display:flex;gap:4px;margin-top:4px;overflow:auto}.thumbs button{flex:none;width:64px;height:40px;border-radius:5px;overflow:hidden;border:2px solid transparent;background:#10151c}
+.thumbs button.on{border-color:var(--acc)}.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.livebar{display:flex;align-items:center;gap:8px;font-size:13px}
+.blink{animation:bk 1s infinite}@keyframes bk{50%{opacity:.35}}
+@media (max-width:1500px){.body{grid-template-columns:260px minmax(0,1fr) 320px}.tiles{grid-template-columns:repeat(5,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>레벨러 절단 판 입체</h1>
+    <span class="tag">개발 PC</span>
+    <div class="seg" id="modes"><button data-m="live" class="on">● 지금 작업</button><button data-m="past">지난 작업</button></div>
+    <span class="past" id="pastCtl" hidden>
+      <input type="date" class="ctl" id="date" aria-label="날짜">
+      <select class="ctl" id="coil" aria-label="코일" style="max-width:440px"></select>
+    </span>
+    <span class="livebar" id="liveBar"></span>
+    <div class="kpis" id="kpis"></div>
+  </header>
+  <div class="body">
+    <section class="card list">
+      <div class="chips" id="chips"></div>
+      <div class="boxes" id="boxes"></div>
+    </section>
+    <section class="card mid">
+      <div class="row">
+        <b style="font-size:20px" id="sTitle">판을 고르세요</b>
+        <span class="muted" id="sInfo"></span>
+        <span style="flex:1"></span>
+        <div class="seg" id="views"><button data-v="one" class="on">한 장 크게</button><button data-v="grid">모아 보기</button></div>
+        <div class="seg" id="sms"><button data-r="0" class="on" title="잡음을 걸러 실제 판처럼 매끄럽게">판 모양</button><button data-r="1" title="레이저 단면 그대로(잡음 포함)">원본 단면</button></div>
+        <div class="seg" id="exs"><button data-k="40">높이 ×작게</button><button data-k="80" class="on">보통</button><button data-k="150">크게</button></div>
+      </div>
+      <div class="view" id="view">
+        <svg id="v3" role="img" aria-label="절단 판 1장의 레이저 실측 표면"></svg>
+        <div class="grid" id="grid" hidden></div>
+        <div class="legend" id="legend"></div>
+        <div class="vbtn"><button id="bLatest" hidden class="hl">최신 판으로 ▶▶</button><button id="bPrev">◀ 이전 판</button><button id="bNext">다음 판 ▶</button></div>
+        <div class="empty" id="vEmpty"></div>
+      </div>
+      <div class="secs">
+        <div class="sec"><b id="xsT">가로 단면</b><svg id="xs" viewBox="0 0 500 120" style="width:100%;height:auto;display:block" role="img" aria-label="폭 방향 단면"></svg></div>
+        <div class="sec"><b id="lsT">길이 단면</b><svg id="ls" viewBox="0 0 500 120" style="width:100%;height:auto;display:block" role="img" aria-label="길이 방향 단면"></svg></div>
+      </div>
+    </section>
+    <aside class="right">
+      <div class="card pad" id="info"></div>
+      <div class="card pad" id="mediaCard">
+        <div class="row"><b style="font-size:14px">영상 · 판정 그림</b><span style="flex:1"></span><div class="seg" id="mtabs"><button data-m="vid" class="on">녹화 영상</button><button data-m="img">판정 그림</button></div></div>
+        <div class="media" id="media"><div class="none">판을 고르세요</div></div>
+        <div class="muted" id="mNote" style="font-size:12px;margin-top:4px"></div>
+      </div>
+      <div class="card pad" id="accCard"></div>
+      <div class="card pad" id="boxCard"></div>
+    </aside>
+  </div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
+const qs=new URLSearchParams(location.search);
+const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const HC=['#aeb7c4','#c3d6b9','#e3e0a0','#f2c46e','#ec9554','#d9603e'],HCUT=[0.3,0.6,1.0,1.5,2.5];
+const LVC=['#1e7a46','#7a9a2e','#c26a00','#d9603e','#b3261e'],LVN=['평평','조금','주의','많이','불량'];
+const hcol=v=>{if(v==null)return '#3a4452';const a=Math.abs(v);let k=0;while(k<HCUT.length&&a>=HCUT[k])k++;return HC[k];};
+const S={mode:qs.get('coil')?'past':'live',date:qs.get('date')||kstToday(),coil:qs.get('coil')||null,sel:qs.get('sheet')?+qs.get('sheet'):null,
+  follow:!qs.get('sheet'),view:'one',K:80,raw:0,mtab:'vid',media:null,detSel:0,filter:'all',meta:null,sheets:[],surf:null,now:null,thumbs:{}};
+
+// ---------- 모드 ----------
+function setMode(m,init){S.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('pastCtl').hidden=m!=='past';$('liveBar').hidden=m!=='live';if(!init){S.sel=null;S.follow=true;}S.meta=null;S.sheets=[];S.surf=null;S.thumbs={};
+  if(m==='live'){S.coil=null;tickLive();}else{loadCoils();}renderAll();}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b&&b.dataset.m!==S.mode)setMode(b.dataset.m);});
+$('date').value=S.date;
+$('date').addEventListener('change',e=>{if(e.target.value){S.date=e.target.value;S.coil=null;loadCoils();}});
+$('coil').addEventListener('change',e=>{S.coil=e.target.value;S.sel=null;S.follow=false;loadSheets();});
+async function loadCoils(){
+  $('coil').innerHTML='<option>불러오는 중…</option>';let cs=[];
+  try{cs=(await api('api/cut/coils?date='+S.date)).coils||[];}catch(e){}
+  if(!cs.length){$('coil').innerHTML='<option>이 날 레벨러 작업 기록이 없습니다</option>';S.meta=null;S.sheets=[];renderAll();return;}
+  if(!S.coil||!cs.some(c=>c.coil===S.coil))S.coil=cs[cs.length-1].coil;
+  $('coil').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}" ${c.coil===S.coil?'selected':''}>${esc(c.coil)} · ${esc(c.company||'-')} · ${esc(c.spec||'')} · ${c.from}~${c.to}</option>`).join('');
+  loadSheets();
+}
+async function loadSheets(){
+  if(!S.coil)return;
+  const live=S.mode==='live'?1:0,date=S.mode==='live'?(S.now&&S.now.day?`&date=${S.now.day}`:''):`&date=${S.date}`;
+  try{const d=await api(`api/cut/sheets?coil=${enc(S.coil)}${date}&live=${live}`);if(d.error){S.meta=null;S.sheets=[];S.err=d.error;}else{S.meta=d.meta;S.sheets=d.sheets;S.err=null;}}catch(e){S.err='불러오기 실패';}
+  const done=S.sheets.filter(s=>!s.partial);
+  if(S.sel==null||!S.sheets.some(s=>s.i===S.sel)||(S.follow&&S.mode==='live'))S.sel=done.length?done[done.length-1].i:(S.sheets.length?S.sheets[0].i:null);
+  renderAll();if(S.sel!=null)selectSheet(S.sel,true);
+}
+// ---------- 지금 작업 ----------
+let liveTimer=null,lastSeen=null;
+async function tickLive(){
+  clearTimeout(liveTimer);if(S.mode!=='live')return;
+  try{const n=await api('api/cut/now');S.now=n;
+    if(n.coil&&n.coil!==S.coil){S.coil=n.coil;S.sel=null;S.follow=true;S.thumbs={};lastSeen=null;}
+    const key=n.coil+':'+n.last+':'+(n.partial?Math.round(n.partial.fed/300):'');
+    if(n.coil&&key!==lastSeen){lastSeen=key;await loadSheets();}
+    renderLive();
+  }catch(e){$('liveBar').innerHTML='<span style="color:var(--bad)">개발 PC 응답 없음 — 다시 시도 중</span>';}
+  liveTimer=setTimeout(tickLive,3000);
+}
+function renderLive(){
+  const n=S.now;if(!n){$('liveBar').textContent='';return;}
+  const mv=n.line&&n.line.moving,p=n.partial;
+  $('liveBar').innerHTML=`<span class="dot ${mv?'blink':''}" style="background:${mv?'#1e7a46':'#7d8ba1'}"></span><b>${mv?'가동 중':'멈춤'}</b>`+
+    (n.coil&&!n.active?` <span class="muted">· 지금 작업 없음 — 마지막 작업 ${esc(n.coil)} (${esc(n.day||'')}) 표시 중</span>`:'')+
+    (n.coil&&n.active?` <span class="muted">· ${esc(n.coil)}${p?` · 판 ${p.i} 지나가는 중 ${Math.round(p.fed).toLocaleString()} / ${Math.round(p.cut).toLocaleString()} mm`:''}${n.lastAt?` · 마지막 절단 ${n.lastAt.slice(11,19)}`:''}</span>`:'')+(!n.coil?' <span class="muted">· 최근 작업 기록 없음</span>':'');
+}
+// ---------- 목록 ----------
+const thin=s=>s.n<8||s.cov<0.35;
+function shown(s){if(S.filter==='warn')return (s.lv||0)>=2;if(S.filter==='thin')return thin(s);return true;}
+function renderList(){
+  const L=S.sheets,cw=L.filter(s=>(s.lv||0)>=2).length,ct=L.filter(s=>!s.partial&&thin(s)).length;
+  $('chips').innerHTML=[['all','전체 '+L.filter(s=>!s.partial).length],['warn','주의 이상 '+cw],['thin','측정 부족 '+ct]].map(([k,t])=>`<button data-f="${k}" class="${S.filter===k?'on':''}">${t}</button>`).join('');
+  if(!S.meta){$('boxes').innerHTML=`<div class="muted" style="padding:20px;text-align:center">${esc(S.err||(S.mode==='live'?'지금 작업 중인 코일을 찾는 중…':'코일을 고르세요'))}</div>`;return;}
+  $('boxes').innerHTML=S.meta.boxes.slice().reverse().map(b=>{
+    const ss=L.filter(s=>s.box===b.n).slice().reverse();
+    const pl=b.plan!=null?`지시 ${b.plan}${b.planNote?' + 처음 1장':''}`:'';
+    const okc=b.plan==null?null:(b.count===b.plan+(b.planNote?1:0));
+    return `<div class="bx"><h3>박스 ${b.n} <span class="muted" style="font-weight:700">· ${b.count}장${pl?' / '+pl:''}</span>${okc==null?'':`<span class="ck" style="background:${okc?'#1e7a46':'#c26a00'}">${okc?'지시와 같음':'차이 '+(b.count-b.plan-(b.planNote?1:0))}</span>`}</h3>
+      <div class="tiles">${ss.map(s=>`<button class="tl ${s.i===S.sel?'on':''} ${thin(s)&&!s.partial?'thin':''} ${s.partial?'live':''}" data-s="${s.i}" ${shown(s)?'':'hidden'} title="판 ${s.i} · 위에서 ${s.fromTop}번째">${s.i}<small>${s.partial?'지나가는 중':s.hmax!=null?(s.hmax>0?'+':'')+s.hmax:'측정 없음'}</small><i style="background:${s.partial?'#c9d2df':s.lv==null?'#e3e8f0':LVC[s.lv]}"></i></button>`).join('')}</div></div>`;}).join('');
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){S.filter=b.dataset.f;renderList();}});
+$('boxes').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){S.follow=false;selectSheet(+b.dataset.s);}});
+// ---------- 판 고르기 ----------
+async function selectSheet(i,keep){
+  if(!keep||S.sel!==i){S.surf=null;}
+  S.sel=i;renderList();renderHead();renderInfo();
+  if(S.mode==='past')history.replaceState(null,'',`?date=${S.date}&coil=${enc(S.coil)}&sheet=${i}`);
+  const want=i,live=S.mode==='live'?1:0,date=dq();
+  if(S.view==='grid'){loadGrid();}
+  loadMedia(i);
+  try{const d=await api(`api/cut/surface?coil=${enc(S.coil)}&sheet=${i}${date}&live=${live}&raw=${S.raw}`);if(want!==S.sel)return;S.surf=d.error?null:d;S.surfErr=d.error;}catch(e){if(want!==S.sel)return;S.surf=null;}
+  renderHead();draw();renderSections();renderInfo();
+}
+function dq(){return S.mode==='live'?(S.now&&S.now.day?`&date=${S.now.day}`:''):`&date=${S.date}`;}
+// ---------- 영상 · 판정 그림 ----------
+const VIDEO_PLAYER='https://ohsung-system.vercel.app/leveling-video.html';
+async function loadMedia(i){
+  if(S.media&&S.media.i===i)return;S.media=null;S.detSel=0;renderMedia();
+  const s=S.sheets.find(x=>x.i===i);if(!s||s.partial){renderMedia();return;}
+  try{const d=await api(`api/cut/media?coil=${enc(S.coil)}&sheet=${i}${dq()}&live=${S.mode==='live'?1:0}`);if(S.sel!==i)return;S.media=d;}catch(e){S.media={error:'불러오기 실패'};}
+  renderMedia();
+}
+function renderMedia(){
+  const m=S.media,box=$('media'),s=S.sheets.find(x=>x.i===S.sel);
+  if(s&&s.partial){box.innerHTML='<div class="none">지나가는 중인 판은 절단된 뒤 영상이 나옵니다</div>';$('mNote').textContent='';return;}
+  if(!m){box.innerHTML='<div class="none">불러오는 중…</div>';$('mNote').textContent='';return;}
+  if(m.error){box.innerHTML=`<div class="none">${esc(m.error)}</div>`;$('mNote').textContent='';return;}
+  if(S.mtab==='vid'){
+    const v=m.video;
+    if(v){const u=`${VIDEO_PLAYER}?seg=${enc(v.seg)}&file=${enc(v.file)}&st=${enc(v.st||'')}&en=${enc(v.en||'')}&title=${enc(S.coil+' 판 '+S.sel)}&t=${v.t}`;
+      box.innerHTML=`<iframe src="${u}" allow="fullscreen" title="녹화 영상"></iframe>`;
+      $('mNote').innerHTML=`판 ${S.sel}이 레이저 아래를 지난 ${m.from.slice(11,19)}~${m.to.slice(11,19)} (${m.sec}초) · 3초 전부터 재생 · <a href="${u}" target="_blank" rel="noopener">새 창으로 크게</a>`;}
+    else{box.innerHTML='<div class="none">이 시각의 녹화 영상을 찾지 못했습니다</div>';$('mNote').textContent=`지난 시각 ${m.from.slice(11,19)}~${m.to.slice(11,19)}`;}
+  }else{
+    const D=m.det||[];
+    if(!D.length){box.innerHTML='<div class="none">이 판이 지나가는 동안 평탄도 판정 그림(기준 초과)이 없습니다</div>';$('mNote').textContent=(m.judge||[]).length?'장비 판정: '+m.judge.map(j=>j.t+' '+j.j).join(' · '):'';return;}
+    const d=D[Math.min(S.detSel,D.length-1)];
+    box.innerHTML=`<img src="det/${d.id}" alt="평탄도 판정 그림">`;
+    $('mNote').innerHTML=`판정 그림 ${D.length}장 · ${d.t}${d.m?' · '+esc(d.m):''}<div class="thumbs">${D.map((x,k)=>`<button data-k="${k}" class="${k===S.detSel?'on':''}"><img loading="lazy" src="det/${x.id}?thumb=1" alt=""></button>`).join('')}</div>`;
+  }
+}
+$('mtabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mtab=b.dataset.m;document.querySelectorAll('#mtabs button').forEach(x=>x.classList.toggle('on',x===b));renderMedia();});
+$('mNote').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){S.detSel=+b.dataset.k;renderMedia();}});
+$('sms').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;S.raw=+b.dataset.r;document.querySelectorAll('#sms button').forEach(x=>x.classList.toggle('on',x===b));if(S.sel!=null){S.surf=null;selectSheet(S.sel,true);}});
+function order(){return S.sheets.filter(s=>shown(s));}
+function step(d){const L=order();if(!L.length)return;let k=L.findIndex(s=>s.i===S.sel);k=k<0?L.length-1:Math.max(0,Math.min(L.length-1,k+d));S.follow=false;selectSheet(L[k].i);}
+$('bPrev').addEventListener('click',()=>step(-1));$('bNext').addEventListener('click',()=>step(1));
+$('bLatest').addEventListener('click',()=>{S.follow=true;const d=S.sheets.filter(s=>!s.partial);if(d.length)selectSheet(d[d.length-1].i);});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft'||e.key==='ArrowUp'){step(-1);e.preventDefault();}if(e.key==='ArrowRight'||e.key==='ArrowDown'){step(1);e.preventDefault();}});
+// ---------- 머리 ----------
+function renderHead(){
+  const m=S.meta;
+  const plan=m?(m.planTotal!=null?m.planTotal:m.estSheets):null;
+  const K=[['절단',m?`${m.done}${plan!=null?' / '+plan:''}`:'-','#0f1e33',m&&m.planTotal==null&&m.estSheets!=null?'장 (무게 환산 예상)':'장 / 지시'],
+    ['박스',m?m.boxes.length:'-','#0f1e33',''],['속도',m?m.speed+' m/min':'-','#0f1e33',''],
+    ['주의 이상',m?S.sheets.filter(s=>(s.lv||0)>=2).length:'-','#c26a00','장']];
+  $('kpis').innerHTML=K.map(([l,v,c,u])=>`<div class="kpi"><span>${l}${u?' · '+u:''}</span><b style="color:${c}">${v}</b></div>`).join('');
+  const s=S.sheets.find(x=>x.i===S.sel);
+  $('bLatest').hidden=!(S.mode==='live'&&!S.follow);
+  if(!s){$('sTitle').textContent=S.meta?'판을 고르세요':'—';$('sInfo').textContent='';return;}
+  $('sTitle').textContent='판 '+s.i+(s.partial?' (지나가는 중)':'');
+  $('sInfo').textContent=[`박스 ${s.box} · 위에서 ${s.fromTop}번째`,s.partial?null:'절단 '+s.t.slice(11,19),`${Math.round(s.cut).toLocaleString()} × ${S.meta&&S.meta.wd?Math.round(S.meta.wd).toLocaleString():'-'} mm`].filter(Boolean).join(' · ');
+}
+// ---------- 입체 ----------
+$('views').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.view=b.dataset.v;document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x===b));draw();if(S.view==='grid')loadGrid();});
+$('exs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;S.K=+b.dataset.k;document.querySelectorAll('#exs button').forEach(x=>x.classList.toggle('on',x===b));draw();if(S.view==='grid')drawGrid();});
+addEventListener('resize',()=>draw());
+function draw(){
+  const sv=$('v3'),em=$('vEmpty'),gr=$('grid');
+  $('legend').innerHTML=`<span>높이</span><span style="width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,${HC.join(',')})"></span><span>0 → 2.5px 이상</span><span style="width:18px;height:10px;border-radius:3px;background:repeating-linear-gradient(135deg,#55606f 0 3px,#2b333e 3px 6px)"></span><span>측정 없음</span>`;
+  gr.hidden=S.view!=='grid';sv.style.display=S.view==='grid'?'none':'';
+  if(S.view==='grid'){em.hidden=true;return;}
+  if(!S.meta||S.sel==null){sv.innerHTML='';em.hidden=false;em.textContent=S.err||'판을 고르세요';return;}
+  const s=S.sheets.find(x=>x.i===S.sel);
+  if(!S.surf){sv.innerHTML='';em.hidden=false;em.textContent=`판 ${S.sel} 불러오는 중…`;return;}
+  if(!S.surf.n){sv.innerHTML='';em.hidden=false;em.textContent=s&&s.partial?`판 ${S.sel}이 아직 레이저 아래를 지나고 있습니다`:`판 ${S.sel}은 지나가는 동안 레이저 단면을 읽지 못했습니다\n(단면 수집 시작 전 작업 · 레이저 가림 · 판 없음)`;return;}
+  em.hidden=true;draw3d();
+}
+function draw3d(){
+  const sv=$('v3'),d=S.surf,R=d.rows,nb=R.length,N=d.N,M=d.max||{v:0,li:0,wi:0,level:0,levelName:'평평',fromFront:0},box=$('view').getBoundingClientRect();
+  const L=d.cut||2438,W=d.wd||(S.meta&&S.meta.wd)||1219,K=S.K,r1=v=>Math.round(v*10)/10;
+  const th=0.62,cs=Math.cos(th),sn=Math.sin(th),cam=[L/2,W+1600+W*0.3,1600+W*0.3];
+  const pr=(X,Y,Z)=>{const px=X-cam[0],py=Y-cam[1],pz=Z-cam[2];const dd=-py*cs-pz*sn,up=-py*sn+pz*cs;return [r1(px/dd*1000),r1(-up/dd*1000)];};
+  const gx=i=>L-(i+0.5)/nb*L,gy=j=>j/(N-1)*W,T=Math.max(20,L*0.012);
+  const z=(i,j)=>R[i]?(R[i][j]||0)*K:0;
+  const P=(i,j)=>pr(gx(i),gy(j),z(i,j));
+  const q=(a,b,c,e)=>'M'+a+'L'+b+'L'+c+'L'+e+'Z';
+  const bands=HC.map(()=>'');let holes='';
+  const js=Math.max(1,Math.round(N/40));
+  for(let i=0;i<nb-1;i++){
+    if(!R[i]||!R[i+1]){holes+=q(pr(gx(i),0,0),pr(gx(i+1),0,0),pr(gx(i+1),W,0),pr(gx(i),W,0));continue;}
+    for(let j=0;j<N-js;j+=js){const j2=Math.min(N-1,j+js),m=(R[i][j]+R[i+1][j]+R[i][j2]+R[i+1][j2])/4;let k=0;const a=Math.abs(m);while(k<HCUT.length&&a>=HCUT[k])k++;bands[k]+=q(P(i,j),P(i+1,j),P(i+1,j2),P(i,j2));}
+  }
+  // 앞 끝·뒤 끝 반 칸
+  let wire='';for(let j=0;j<N;j+=8){let pen=false;for(let i=0;i<nb;i++){if(!R[i]){pen=false;continue;}wire+=(pen?'L':'M')+P(i,j);pen=true;}}
+  const st=Math.max(1,Math.round(nb/12));for(let i=0;i<nb;i+=st){if(!R[i])continue;wire+='M'+P(i,0);for(let j=1;j<N;j++)wire+='L'+P(i,j);}
+  let front='M'+pr(gx(0),W,0);for(let i=0;i<nb;i++)front+='L'+(R[i]?P(i,N-1):pr(gx(i),W,0));front+='L'+pr(gx(nb-1),W,-T)+'L'+pr(gx(0),W,-T)+'Z';
+  const floor=q(pr(-L*0.2,-W*0.3,-T),pr(L*1.2,-W*0.3,-T),pr(L*1.2,W*1.25,-T),pr(-L*0.2,W*1.25,-T));
+  let ticks='',tt='';const step=L>4000?1000:500;
+  for(let mm=0;mm<=L+1;mm+=step){const a=pr(L-mm,W+W*0.03,-T),b=pr(L-mm,W+W*0.08,-T),t=pr(L-mm,W+W*0.18,-T);ticks+='M'+a+'L'+b;tt+=`<text x="${t[0]}" y="${t[1]}" text-anchor="middle" class="t1">${mm.toLocaleString()}</text>`;}
+  {const t=pr(0,W+W*0.18,-T);tt+=`<text x="${t[0]}" y="${t[1]}" text-anchor="middle" class="t1">${Math.round(L).toLocaleString()}</text>`;}
+  [0,0.5,1].forEach(f=>{const mm=Math.round(W*f),a=pr(-L*0.01,mm,-T),b=pr(-L*0.04,mm,-T),t=pr(-L*0.06,mm,-T);ticks+='M'+a+'L'+b;tt+=`<text x="${t[0]}" y="${t[1]}" text-anchor="end" class="t1">${mm.toLocaleString()}</text>`;});
+  // 실측 단면 위치(판 앞면 아래 작은 눈금)
+  let meas='';(d.pos||[]).forEach(u=>{const a=pr(L-u,W,-T*0.2),b=pr(L-u,W,-T*1.4);meas+='M'+a+'L'+b;});
+  const li=M.li,wi=M.wi,X=gx(li),Y=gy(wi),Z=z(li,wi),mp=pr(X,Y,Z);
+  const fromFront=M.fromFront,fromS0=Math.round(Y),fromS1=Math.round(W-Y),nearS1=fromS1<fromS0;
+  const dimL='M'+pr(L,Y,0)+'L'+pr(X,Y,0);
+  const dimW=nearS1?('M'+pr(X,W,0)+'L'+pr(X,Y,0)):('M'+pr(X,0,0)+'L'+pr(X,Y,0));
+  const dl=pr((L+X)/2,Y+(nearS1?-W*0.12:W*0.24),0);
+  const minX=pr(-L*0.22,W*1.1,0)[0],maxX=pr(L*1.22,W*1.1,0)[0];
+  const tip=[mp[0],pr(X,-W*0.25,Z+W*0.2)[1]];
+  const minY=Math.min(pr(0,-W*0.3,0)[1],tip[1])-60,maxY=pr(L/2,W*1.3,-T)[1]+30;
+  const w=maxX-minX,hh=maxY-minY,sc=Math.max(w/box.width,hh/box.height),vw=box.width*sc,vh=box.height*sc;
+  sv.setAttribute('viewBox',`${r1(minX-(vw-w)/2)} ${r1(minY-(vh-hh)/2)} ${r1(vw)} ${r1(vh)}`);sv.setAttribute('preserveAspectRatio','xMidYMid meet');
+  const zz=v=>r1(v*sc),val=M.v,lvl=M.level>=4?'#ff8a7a':M.level>=2?'#ffd166':'#c9f2d4';
+  const tw=zz(430),thh=zz(64),tx=Math.min(maxX-tw,Math.max(minX,tip[0]-tw/2)),ty=tip[1]-thh;
+  const s0=pr(-L*0.06,-W*0.16,0),s1=pr(L*0.5,W*1.28,-T),ff=pr(L*1.02,W*1.28,-T);
+  sv.innerHTML=`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="${zz(8)}" height="${zz(8)}" patternTransform="rotate(45)"><rect width="${zz(8)}" height="${zz(8)}" fill="#2b333e"/><rect width="${zz(3)}" height="${zz(8)}" fill="#55606f"/></pattern></defs>
+  <style>.t1{font:700 ${zz(13)}px Pretendard,sans-serif;fill:#c9d2df}.t2{font:900 ${zz(16)}px Pretendard,sans-serif}</style>
+  <path d="${floor}" fill="#151b23"/>
+  <path d="${holes}" fill="url(#hatch)" stroke="#55606f" stroke-width="${zz(.6)}"/>
+  ${bands.map((b,k)=>b?`<path d="${b}" fill="${HC[k]}"/>`:'').join('')}
+  <path d="${wire}" fill="none" stroke="rgba(15,30,51,.28)" stroke-width="${zz(1)}"/>
+  <path d="${front}" fill="#6f7a8a" stroke="#4a5462" stroke-width="${zz(1)}"/>
+  <path d="${meas}" stroke="#7fd0ff" stroke-width="${zz(1.6)}"/>
+  <path d="${ticks}" stroke="#c9d2df" stroke-width="${zz(1.5)}"/>${tt}
+  ${M.level>=1?`<path d="${dimL}" fill="none" stroke="#ffd166" stroke-width="${zz(2)}" stroke-dasharray="${zz(6)} ${zz(5)}"/>
+  <path d="${dimW}" fill="none" stroke="#7fd0ff" stroke-width="${zz(2)}" stroke-dasharray="${zz(6)} ${zz(5)}"/>
+  <text x="${dl[0]}" y="${dl[1]}" text-anchor="middle" class="t2" fill="#ffd166" stroke="#151b23" stroke-width="${zz(4)}" paint-order="stroke">앞 끝에서 ${fromFront.toLocaleString()} mm</text>
+  <path d="M${mp}L${tip[0]} ${tip[1]}" stroke="#fff" stroke-width="${zz(2.5)}"/><circle cx="${mp[0]}" cy="${mp[1]}" r="${zz(10)}" fill="none" stroke="#fff" stroke-width="${zz(3)}"/>
+  <rect x="${r1(tx)}" y="${r1(ty)}" width="${tw}" height="${thh}" rx="${zz(8)}" fill="#0f1e33" stroke="#fff" stroke-width="${zz(1)}"/>
+  <text x="${r1(tx+zz(12))}" y="${r1(ty+zz(27))}" style="font:900 ${zz(20)}px Pretendard,sans-serif" fill="${lvl}">${val>=0?'+':'−'}${Math.abs(val).toFixed(2)} px ${val>=0?'솟음':'꺼짐'} · ${esc(M.levelName)}</text>
+  <text x="${r1(tx+zz(12))}" y="${r1(ty+zz(50))}" style="font:700 ${zz(13)}px Pretendard,sans-serif" fill="#ffd9a8">앞 끝에서 ${fromFront.toLocaleString()} mm · ${esc(nearS1?d.sides[1]:d.sides[0])} 끝에서 ${(nearS1?fromS1:fromS0).toLocaleString()} mm</text>`:''}
+  <text x="${s0[0]}" y="${s0[1]}" text-anchor="end" class="t2" fill="#e8ecf3">↑ ${esc(d.sides[0])} 가장자리</text>
+  <text x="${s1[0]}" y="${s1[1]}" text-anchor="middle" class="t2" fill="#e8ecf3">${esc(d.sides[1])} 가장자리 · <tspan fill="#7fd0ff">파란 눈금 = 실측 단면 ${d.n}개</tspan></text>
+  <text x="${ff[0]}" y="${ff[1]}" text-anchor="end" class="t2" fill="#e8ecf3">판 앞 끝 (먼저 나간 쪽) →</text>`;
+}
+// ---------- 모아 보기 ----------
+async function loadGrid(){
+  const s=S.sheets.find(x=>x.i===S.sel);if(!s){$('grid').innerHTML='';return;}
+  const bx=S.meta.boxes.find(b=>b.n===s.box)||{s1:s.i,s2:s.i};
+  let a=Math.max(bx.s1,s.i-11),b=Math.min(bx.s2,a+23);a=Math.max(bx.s1,b-23);
+  const need=[];for(let i=a;i<=b;i++)if(!S.thumbs[i])need.push(i);
+  S.gridRange=[a,b];drawGrid();
+  if(need.length){const live=S.mode==='live'?1:0,date=dq();
+    try{const d=await api(`api/cut/thumbs?coil=${enc(S.coil)}&a=${need[0]}&b=${need[need.length-1]}${date}&live=${live}`);(d.thumbs||[]).forEach(t=>S.thumbs[t.i]=t);}catch(e){}
+    drawGrid();}
+}
+function drawGrid(){
+  if(!S.gridRange)return;const [a,b]=S.gridRange,g=$('grid');let h='';
+  for(let i=b;i>=a;i--){const s=S.sheets.find(x=>x.i===i)||{},t=S.thumbs[i];
+    h+=`<button class="mini ${i===S.sel?'on':''}" data-s="${i}"><canvas data-c="${i}"></canvas><div class="cap"><b>판 ${i}</b><small class="muted" style="color:#9aa6b8">위에서 ${s.fromTop||'-'}</small><span style="color:${t&&t.lv!=null?['#c9f2d4','#d7f0a8','#ffd166','#ffb07a','#ff8a7a'][t.lv]:'#9aa6b8'}">${t&&t.max!=null?(t.max>0?'+':'')+t.max+' px':t?'측정 없음':'…'}</span></div></button>`;}
+  g.innerHTML=h;g.querySelectorAll('canvas').forEach(c=>{const t=S.thumbs[+c.dataset.c];if(t)mini(c,t);});
+}
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){S.follow=false;S.view='one';document.querySelectorAll('#views button').forEach(x=>x.classList.toggle('on',x.dataset.v==='one'));selectSheet(+b.dataset.s);draw();}});
+function mini(cv,t){
+  const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+  const G=t.g,nl=G.length,nw=16,L=2438,W=(S.meta&&S.meta.wd)||1219,K=S.K;
+  const th=0.62,cs=Math.cos(th),sn=Math.sin(th),cam=[L/2,W+1600+W*0.3,1600+W*0.3];
+  const pr=(X,Y,Z)=>{const px=X-cam[0],py=Y-cam[1],pz=Z-cam[2];const d=-py*cs-pz*sn,up=-py*sn+pz*cs;return [px/d*1000,-up/d*1000];};
+  const c0=pr(-L*0.05,W*1.05,0),c1=pr(L*1.05,W*1.05,0),t0=pr(L/2,-W*0.05,0);
+  const sx=r.width/(c1[0]-c0[0]),sy=(r.height-8)/(c0[1]-t0[1]+60),s=Math.min(sx,sy),ox=-c0[0]*s,oy=r.height-4-c0[1]*s;
+  const P=(i,j,v)=>{const p=pr(L-(i+0.5)/nl*L,j/(nw-1)*W,(v||0)*K);return [p[0]*s+ox,p[1]*s+oy];};
+  for(let i=0;i<nl-1;i++)for(let j=0;j<nw-1;j++){
+    const ok=G[i]&&G[i+1];const ps=ok?[P(i,j,G[i][j]),P(i+1,j,G[i+1][j]),P(i+1,j+1,G[i+1][j+1]),P(i,j+1,G[i][j+1])]:[P(i,j,0),P(i+1,j,0),P(i+1,j+1,0),P(i,j+1,0)];
+    x.beginPath();x.moveTo(...ps[0]);ps.slice(1).forEach(p=>x.lineTo(...p));x.closePath();
+    x.fillStyle=ok?hcol((G[i][j]+G[i+1][j]+G[i][j+1]+G[i+1][j+1])/4):'#3a4452';x.fill();}
+}
+// ---------- 단면 ----------
+function chart(svg,vals,title,xl,xr){
+  const v=vals.map(x=>x==null?null:+x),ok=v.filter(x=>x!=null);if(!ok.length){svg.innerHTML='';return;}
+  const mx=Math.max(1,...ok.map(Math.abs)),W=500,H=120,y=a=>H/2-a/mx*(H/2-14),xx=i=>10+i/(v.length-1)*(W-20);
+  let p='',pen=false;v.forEach((a,i)=>{if(a==null){pen=false;return;}p+=(pen?'L':'M')+xx(i).toFixed(1)+' '+y(a).toFixed(1);pen=true;});
+  svg.innerHTML=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/><line x1="10" x2="${W-10}" y1="${H/2}" y2="${H/2}" stroke="#c9d2df" stroke-dasharray="4 4"/>
+  <path d="${p}" fill="none" stroke="#796cbf" stroke-width="2.5"/><text x="12" y="${H-4}" font-size="11" fill="#7d8ba1">${esc(xl)}</text><text x="${W-12}" y="${H-4}" font-size="11" fill="#7d8ba1" text-anchor="end">${esc(xr)}</text>
+  <text x="${W-12}" y="13" font-size="11" fill="#7d8ba1" text-anchor="end">±${mx.toFixed(1)} px</text>`;
+}
+function renderSections(){
+  const d=S.surf;if(!d||!d.n||!d.max){$('xs').innerHTML='';$('ls').innerHTML='';$('xsT').textContent='가로 단면';$('lsT').textContent='길이 단면';return;}
+  $('xsT').textContent=`가로 단면 — 앞 끝에서 ${d.max.fromFront.toLocaleString()} mm`;chart($('xs'),d.cross||[],'',d.sides[0],d.sides[1]);
+  $('lsT').textContent=`길이 단면 — 가장 높은 곳 줄 (빈 곳 = 측정 없음)`;chart($('ls'),(d.line||[]).slice().reverse(),'','뒤 끝','앞 끝');
+}
+// ---------- 오른쪽 ----------
+function renderInfo(){
+  const s=S.sheets.find(x=>x.i===S.sel),d=S.surf,m=S.meta;
+  $('mediaCard').hidden=!s||!m;
+  if(!s||!m){$('info').innerHTML='<b style="font-size:14px">판 정보</b><div class="muted" style="margin-top:6px">판을 고르세요</div>';$('accCard').hidden=true;$('boxCard').hidden=true;return;}
+  $('accCard').hidden=false;$('boxCard').hidden=false;
+  const M=d&&d.max;
+  $('info').innerHTML=`<b style="font-size:14px">판 ${s.i} 정보</b>
+   <div class="big" style="margin-top:6px;color:${M?LVC[M.level]:'#7d8ba1'}">${M?`${M.v>0?'+':'−'}${Math.abs(M.v).toFixed(2)} px · ${esc(M.levelName)}`:(d&&!d.n?'측정 없음':'…')}</div>
+   ${M?`<div class="muted" style="font-size:13px">${esc(M.where)} · 앞 끝에서 ${M.fromFront.toLocaleString()} mm</div>`:''}
+   <div class="kv"><span>박스</span><b>박스 ${s.box} · 위에서 ${s.fromTop}번째</b><span>절단 시각</span><b>${s.partial?'지나가는 중':s.t.slice(11,19)}</b>
+   <span>크기</span><b>${Math.round(s.cut).toLocaleString()} × ${m.wd?Math.round(m.wd).toLocaleString():'-'} mm</b><span>코일</span><b>${esc(m.coil)} · ${esc(m.company||'')}</b><span>규격</span><b>${esc(m.spec||'-')}</b></div>`;
+  const cov=d?Math.round((d.cov||0)*100):Math.round((s.cov||0)*100);
+  const A=(m.accuracy||[]).map(a=>`<div class="acc"><i style="background:${a.ok?'#1e7a46':'#c26a00'}">${a.ok?'✓':'!'}</i><span>${esc(a.text)}</span></div>`).join('');
+  $('accCard').innerHTML=`<b style="font-size:14px">이 판 측정 정확도</b>
+   <div class="kv"><span>실측 단면</span><b>${d?d.n:s.n}개</b><span>길이 덮음</span><b>${cov}% <span class="muted" style="font-size:12px">(50mm 칸 기준)</span></b><span>가장 긴 빈 곳</span><b>${(d?d.gap:s.gap).toLocaleString()} mm</b><span>위치 오차</span><b>약 ±${m.posErr} mm <span class="muted" style="font-size:12px">(길이 방향)</span></b></div>
+   <div class="bar"><i style="width:${cov}%;background:${cov>=60?'#1e7a46':cov>=35?'#c26a00':'#b3261e'}"></i></div>${A}
+   <div class="acc"><i style="background:#5c6478">i</i><span>높이는 카메라 화소(px) 단위 — 한줌 판정 기준(국부 0.8px)과 같은 눈금. mm 환산은 세로 보정값이 생기면 바뀝니다.</span></div>`;
+  const B=m.boxes.map(b=>{const pl=b.plan!=null?b.plan+(b.planNote?1:0):null;return `<tr><td>박스 ${b.n}</td><td>${b.count}</td><td>${pl==null?'-':pl}${b.planNote?' <span class="muted" style="font-size:11px">(처음 1장)</span>':''}</td><td style="color:${pl==null?'#7d8ba1':b.count===pl?'#1e7a46':'#c26a00'}">${pl==null?'-':b.count===pl?'같음':(b.count>pl?'+':'')+(b.count-pl)}</td></tr>`;}).join('');
+  $('boxCard').innerHTML=`<b style="font-size:14px">절단 장수 — PLC vs 작업지시</b>
+   <table class="btab"><tr><th>박스</th><th>PLC 절단</th><th>지시</th><th>차이</th></tr>${B}
+   <tr><td><b>합계</b></td><td><b>${m.done}</b></td><td><b>${m.planTotal!=null?m.planTotal:(m.estSheets!=null?'약 '+m.estSheets+' (무게)':'-')}</b></td><td></td></tr></table>
+   <div class="muted" style="font-size:12px;margin-top:6px">절단 = 이송이 절단 길이까지 간 뒤 0으로 돌아간 경우만 셈(역송·수동 리셋·머리 자르기 제외)${m.resets?` · 수동 리셋 ${m.resets}회 제외`:''}</div>`;
+}
+function renderAll(){renderHead();renderList();draw();renderSections();renderInfo();}
+setMode(S.mode,true);
+</script>
+</body>
+</html>

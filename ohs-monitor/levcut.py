@@ -1,0 +1,855 @@
+# -*- coding: utf-8 -*-
+"""
+절단 판 입체 (2026-12-11) — 실제로 잘린 판 1장마다 레이저 실측 표면을 보여 주는 새 서비스
+
+기존 화면(flat-pc·flat-3tab 등)은 그대로 두고, 이 모듈이 /api/cut/* 와 /flat-cut 화면을 따로 제공한다.
+기존 API(api/map·api/surface)의 계산은 바꾸지 않는다.
+
+정확도를 위해 다시 짠 부분 (기존 계산과 다른 점)
+1) 절단 장수
+   - 기존: MOVELENSV가 100mm 넘게 줄면 무조건 '절단 1장' → 거꾸로 보내기(역송)·수동 리셋·머리 자르기까지 장수로 셈.
+   - 새 규칙: 줄기 직전 값이 절단 길이에서 600mm 안(2초 샘플 사이 최대 이송 ≈ 500mm)이고, 줄어든 뒤 값이 600mm 미만일 때만 절단.
+     12/10 QJ3CXB: 기존 282장 → 새 규칙 278장 = 작업지시(68+68+68+73) + 「처음부분 1장」. AU01729A: 279 → 262장(무게 환산 약 260장).
+   - 코일 번호가 비어(0000…) 기록된 구간(QJ3CXB 2번째 박스 68장)도 시간 범위로 포함.
+2) 시간 → 위치(mm)
+   - PLC는 2~3초마다 1줄. 그 사이를 단순 직선으로 이으면 절단·정지·재출발이 낀 구간에서 수백 mm 틀어짐.
+   - 새 계산: 정상 이송 속도(코일별 실측)를 구해, 절단은 '절단 길이까지 간 뒤 멈춤 → 다음 판 출발', 짧게 움직인 구간은
+     앞·뒤 구간이 움직였는지로 '움직이다 섬'/'섰다가 출발'을 판단해 그 순간에 맞춰 놓는다. 역송(뒤로 보냄)은 위치도 뒤로.
+     카운터만 0으로 되돌린 경우(수동 리셋)는 판이 움직이지 않은 것으로 본다.
+3) 카메라 시각 ↔ PLC 시각 차이(지연)
+   - 단면이 바뀌는 정도(판이 움직이면 레이저 모양이 변함)와 PLC 이송 여부가 가장 잘 맞는 시간 차이를 코일마다 찾는다(−3~+6초, 0.1초 간격).
+     맞춤 정도가 약하면(평평한 판뿐이라 구분이 안 되면) 설정값(OHS_CUT_LAG_S, 기본 0) 사용 + 화면에 「미확인」.
+4) 카메라 ~ 절단 칼날 거리
+   - 레이저가 보는 곳은 칼날보다 OHS_CUT_CAM_MM 만큼 코일 쪽(앞)에 있다고 보고 위치를 뺀다. 현장 실측 전에는 0 + 화면에 「미보정」.
+5) 판 표면
+   - 멈춘 동안 같은 자리를 수십 장 찍은 단면은 1장으로 합침(한 자리만 무겁게 보이지 않게).
+   - 50mm 칸마다 실측 단면의 중앙값. 빈 칸은 150mm 이하만 이어 그리고, 그보다 긴 빈 곳은 '측정 없음'으로 남김(지어내지 않음).
+   - 판마다 측정 단면 수·덮은 비율·가장 긴 빈 곳을 함께 보여 준다.
+"""
+import bisect
+import datetime as dt
+import json
+import math
+import re
+import threading
+import time
+
+C = {}            # register()가 monitor_app의 도구를 넣어 줌
+_lock = threading.Lock()
+_memo = {}        # 코일 계산 결과(지난 작업은 오래, 진행 중은 짧게)
+
+BIN_MM = 50
+FILL_MAX_MM = 150
+LAG_RANGE = (-3.0, 6.0)
+
+
+def _env_f(name, dflt):
+    try:
+        return float(C["env"](name, str(dflt)) or dflt)
+    except Exception:  # noqa: BLE001
+        return float(dflt)
+
+
+def _num(v):
+    try:
+        return float(v)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _ts(sec):
+    return C["fmt"](dt.datetime(1970, 1, 1) + dt.timedelta(seconds=sec))
+
+
+def _med(v):
+    v = sorted(v)
+    n = len(v)
+    return 0.0 if not n else (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2)
+
+
+def _pct(v, p):
+    v = sorted(v)
+    return v[min(len(v) - 1, max(0, int(round((len(v) - 1) * p))))] if v else None
+
+
+# ───────────────────────── 작업지시(ERP) ─────────────────────────
+def erp_info(coil):
+    r = C["db"].q("SELECT product_name p,company_name c,specification s,process_rule r,original_weight w,status st,"
+                  "DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s') a,DATE_FORMAT(update_time,'%Y-%m-%d %H:%i:%s') u "
+                  f"FROM erp_data WHERE product_name={C['lit'](coil)} ORDER BY id DESC LIMIT 1")
+    if not r:
+        return None
+    e = r[0]
+    spec = str(e.get("s") or "").upper().replace(" ", "")
+    m = re.match(r"^([\d.]+)X([\d.]+)", spec)
+    t = w = None
+    if m:
+        t, w = float(m.group(1)), float(m.group(2))
+        if w < 20:               # 폭이 피트(3·4·5)로 적힌 규격
+            w = round(w * 304.8, 1)
+    rule = str(e.get("r") or "")
+    counts = []
+    for part in re.split(r"[,，\n]", rule):
+        mm = re.search(r"나머지\s*\(\s*(\d+)\s*\)", part) or re.search(r"=\s*(\d+)\s*(?:장)?\s*$", part.strip())
+        if mm:
+            counts.append(int(mm.group(1)))
+    extra = 1 if re.search(r"처음\s*부분\s*1\s*장", rule) else 0
+    wt = _num(e.get("w"))
+    est = None
+    if t and w and wt:
+        est = wt / (t * w * 7.85e-6)        # 무게 → 길이(mm), 비중 7.85
+    return {"coil": e.get("p"), "company": e.get("c"), "spec": e.get("s"), "rule": rule, "t": t, "wd": w, "weight": wt,
+            "boxPlan": counts, "planTotal": (sum(counts) + extra) if counts else None, "headExtra": extra,
+            "estLen": round(est) if est else None, "status": e.get("st"), "started": e.get("a"), "updated": e.get("u")}
+
+
+# ───────────────────────── PLC → 절단·위치 ─────────────────────────
+def _window(coil, day):
+    db, lit = C["db"], C["lit"]
+    d0, d1 = day + " 00:00:00", (dt.datetime.strptime(day, "%Y-%m-%d") + dt.timedelta(days=1)).strftime("%Y-%m-%d") + " 00:00:00"
+    a = db.q("SELECT DATE_FORMAT(MIN(TIMESTAMP),'%Y-%m-%d %H:%i:%s') a,DATE_FORMAT(MAX(TIMESTAMP),'%Y-%m-%d %H:%i:%s') b FROM LEVELING_DATA "
+             f"WHERE COIL_ID={lit(coil)} AND TIMESTAMP>={lit(d0)} AND TIMESTAMP<{lit(d1)}")
+    ts = [C["parse"](x[k]) for x in a for k in ("a", "b") if x.get(k)]
+    if not ts:
+        b = db.q("SELECT DATE_FORMAT(MIN(captured_at),'%Y-%m-%d %H:%i:%s') a,DATE_FORMAT(MAX(captured_at),'%Y-%m-%d %H:%i:%s') b "
+                 f"FROM flatness_plate WHERE coil_id={lit(coil)} AND captured_at>={lit(d0)} AND captured_at<{lit(d1)}")
+        ts = [C["parse"](x[k]) for x in b for k in ("a", "b") if x.get(k)]
+    if not ts:
+        return None
+    return min(ts) - dt.timedelta(seconds=40), max(ts) + dt.timedelta(seconds=20)
+
+
+def _rows(t0, t1):
+    rows = C["db"].q("SELECT DATE_FORMAT(TIMESTAMP,'%Y-%m-%d %H:%i:%s') t,MOVELENSV mv,CUTLENSET cut,BOXIDX b,COIL_ID c,SPEEDSET sp "
+                     f"FROM LEVELING_DATA WHERE TIMESTAMP BETWEEN {C['lit'](C['fmt'](t0))} AND {C['lit'](C['fmt'](t1))} ORDER BY TIMESTAMP")
+    out = []
+    for r in rows:
+        out.append({"t": C["esec"](C["parse"](r["t"])), "mv": _num(r.get("mv")) or 0.0, "cut": _num(r.get("cut")) or 0.0,
+                    "b": r.get("b"), "c": (r.get("c") or "").strip(), "sp": _num(r.get("sp"))})
+    return out
+
+
+def is_cut(pm, pc, mv):
+    """절단 1장: 직전 값이 절단 길이 600mm 안까지 왔고(2초 사이 최대 이송 ≈ 500mm), 줄어든 뒤 600mm 미만."""
+    return pm - mv > 100 and 100 <= pc < 20000 and pm >= pc - 600 and mv < 600
+
+
+def build_track(coil, rows):
+    """PLC 줄 → 움직임 매듭(시각, 누적 위치 mm)·절단 목록. 누적 위치 = 칼날을 지나간 판 길이."""
+    # 다른 코일 번호(0000·빈 값 제외)가 섞이면 그 앞뒤로 자름
+    own = [i for i, r in enumerate(rows) if r["c"] == coil]
+    if own:
+        lo, hi = own[0], own[-1]
+        blank = lambda c: (not c) or re.fullmatch(r"0+", c) is not None   # noqa: E731
+        while lo > 0 and blank(rows[lo - 1]["c"]):
+            lo -= 1
+        while hi < len(rows) - 1 and blank(rows[hi + 1]["c"]):
+            hi += 1
+        rows = rows[lo:hi + 1]
+    if len(rows) < 2:
+        return None
+    # 정상 이송 속도(mm/s): 절단·리셋 없는 구간의 Δmv/Δt 상위 값(가속·감속 구간 제외)
+    sp = []
+    for a, b in zip(rows, rows[1:]):
+        dtt, d = b["t"] - a["t"], b["mv"] - a["mv"]
+        if 0 < dtt <= 4 and d > 30 and not is_cut(a["mv"], a["cut"], b["mv"]):
+            sp.append(d / dtt)
+    v = _pct(sp, 0.8) if len(sp) >= 5 else None
+    spset = next((r["sp"] for r in rows if r["sp"]), None)
+    if not v:
+        v = (spset or 15) * 1000 / 60
+    v = max(50.0, min(1500.0, v))
+    D = [b["mv"] - a["mv"] for a, b in zip(rows, rows[1:])]
+    knots = [(rows[0]["t"], rows[0]["mv"])]
+    done = 0.0                       # 지금 판 시작 위치(누적)
+    L = rows[0]["mv"]
+    cuts, resets = [], []
+    for k, (a, b) in enumerate(zip(rows, rows[1:])):
+        ta, tb = a["t"], b["t"]
+        dtt = max(0.1, tb - ta)
+        La = done + a["mv"]
+        if is_cut(a["mv"], a["cut"], b["mv"]):
+            go1 = max(0.0, a["cut"] - a["mv"])           # 절단 길이까지 남은 이송
+            go2 = max(0.0, b["mv"])                      # 다음 판 출발 후 이송
+            t1, t2 = go1 / v, go2 / v
+            if t1 + t2 > dtt:
+                t1, t2 = dtt * t1 / (t1 + t2), dtt * t2 / (t1 + t2)
+            tc = ta + t1
+            Lc = La + go1
+            knots.append((tc, Lc))
+            knots.append((max(tc, tb - t2), Lc))
+            done = Lc
+            cuts.append({"t": tc, "at": Lc, "cut": a["cut"], "b": a["b"], "c": a["c"], "row": k})
+            L = done + b["mv"]
+            knots.append((tb, L))
+            continue
+        d = b["mv"] - a["mv"]
+        if abs(d) > v * dtt * 1.3 + 50:                  # 카운터만 바뀜(수동 리셋·머리 자르기) → 판은 그 자리
+            if a["mv"] > 100 and b["mv"] < 600 and d < 0:
+                resets.append({"t": ta, "at": La, "mv": a["mv"]})
+            done = La - b["mv"]
+            knots.append((tb, La))
+            L = La
+            continue
+        if abs(d) < 1:
+            knots.append((tb, La))
+            continue
+        tau = abs(d) / v
+        if tau >= dtt * 0.85:
+            knots.append((tb, La + d))
+        else:
+            prev_mv = k > 0 and abs(D[k - 1]) >= 1
+            next_mv = k + 1 < len(D) and abs(D[k + 1]) >= 1
+            if prev_mv and not next_mv:      # 움직이다 섰음 → 앞쪽에서 이동
+                knots.append((ta + tau, La + d))
+                knots.append((tb, La + d))
+            elif next_mv and not prev_mv:    # 섰다가 출발 → 뒤쪽에서 이동
+                knots.append((tb - tau, La))
+                knots.append((tb, La + d))
+            else:
+                knots.append((tb, La + d))
+        L = La + d
+    # 진행 중(마지막 절단 뒤 이송)
+    last = rows[-1]
+    partial = None
+    if last["mv"] > 50:
+        partial = {"at0": done, "mv": last["mv"], "cut": last["cut"], "t": last["t"]}
+    T = [x[0] for x in knots]
+    Lv = [x[1] for x in knots]
+    # 시각이 같은 매듭 정리(뒤 값이 이김)
+    TT, LL = [], []
+    for t, l in zip(T, Lv):
+        if TT and t <= TT[-1]:
+            LL[-1] = l
+            continue
+        TT.append(t)
+        LL.append(l)
+    return {"T": TT, "L": LL, "v": v, "spset": spset, "cuts": cuts, "resets": resets, "partial": partial,
+            "t0": rows[0]["t"], "t1": rows[-1]["t"], "rows": len(rows)}
+
+
+def pos_at(tr, t):
+    T, L = tr["T"], tr["L"]
+    i = bisect.bisect_left(T, t)
+    if i <= 0:
+        return L[0]
+    if i >= len(T):
+        return L[-1]
+    a, b = T[i - 1], T[i]
+    f = 0.0 if b == a else (t - a) / (b - a)
+    return L[i - 1] + (L[i] - L[i - 1]) * f
+
+
+def speed_at(tr, t, w=0.25):
+    return abs(pos_at(tr, t + w) - pos_at(tr, t - w)) / (2 * w)
+
+
+# ───────────────────────── 판(절단) 목록 · 박스 ─────────────────────────
+def sheets_of(tr, erp):
+    cuts = tr["cuts"]
+    sheets = []
+    for i, c in enumerate(cuts):
+        ln = c["cut"]
+        sheets.append({"i": i + 1, "t": c["t"], "end": c["at"], "start": c["at"] - ln, "cut": ln, "bx": c["b"]})
+    if tr["partial"]:
+        p = tr["partial"]
+        sheets.append({"i": len(cuts) + 1, "t": p["t"], "end": p["at0"] + p["cut"], "start": p["at0"], "cut": p["cut"], "bx": None,
+                       "partial": True, "fed": p["mv"]})
+    # 박스: BOXIDX가 바뀌는 곳(빈 값도 하나의 묶음) — 값이 하나뿐이면 절단 길이가 바뀌는 곳
+    vals = [s["bx"] for s in sheets if not s.get("partial")]
+    use_box = len({v for v in vals if v not in (None, "", 0)}) >= 2 or (None in vals and len(set(vals)) >= 2)
+    boxes, cur = [], None
+    for s in sheets:
+        if s.get("partial") and cur is not None:
+            key = cur["key"]
+        elif use_box:
+            key = s["bx"]
+        else:   # 박스 번호가 하나뿐 → 절단 길이가 3mm 넘게 바뀌면 새 박스(작은 보정값 변화는 같은 박스)
+            key = cur["key"] if cur is not None and abs(s["cut"] - cur["cut"]) <= 3 else round(s["cut"])
+        if cur is None or key != cur["key"]:
+            cur = {"n": len(boxes) + 1, "key": key, "raw": s["bx"], "s1": s["i"], "s2": s["i"], "cut": s["cut"]}
+            boxes.append(cur)
+        cur["s2"] = s["i"]
+        s["box"] = cur["n"]
+    plan = (erp or {}).get("boxPlan") or []
+    for bx in boxes:
+        bx["count"] = sum(1 for s in sheets if s["box"] == bx["n"] and not s.get("partial"))
+        bx["plan"] = plan[bx["n"] - 1] if bx["n"] - 1 < len(plan) else None
+        if bx["n"] == 1 and (erp or {}).get("headExtra") and bx["plan"] is not None:
+            bx["planNote"] = "처음부분 1장 포함"
+    for s in sheets:
+        bx = boxes[s["box"] - 1]
+        s["fromTop"] = bx["s2"] - s["i"] + 1      # 박스에 쌓인 순서: 마지막 판이 맨 위
+    return sheets, boxes
+
+
+# ───────────────────────── 단면 → 판 위치 ─────────────────────────
+def _changes(P):
+    """연속 단면 사이 모양 변화(px, 가운데 열 평균 절댓값 차이)."""
+    out = []
+    for a, b in zip(P, P[1:]):
+        if b[0] - a[0] > 1.5:
+            continue
+        ha, hb = a[4], b[4]
+        n = len(ha)
+        lo, hi = max(2, n // 32), n - max(2, n // 32)
+        # 3칸 평균으로 잡음을 줄인 뒤 열별 차이의 90% 값(가장자리 물결처럼 일부 열만 변해도 잡히게)
+        dd = sorted(abs((hb[j - 1] + hb[j] + hb[j + 1]) - (ha[j - 1] + ha[j] + ha[j + 1])) / 3 for j in range(lo, hi))
+        out.append(((a[0] + b[0]) / 2, dd[int(len(dd) * 0.9)] if dd else 0.0))
+    return out
+
+
+def _events(tr):
+    """PLC 기준 판이 서는/출발하는 순간들."""
+    T, L = tr["T"], tr["L"]
+    ev, prev = [], None
+    for k in range(1, len(T)):
+        mv = abs(L[k] - L[k - 1]) / max(1e-3, T[k] - T[k - 1]) > 40
+        if prev is not None and mv != prev:
+            ev.append(T[k - 1])
+        prev = mv
+    return ev
+
+
+def _lag_score(tr, ch, lag):
+    mv, st = [], []
+    for t, d in ch:
+        (mv if speed_at(tr, t - lag) > 40 else st).append(d)
+    if len(mv) < 30 or len(st) < 30:
+        return None
+    m1, m0 = sum(mv) / len(mv), sum(st) / len(st)
+    v1 = sum((x - m1) ** 2 for x in mv) / len(mv)
+    v0 = sum((x - m0) ** 2 for x in st) / len(st)
+    return (m1 - m0) / math.sqrt((v1 + v0) / 2 + 1e-6)
+
+
+def estimate_lag(tr, P, curve=None):
+    """카메라 시각 − PLC 시각(초). 판이 서고 출발하는 순간 앞뒤 4초 안의 단면 변화로 맞춤.
+    반환: (lag, 점수, 표본 수, 뚜렷함). 뚜렷함 = 최고 점수 − 2초 어긋났을 때 점수(클수록 확실)."""
+    ev = _events(tr)
+    ch = _changes(P)
+    if ev:
+        lo, hi = LAG_RANGE
+
+        def near(t):   # 카메라 시각 t가 어떤 순간(PLC) + 시간 차 범위의 앞뒤 4초 안인지
+            k = bisect.bisect_left(ev, t - hi - 4)
+            return k < len(ev) and ev[k] <= t - lo + 4
+        ch = [(t, d) for t, d in ch if near(t)]
+    if len(ch) < 150:
+        return None, 0.0, len(ch), 0.0
+    lo, hi = LAG_RANGE
+    sc = {}
+    for s in range(int(round((hi - lo) / 0.1)) + 1):
+        lag = round(lo + s * 0.1, 1)
+        v = _lag_score(tr, ch, lag)
+        if v is not None:
+            sc[lag] = v
+            if curve is not None:
+                curve.append([lag, round(v, 3)])
+    if not sc:
+        return None, 0.0, len(ch), 0.0
+    best = max(sc, key=sc.get)
+    side = [sc.get(round(best + d, 1)) for d in (-2.0, 2.0)]
+    side = [x for x in side if x is not None]
+    sharp = sc[best] - (sum(side) / len(side) if side else 0.0)
+    return best, round(sc[best], 2), len(ch), round(sharp, 2)
+
+
+def assign(tr, P, lag, cam_mm):
+    """단면마다 (판 위치 mm, 이동 중 여부). 멈춘 동안 같은 자리 단면은 1개로 합침."""
+    out = []
+    for ts, x0, x1, y, h in P:
+        tp = ts - lag
+        if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
+            continue
+        c = pos_at(tr, tp) - cam_mm
+        out.append([c, h, ts, speed_at(tr, tp) > 40])
+    # 같은 자리(5mm 안) 연속 단면 → 중앙값 1개
+    merged, grp = [], []
+    def flush():
+        if not grp:
+            return
+        if len(grp) == 1:
+            merged.append((grp[0][0], grp[0][1], grp[0][2], 1))
+        else:
+            n = len(grp[0][1])
+            merged.append((_med([g[0] for g in grp]), [round(_med([g[1][j] for g in grp]), 2) for j in range(n)], grp[0][2], len(grp)))
+    for r in out:
+        if grp and abs(r[0] - grp[-1][0]) <= 5 and r[2] - grp[-1][2] < 3:
+            grp.append(r)
+        else:
+            flush()
+            grp = [r]
+    flush()
+    return merged
+
+
+def coil_calc(coil, day, live=False):
+    key = (coil, day)
+    ttl = 4 if live else 300
+    with _lock:
+        hit = _memo.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+    w = _window(coil, day)
+    if not w:
+        return None
+    t0, t1 = w
+    if live:
+        t1 = max(t1, C["now_kst"]())
+    tr = build_track(coil, _rows(t0, t1))
+    if not tr:
+        return None
+    erp = erp_info(coil)
+    sheets, boxes = sheets_of(tr, erp)
+    P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+    lag_set = _env_f("OHS_CUT_LAG_S", 0)
+    cam_mm = _env_f("OHS_CUT_CAM_MM", 0)
+    lag, score, nch, sharp = estimate_lag(tr, P)
+    use_lag, lag_ok = lag_set, False
+    if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 300:
+        use_lag, lag_ok = lag, True
+    prof = assign(tr, P, use_lag, cam_mm)
+    starts = [s["start"] for s in sheets]
+    per = {}
+    for p in prof:
+        i = bisect.bisect_right(starts, p[0]) - 1
+        if i < 0:
+            continue
+        s = sheets[i]
+        u = p[0] - s["start"]
+        if 0 <= u <= s["cut"]:
+            per.setdefault(s["i"], []).append((u, p[1], p[2], p[3]))
+    skey = (coil, day, round(use_lag, 1), cam_mm)
+    for s in sheets:
+        s["prof"] = per.get(s["i"], [])
+        s.update(_summary(s, skey))
+    res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
+           "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
+           "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time()}
+    with _lock:
+        _memo[key] = (time.time(), res)
+        if len(_memo) > 30:
+            for k in sorted(_memo, key=lambda k: _memo[k][0])[:10]:
+                _memo.pop(k, None)
+    return res
+
+
+# ───────────────────────── 판 표면 ─────────────────────────
+def _edge():
+    return max(0, min(8, int(_env_f("OHS_EDGE_TRIM", 2))))
+
+
+def _levels():
+    try:
+        v = [float(x) for x in str(C["env"]("OHS_FLAT_LV_PX", "0.6,1.0,1.5,2.5")).split(",")]
+        return v if len(v) == 4 else [0.6, 1.0, 1.5, 2.5]
+    except Exception:  # noqa: BLE001
+        return [0.6, 1.0, 1.5, 2.5]
+
+
+LV_NAME = ["평평", "조금", "주의", "많이", "불량"]
+
+
+def _lv(v):
+    a, k, cuts = abs(v or 0), 0, _levels()
+    while k < 4 and a >= cuts[k]:
+        k += 1
+    return k
+
+
+def _peak(h):
+    e = max(1, _edge())
+    best, at = 0.0, 0
+    for j in range(e, len(h) - e):
+        v = _med(h[j - 1:j + 2])
+        if abs(v) > abs(best):
+            best, at = v, j
+    return best, at
+
+
+SIG_MM = 100          # 길이 방향 매끄럽게: 가우스 폭(mm)
+W_AVG = 5             # 폭 방향 매끄럽게: 칸 수(64칸 중 5칸 ≈ 판 폭의 8%)
+_sumcache = {}
+
+
+def _smooth_w(h):
+    """폭 방향: 3칸 중앙값(튀는 점 제거) → 5칸 이동 평균. 철판 굴곡은 수백 mm 단위라 이 정도는 모양을 지우지 않음."""
+    n = len(h)
+    m = [_med(h[max(0, j - 1):j + 2]) for j in range(n)]
+    r = W_AVG // 2
+    out = []
+    for j in range(n):
+        a, b = max(0, j - r), min(n, j + r + 1)
+        out.append(sum(m[a:b]) / (b - a))
+    return out
+
+
+def _grid(s, smooth=True):
+    """판 1장 → 50mm 칸 × 폭 64칸. smooth: 폭 방향 평활 + 길이 방향 가우스(실제 단면 위치 기준) 가중 평균.
+    측정 단면이 150mm 안에 없는 칸은 None(측정 없음)."""
+    L = s["cut"] or 2438
+    nb = max(6, int(round(L / BIN_MM)))
+    pr = sorted(s["prof"], key=lambda x: x[0])
+    N = len(pr[0][1]) if pr else C["N"]
+    us = [p[0] for p in pr]
+    grid, have, filled = [], [], []
+    if smooth:
+        hs = [_smooth_w(p[1]) for p in pr]
+        for k in range(nb):
+            c = (k + 0.5) * L / nb
+            a, b = bisect.bisect_left(us, c - 3 * SIG_MM), bisect.bisect_right(us, c + 3 * SIG_MM)
+            near = min((abs(us[x] - c) for x in range(a, b)), default=None)
+            inbin = sum(1 for x in range(a, b) if abs(us[x] - c) <= L / nb / 2)
+            if near is None or near > FILL_MAX_MM / 2 + L / nb / 2:
+                grid.append(None)
+                have.append(0)
+                filled.append(0)
+                continue
+            ws = [math.exp(-0.5 * ((us[x] - c) / SIG_MM) ** 2) * math.sqrt(pr[x][3]) for x in range(a, b)]
+            sw = sum(ws) or 1.0
+            grid.append([round(sum(w * hs[x][jj] for w, x in zip(ws, range(a, b))) / sw, 2) for jj in range(N)])
+            have.append(inbin)
+            filled.append(0 if inbin else 1)
+        return grid, have, filled, nb, N
+    bins = [[] for _ in range(nb)]
+    for u, h, ts, kk in pr:
+        bins[min(nb - 1, int(u / L * nb))].append(h)
+    for b in bins:
+        if b:
+            grid.append([round(_med([h[x] for h in b]), 2) for x in range(N)])
+            have.append(len(b))
+        else:
+            grid.append(None)
+            have.append(0)
+    fill = max(1, int(FILL_MAX_MM / (L / nb)))
+    idx = [k for k, g in enumerate(grid) if g is not None]
+    filled = [0] * nb
+    for a, b in zip(idx, idx[1:]):
+        if 1 < b - a <= fill + 1:
+            for k in range(a + 1, b):
+                w = (k - a) / (b - a)
+                grid[k] = [round(x + (y - x) * w, 2) for x, y in zip(grid[a], grid[b])]
+                filled[k] = 1
+    return grid, have, filled, nb, N
+
+
+def _gpeak(grid, filled, N):
+    e = max(1, _edge())
+    best = (0.0, 0, e)
+    for k, r in enumerate(grid):
+        if r is None or filled[k]:
+            continue
+        for j in range(e, N - e):
+            if abs(r[j]) > abs(best[0]):
+                best = (r[j], k, j)
+    return best
+
+
+def _summary(s, key=None):
+    pr = s["prof"]
+    L = s["cut"] or 1
+    nb = max(6, int(round(L / BIN_MM)))
+    ck = (key, s["i"], len(pr), round(s["start"]), round(sum(p[0] for p in pr), 1)) if key else None
+    if ck and ck in _sumcache:
+        return _sumcache[ck]
+    have = set(min(nb - 1, int(u / L * nb)) for u, *_ in pr)
+    cov = len(have) / nb
+    pos = sorted(u for u, *_ in pr)
+    gaps = [b - a for a, b in zip([0.0] + pos, pos + [L])]
+    o = {"n": len(pr), "cov": round(cov, 2), "gap": round(max(gaps)) if pos else round(L)}
+    if pr:
+        g, hv, fl, nb2, N = _grid(s, True)
+        v = _gpeak(g, fl, N)[0]
+        o.update(hmax=round(v, 2), lv=_lv(v))
+    if ck and not s.get("partial"):
+        if len(_sumcache) > 5000:
+            _sumcache.clear()
+        _sumcache[ck] = o
+    return o
+
+
+def surface(res, i, smooth=True):
+    s = next((x for x in res["sheets"] if x["i"] == i), None)
+    if not s:
+        return {"error": "그 판이 없습니다"}
+    L = s["cut"] or 2438
+    pr = s["prof"]
+    grid, have, filled, nb, N = _grid(s, smooth)
+    idx = [k for k, g in enumerate(grid) if g is not None]
+    out = {"i": i, "box": s["box"], "fromTop": s["fromTop"], "cut": L, "t": _ts(s["t"]), "partial": bool(s.get("partial")),
+           "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
+           "pos": [round(u) for u, *_ in sorted(pr)], "n": len(pr), "cov": s["cov"], "gap": s["gap"],
+           "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
+           "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
+    if not idx:
+        return out
+    v, li, wi = _gpeak(grid, filled, N)
+    out["max"] = {"v": round(v, 2), "li": li, "wi": wi, "fromFront": round((li + 0.5) / nb * L), "level": _lv(v), "levelName": LV_NAME[_lv(v)]}
+    zone = 0 if wi < N * 0.25 else 2 if wi > N * 0.75 else 1
+    out["max"]["zone"] = zone
+    out["max"]["where"] = [out["sides"][0] + " 가장자리", "가운데", out["sides"][1] + " 가장자리"][zone]
+    out["cross"] = grid[li]
+    out["line"] = [None if r is None else r[wi] for r in grid]
+    return out
+
+
+def thumb(res, i, nw=16, nl=24):
+    d = surface(res, i)
+    if d.get("error"):
+        return None
+    R, N = d["rows"], d["N"]
+    g = []
+    for k in range(nl):
+        a, b = int(k * len(R) / nl), max(int(k * len(R) / nl) + 1, int((k + 1) * len(R) / nl))
+        rs = [r for r in R[a:b] if r is not None]
+        if not rs:
+            g.append(None)
+            continue
+        row = []
+        for j in range(nw):
+            c0, c1 = int(j * N / nw), max(int(j * N / nw) + 1, int((j + 1) * N / nw))
+            vals = [r[x] for r in rs for x in range(c0, c1)]
+            row.append(round(max(vals, key=abs), 1) if vals else 0)
+        g.append(row)
+    return {"i": i, "g": g, "max": (d.get("max") or {}).get("v"), "lv": (d.get("max") or {}).get("level"), "n": d["n"], "cov": d["cov"]}
+
+
+# ───────────────────────── 녹화 영상 · 판정 그림 ─────────────────────────
+def _time_at(tr, coord):
+    """누적 위치가 coord에 처음 닿는 PLC 시각(초)."""
+    T, L = tr["T"], tr["L"]
+    for k in range(1, len(T)):
+        a, b = L[k - 1], L[k]
+        if a < coord <= b and b > a:
+            return T[k - 1] + (coord - a) / (b - a) * (T[k] - T[k - 1])
+    return None
+
+
+def media_of(res, i):
+    """판이 레이저 아래를 지나간 시간(카메라 시각) → 녹화 영상(카메라 2) 위치 + 그 사이 평탄도 판정 그림."""
+    s = next((x for x in res["sheets"] if x["i"] == i), None)
+    if not s:
+        return {"error": "그 판이 없습니다"}
+    tr, lag, cam = res["tr"], res["lag"]["used"], res["camMm"]
+    ta = _time_at(tr, s["start"] + cam)
+    tb = _time_at(tr, s["end"] + cam)
+    if ta is None:
+        return {"error": "이 판이 레이저를 지난 시각을 찾지 못했습니다"}
+    ta += lag
+    tb = (tb + lag) if tb is not None else ta + (s["cut"] or 2438) / tr["v"]
+    db, lit = C["db"], C["lit"]
+    out = {"i": i, "from": _ts(ta), "to": _ts(tb), "sec": round(tb - ta, 1)}
+    sg = db.q("SELECT segment_id seg,DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s') st,DATE_FORMAT(ended_at,'%Y-%m-%d %H:%i:%s') en,files "
+              f"FROM recording_segment WHERE started_at<={lit(_ts(ta))} AND ended_at>={lit(_ts(ta))} ORDER BY started_at DESC LIMIT 1")
+    if sg:
+        g = sg[0]
+        try:
+            files = json.loads(g.get("files") or "[]")
+        except Exception:  # noqa: BLE001
+            files = []
+        f2 = next((x for x in files if x.get("camera") == 2), None)
+        if f2:
+            st = C["esec"](C["parse"](g["st"]))
+            # 녹화 시간 = 녹화 시작부터 흐른 실제 시간(12/10 판정 163건으로 확인: 기울기 1.0000, ±0.5초)
+            out["video"] = {"seg": g["seg"], "file": f2.get("name"), "st": g["st"][11:19], "en": (g.get("en") or "")[11:19],
+                            "t": max(0, int(ta - st - 3)), "dur": round(tb - ta + 6)}
+    det = db.q("SELECT id,DATE_FORMAT(captured_at,'%H:%i:%s') t,metric m,score sc FROM detection_alert WHERE camera_id=2 AND captured_at BETWEEN "
+               f"{lit(_ts(ta - 2))} AND {lit(_ts(tb + 2))} ORDER BY captured_at LIMIT 12")
+    out["det"] = [{"id": r["id"], "t": r["t"], "m": r.get("m"), "sc": _num(r.get("sc"))} for r in det]
+    fl = db.q("SELECT id,DATE_FORMAT(captured_at,'%H:%i:%s') t,final_judge j,worst_feature w FROM flatness_plate WHERE captured_at BETWEEN "
+              f"{lit(_ts(ta - 2))} AND {lit(_ts(tb + 30))} ORDER BY captured_at LIMIT 4")
+    out["judge"] = [{"id": r["id"], "t": r["t"], "j": r.get("j"), "w": r.get("w")} for r in fl]
+    return out
+
+
+# ───────────────────────── 응답용 ─────────────────────────
+def sheet_list(res):
+    out = []
+    for s in res["sheets"]:
+        out.append({"i": s["i"], "box": s["box"], "fromTop": s["fromTop"], "t": _ts(s["t"]), "cut": s["cut"], "partial": bool(s.get("partial")),
+                    "n": s["n"], "cov": s["cov"], "gap": s["gap"], "hmax": s.get("hmax"), "lv": s.get("lv"),
+                    "fed": round(s["fed"]) if s.get("partial") else None})
+    return out
+
+
+def meta(res):
+    tr, erp = res["tr"], res["erp"] or {}
+    done = sum(1 for s in res["sheets"] if not s.get("partial"))
+    est = math.floor(erp["estLen"] / (res["sheets"][0]["cut"] or 2438)) if erp.get("estLen") and res["sheets"] else None
+    acc = []
+    lg = res["lag"]
+    acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
+                                                    else f"카메라↔PLC 시간 차 미확인 → 설정값 {lg['used']:+.1f}초 사용 (점수 {lg['score']}, 표본 {lg['samples']})")})
+    acc.append({"k": "cam", "ok": res["camSet"], "text": (f"카메라~절단 칼날 거리 {res['camMm']:,.0f} mm 반영" if res["camSet"]
+                                                          else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
+    err = round(tr["v"] * (0.3 if lg["ok"] else 1.0))
+    return {"coil": res["coil"], "day": res["day"], "company": erp.get("company"), "spec": erp.get("spec"), "rule": erp.get("rule"),
+            "wd": erp.get("wd"), "planTotal": erp.get("planTotal"), "estSheets": est, "done": done, "boxes": res["boxes"],
+            "speed": round(tr["v"] * 0.06, 1), "speedSet": tr["spset"], "resets": len(tr["resets"]), "profiles": res["nprof"],
+            "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "posErr": err,
+            "from": _ts(tr["t0"]), "to": _ts(tr["t1"])}
+
+
+# ───────────────────────── 등록 ─────────────────────────
+def _day_of(coil):
+    r = C["db"].q("SELECT DATE_FORMAT(MAX(TIMESTAMP),'%Y-%m-%d') d FROM LEVELING_DATA WHERE COIL_ID=" + C["lit"](coil))
+    return (r[0].get("d") if r else None) or C["now_kst"]().strftime("%Y-%m-%d")
+
+
+def current_coil():
+    """지금 작업 코일: 최근 10분 PLC 코일 번호(0000 제외) → 없으면 작업지시 진행중."""
+    n = C["now_kst"]()
+    r = C["db"].q("SELECT COIL_ID c FROM LEVELING_DATA WHERE TIMESTAMP>=" + C["lit"](C["fmt"](n - dt.timedelta(minutes=10))) +
+                  " AND COIL_ID NOT REGEXP '^0*$' ORDER BY TIMESTAMP DESC LIMIT 1")
+    if r and r[0].get("c"):
+        return r[0]["c"], True
+    a = C["db"].q("SELECT product_name p FROM erp_data WHERE work_type='LEVELLING' AND status='진행중' ORDER BY update_time DESC LIMIT 1")
+    if a:
+        return a[0]["p"], True
+    # 지금 작업이 없으면 최근 하루 안 마지막 작업
+    r = C["db"].q("SELECT COIL_ID c,DATE_FORMAT(TIMESTAMP,'%Y-%m-%d') d FROM LEVELING_DATA WHERE TIMESTAMP>=" + C["lit"](C["fmt"](n - dt.timedelta(hours=36))) +
+                  " AND COIL_ID NOT REGEXP '^0*$' ORDER BY TIMESTAMP DESC LIMIT 1")
+    return (r[0]["c"], False) if r and r[0].get("c") else (None, False)
+
+
+def register(app, ctx):
+    C.update(ctx)
+    from fastapi.responses import FileResponse
+    j, safe = ctx["json"], ctx["safe_day"]
+
+    def _get(coil, date, live=False):
+        day = safe(date) if date else _day_of(coil)
+        return coil_calc(coil, day, live=live)
+
+    @app.get("/flat-cut")
+    def page_flat_cut():
+        """절단 판 입체 — 실제로 잘린 판 1장마다 레이저 실측 표면, 지금 작업·지난 작업 (2026-12-11)."""
+        return FileResponse(str(ctx["static"] / "flat-cut.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/cut/now")
+    def api_cut_now():
+        try:
+            def f():
+                coil, active = current_coil()
+                line = ctx["line_state"]()
+                out = {"coil": coil, "active": active, "line": line, "now": C["fmt"](C["now_kst"]())}
+                if coil:
+                    day = C["now_kst"]().strftime("%Y-%m-%d") if active else _day_of(coil)
+                    out["day"] = day
+                    res = coil_calc(coil, day, live=active)
+                    if res:
+                        out["meta"] = meta(res)
+                        last = [s for s in res["sheets"] if not s.get("partial")]
+                        part = next((s for s in res["sheets"] if s.get("partial")), None)
+                        out["last"] = last[-1]["i"] if last else None
+                        out["lastAt"] = _ts(last[-1]["t"]) if last else None
+                        out["partial"] = {"i": part["i"], "fed": round(part["fed"]), "cut": part["cut"]} if part else None
+                sp = ctx["sampler"]()
+                out["sampler"] = sp.stat if sp else None
+                return out
+            return j(ctx["cached"]("cut:now", 3, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/coils")
+    def api_cut_coils(date: str | None = None):
+        day = safe(date)
+        try:
+            def f():
+                d0, d1 = day + " 00:00:00", (dt.datetime.strptime(day, "%Y-%m-%d") + dt.timedelta(days=1)).strftime("%Y-%m-%d") + " 00:00:00"
+                rows = C["db"].q("SELECT COIL_ID c,DATE_FORMAT(MIN(TIMESTAMP),'%H:%i') a,DATE_FORMAT(MAX(TIMESTAMP),'%H:%i') b,COUNT(*) n FROM LEVELING_DATA "
+                                 f"WHERE TIMESTAMP>={C['lit'](d0)} AND TIMESTAMP<{C['lit'](d1)} AND COIL_ID NOT REGEXP '^0*$' "
+                                 "GROUP BY COIL_ID HAVING COUNT(*)>=30 ORDER BY MIN(TIMESTAMP)")
+                out = []
+                for r in rows:
+                    e = erp_info(r["c"]) or {}
+                    out.append({"coil": r["c"], "from": r["a"], "to": r["b"], "company": e.get("company"), "spec": e.get("spec"),
+                                "plan": e.get("planTotal")})
+                return {"day": day, "coils": out}
+            return j(ctx["cached"](f"cut:coils:{day}", 30, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/sheets")
+    def api_cut_sheets(coil: str, date: str | None = None, live: int = 0):
+        try:
+            res = _get(coil, date, bool(live))
+            if not res:
+                return j({"error": "이 코일의 PLC 기록이 없습니다", "coil": coil})
+            return j({"meta": meta(res), "sheets": sheet_list(res)})
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/surface")
+    def api_cut_surface(coil: str, sheet: int, date: str | None = None, live: int = 0, raw: int = 0):
+        try:
+            res = _get(coil, date, bool(live))
+            if not res:
+                return j({"error": "이 코일의 PLC 기록이 없습니다"})
+            return j(surface(res, int(sheet), smooth=not raw))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/media")
+    def api_cut_media(coil: str, sheet: int, date: str | None = None, live: int = 0):
+        try:
+            res = _get(coil, date, bool(live))
+            if not res:
+                return j({"error": "이 코일의 PLC 기록이 없습니다"})
+            return j(ctx["cached"](f"cut:media:{coil}:{date}:{sheet}:{res['lag']['used']}", 30, lambda: media_of(res, int(sheet))))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/thumbs")
+    def api_cut_thumbs(coil: str, a: int, b: int, date: str | None = None, live: int = 0):
+        try:
+            res = _get(coil, date, bool(live))
+            if not res:
+                return j({"error": "이 코일의 PLC 기록이 없습니다"})
+            a2, b2 = max(1, int(a)), min(int(b), int(a) + 59)
+            return j({"thumbs": [t for t in (thumb(res, i) for i in range(a2, b2 + 1)) if t]})
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/diag")
+    def api_cut_diag(coil: str, date: str | None = None):
+        """정확도 점검: 절단 규칙 비교·속도·시간 차 맞춤 곡선·PLC 줄 간격."""
+        try:
+            day = safe(date) if date else _day_of(coil)
+            w = _window(coil, day)
+            if not w:
+                return j({"error": "기록 없음"})
+            rows = _rows(*w)
+            old = sum(1 for a, b in zip(rows, rows[1:]) if a["mv"] - b["mv"] > 100 and 100 <= a["cut"] < 20000)
+            res = coil_calc(coil, day)
+            tr = res["tr"]
+            P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+            curve = []
+            estimate_lag(tr, P, curve)
+            gaps = [round(b["t"] - a["t"]) for a, b in zip(rows, rows[1:])]
+            dbnow = C["db"].q("SELECT DATE_FORMAT(NOW(),'%Y-%m-%d %H:%i:%s') n")
+            fps = None
+            if len(P) > 10:
+                dts = [b[0] - a[0] for a, b in zip(P, P[1:]) if 0 < b[0] - a[0] < 2]
+                fps = round(1 / _med(dts), 2) if dts else None
+            per_sheet = [len(s["prof"]) for s in res["sheets"]]
+            return j({"coil": coil, "day": day, "cutsOld": old, "cutsNew": len(tr["cuts"]), "resets": tr["resets"][:30],
+                      "v": round(tr["v"]), "spset": tr["spset"], "plcGap": {str(g): gaps.count(g) for g in sorted(set(gaps))[:8]},
+                      "lag": res["lag"], "curve": curve, "profiles": len(P), "fpsMedian": fps,
+                      "perSheet": {"min": min(per_sheet) if per_sheet else 0, "med": _med(per_sheet), "max": max(per_sheet) if per_sheet else 0},
+                      "dbNow": dbnow[0]["n"] if dbnow else None, "pcNow": C["fmt"](C["now_kst"]()), "plan": (res["erp"] or {}).get("boxPlan"),
+                      "boxes": [{"n": b["n"], "raw": b["raw"], "count": b["count"], "plan": b["plan"]} for b in res["boxes"]]})
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)
+
+    @app.get("/api/cut/raw")
+    def api_cut_raw(t0: str, t1: str):
+        """점검용: 레이저 단면 원본(최대 20분)."""
+        try:
+            a, b = C["esec"](C["parse"](t0)), C["esec"](C["parse"](t1))
+            b = min(b, a + 1200)
+            P = C["prof"].between(a, b)
+            return j({"rows": [[round(ts, 2), x0, x1, y, [round(v, 2) for v in h]] for ts, x0, x1, y, h in P]})
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:200]}, 503)

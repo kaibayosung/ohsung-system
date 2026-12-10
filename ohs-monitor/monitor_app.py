@@ -1118,3 +1118,12 @@ def api_live_profile():
     age = round(time.time() + 9 * 3600 - p["ts"], 1) if p else None
     n = PROF.count()
     return _j({"profile": p, "age": age, "stat": sp.stat if sp else {"running": False}, "stored": n[0] if n else 0, "N": LP.N})
+
+
+# ───────────────────────── 절단 판 입체(새 서비스, 2026-12-11) — levcut.py ─────────────────────────
+# 실제로 잘린 판 1장마다 레이저 실측 표면. 기존 화면·API는 그대로 두고 /flat-cut, /api/cut/* 만 추가.
+import levcut as LC  # noqa: E402
+
+LC.register(app, {"db": db, "lit": lit, "fmt": fmt, "parse": parse, "esec": esec, "now_kst": now_kst, "cached": cached,
+                  "prof": PROF, "N": LP.N, "env": _env, "line_state": line_state, "json": _j, "safe_day": _day,
+                  "static": STATIC, "sampler": lambda: _PROF["sampler"]})
