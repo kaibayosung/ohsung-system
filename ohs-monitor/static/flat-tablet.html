@@ -30,8 +30,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ban.flash{animation:fl 1s 4}
 @keyframes fl{50%{filter:brightness(1.35)}}
 .body{display:grid;grid-template-columns:minmax(0,1fr) clamp(210px,27vw,330px);gap:8px;min-height:0}
-.plate{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:6px 8px;position:relative;min-height:0;display:flex;align-items:center}
-.plate svg{width:100%;height:100%;display:block}
+.plate{background:#fff;border:1.5px solid var(--line);border-radius:14px;position:relative;min-height:0;overflow:hidden}
+.plate svg{position:absolute;left:8px;top:6px;width:calc(100% - 16px);height:calc(100% - 12px);display:block}
 .empty[hidden]{display:none}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--sec);font-size:18px;background:rgba(255,255,255,.88);border-radius:14px;white-space:pre-line;padding:16px}
 .side{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
@@ -124,7 +124,8 @@ function strip(){
 function draw(){
   const d=S.shape,ps=S.map?S.map.plates.filter(p=>p.sheet===S.sel):[];
   const svg=$('pv'),box=svg.parentNode.getBoundingClientRect();
-  const W=620,H=Math.round(Math.max(330,Math.min(520,W*(box.height-12)/Math.max(300,box.width-16))));
+  // 글씨 크기가 화면마다 비슷하게: 높이 약 400 기준으로 가로를 칸 비율에 맞춤
+  const H=400,W=Math.round(Math.max(560,Math.min(1100,H*Math.max(200,box.width-16)/Math.max(200,box.height-12))));
   let v;
   if(!d||d.error||!d.grid){
     svg.innerHTML='';$('empty').hidden=false;

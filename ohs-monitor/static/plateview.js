@@ -48,7 +48,8 @@
     }
     out.push(`<rect x="${X0}" y="${Y0}" width="${PW}" height="${PH}" fill="none" stroke="${INK}" stroke-width="2.5"/>`);
     // 칸이 비었던 구간(앞뒤 값으로 채움) 표시
-    if (d.have) d.have.forEach((h, i) => { if (!h) out.push(`<rect x="${r1(xOf((i + 1) / nb))}" y="${Y0}" width="${r1(cw)}" height="${PH}" fill="url(#pvHatch)" opacity=".6"/>`); });
+    // 단면이 없던 구간은 앞뒤 값으로 채움(빗금 표시는 화면이 어지러워 뺌 — 3구간 넘게 비면만 표시)
+    if (d.have) { let run = 0; d.have.forEach((h, i) => { run = h ? 0 : run + 1; if (run === 4) for (let k = i - 3; k <= i; k++) out.push(`<rect x="${r1(xOf((k + 1) / nb))}" y="${Y0}" width="${r1(cw)}" height="${PH}" fill="url(#pvHatch)" opacity=".6"/>`); else if (run > 4) out.push(`<rect x="${r1(xOf((i + 1) / nb))}" y="${Y0}" width="${r1(cw)}" height="${PH}" fill="url(#pvHatch)" opacity=".6"/>`); }); }
     // 옆 글씨
     const sideTxt = (txt, y, w) => txt.split(' ').map((t, k, a) => `<text x="${X0 - 8}" y="${y + (k - (a.length - 1) / 2) * (TS + 3)}" font-size="${TS - 1}" font-weight="${w}" fill="${INK}" text-anchor="end">${esc(t)}</text>`).join('');
     out.push(sideTxt(d.sides[0], Y0 + 22, 900), sideTxt('가운데', Y0 + PH / 2 + 5, 700), sideTxt(d.sides[1], Y0 + PH - 14, 900));
