@@ -201,13 +201,13 @@ $('items').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(
 
 // ---------- 판 고르기 ----------
 async function selectSheet(i){
-  S.sel=i;S.shape=null;S.surf=null;S.info=null;renderList();renderMap();renderHead();draw();renderRight();
+  S.sel=i;S.shape=null;S.surf=null;S.surfNo=null;S.info=null;renderList();renderMap();renderHead();draw();renderRight();
   history.replaceState(null,'',`?date=${S.date}&coil=${enc(S.coil)}&sheet=${i}`);
   const ps=sheetPlates(i),p=ps.find(x=>x.j==='NG')||ps.find(x=>x.j==='OBSTRUCTION')||ps[0];
   const want=i;
   const [sh,su,inf]=await Promise.all([api(`api/shape?coil=${enc(S.coil)}&sheet=${i}&date=${S.date}`).catch(()=>null),api(`api/surface?coil=${enc(S.coil)}&sheet=${i}&date=${S.date}`).catch(()=>null),p?api('api/plateinfo?id='+p.id).catch(()=>null):Promise.resolve(null)]);
   if(want!==S.sel)return;
-  S.shape=sh&&sh.grid?sh:null;S.surf=su&&su.rows&&su.rows.length?su:null;S.info=inf&&!inf.error?inf:null;
+  S.shape=sh&&sh.grid?sh:null;S.surf=su&&su.rows&&su.rows.length?su:null;S.surfNo=su;S.info=inf&&!inf.error?inf:null;
   renderHead();draw();renderSections();renderRight();
 }
 function step(d){const L=rows();if(!L.length)return;let k=L.findIndex(s=>s.i===S.sel);k=k<0?L.length-1:Math.max(0,Math.min(L.length-1,k+d));selectSheet(L[k].i);}
@@ -238,10 +238,18 @@ function draw(){
   view.classList.toggle('light',S.view==='top');
   $('legend').innerHTML=`<span>높이</span><span style="width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,${HC.join(',')})"></span><span>0 → 2.5px 이상</span>`;
   if(!S.map||S.sel==null){sv.innerHTML='';em.hidden=false;em.textContent='판을 고르세요';return;}
-  if(!S.surf||!S.shape){sv.innerHTML='';em.hidden=false;em.textContent=`판 ${S.sel}은 레이저 단면 기록이 없습니다\n(12/10 수집 시작 전 작업, 또는 라인이 멈춘 동안 지나간 판)\n→ 오른쪽 AI 판정 그림·녹화 영상으로 확인하세요`;return;}
+  if(!S.surf||!S.shape){sv.innerHTML='';em.hidden=false;em.textContent=noProfText();return;}
   em.hidden=true;
   if(S.view==='top'){const r=view.getBoundingClientRect(),W=1000,H=Math.round(Math.max(380,Math.min(640,W*r.height/Math.max(300,r.width))));PV.render(sv,S.shape,{W,H});sv.setAttribute('preserveAspectRatio','xMidYMid meet');return;}
   draw3d();
+}
+// 입체가 없는 이유를 그 판에 맞게: 수집 시작 전에 지나간 판 / 지나가는 동안 레이저 선을 못 읽은 판
+function noProfText(){
+  const su=S.surfNo,s=S.map&&S.map.sheets.find(x=>x.i===S.sel),at=(su&&su.at)||(s&&s.at)||'',st=su&&su.profStart;
+  if(!su)return '판 '+S.sel+' 입체를 불러오는 중…';
+  const tail='\n→ 오른쪽 AI 판정 그림 · 녹화 영상으로 확인하세요';
+  if(!st||at<st)return `판 ${S.sel}은 레이저 단면을 모으기 시작하기 전에 지나간 판이라 입체가 없습니다\n(이 판 ${at.slice(5,16)} · 단면 기록은 ${st?st.slice(5,16):'-'}부터, 최근 14일 보관)`+tail;
+  return `판 ${S.sel}이 지나가는 동안 레이저 선을 읽지 못해 입체가 없습니다\n(라인 멈춤 · 판 없음 · 레이저 가림 등, 이 판 ${at.slice(5,16)})`+tail;
 }
 function draw3d(){
   const sv=$('v3'),R=S.surf.rows,nb=R.length,N=R[0].length,sh=S.shape,M=sh.max,box=$('view').getBoundingClientRect();

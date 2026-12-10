@@ -208,6 +208,14 @@ class Store:
             c.commit()
             c.close()
 
+    def first(self):
+        """가장 오래된 단면 시각(KST 초) — 수집 시작(또는 보관 기간 시작) 시점."""
+        with self.lock:
+            c = self._c()
+            r = c.execute("SELECT MIN(ts) FROM prof").fetchone()
+            c.close()
+        return r[0] if r else None
+
     def count(self):
         with self.lock:
             c = self._c()

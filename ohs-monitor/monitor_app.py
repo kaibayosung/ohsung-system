@@ -597,6 +597,9 @@ class _ProfProxy:
     def count(self):
         return _store().count()
 
+    def first(self):
+        return _store().first()
+
 
 PROF = _ProfProxy()
 
@@ -843,7 +846,10 @@ def surface(coil: str, sheet: int, date: str | None = None):
                 grid.append(None)
                 have.append(0)
         if not any(have):
-            return {"sheet": sheet, "len0": round(a), "len1": round(b), "cut": s["cut"], "rows": [], "n": 0}
+            f0 = PROF.first()
+            return {"sheet": sheet, "len0": round(a), "len1": round(b), "cut": s["cut"], "rows": [], "n": 0,
+                    "at": fmt(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=s["t"])),
+                    "profStart": fmt(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=f0)) if f0 else None}
         # 빈 구간은 앞뒤 구간으로 채움(채운 칸은 have=0으로 표시)
         idx = [i for i, g in enumerate(grid) if g is not None]
         for i, g in enumerate(grid):
