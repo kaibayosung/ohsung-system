@@ -27,7 +27,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .sp{margin-left:auto}
 .sound{border:1.5px dashed var(--warn);color:var(--warn);border-radius:999px;padding:4px 12px;font-size:15px}
 /* 평소 */
-.live{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,28vw,420px);gap:12px;min-height:0}
+.live{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;min-height:0}
+.vbox{position:relative;border-radius:16px;overflow:hidden;background:#000;border:10px solid var(--obs);min-height:0;transition:border-color .2s}
+.vbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.verd{position:absolute;left:16px;bottom:16px;border-radius:18px;padding:10px 26px;background:var(--obs);box-shadow:0 6px 24px rgba(0,0,0,.45);display:flex;flex-direction:column}
+.verd b{font-size:clamp(54px,8vw,110px);font-weight:900;line-height:1}
+.verd span{font-size:clamp(16px,1.9vw,24px);opacity:.95;margin-top:4px}
+.vinfo{position:absolute;right:14px;top:14px;background:rgba(0,0,0,.6);border-radius:10px;padding:5px 12px;font-size:15px;color:var(--sec)}
+.vnone{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:rgba(0,0,0,.65);border-radius:10px;padding:6px 16px;font-size:20px;color:var(--sec)}
+.strip{display:flex;align-items:center;gap:12px}
+.strip h3{font-size:15px;color:var(--sec);white-space:nowrap}
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:0}
 .cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .cam .tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 10px;font-size:15px;color:var(--sec)}
@@ -74,11 +83,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 
   <!-- 평소: 실시간 -->
   <section class="live">
-    <div class="cam"><img id="lImg" alt="레이저 카메라 실시간 AI 판정 그림" style="visibility:hidden" onload="this.style.visibility='visible'"><div class="none" id="lNone" hidden></div><span class="tag" id="lTag">레이저 카메라 · 실시간</span></div>
-    <div class="state">
-      <div class="big" id="jBig"><b id="jTxt">-</b><span id="jSub">AI 판정 기다리는 중</span></div>
-      <div class="card"><h3>최근 판 (오른쪽이 최신)</h3><div class="dots" id="dots"></div></div>
+    <div class="vbox" id="vbox">
+      <img id="lImg" alt="레이저 카메라 실시간 영상 — AI 판정이 그려진 그림" style="visibility:hidden" onload="this.style.visibility='visible'">
+      <div class="verd" id="jBig"><b id="jTxt">-</b><span id="jSub">AI 판정 기다리는 중</span></div>
+      <span class="vinfo" id="lTag">실시간 영상</span>
+      <span class="vnone" id="lNone" hidden></span>
     </div>
+    <div class="strip"><h3>최근 판 →</h3><div class="dots" id="dots"></div></div>
   </section>
 
   <!-- 불량: 확인 -->
@@ -150,30 +161,42 @@ function findText(p){
   return `찾는 곳: ${b?'박스 '+b.n+', ':''}${top?'위에서 '+top+'번째 판':'판 '+p.sheet}`+(p.w?` · AI가 본 문제: ${FN[p.w]||p.w}`:'');
 }
 
-// ---------- 실시간 카메라(앞뒤 몇 초를 기억해 둠) ----------
-let imgBusy=false;
-async function pullFrame(){
-  if(document.hidden||imgBusy)return;imgBusy=true;
-  try{const r=await fetch('api/live/frame?_='+Date.now(),{cache:'no-store'});
-    if(r.ok){const b=await r.blob(),u=URL.createObjectURL(b),t=Date.now();
-      S.buf.push({u,t,keep:false});while(S.buf.length>40){const o=S.buf.shift();if(!o.keep)URL.revokeObjectURL(o.u);}
-      if(S.alert&&!S.alert.closed&&t<S.alert.t0+5000){S.alert.frames.push({u,t});S.buf[S.buf.length-1].keep=true;}
-      $('lImg').src=u;$('lNone').hidden=true;$('lTag').textContent='레이저 카메라 · '+(r.headers.get('X-Frame-Age')||'?')+'초 전';
-    }else{$('lNone').hidden=false;$('lNone').textContent=S.line&&S.line.moving?'판이 카메라 아래에 없음':'라인 멈춤 — 판 없음';$('lImg').style.visibility='hidden';}
-  }catch(e){}
-  imgBusy=false;
+// ---------- 실시간 영상(받는 대로 바로 다음 장, 최대 초당 5장 · 앞뒤 몇 초를 기억해 둠) ----------
+const fpsT=[];
+async function frameLoop(){
+  for(;;){
+    const t0=Date.now();
+    if(document.hidden){await new Promise(r=>setTimeout(r,1000));continue;}
+    let ok=false;
+    try{
+      // 판정 그림(판이 있을 때) → 없으면 카메라 원본으로 영상이 끊기지 않게
+      let r=await fetch('api/live/frame?_='+t0,{cache:'no-store'}),raw=false;
+      if(r.status===503){r=await fetch('api/live/frame?kind=raw&_='+t0,{cache:'no-store'});raw=true;}
+      if(r.ok){const b=await r.blob(),u=URL.createObjectURL(b),t=Date.now();ok=true;
+        if(!raw){S.buf.push({u,t,keep:false});while(S.buf.length>60){const o=S.buf.shift();if(!o.keep)URL.revokeObjectURL(o.u);}
+          if(S.alert&&!S.alert.closed&&t<S.alert.t0+5000){S.alert.frames.push({u,t});S.buf[S.buf.length-1].keep=true;}}
+        const old=$('lImg').dataset.u;$('lImg').src=u;$('lImg').dataset.u=u;
+        if(raw&&old&&!S.buf.some(f=>f.u===old))setTimeout(()=>URL.revokeObjectURL(old),2000);
+        fpsT.push(t);while(fpsT.length&&t-fpsT[0]>3000)fpsT.shift();
+        $('lTag').textContent=(raw?'카메라 원본':'AI 판정 영상')+' · 초당 '+(fpsT.length/3).toFixed(1)+'장';
+        $('lNone').hidden=!raw;if(raw)$('lNone').textContent=S.line&&S.line.moving?'판이 카메라 아래에 없음':'라인 멈춤';
+      }
+    }catch(e){}
+    const wait=ok?Math.max(0,200-(Date.now()-t0)):1500;
+    await new Promise(r=>setTimeout(r,wait));
+  }
 }
 
 // ---------- 실시간 판정(한줌 0.4초 신호) ----------
 function onStatus(st){
   S.esAt=Date.now();const j=st.judge,ln=st._line||{};S.line=ln;head();
-  const big=$('jBig');
-  if(!st.plateId||/NO_PLATE/i.test(j||'')){big.style.background='var(--obs)';$('jTxt').textContent='판 없음';$('jSub').textContent=ln.moving?'다음 판 기다리는 중':'라인 멈춤';return;}
-  const ng=j==='NG';
-  big.style.background=ng?'var(--bad)':j==='OK'?'var(--ok)':'var(--obs)';
+  const big=$('jBig'),vb=$('vbox');S.noPlate=false;
+  if(!st.plateId||/NO_PLATE/i.test(j||'')){S.noPlate=true;big.style.background='var(--obs)';vb.style.borderColor='var(--obs)';$('jTxt').textContent='판 없음';$('jSub').textContent=ln.moving?'다음 판 기다리는 중':'라인 멈춤';return;}
+  const ng=j==='NG',col=ng?'var(--bad)':j==='OK'?'var(--ok)':'var(--obs)';
+  big.style.background=col;vb.style.borderColor=col;
   $('jTxt').textContent=ng?'불량':j==='OK'?'정상':'판정 보류';
-  const f=st.features||{},worst=Object.keys(FN).filter(k=>f[k]).map(k=>[k,(+f[k].value||0)/(+f[k].threshold||1)]).sort((a,b)=>b[1]-a[1])[0];
-  $('jSub').textContent=`지금 판 · ${(st.lastCheckedAt||'').slice(11,19)}`+(worst&&worst[1]>=.6?` · ${FN[worst[0]]} ${Math.round(worst[1]*100)}%`:'');
+  const f=st.features||{},worst=Object.keys(FN).filter(k=>f[k]).map(k=>[k,(+f[k].value||0)/(+f[k].threshold||1),+f[k].value||0,+f[k].threshold||0]).sort((a,b)=>b[1]-a[1])[0];
+  $('jSub').textContent=`지금 판 · ${(st.lastCheckedAt||'').slice(11,19)}`+(worst&&worst[1]>=.6?` · ${FN[worst[0]]} ${worst[2].toFixed(2)} (기준 ${worst[3]})`:'');
   // 라인이 움직일 때의 불량만 알림(멈춘 동안 판정 = 가짜 판)
   if(ng&&ln.moving){
     const key=S.coil+':'+st.plateId;
@@ -240,7 +263,7 @@ async function refreshToday(){try{const d=await api('api/verify/today');S.today=
 (async function(){
   try{if(localStorage.getItem('ff_snd')==='1')$('bSound').textContent='소리 켜기 (한 번 누르기)';}catch(e){}
   keepAwake();await findCoil();refreshToday();
-  startStream();setInterval(pollLive,1000);setInterval(pullFrame,600);
+  startStream();setInterval(pollLive,1000);frameLoop();
   setInterval(findCoil,15000);setInterval(()=>{loadMap();head();},4000);setInterval(refreshToday,60000);
   // 6시간마다 새로 고침(실시간 화면일 때만) — 오래 켜 둬도 느려지지 않게
   setInterval(()=>{if(!S.alert||S.alert.closed)location.reload();},6*3600e3);

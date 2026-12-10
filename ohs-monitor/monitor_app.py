@@ -542,8 +542,9 @@ async def api_live_stream(request: Request):
 
 
 @app.get("/api/live/frame")
-def api_live_frame():
-    body, inf = LL.frame("flat")
+def api_live_frame(kind: str = "flat"):
+    """flat = AI 판정 그림(판이 있을 때만), raw = 카메라 원본(판 없어도 나옴, 1280px로 줄임)."""
+    body, inf = LL.frame("flatraw" if kind == "raw" else "flat")
     h = {"Cache-Control": "no-store", "X-Frame-Age": str(inf.get("age"))}
     if body is None:
         return Response(status_code=503, content=b"no frame", media_type="text/plain", headers=h)
