@@ -81,6 +81,14 @@ def _deployed() -> str:
 DEPLOYED = _deployed()
 
 
+def _upd_last() -> str:
+    """update.ps1이 매 실행마다 남기는 결과 한 줄(시각 auto/manual 결과) — 자동 업데이트가 5분마다 도는지 확인용."""
+    try:
+        return (BASE / "update_last.txt").read_text(encoding="utf-8-sig").strip()[:80]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def _watch_restart():
     """update.ps1이 restart.flag를 만들면 스스로 종료 → start_monitor.bat 반복문이 5초 뒤 새 코드로 다시 실행.
     (관리자 권한 없이도 재시작 가능)"""
@@ -402,9 +410,9 @@ def _db_state() -> str:
 @app.get("/health")
 def health(request: Request):
     if not _authed(request):  # 접속 코드 없이는 살아있는지만(내부 정보 숨김) + 배포 버전 + DB 상태(외부 감시용)
-        return {"ok": True, "v": DEPLOYED, "db": _db_state()}
+        return {"ok": True, "v": DEPLOYED, "db": _db_state(), "upd": _upd_last()}
     st = LL.status["flat"]
-    return {"ok": True, "v": DEPLOYED, "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
+    return {"ok": True, "v": DEPLOYED, "upd": _upd_last(), "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
             "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls,
             "fallback": db.fallback},
             "vision": {"err": st.err, "age": round(time.time() - st.at, 1) if st.at else None, "upstream": st.upstream},

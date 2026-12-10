@@ -15,13 +15,24 @@ $Log  = Join-Path $Mon 'update.log'
 $Lock = Join-Path $Mon 'update.lock'
 $env:GIT_TERMINAL_PROMPT = '0'      # 자동 실행 중 로그인 창이 뜨지 않게
 $env:GCM_INTERACTIVE = 'never'
+# 자동 실행은 오래 떠 있던 start_monitor.bat 창의 옛 PATH를 물려받음(git 설치 전에 뜬 창이면 git을 못 찾아 조용히 멈췄음)
+# → 레지스트리의 최신 PATH를 앞에 붙이고, 그래도 없으면 흔한 설치 위치에서 git.exe를 찾음
+$env:Path = (@([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) | Where-Object { $_ }) -join ';'
+$GitExe = (Get-Command git -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (-not $GitExe) {
+    foreach ($p in "$env:ProgramFiles\Git\cmd\git.exe", "${env:ProgramFiles(x86)}\Git\cmd\git.exe", "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe") {
+        if ($p -and (Test-Path $p)) { $GitExe = $p; break }
+    }
+}
+$Last = Join-Path $Mon 'update_last.txt'   # 매 실행 결과 한 줄(자동 업데이트가 도는지 /health 의 upd 로 확인)
+$Res  = 'error'
 
 function Say($m) {
     $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m"
     Add-Content -Path $Log -Value $line -Encoding UTF8
     if (-not $Auto) { Write-Host $m }
 }
-function G { & git -c safe.directory=* -C $Repo @args 2>&1 }
+function G { & $GitExe -c safe.directory=* -C $Repo @args 2>&1 }
 function Health {
     try { Invoke-RestMethod -Uri 'http://127.0.0.1:8100/health' -TimeoutSec 4 } catch { $null }
 }
@@ -42,26 +53,28 @@ if (Test-Path $Lock) {
 New-Item -ItemType File -Path $Lock -Force | Out-Null
 if ((Test-Path $Log) -and (Get-Item $Log).Length -gt 1MB) { Move-Item $Log "$Log.old" -Force }
 try {
+    if (-not $GitExe) { $Res = 'no-git'; Say '실패: git을 찾을 수 없음(Git for Windows 설치 확인)'; exit 2 }
+
     # 1) 저장소 준비(처음 한 번): ohs-monitor 폴더만 받아오는 가벼운 복제
     if (-not (Test-Path (Join-Path $Repo '.git'))) {
         Say "저장소 처음 받기: $Repo"
-        & git -c safe.directory=* clone -q --filter=blob:none --sparse $Url $Repo 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { Say '실패: git clone (비공개 저장소면 set_git_token.ps1로 읽기 토큰 등록)'; exit 2 }
+        & $GitExe -c safe.directory=* clone -q --filter=blob:none --sparse $Url $Repo 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { $Res = 'clone-fail'; Say '실패: git clone (비공개 저장소면 set_git_token.ps1로 읽기 토큰 등록)'; exit 2 }
         G sparse-checkout set ohs-monitor | Out-Null
     }
 
     # 2) 최신 받기
     $o = G fetch -q origin main
-    if ($LASTEXITCODE -ne 0) { Say "실패: git fetch - $o"; exit 2 }
+    if ($LASTEXITCODE -ne 0) { $Res = 'fetch-fail'; Say "실패: git fetch - $o"; exit 2 }
     G reset -q --hard origin/main | Out-Null          # 이 폴더는 배포 전용(직접 수정 금지)
     $ver = ((G rev-parse --short=7 'HEAD:ohs-monitor') | Select-Object -First 1).ToString().Trim()
     $commit = ((G log -1 --format='%h %s' -- ohs-monitor) | Select-Object -First 1)
     $cur = ''
     if (Test-Path "$Mon\deployed.txt") { $cur = (Get-Content "$Mon\deployed.txt" -Raw).Trim() }
-    if ($ver -eq $cur -and -not $Force) { if (-not $Auto) { Write-Host "이미 최신 ($ver)" }; exit 0 }
+    if ($ver -eq $cur -and -not $Force) { $Res = "latest $ver"; if (-not $Auto) { Write-Host "이미 최신 ($ver)" }; exit 0 }
     $bad = ''
     if (Test-Path "$Mon\bad.txt") { $bad = (Get-Content "$Mon\bad.txt" -Raw).Trim() }
-    if ($ver -eq $bad -and -not $Force) { if (-not $Auto) { Write-Host "$ver 은 이전에 실패한 버전 - 고친 뒤 다시 push 하거나 -Force" }; exit 0 }
+    if ($ver -eq $bad -and -not $Force) { $Res = "bad-skip $ver"; if (-not $Auto) { Write-Host "$ver 은 이전에 실패한 버전 - 고친 뒤 다시 push 하거나 -Force" }; exit 0 }
     Say "새 버전 발견: $cur -> $ver ($commit)"
 
     $src = Join-Path $Repo 'ohs-monitor'
@@ -95,6 +108,7 @@ try {
     if ($rc -ne 0 -or -not ($chk -match '^IMPORT_OK$')) {   # 토큰은 실행 결과로만 나오게(파이썬 오류 출력에 명령 원문이 보여도 오판 없게)
         Say "중단: 새 코드 검사 실패 → 배포 안 함`n$($chk | Select-Object -Last 6 | Out-String)"
         Set-Content -Path "$Mon\bad.txt" -Value $ver -Encoding ASCII
+        $Res = "check-fail $ver"
         exit 3
     }
 
@@ -124,15 +138,16 @@ try {
     }
     Remove-Item $stage -Recurse -Force
     Set-Content -Path "$Mon\deployed.txt" -Value $ver -Encoding ASCII
-    if ($NoRestart) { Say "파일 교체 완료($ver) - 재시작은 직접"; exit 0 }
+    if ($NoRestart) { $Res = "copied $ver"; Say "파일 교체 완료($ver) - 재시작은 직접"; exit 0 }
     if ($prev -and -not ($prev.PSObject.Properties.Name -contains 'v')) {
+        $Res = "copied $ver"
         Say "파일 교체 완료($ver) - 지금 서버는 자동 재시작 기능이 없는 예전 버전 → 관리자 권한으로 한 번 재시작 필요"
         exit 0
     }
     if ($prev) { New-Item -ItemType File -Path "$Mon\restart.flag" -Force | Out-Null }   # 서버가 꺼져 있으면 bat 반복문이 새 파일로 알아서 띄움
 
     # 6) 확인 → 실패 시 되돌리기
-    if (WaitVersion $ver 60) { Say "배포 성공: $ver ($commit)"; exit 0 }
+    if (WaitVersion $ver 60) { $Res = "deployed $ver"; Say "배포 성공: $ver ($commit)"; exit 0 }
     Say "배포 실패: 60초 안에 새 버전 응답 없음 → 되돌림($bk)"
     Set-Content -Path "$Mon\bad.txt" -Value $ver -Encoding ASCII
     Get-ChildItem $bk -Recurse -File | ForEach-Object {
@@ -142,8 +157,14 @@ try {
     $back = if (Test-Path "$bk\deployed.txt") { (Get-Content "$bk\deployed.txt" -Raw).Trim() } else { 'manual' }
     if (Health) { New-Item -ItemType File -Path "$Mon\restart.flag" -Force | Out-Null }   # 새 코드가 떠 있으면 내려서 예전 파일로
     if (WaitVersion $back 60) { Say "되돌림 완료: $back 로 동작 중" } else { Say '되돌림 후에도 응답 없음 - 확인 필요' }
+    $Res = "rolled-back $ver"
     exit 4
 }
+catch {
+    $Res = 'error'
+    Say "오류: $($_.Exception.Message)"
+}
 finally {
+    try { Set-Content -Path $Last -Value ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') " + $(if ($Auto) { 'auto' } else { 'manual' }) + " $Res") -Encoding UTF8 } catch { }
     Remove-Item $Lock -Force -ErrorAction SilentlyContinue
 }
