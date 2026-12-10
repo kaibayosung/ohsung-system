@@ -338,7 +338,11 @@ function renderRight(){
     return `<div class="feat"><span>${FN[f.k]||f.k}</span><span class="bar"><i style="width:${Math.round(q*100)}%;background:${c}"></i></span><span style="text-align:right;color:${q>=1?'#b3261e':'inherit'}">${v==null?'-':v.toFixed(2)} / ${t??'-'}</span></div>`;}).join('')
     :'<div class="muted" style="margin-top:6px">'+(S.sel!=null?'이 판의 장비 판정이 없습니다':'')+'</div>';
   const H=[];const ps=sheetPlates(S.sel);
-  ps.forEach(p=>H.push([p.t.slice(11,19),p.j==='NG'?'#b3261e':p.j==='OK'?'#1e7a46':'#6b7385',`장비 판정 ${p.j==='NG'?'불량':p.j==='OK'?'정상':'가림'}${p.w?' ('+(FN[p.w]||p.w)+')':''}`]));
+  // 장비 판정: 불량·가림은 하나씩, 정상은 몇 번이었는지 한 줄로(멈춘 동안 반복 판정이 많음)
+  const okp=ps.filter(p=>p.j==='OK');
+  ps.filter(p=>p.j!=='OK').slice(0,8).forEach(p=>H.push([p.t.slice(11,19),p.j==='NG'?'#b3261e':'#6b7385',`장비 판정 ${p.j==='NG'?'불량':'가림'}${p.w?' ('+(FN[p.w]||p.w)+')':''}`]));
+  if(ps.filter(p=>p.j!=='OK').length>8)H.push(['','#6b7385',`… 불량·가림 판정 ${ps.filter(p=>p.j!=='OK').length-8}건 더`]);
+  if(okp.length)H.push([okp[0].t.slice(11,19),'#1e7a46',`장비 판정 정상 ${okp.length}회${okp.length>1?' (~'+okp[okp.length-1].t.slice(11,19)+')':''}`]);
   if(S.shape&&S.shape.max)H.push(['실측','#796cbf',`개발 PC 실측: 최대 ${PV.fmtV(S.shape.max.v,S.shape)} · ${S.shape.max.where} · 앞 끝에서 ${S.shape.max.fromFront.toLocaleString()} mm`]);
   sheetVer(S.sel).forEach(v=>H.push([String(v.at).slice(11,19),VN[v.verdict][1],`${SRC[v.src]||v.src} 확인: ${VN[v.verdict][0]}${v.note?' — '+esc(v.note):''}`]));
   $('hist').innerHTML=H.length?H.map(([t,c,x])=>`<div class="hist"><span class="muted">${t}</span><i style="background:${c}"></i><span>${x}</span></div>`).join(''):'<div class="muted" style="margin-top:6px">기록 없음</div>';
