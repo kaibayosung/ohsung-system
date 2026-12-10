@@ -98,9 +98,12 @@ def erp_info(coil):
     est = None
     if t and w and wt:
         est = wt / (t * w * 7.85e-6)        # 무게 → 길이(mm), 비중 7.85
+    ml = re.search(r"X\s*(\d{3,5}(?:\.\d+)?)(?![\d.])", rule)   # 가공규격의 절단 길이(예: 970.6X2438, 4X2438=68)
+    rlen = float(ml.group(1)) if ml else None
     return {"coil": e.get("p"), "company": e.get("c"), "spec": e.get("s"), "rule": rule, "t": t, "wd": w, "weight": wt,
             "boxPlan": counts, "planTotal": (sum(counts) + extra) if counts else None, "headExtra": extra,
-            "estLen": round(est) if est else None, "status": e.get("st"), "started": e.get("a"), "updated": e.get("u")}
+            "estLen": round(est) if est else None, "ruleLen": rlen,
+            "estSheets": math.floor(est / rlen) if est and rlen else None, "status": e.get("st"), "started": e.get("a"), "updated": e.get("u")}
 
 
 # ───────────────────────── PLC → 절단·위치 ─────────────────────────
@@ -284,6 +287,9 @@ def sheets_of(tr, erp):
 
 
 # ───────────────────────── 단면 → 판 위치 ─────────────────────────
+STRUCT_PX = 0.7
+
+
 def _changes(P):
     """연속 단면 사이 모양 변화(px, 가운데 열 평균 절댓값 차이)."""
     out = []
@@ -293,6 +299,11 @@ def _changes(P):
         ha, hb = a[4], b[4]
         n = len(ha)
         lo, hi = max(2, n // 32), n - max(2, n // 32)
+        # 모양이 있는(굴곡이 지나가는) 순간만: 판이 평평하면 움직여도 단면이 안 바뀌어 시간 맞춤에 도움이 안 됨
+        sa = sorted(abs(ha[j - 1] + ha[j] + ha[j + 1]) / 3 for j in range(lo, hi))
+        sb = sorted(abs(hb[j - 1] + hb[j] + hb[j + 1]) / 3 for j in range(lo, hi))
+        if max(sa[int(len(sa) * 0.95)], sb[int(len(sb) * 0.95)]) < STRUCT_PX:
+            continue
         # 3칸 평균으로 잡음을 줄인 뒤 열별 차이의 90% 값(가장자리 물결처럼 일부 열만 변해도 잡히게)
         dd = sorted(abs((hb[j - 1] + hb[j] + hb[j + 1]) - (ha[j - 1] + ha[j] + ha[j + 1])) / 3 for j in range(lo, hi))
         out.append(((a[0] + b[0]) / 2, dd[int(len(dd) * 0.9)] if dd else 0.0))
@@ -335,7 +346,7 @@ def estimate_lag(tr, P, curve=None):
             k = bisect.bisect_left(ev, t - hi - 4)
             return k < len(ev) and ev[k] <= t - lo + 4
         ch = [(t, d) for t, d in ch if near(t)]
-    if len(ch) < 150:
+    if len(ch) < 60:
         return None, 0.0, len(ch), 0.0
     lo, hi = LAG_RANGE
     sc = {}
@@ -403,11 +414,17 @@ def coil_calc(coil, day, live=False):
     erp = erp_info(coil)
     sheets, boxes = sheets_of(tr, erp)
     P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+    base = None
+    if len(P) >= 200:
+        n = len(P[0][4])
+        base = [_med([p[4][x] for p in P]) for x in range(n)]
+        base = _smooth_w(base)
+        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P]
     lag_set = _env_f("OHS_CUT_LAG_S", 0)
     cam_mm = _env_f("OHS_CUT_CAM_MM", 0)
     lag, score, nch, sharp = estimate_lag(tr, P)
     use_lag, lag_ok = lag_set, False
-    if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 300:
+    if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 120:
         use_lag, lag_ok = lag, True
     prof = assign(tr, P, use_lag, cam_mm)
     starts = [s["start"] for s in sheets]
@@ -426,7 +443,8 @@ def coil_calc(coil, day, live=False):
         s.update(_summary(s, skey))
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
-           "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time()}
+           "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(),
+           "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
         if len(_memo) > 30:
@@ -468,8 +486,8 @@ def _peak(h):
     return best, at
 
 
-SIG_MM = 100          # 길이 방향 매끄럽게: 가우스 폭(mm)
-W_AVG = 5             # 폭 방향 매끄럽게: 칸 수(64칸 중 5칸 ≈ 판 폭의 8%)
+SIG_MM = 45           # 길이 방향 매끄럽게: 가우스 폭(mm) — 가장자리 물결(간격 300mm~)이 깎이지 않게 작게
+W_AVG = 3             # 폭 방향 매끄럽게: 칸 수(64칸 중 3칸)
 _sumcache = {}
 
 
@@ -569,6 +587,59 @@ def _summary(s, key=None):
     return o
 
 
+def _regions(grid, filled, N, nb, L, thr, sides):
+    """기준(thr) 넘는 칸이 이어진 곳 = 웨이브·솟음 구역. 큰 것부터 최대 6곳."""
+    e = max(1, _edge())
+    seen, out = set(), []
+    for k, r in enumerate(grid):
+        if r is None:
+            continue
+        for j in range(e, N - e):
+            if (k, j) in seen or abs(r[j]) < thr:
+                continue
+            st, cells = [(k, j)], []
+            seen.add((k, j))
+            while st:
+                a, b = st.pop()
+                cells.append((a, b))
+                for da, dbb in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    x, y = a + da, b + dbb
+                    if 0 <= x < nb and e <= y < N - e and (x, y) not in seen and grid[x] is not None and abs(grid[x][y]) >= thr * 0.8:
+                        seen.add((x, y))
+                        st.append((x, y))
+            if len(cells) < 3:
+                continue
+            pk = max(cells, key=lambda c: abs(grid[c[0]][c[1]]))
+            v = grid[pk[0]][pk[1]]
+            ks, js = [c[0] for c in cells], [c[1] for c in cells]
+            sg = {1 if grid[a][b] > 0 else -1 for a, b in cells}
+            jm = (min(js) + max(js)) / 2
+            zone = 0 if jm < N * 0.25 else 2 if jm > N * 0.75 else 1
+            # 길이 방향으로 오르내림이 2번 넘으면 물결
+            line = [grid[x][pk[1]] for x in range(min(ks), max(ks) + 1) if grid[x] is not None]
+            turns = sum(1 for a, b, c in zip(line, line[1:], line[2:]) if (b - a) * (c - b) < 0 and abs(b) >= thr * 0.8)
+            kind = "물결" if turns >= 2 or len(sg) > 1 else ("솟음" if v > 0 else "꺼짐")
+            out.append({"k0": min(ks), "k1": max(ks), "j0": min(js), "j1": max(js), "k": pk[0], "j": pk[1], "v": round(v, 2),
+                        "lv": _lv(v), "f0": round(min(ks) * L / nb), "f1": round((max(ks) + 1) * L / nb), "kind": kind,
+                        "where": [sides[0] + " 가장자리", "가운데", sides[1] + " 가장자리"][zone], "cells": len(cells)})
+    # 같은 쪽(가장자리/가운데)에서 300mm 안으로 이어지는 솟음·꺼짐은 물결 1곳으로 합침
+    out.sort(key=lambda r: (r["where"], r["k0"]))
+    gap = max(1, int(round(300 / (L / nb))))
+    merged = []
+    for r in out:
+        m = merged[-1] if merged else None
+        if m and m["where"] == r["where"] and r["k0"] - m["k1"] <= gap:
+            if abs(r["v"]) > abs(m["v"]):
+                m.update(k=r["k"], j=r["j"], v=r["v"], lv=r["lv"])
+            m.update(k0=min(m["k0"], r["k0"]), k1=max(m["k1"], r["k1"]), j0=min(m["j0"], r["j0"]), j1=max(m["j1"], r["j1"]),
+                     cells=m["cells"] + r["cells"], kind="물결")
+            m["f0"], m["f1"] = round(m["k0"] * L / nb), round((m["k1"] + 1) * L / nb)
+        else:
+            merged.append(dict(r))
+    merged.sort(key=lambda r: -abs(r["v"]))
+    return merged[:6]
+
+
 def surface(res, i, smooth=True):
     s = next((x for x in res["sheets"] if x["i"] == i), None)
     if not s:
@@ -584,6 +655,16 @@ def surface(res, i, smooth=True):
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     if not idx:
         return out
+    e = max(1, _edge())
+    vals = [v for k, r in enumerate(grid) if r is not None and not filled[k] for v in r[e:N - e]]
+    md = _med(vals)
+    noise = 1.4826 * _med([abs(v - md) for v in vals])
+    # 화면용 '평평' 범위: 잡음 바닥(2σ)은 평평하게 그려 일부 웨이브가 눈에 띄게 (숫자는 실제 값 그대로)
+    out["noise"] = round(noise, 2)
+    out["db"] = round(max(0.15, min(0.5, 2 * noise)), 2) if smooth else 0.0
+    thr = max(_levels()[0], out["db"] + 0.2)
+    out["regions"] = _regions(grid, filled, N, nb, L, thr, out["sides"])
+    out["regionThr"] = round(thr, 2)
     v, li, wi = _gpeak(grid, filled, N)
     out["max"] = {"v": round(v, 2), "li": li, "wi": wi, "fromFront": round((li + 0.5) / nb * L), "level": _lv(v), "levelName": LV_NAME[_lv(v)]}
     zone = 0 if wi < N * 0.25 else 2 if wi > N * 0.75 else 1
@@ -612,7 +693,8 @@ def thumb(res, i, nw=16, nl=24):
             vals = [r[x] for r in rs for x in range(c0, c1)]
             row.append(round(max(vals, key=abs), 1) if vals else 0)
         g.append(row)
-    return {"i": i, "g": g, "max": (d.get("max") or {}).get("v"), "lv": (d.get("max") or {}).get("level"), "n": d["n"], "cov": d["cov"]}
+    return {"i": i, "g": g, "max": (d.get("max") or {}).get("v"), "lv": (d.get("max") or {}).get("level"), "n": d["n"], "cov": d["cov"],
+            "db": d.get("db", 0), "nreg": len(d.get("regions") or [])}
 
 
 # ───────────────────────── 녹화 영상 · 판정 그림 ─────────────────────────
@@ -676,7 +758,12 @@ def sheet_list(res):
 def meta(res):
     tr, erp = res["tr"], res["erp"] or {}
     done = sum(1 for s in res["sheets"] if not s.get("partial"))
-    est = math.floor(erp["estLen"] / (res["sheets"][0]["cut"] or 2438)) if erp.get("estLen") and res["sheets"] else None
+    est = erp.get("estSheets")
+    if est is None and erp.get("estLen") and res["sheets"]:
+        est = math.floor(erp["estLen"] / (res["sheets"][0]["cut"] or 2438))
+    # 장수 기준 = 가공규격(작업지시에 적힌 박스별 장수). 장수가 안 적혀 있으면 가공규격 길이 + 코일 무게로 환산
+    basis = ("rule", erp.get("planTotal"), "가공규격 " + " + ".join(str(x) for x in erp.get("boxPlan") or []) + (" + 처음 1장" if erp.get("headExtra") else "")) \
+        if erp.get("planTotal") is not None else (("weight", est, f"가공규격 {erp.get('rule') or ''} · 무게 {erp.get('weight') or 0:,.0f}kg 환산") if est is not None else (None, None, "가공규격 장수 정보 없음"))
     acc = []
     lg = res["lag"]
     acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
@@ -685,7 +772,9 @@ def meta(res):
                                                           else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
     err = round(tr["v"] * (0.3 if lg["ok"] else 1.0))
     return {"coil": res["coil"], "day": res["day"], "company": erp.get("company"), "spec": erp.get("spec"), "rule": erp.get("rule"),
-            "wd": erp.get("wd"), "planTotal": erp.get("planTotal"), "estSheets": est, "done": done, "boxes": res["boxes"],
+            "wd": erp.get("wd"), "planTotal": erp.get("planTotal"), "estSheets": est, "done": done,
+            "count": {"basis": basis[0], "n": basis[1], "text": basis[2], "plc": done},
+            "base": res.get("base"), "boxes": res["boxes"],
             "speed": round(tr["v"] * 0.06, 1), "speedSet": tr["spset"], "resets": len(tr["resets"]), "profiles": res["nprof"],
             "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "posErr": err,
             "from": _ts(tr["t0"]), "to": _ts(tr["t1"])}
@@ -825,6 +914,9 @@ def register(app, ctx):
             res = coil_calc(coil, day)
             tr = res["tr"]
             P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+            if res.get("base"):
+                bv = res["base"]["v"]
+                P = [(ts, x0, x1, y, [hv - b for hv, b in zip(h, bv)]) for ts, x0, x1, y, h in P]
             curve = []
             estimate_lag(tr, P, curve)
             gaps = [round(b["t"] - a["t"]) for a, b in zip(rows, rows[1:])]
