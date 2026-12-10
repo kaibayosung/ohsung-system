@@ -19,8 +19,9 @@
 3) 카메라 시각 ↔ PLC 시각 차이(지연)
    - 단면이 바뀌는 정도(판이 움직이면 레이저 모양이 변함)와 PLC 이송 여부가 가장 잘 맞는 시간 차이를 코일마다 찾는다(−3~+6초, 0.1초 간격).
      맞춤 정도가 약하면(평평한 판뿐이라 구분이 안 되면) 설정값(OHS_CUT_LAG_S, 기본 0) 사용 + 화면에 「미확인」.
-4) 카메라 ~ 절단 칼날 거리
-   - 레이저가 보는 곳은 칼날보다 OHS_CUT_CAM_MM 만큼 코일 쪽(앞)에 있다고 보고 위치를 뺀다. 현장 실측 전에는 0 + 화면에 「미보정」.
+4) 절단 나이프 ~ 레이저 거리
+   - 레이저는 나이프보다 2m(OHS_CUT_CAM_MM, 현장 확인 12/11) 코일 쪽 → 레이저 아래 자리는 2m 더 보낸 뒤 나이프에 닿으므로
+     판 위치 = (나이프 기준 누적 길이 + 2,000mm). 지금 레이저가 보는 판은 아직 안 잘린 판(나이프에 걸린 판·그 다음 판)일 수 있음.
 5) 판 표면
    - 멈춘 동안 같은 자리를 수십 장 찍은 단면은 1장으로 합침(한 자리만 무겁게 보이지 않게).
    - 50mm 칸마다 실측 단면의 중앙값. 빈 칸은 150mm 이하만 이어 그리고, 그보다 긴 빈 곳은 '측정 없음'으로 남김(지어내지 않음).
@@ -250,13 +251,25 @@ def speed_at(tr, t, w=0.25):
 
 
 # ───────────────────────── 판(절단) 목록 · 박스 ─────────────────────────
-def sheets_of(tr, erp):
+def sheets_of(tr, erp, live=False, cam_mm=0.0):
     cuts = tr["cuts"]
     sheets = []
     for i, c in enumerate(cuts):
         ln = c["cut"]
         sheets.append({"i": i + 1, "t": c["t"], "end": c["at"], "start": c["at"] - ln, "cut": ln, "bx": c["b"]})
-    if tr["partial"]:
+    if live and cam_mm > 0:
+        # 진행 중: 레이저는 칼날보다 cam_mm 앞 → 아직 안 잘린 판(칼날에 걸린 판, 그 다음 판)까지 레이저가 이미 보고 있음
+        last = tr["cuts"][-1] if tr["cuts"] else None
+        start = last["at"] if last else tr["L"][0]
+        ln = (tr["partial"] or {}).get("cut") or (last or {}).get("cut") or 2438
+        laser = tr["L"][-1] + cam_mm
+        k = 0
+        while start < laser and k < 4:
+            sheets.append({"i": len(cuts) + 1 + k, "t": tr["t1"], "end": start + ln, "start": start, "cut": ln, "bx": None,
+                           "partial": True, "fed": max(0.0, min(ln, laser - start)), "atKnife": k == 0})
+            start += ln
+            k += 1
+    elif tr["partial"]:
         p = tr["partial"]
         sheets.append({"i": len(cuts) + 1, "t": p["t"], "end": p["at0"] + p["cut"], "start": p["at0"], "cut": p["cut"], "bx": None,
                        "partial": True, "fed": p["mv"]})
@@ -284,7 +297,8 @@ def sheets_of(tr, erp):
             bx["planNote"] = "처음부분 1장 포함"
     for s in sheets:
         bx = boxes[s["box"] - 1]
-        s["fromTop"] = bx["s2"] - s["i"] + 1      # 박스에 쌓인 순서: 마지막 판이 맨 위
+        top = max([x["i"] for x in sheets if x["box"] == bx["n"] and not x.get("partial")] or [s["i"]])
+        s["fromTop"] = max(1, top - s["i"] + 1)      # 박스에 쌓인 순서: 마지막으로 잘린 판이 맨 위
     return sheets, boxes
 
 
@@ -381,7 +395,7 @@ def assign(tr, P, lag, cam_mm, stats=None):
         if speed_at(tr, tp) <= 40:
             still += 1
             continue
-        c = pos_at(tr, tp) - cam_mm
+        c = pos_at(tr, tp) + cam_mm      # 레이저는 칼날보다 cam_mm 앞(코일 쪽) → 그 자리는 cam_mm 더 보낸 뒤 칼날에 닿음
         out.append([c, h, ts, True])
     if stats is not None:
         stats["still"] = still
@@ -423,10 +437,10 @@ def coil_calc(coil, day, live=False):
     if not tr:
         return None
     erp = erp_info(coil)
-    sheets, boxes = sheets_of(tr, erp)
+    cam_mm = _env_f("OHS_CUT_CAM_MM", 2000)   # 절단 나이프 ~ 레이저 2m(현장 확인 12/11), 레이저가 코일 쪽
+    sheets, boxes = sheets_of(tr, erp, live, cam_mm)
     P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
     lag_set = _env_f("OHS_CUT_LAG_S", -2.2)   # 12/10 AU01729A 실측 자동 맞춤 값(점수 1.05) — 코일마다 다시 맞춤
-    cam_mm = _env_f("OHS_CUT_CAM_MM", 0)
     base = None
     P0 = P
     cal = _calib.get(key)
@@ -745,8 +759,8 @@ def media_of(res, i):
     if not s:
         return {"error": "그 판이 없습니다"}
     tr, lag, cam = res["tr"], res["lag"]["used"], res["camMm"]
-    ta = _time_at(tr, s["start"] + cam)
-    tb = _time_at(tr, s["end"] + cam)
+    ta = _time_at(tr, s["start"] - cam)    # 판 앞 끝이 레이저에 온 때 = 칼날 기준 위치가 (앞 끝 − 2m)일 때
+    tb = _time_at(tr, s["end"] - cam)
     if ta is None:
         return {"error": "이 판이 레이저를 지난 시각을 찾지 못했습니다"}
     ta += lag
@@ -799,7 +813,7 @@ def meta(res):
     lg = res["lag"]
     acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
                                                     else f"카메라↔PLC 시간 차: 이 코일은 아직 맞춤 전 → {lg['used']:+.1f}초 사용 ({'앞 코일에서 맞춘 값' if lg['used'] != lg['set'] else '설정값'})")})
-    acc.append({"k": "cam", "ok": res["camSet"], "text": (f"카메라~절단 칼날 거리 {res['camMm']:,.0f} mm 반영" if res["camSet"]
+    acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
                                                           else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
     err = round(tr["v"] * (0.3 if lg["ok"] else 1.0))
     return {"coil": res["coil"], "day": res["day"], "company": erp.get("company"), "spec": erp.get("spec"), "rule": erp.get("rule"),
@@ -861,7 +875,8 @@ def register(app, ctx):
                     if res:
                         out["meta"] = meta(res)
                         last = [s for s in res["sheets"] if not s.get("partial")]
-                        part = next((s for s in res["sheets"] if s.get("partial")), None)
+                        parts = [s for s in res["sheets"] if s.get("partial")]
+                        part = parts[-1] if parts else None
                         out["last"] = last[-1]["i"] if last else None
                         out["lastAt"] = _ts(last[-1]["t"]) if last else None
                         out["partial"] = {"i": part["i"], "fed": round(part["fed"]), "cut": part["cut"]} if part else None
