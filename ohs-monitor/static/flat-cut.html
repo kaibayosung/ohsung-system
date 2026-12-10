@@ -89,6 +89,21 @@ h1{font-size:24px;font-weight:900;white-space:nowrap}
 .livebar{display:flex;align-items:center;gap:8px;font-size:13px}
 .blink{animation:bk 1s infinite}@keyframes bk{50%{opacity:.35}}
 @media (max-width:1500px){.body{grid-template-columns:260px minmax(0,1fr) 320px}.tiles{grid-template-columns:repeat(5,1fr)}}
+.strip{display:none;gap:5px;overflow-x:auto;padding-bottom:2px}
+.strip .tl{flex:none;width:62px;height:44px;font-size:14px}
+.strip .tl small{font-size:10.5px}
+.just{border:2px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px;display:block;width:100%;text-align:left}
+.just[hidden]{display:none}
+@media (max-width:1400px){
+  .app{padding:8px 10px;gap:8px;min-height:0}
+  h1{font-size:20px}.tag{display:none}
+  .body{grid-template-columns:minmax(0,1fr) 310px;gap:8px}
+  .list{display:none}
+  .strip{display:flex}
+  .secs{display:none}
+  .kpi b{font-size:17px}
+  .view{min-height:260px}
+}
 </style>
 </head>
 <body>
@@ -125,12 +140,14 @@ h1{font-size:24px;font-weight:900;white-space:nowrap}
         <div class="vbtn"><button id="bLatest" hidden class="hl">최신 판으로 ▶▶</button><button id="bPrev">◀ 이전 판</button><button id="bNext">다음 판 ▶</button></div>
         <div class="empty" id="vEmpty"></div>
       </div>
+      <div class="strip" id="strip"></div>
       <div class="secs">
         <div class="sec"><b id="xsT">가로 단면</b><svg id="xs" viewBox="0 0 500 120" style="width:100%;height:auto;display:block" role="img" aria-label="폭 방향 단면"></svg></div>
         <div class="sec"><b id="lsT">길이 단면</b><svg id="ls" viewBox="0 0 500 120" style="width:100%;height:auto;display:block" role="img" aria-label="길이 방향 단면"></svg></div>
       </div>
     </section>
     <aside class="right">
+      <div class="card pad" id="justCard" hidden></div>
       <div class="card pad" id="info"></div>
       <div class="card pad" id="mediaCard">
         <div class="row"><b style="font-size:14px">영상 · 판정 그림</b><span style="flex:1"></span><div class="seg" id="mtabs"><button data-m="vid" class="on">녹화 영상</button><button data-m="img">판정 그림</button></div></div>
@@ -176,8 +193,11 @@ async function loadSheets(){
   const live=S.mode==='live'?1:0,date=S.mode==='live'?(S.now&&S.now.day?`&date=${S.now.day}`:''):`&date=${S.date}`;
   try{const d=await api(`api/cut/sheets?coil=${enc(S.coil)}${date}&live=${live}`);if(d.error){S.meta=null;S.sheets=[];S.err=d.error;}else{S.meta=d.meta;S.sheets=d.sheets;S.err=null;}}catch(e){S.err='불러오기 실패';}
   const done=S.sheets.filter(s=>!s.partial);
-  if(S.sel==null||!S.sheets.some(s=>s.i===S.sel)||(S.follow&&S.mode==='live'))S.sel=done.length?done[done.length-1].i:(S.sheets.length?S.sheets[0].i:null);
+  const part=S.sheets.find(s=>s.partial),moving=S.now&&S.now.line&&S.now.line.moving;
+  if(S.sel==null||!S.sheets.some(s=>s.i===S.sel)||(S.follow&&S.mode==='live'))
+    S.sel=(S.mode==='live'&&moving&&part&&part.n>=2)?part.i:(done.length?done[done.length-1].i:(S.sheets.length?S.sheets[0].i:null));
   renderAll();if(S.sel!=null)selectSheet(S.sel,true);
+  renderJust();
 }
 // ---------- 지금 작업 ----------
 let liveTimer=null,lastSeen=null;
@@ -217,7 +237,7 @@ $('boxes').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(
 // ---------- 판 고르기 ----------
 async function selectSheet(i,keep){
   if(!keep||S.sel!==i){S.surf=null;}
-  S.sel=i;renderList();renderHead();renderInfo();
+  S.sel=i;renderList();renderStrip();renderHead();renderInfo();renderJust();
   if(S.mode==='past')history.replaceState(null,'',`?date=${S.date}&coil=${enc(S.coil)}&sheet=${i}`);
   const want=i,live=S.mode==='live'?1:0,date=dq();
   if(S.view==='grid'){loadGrid();}
@@ -272,7 +292,7 @@ function renderHead(){
   const s=S.sheets.find(x=>x.i===S.sel);
   $('bLatest').hidden=!(S.mode==='live'&&!S.follow);
   if(!s){$('sTitle').textContent=S.meta?'판을 고르세요':'—';$('sInfo').textContent='';return;}
-  $('sTitle').textContent='판 '+s.i+(s.partial?' (지나가는 중)':'');
+  $('sTitle').textContent='판 '+s.i+(s.partial?` · 지금 지나가는 중 ${Math.round(s.fed||0).toLocaleString()} / ${Math.round(s.cut).toLocaleString()} mm`:'');
   $('sInfo').textContent=[`박스 ${s.box} · 위에서 ${s.fromTop}번째`,s.partial?null:'절단 '+s.t.slice(11,19),`${Math.round(s.cut).toLocaleString()} × ${S.meta&&S.meta.wd?Math.round(S.meta.wd).toLocaleString():'-'} mm`].filter(Boolean).join(' · ');
 }
 // ---------- 입체 ----------
@@ -287,7 +307,7 @@ function draw(){
   if(!S.meta||S.sel==null){sv.innerHTML='';em.hidden=false;em.textContent=S.err||'판을 고르세요';return;}
   const s=S.sheets.find(x=>x.i===S.sel);
   if(!S.surf){sv.innerHTML='';em.hidden=false;em.textContent=`판 ${S.sel} 불러오는 중…`;return;}
-  if(!S.surf.n){sv.innerHTML='';em.hidden=false;em.textContent=s&&s.partial?`판 ${S.sel}이 아직 레이저 아래를 지나고 있습니다`:`판 ${S.sel}은 지나가는 동안 레이저 단면을 읽지 못했습니다\n(단면 수집 시작 전 작업 · 레이저 가림 · 판 없음)`;return;}
+  if(!S.surf.n){sv.innerHTML='';em.hidden=false;em.textContent=s&&s.partial?`판 ${S.sel}이 막 레이저 아래로 들어왔습니다 — 곧 그려집니다`:`판 ${S.sel}은 지나가는 동안 레이저 단면을 읽지 못했습니다\n(단면 수집 시작 전 작업 · 레이저 가림 · 판 없음)`;return;}
   em.hidden=true;draw3d();
 }
 function draw3d(){
@@ -303,7 +323,7 @@ function draw3d(){
   const bands=HC.map(()=>'');let holes='';
   const js=Math.max(1,Math.round(N/40));
   for(let i=0;i<nb-1;i++){
-    if(!R[i]||!R[i+1]){holes+=q(pr(gx(i),0,0),pr(gx(i+1),0,0),pr(gx(i+1),W,0),pr(gx(i),W,0));continue;}
+    if(!R[i]||!R[i+1]){if(!(d.partial&&d.fed!=null&&(i+0.5)/nb*L>d.fed))holes+=q(pr(gx(i),0,0),pr(gx(i+1),0,0),pr(gx(i+1),W,0),pr(gx(i),W,0));continue;}
     for(let j=0;j<N-js;j+=js){const j2=Math.min(N-1,j+js),vs=[R[i][j],R[i+1][j],R[i][j2],R[i+1][j2]],m=vs.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);let k=0;const a=Math.abs(m);while(k<HCUT.length&&a>=HCUT[k])k++;bands[k]+=q(P(i,j),P(i+1,j),P(i+1,j2),P(i,j2));}
   }
   // 앞 끝·뒤 끝 반 칸
@@ -337,6 +357,8 @@ function draw3d(){
   sv.innerHTML=`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="${zz(8)}" height="${zz(8)}" patternTransform="rotate(45)"><rect width="${zz(8)}" height="${zz(8)}" fill="#2b333e"/><rect width="${zz(3)}" height="${zz(8)}" fill="#55606f"/></pattern></defs>
   <style>.t1{font:700 ${zz(13)}px Pretendard,sans-serif;fill:#c9d2df}.t2{font:900 ${zz(16)}px Pretendard,sans-serif}.t3{font:900 ${zz(13)}px Pretendard,sans-serif;fill:#ffd166}</style>
   <path d="${floor}" fill="#151b23"/>
+  ${d.partial&&d.fed!=null?`<path d="${q(pr(L-d.fed,0,0),pr(0,0,0),pr(0,W,0),pr(L-d.fed,W,0))}" fill="rgba(255,255,255,.03)" stroke="#7d8ba1" stroke-width="${zz(1.5)}" stroke-dasharray="${zz(8)} ${zz(6)}"/>
+  <text x="${pr((L-d.fed)/2,W/2,0)[0]}" y="${pr((L-d.fed)/2,W/2,0)[1]}" text-anchor="middle" class="t2" fill="#9aa6b8">아직 레이저 앞 · ${Math.round(L-d.fed).toLocaleString()} mm 남음</text>`:''}
   <path d="${holes}" fill="url(#hatch)" stroke="#55606f" stroke-width="${zz(.6)}"/>
   ${bands.map((b,k)=>b?`<path d="${b}" fill="${HC[k]}"/>`:'').join('')}
   <path d="${wire}" fill="none" stroke="rgba(15,30,51,.28)" stroke-width="${zz(1)}"/>
@@ -430,7 +452,27 @@ function renderInfo(){
    <div style="font-size:12.5px;margin-top:6px"><b>장수 기준:</b> ${esc(m.count?m.count.text:'')}</div>
    <div class="muted" style="font-size:12px;margin-top:6px">절단 = 이송이 절단 길이까지 간 뒤 0으로 돌아간 경우만 셈(역송·수동 리셋·머리 자르기 제외)${m.resets?` · 수동 리셋 ${m.resets}회 제외`:''}</div>`;
 }
-function renderAll(){renderHead();renderList();draw();renderSections();renderInfo();}
+function renderStrip(){
+  const L=S.sheets.slice(-16).reverse();
+  $('strip').innerHTML=L.map(s=>`<button class="tl ${s.i===S.sel?'on':''} ${s.partial?'live':''}" data-s="${s.i}">${s.i}<small>${s.partial?'지나가는 중':s.hmax!=null?(s.hmax>0?'+':'')+s.hmax:'측정 없음'}</small><i style="background:${s.partial?'#c9d2df':s.lv==null?'#e3e8f0':LVC[s.lv]}"></i></button>`).join('');
+}
+$('strip').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){S.follow=false;selectSheet(+b.dataset.s);}});
+const JUST={};
+async function renderJust(){
+  const c=$('justCard');
+  if(S.mode!=='live'){c.hidden=true;return;}
+  const done=S.sheets.filter(s=>!s.partial),j=done[done.length-1];
+  if(!j||j.i===S.sel){c.hidden=true;return;}
+  c.hidden=false;
+  if(!JUST[j.i]){try{JUST[j.i]=await api(`api/cut/surface?coil=${enc(S.coil)}&sheet=${j.i}${dq()}&live=1`);}catch(e){}}
+  const d=JUST[j.i]||{},M=d.max,R=d.regions||[];
+  c.innerHTML=`<b style="font-size:14px">방금 잘린 판 ${j.i}</b> <span class="muted" style="font-size:12px">${j.t.slice(11,19)} · 박스 ${j.box} 위에서 ${j.fromTop}번째</span>
+    <button class="just" id="bJust"><span class="big" style="font-size:20px;color:${M?LVC[M.level]:'#7d8ba1'}">${M?`${M.v>0?'+':'−'}${Math.abs(M.v).toFixed(2)} px · ${esc(M.levelName)}`:'측정 없음'}</span>
+    <div style="font-size:13px;margin-top:3px">${R.length?R.slice(0,3).map((g,n)=>`${n+1}. ${g.kind} ${esc(g.where)} · 앞 끝에서 ${g.f0.toLocaleString()}~${g.f1.toLocaleString()} mm`).join('<br>'):'눈에 띄는 웨이브 없음'}</div>
+    <div class="muted" style="font-size:12px;margin-top:3px">눌러서 크게 보기</div></button>`;
+  $('bJust').onclick=()=>{S.follow=false;selectSheet(j.i);};
+}
+function renderAll(){renderHead();renderList();renderStrip();draw();renderSections();renderInfo();}
 setMode(S.mode,true);
 </script>
 </body>

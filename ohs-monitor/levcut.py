@@ -37,6 +37,8 @@ import time
 C = {}            # register()가 monitor_app의 도구를 넣어 줌
 _lock = threading.Lock()
 _memo = {}        # 코일 계산 결과(지난 작업은 오래, 진행 중은 짧게)
+_calib = {}       # 코일별 기준면·시간 차(진행 중 코일은 2분마다만 다시 계산)
+_last_lag = {}    # 마지막으로 확실히 맞춘 카메라↔PLC 시간 차
 
 BIN_MM = 50
 FILL_MAX_MM = 150
@@ -423,25 +425,36 @@ def coil_calc(coil, day, live=False):
     erp = erp_info(coil)
     sheets, boxes = sheets_of(tr, erp)
     P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
-    lag_set = _env_f("OHS_CUT_LAG_S", 0)
+    lag_set = _env_f("OHS_CUT_LAG_S", -2.2)   # 12/10 AU01729A 실측 자동 맞춤 값(점수 1.05) — 코일마다 다시 맞춤
     cam_mm = _env_f("OHS_CUT_CAM_MM", 0)
     base = None
     P0 = P
-    if len(P) >= 200:
+    cal = _calib.get(key)
+    if live and cal and time.time() - cal[0] < 120 and len(P0) >= 200:
+        base, (lag, score, nch, sharp), use_lag, lag_ok = cal[1], cal[2], cal[3], cal[4]
+        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
+        P0 = None
+    if P0 is not None and len(P) >= 200:
         n = len(P[0][4])
         b0 = _smooth_w([_med([p[4][x] for p in P]) for x in range(n)])      # 1차: 전체 중앙값(시간 맞춤용)
         P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, b0)]) for ts, x0, x1, y, h in P0]
-    lag, score, nch, sharp = estimate_lag(tr, P)
-    use_lag, lag_ok = lag_set, False
-    if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 120:
-        use_lag, lag_ok = lag, True
-    if len(P0) >= 200:
+    if P0 is not None:
+        lag, score, nch, sharp = estimate_lag(tr, P)
+        use_lag, lag_ok = lag_set, False
+        if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 120:
+            use_lag, lag_ok = lag, True
+            _last_lag["v"], _last_lag["coil"] = lag, coil
+        elif _last_lag.get("v") is not None:
+            # 코일 시작 직후처럼 단면이 적으면, 앞서 확실히 맞춘 시간 차(장비 고유 값)를 이어 씀
+            use_lag = _last_lag["v"]
+    if P0 is not None and len(P0) >= 200:
         # 2차 기준면: 판이 움직일 때 단면만(서 있을 때 처짐이 기준면에 섞이지 않게)
         mv = [p for p in P0 if speed_at(tr, p[0] - use_lag) > 40]
         src = mv if len(mv) >= 100 else P0
         n = len(P0[0][4])
         base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
         P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
+        _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok)
     st = {}
     prof = assign(tr, P, use_lag, cam_mm, st)
     starts = [s["start"] for s in sheets]
@@ -666,6 +679,7 @@ def surface(res, i, smooth=True):
     grid, have, filled, nb, N = _grid(s, smooth)
     idx = [k for k, g in enumerate(grid) if g is not None]
     out = {"i": i, "box": s["box"], "fromTop": s["fromTop"], "cut": L, "t": _ts(s["t"]), "partial": bool(s.get("partial")),
+           "fed": round(s["fed"]) if s.get("partial") else None,
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
            "pos": [round(u) for u, *_ in sorted(pr)], "n": len(pr), "cov": s["cov"], "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
@@ -784,7 +798,7 @@ def meta(res):
     acc = []
     lg = res["lag"]
     acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
-                                                    else f"카메라↔PLC 시간 차 미확인 → 설정값 {lg['used']:+.1f}초 사용 (점수 {lg['score']}, 표본 {lg['samples']})")})
+                                                    else f"카메라↔PLC 시간 차: 이 코일은 아직 맞춤 전 → {lg['used']:+.1f}초 사용 ({'앞 코일에서 맞춘 값' if lg['used'] != lg['set'] else '설정값'})")})
     acc.append({"k": "cam", "ok": res["camSet"], "text": (f"카메라~절단 칼날 거리 {res['camMm']:,.0f} mm 반영" if res["camSet"]
                                                           else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
     err = round(tr["v"] * (0.3 if lg["ok"] else 1.0))
