@@ -1,0 +1,266 @@
+# -*- coding: utf-8 -*-
+"""
+레이저 단면 수집기 (2026-12-10)
+
+왜
+- 공장 DB의 평탄도 기록(flatness_plate)에는 '판정 값'만 있고 판 모양(단면 높이)은 저장되지 않는다.
+  그래서 판을 입체로 '정확히' 그리려면 레이저 선을 직접 읽어야 한다.
+- 한줌 실시간 그림(카메라 2, 판정 그림이 그려진 JPEG)에서 하얀 레이저 선의 세로 위치를 열마다 찾아
+  폭 방향 단면 1개를 만든다. 초당 3장, 라인이 움직일 때만. 개발 PC 안(SQLite)에만 저장 → 인터넷 트래픽 0.
+- 프레임은 화면 중계(levlive_relay)와 같은 캐시를 쓴다 → 한줌 AI 서버 부담은 화면 1대 수준 그대로.
+
+높이 계산
+- 열마다: 밝기 가중 중심(초록 맞춤선·노랑 글씨·하늘색 상자선은 제외). 화면 가로줄(상자선)은 줄 전체가 밝으므로 제외.
+- 판 범위: 밝고 이어지는(옆 열과 3px 이내) 가장 긴 구간. 판 밖(테이블)은 선이 크게 튀어 끊긴다.
+- 높이(px) = 판 전체 직선 맞춤 − 실제 위치. 위로 솟으면 +. (이미지 아래쪽일수록 낮은 면: 판 밖 테이블이 아래로 찍힘을 확인)
+- 단위는 카메라 화소(px). 한줌 판정 기준도 px(국부 0.8px, 휨·가장자리 5px)라 같은 눈금으로 비교한다.
+  mm 환산은 한줌의 세로 보정값이 있어야 함(없으면 추정하지 않음).
+"""
+import array
+import io
+import os
+import sqlite3
+import threading
+import time
+
+try:
+    from PIL import Image
+except Exception:  # noqa: BLE001
+    Image = None
+
+N = 64                                   # 폭 방향 표본 수(판 폭 전체를 64칸)
+REF_W = 1280                             # 좌표 기준 해상도
+Y0 = int(os.environ.get("OHS_LASER_Y0", "262"))   # 레이저 찾는 세로 범위(판정 그림 기준, 아래 잔차 그래프·위 글씨 제외)
+Y1 = int(os.environ.get("OHS_LASER_Y1", "408"))
+X0, X1, STEP = 120, 1160, 4
+FPS = float(os.environ.get("OHS_PROFILE_FPS", "3"))
+KEEP_DAYS = 14
+
+
+def _bad(r, g, b):
+    """판정 그림 위에 덧그린 색(초록 맞춤선·원, 노랑 글씨, 하늘색 상자)은 레이저가 아님."""
+    if g > r + 50 and g > b + 50:
+        return True
+    if r > 140 and g > 140 and b < 110:
+        return True
+    if b > r + 50 and g > r + 50:
+        return True
+    return False
+
+
+def extract(jpeg: bytes):
+    """JPEG 1장 → 단면 dict 또는 None. 순수 파이썬(넘파이 불필요), 1장 약 20~40ms."""
+    if Image is None:
+        return None
+    im = Image.open(io.BytesIO(jpeg))
+    im = im.convert("RGB")
+    W, H = im.size
+    s = W / REF_W
+    x0, x1, y0, y1 = int(X0 * s), int(X1 * s), int(Y0 * s), min(H, int(Y1 * s))
+    if y1 - y0 < 20:
+        return None
+    crop = im.crop((x0, y0, x1, y1))
+    w, h = crop.size
+    buf = crop.tobytes()
+    step = max(1, int(STEP * s))
+    cols = list(range(0, w, step))
+    # 1) 가로 상자선 찾기: 줄마다 밝은 열 비율(상자선은 거의 모든 열이 밝음)
+    rowcnt = [0] * h
+    lum = {}
+    for cx in cols:
+        colv = []
+        bad = []
+        for cy in range(h):
+            i = (cy * w + cx) * 3
+            r, g, b = buf[i], buf[i + 1], buf[i + 2]
+            if _bad(r, g, b):
+                colv.append(None)
+                bad.append(cy)
+            else:
+                colv.append(r + g + b)
+        # 덧그린 선(초록 맞춤선 등)이 레이저를 가린 칸은 위·아래 성한 칸으로 메움(빼 버리면 중심이 1px 넘게 틀어짐)
+        for cy in bad:
+            up = next((colv[k] for k in range(cy - 1, max(-1, cy - 5), -1) if colv[k] is not None), None)
+            dn = next((colv[k] for k in range(cy + 1, min(h, cy + 5)) if colv[k] is not None), None)
+            colv[cy] = (max(up, dn) if up is not None and dn is not None else (up or dn or 0))
+        for cy in range(h):
+            rowcnt[cy] += colv[cy]
+        lum[cx] = colv
+    # 화면에 그린 가로 상자선: 줄 평균 밝기가 위·아래(±2줄)보다 뚜렷이 높은 줄 → 그 줄과 바로 옆 줄은 레이저 찾기에서 제외
+    nc = float(len(cols))
+    rm = [v / nc for v in rowcnt]
+    skip = set()
+    for cy in range(2, h - 2):
+        if rm[cy] - max(rm[cy - 2], rm[cy + 2]) > 45:
+            skip.update((cy - 1, cy, cy + 1))
+    win = max(3, int(6 * s))
+    # 2) 열마다 밝기 가중 중심
+    pts = []
+    for cx in cols:
+        colv = lum[cx]
+        mx, my = 0, 0
+        for cy in range(h):
+            if cy not in skip and colv[cy] > mx:
+                mx, my = colv[cy], cy
+        if mx < 300:
+            pts.append((cx, None, mx))
+            continue
+        th = mx * 0.72
+        sw = sy = 0.0
+        for cy in range(max(0, my - win), min(h, my + win + 1)):   # 가장 밝은 줄 근처만(상자선·반사 제외)
+            v = colv[cy]
+            if v >= th and cy not in skip:
+                sw += v
+                sy += v * cy
+        pts.append((cx, sy / sw if sw else None, mx))
+    peaks = sorted(p[2] for p in pts if p[1] is not None)
+    if len(peaks) < 20:
+        return None
+    ref = peaks[int(len(peaks) * 0.8)]
+    bright = max(330, ref * 0.55)
+    # 3) 판 구간: 밝고 이어지는 가장 긴 구간
+    best, cur, miss = [], [], 0
+    for p in pts:
+        ok = p[1] is not None and p[2] >= bright
+        if ok and (not cur or abs(p[1] - cur[-1][1]) <= (3.0 + 1.5 * miss) * s):
+            cur.append(p)
+            miss = 0
+        elif cur and miss < 3:      # 반사·얼룩으로 1~3열 놓쳐도 같은 판으로 이어 봄
+            miss += 1
+        else:
+            if len(cur) > len(best):
+                best = cur
+            cur, miss = ([p] if ok else []), 0
+    if len(cur) > len(best):
+        best = cur
+    if len(best) < len(cols) * 0.35:
+        return None
+    # 4) 직선 맞춤(양 끝 5% 제외) → 높이
+    k = max(1, int(len(best) * 0.05))
+    core = best[k:-k] if len(best) > 2 * k + 5 else best
+    for _ in range(3):   # 솟은 곳이 기준선을 끌어올리지 않게: 맞춤 → 많이 벗어난 점 빼고 다시 맞춤
+        n = len(core)
+        mxs = sum(p[0] for p in core) / n
+        mys = sum(p[1] for p in core) / n
+        sxx = sum((p[0] - mxs) ** 2 for p in core) or 1.0
+        slope = sum((p[0] - mxs) * (p[1] - mys) for p in core) / sxx
+        keep = [p for p in core if abs((mys + slope * (p[0] - mxs)) - p[1]) <= 0.8 * s]
+        if len(keep) < max(12, len(best) * 0.4) or len(keep) == len(core):
+            break
+        core = keep
+    xs = [p[0] for p in best]
+    hs = [(mys + slope * (p[0] - mxs)) - p[1] for p in best]   # +면 위로 솟음
+    # 5) 판 폭 전체를 N칸으로 다시 나눔(선형 보간)
+    a, b = xs[0], xs[-1]
+    out = []
+    j = 0
+    for t in range(N):
+        x = a + (b - a) * t / (N - 1)
+        while j < len(xs) - 2 and xs[j + 1] < x:
+            j += 1
+        x_a, x_b = xs[j], xs[j + 1] if j + 1 < len(xs) else xs[j]
+        f = 0.0 if x_b == x_a else (x - x_a) / (x_b - x_a)
+        hb = hs[j + 1] if j + 1 < len(hs) else hs[j]
+        out.append((hs[j] + (hb - hs[j]) * f) / s)
+    return {"x0": round((x0 + a) / s, 1), "x1": round((x0 + b) / s, 1), "h": [round(v, 2) for v in out],
+            "y": round((y0 + mys) / s, 1), "slope": round(slope, 5), "peak": round(ref / 3), "cols": len(best)}
+
+
+class Store:
+    def __init__(self, path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.path = path
+        self.lock = threading.Lock()
+        c = self._c()
+        c.execute("CREATE TABLE IF NOT EXISTS prof (ts REAL, x0 REAL, x1 REAL, y REAL, slope REAL, peak INT, h BLOB)")
+        c.execute("CREATE INDEX IF NOT EXISTS prof_ts ON prof(ts)")
+        c.commit()
+        c.close()
+
+    def _c(self):
+        return sqlite3.connect(self.path, timeout=10)
+
+    def add(self, ts, p):
+        hv = array.array("h", [max(-32000, min(32000, int(round(v * 100)))) for v in p["h"]]).tobytes()
+        with self.lock:
+            c = self._c()
+            c.execute("INSERT INTO prof VALUES (?,?,?,?,?,?,?)", (ts, p["x0"], p["x1"], p["y"], p["slope"], p["peak"], hv))
+            c.commit()
+            c.close()
+
+    def between(self, t0, t1, limit=20000):
+        with self.lock:
+            c = self._c()
+            rows = c.execute("SELECT ts,x0,x1,y,h FROM prof WHERE ts>=? AND ts<=? ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
+            c.close()
+        out = []
+        for ts, x0, x1, y, hb in rows:
+            a = array.array("h")
+            a.frombytes(hb)
+            out.append((ts, x0, x1, y, [v / 100 for v in a]))
+        return out
+
+    def prune(self, keep_days=KEEP_DAYS):
+        with self.lock:
+            c = self._c()
+            c.execute("DELETE FROM prof WHERE ts<?", (time.time() + 9 * 3600 - keep_days * 86400,))
+            c.commit()
+            c.close()
+
+    def count(self):
+        with self.lock:
+            c = self._c()
+            n = c.execute("SELECT COUNT(*), MAX(ts) FROM prof").fetchone()
+            c.close()
+        return n
+
+
+class Sampler:
+    """라인이 움직일 때만 초당 FPS장. ts = 프레임 받은 시각(KST 기준 초, DB 시각과 같은 눈금)."""
+
+    def __init__(self, ll, store, moving_fn):
+        self.ll, self.store, self.moving_fn = ll, store, moving_fn
+        self.last = None
+        self.stat = {"ok": 0, "miss": 0, "err": None, "running": False, "moving": None, "ms": None}
+        self._last_frame_at = None
+
+    def start(self):
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        self.stat["running"] = True
+        next_move_chk, moving, next_prune = 0.0, False, time.time() + 60
+        while True:
+            try:
+                now = time.time()
+                if now >= next_move_chk:
+                    try:
+                        moving = bool(self.moving_fn())
+                    except Exception as e:  # noqa: BLE001
+                        moving, self.stat["err"] = False, "line " + str(e)[:60]
+                    self.stat["moving"] = moving
+                    next_move_chk = now + 5
+                if now >= next_prune:
+                    self.store.prune()
+                    next_prune = now + 3600
+                if not moving:
+                    time.sleep(2)
+                    continue
+                body, inf = self.ll.frame("flat", hq=True)
+                fa = inf.get("frameAt")
+                if body and fa and fa != self._last_frame_at:
+                    self._last_frame_at = fa
+                    t = time.time()
+                    p = extract(body)
+                    self.stat["ms"] = round((time.time() - t) * 1000)
+                    if p:
+                        ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
+                        self.store.add(ts, p)
+                        self.last = dict(p, ts=ts)
+                        self.stat["ok"] += 1
+                    else:
+                        self.stat["miss"] += 1
+                time.sleep(max(0.05, 1.0 / FPS - (time.time() - now)))
+            except Exception as e:  # noqa: BLE001
+                self.stat["err"] = str(e)[:80]
+                time.sleep(2)
