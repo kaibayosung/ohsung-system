@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레벨러 판 모양 — 현장 태블릿 (개발 PC)</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+/* 2026-12-10 현장 태블릿(가로)용 판 모양 화면. 853×533부터 맞춤, 큰 태블릿·PC에서는 비율대로 커짐.
+   데이터: 개발 PC가 직접(레이저 실측 단면 · 공장 DB · 한줌 판정). Supabase 트래픽 없음.
+   최신 판을 자동으로 따라감(라인 가동 중 3초마다). 판 번호를 누르면 그 판에 멈춤 → 「최신 판」으로 돌아감(1분 지나면 자동). */
+:root{color-scheme:light;--bg:#f3f5fe;--ink:#0f1e33;--sec:#5c6478;--line:#e3e8f0;--acc:#796cbf}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{color:var(--ink);font:700 16px/1.35 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;padding:8px 10px}
+.top{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.top h1{font-size:20px;font-weight:900}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.chip.live{background:#e7f4ec;border-color:#bfe3cd;color:#1e6b41}.chip.live i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1f9d57;margin-right:5px;animation:b 1.2s infinite}
+.chip.off{background:#fff8e8;border-color:#f5dcaa;color:#8a5a00}
+@keyframes b{50%{opacity:.25}}
+.sp{margin-left:auto}
+.ban{border-radius:12px;padding:6px 14px;color:#fff;display:flex;align-items:center;gap:10px;background:#8a93a6;min-height:52px}
+.ban svg{width:28px;height:28px;flex:none}
+.ban b{font-size:30px;font-weight:900;line-height:1}
+.ban .s{font-size:clamp(17px,2.6vw,26px);font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ban .n{margin-left:auto;font-size:15px;opacity:.92;white-space:nowrap}
+.ban.flash{animation:fl 1s 4}
+@keyframes fl{50%{filter:brightness(1.35)}}
+.body{display:grid;grid-template-columns:minmax(0,1fr) clamp(210px,27vw,330px);gap:8px;min-height:0}
+.plate{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:6px 8px;position:relative;min-height:0;display:flex;align-items:center}
+.plate svg{width:100%;height:100%;display:block}
+.empty[hidden]{display:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--sec);font-size:18px;background:rgba(255,255,255,.88);border-radius:14px;white-space:pre-line;padding:16px}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px}
+.card h3{font-size:14px;color:var(--sec);font-weight:900;margin-bottom:2px}
+.big{font-size:clamp(34px,5.4vw,52px);font-weight:900;line-height:1.05}
+.where{font-size:clamp(16px,2.1vw,20px);font-weight:900;line-height:1.3}
+.muted{color:var(--sec);font-size:14px}
+.tip{background:#fdf3e3;border:1.5px solid #e8a33d;border-radius:14px;padding:8px 12px;font-size:15px;line-height:1.4;color:#7a4d0a}
+.bot{display:flex;gap:6px;align-items:center}
+.strip{display:flex;gap:5px;flex:1}
+.strip button{flex:1;height:44px;border-radius:8px;font-weight:900;font-size:15px;border:1.5px solid var(--line)}
+.follow{height:44px;padding:0 14px;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;white-space:nowrap}
+.follow.on{background:#fff;color:var(--acc);border:1.5px solid var(--acc)}
+@media (max-height:560px){.ban{min-height:46px}.ban b{font-size:26px}.card{padding:6px 10px}}
+@media (max-width:700px){.body{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <h1>레벨러 판 모양</h1>
+    <span class="chip" id="cLive">연결 중</span>
+    <span class="chip" id="cCoil">-</span>
+    <span class="chip" id="cSpec" style="color:var(--sec)" hidden></span>
+    <span class="sp muted" id="cCnt"></span>
+  </div>
+  <div class="ban" id="ban"><svg id="bIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><b id="bTit">-</b><span class="s" id="bSub"></span><span class="n" id="bNo"></span></div>
+  <div class="body">
+    <div class="plate"><svg id="pv" role="img" aria-label="철판을 위에서 본 그림 — 붉을수록 많이 휜 곳, 위아래 줄은 양쪽 가장자리를 옆에서 본 모양"></svg><div class="empty" id="empty" hidden></div></div>
+    <div class="side">
+      <div class="card"><h3>제일 많이 휜 곳</h3><div class="big" id="mx">-</div><div class="where" id="mxW"></div><div class="muted" id="mxS"></div></div>
+      <div class="card"><h3>가로로 자른 모양</h3><svg id="cx" style="width:100%;height:auto;display:block" role="img" aria-label="폭 방향 단면"></svg></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+  </div>
+  <div class="bot">
+    <div class="strip" id="strip"></div>
+    <button class="follow on" id="bFollow">최신 판 보는 중</button>
+  </div>
+</div>
+<script src="plateview.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
+const qs=new URLSearchParams(location.search);
+const S={coil:qs.get('coil')||null,date:qs.get('date')||null,fixed:!!qs.get('coil'),map:null,sel:null,follow:true,pickedAt:0,shape:null,lastNg:null};
+
+async function findCoil(){
+  if(S.fixed)return;
+  try{const j=await api('api/job');S.line=j.line;
+    let c=j.active&&j.active.p;if(!c&&j.recent&&j.recent.c&&!/^0+$/.test(j.recent.c))c=j.recent.c;
+    if(!c){const a=await api('api/last');c=a.coil;S.idle=true;}else S.idle=false;
+    if(c&&c!==S.coil){S.coil=c;S.map=null;S.sel=null;S.follow=true;await loadMap();await loadShape();}
+  }catch(e){}
+  head();
+}
+function pickLatest(){const m=S.map;if(!m)return;const done=m.sheets.filter(s=>!s.partial&&s.prof>0);const t=done.length?done[done.length-1]:m.sheets.filter(s=>!s.partial).slice(-1)[0];if(t)S.sel=t.i;}
+async function loadMap(){
+  if(!S.coil)return;
+  try{const d=await api(`api/map?coil=${enc(S.coil)}${S.date?'&date='+enc(S.date):''}`);if(d.error){S.map=null;return;}S.map=d;}catch(e){return;}
+  if(!S.follow&&Date.now()-S.pickedAt>60000)S.follow=true;   // 1분 지나면 최신 판으로 돌아감
+  if(S.follow||!S.sel)pickLatest();
+  head();strip();
+}
+async function loadShape(){
+  if(!S.coil||!S.sel){draw();return;}
+  const want=S.sel;let d;
+  try{d=await api(`api/shape?coil=${enc(S.coil)}&sheet=${want}${S.date?'&date='+enc(S.date):''}`);}catch(e){d={error:'읽지 못함'};}
+  if(want!==S.sel)return;   // 그 사이 다른 판을 골랐으면 버림
+  S.shape=d;draw();
+}
+function head(){
+  const m=S.map;$('cCoil').textContent=S.coil||'작업 없음';
+  const i=m&&m.info;$('cSpec').hidden=!i;if(i)$('cSpec').textContent=[i.c,i.s].filter(Boolean).join(' · ');
+  if(m){const fl=m.plates.filter(p=>p.mv!==0),ng=fl.filter(p=>p.j==='NG').length;$('cCnt').innerHTML=`판 ${m.sheets.length} · <span style="color:#b3261e">불량 ${ng}</span>`;}
+  const ln=S.line||{},c=$('cLive');
+  if(S.idle){c.className='chip off';c.textContent='작업 없음';}else if(ln.moving){c.className='chip live';c.innerHTML='<i></i>가동 중';}else{c.className='chip off';c.textContent='라인 멈춤';}
+  $('bFollow').className='follow'+(S.follow?' on':'');$('bFollow').textContent=S.follow?'최신 판 보는 중':'최신 판으로';
+}
+function sheetKind(s){const m=S.map,ps=m.plates.filter(p=>p.sheet===s.i&&p.mv!==0);
+  if(ps.some(p=>p.j==='NG'))return 'ng';if(s.hmax!=null&&Math.abs(s.hmax)>=1.5)return 'warn';if(ps.some(p=>p.j==='OBSTRUCTION'))return 'obs';return s.prof||ps.length?'ok':'none';}
+const SJ={ng:['#fbeaea','#9b2f1c'],warn:['#fdf3e3','#7a4d0a'],obs:['#eef0f5','#5c6478'],ok:['#e7f4ec','#1e6b41'],none:['#f6f7fb','#9aa6b8']};
+function strip(){
+  const m=S.map;if(!m)return;const n=innerWidth<900?10:14,last=m.sheets.slice(-n);
+  $('strip').innerHTML=last.map(s=>{const c=SJ[sheetKind(s)];return `<button data-sheet="${s.i}" style="background:${c[0]};color:${c[1]};${s.i===S.sel?'border:3px solid var(--acc)':''}" aria-label="판 ${s.i}">${s.partial?'▸':''}${s.i}</button>`;}).join('');
+}
+function draw(){
+  const d=S.shape,ps=S.map?S.map.plates.filter(p=>p.sheet===S.sel):[];
+  const svg=$('pv'),box=svg.parentNode.getBoundingClientRect();
+  const W=620,H=Math.round(Math.max(330,Math.min(520,W*(box.height-12)/Math.max(300,box.width-16))));
+  let v;
+  if(!d||d.error||!d.grid){
+    svg.innerHTML='';$('empty').hidden=false;
+    $('empty').textContent=!S.coil?'진행 중인 작업이 없습니다':(d&&d.error?d.error:`판 #${S.sel||'-'}은 레이저 단면 기록이 없습니다\n(라인이 멈춘 동안 지나간 판 등)`);
+    v=PV.verdict(null,ps);side(null);
+  }else{
+    $('empty').hidden=true;PV.render(svg,d,{W,H});v=PV.verdict(d,ps);side(d);
+  }
+  const b=$('ban');b.style.background=v.bg;$('bIco').innerHTML=PV.icon(v.k);$('bTit').textContent=v.title;$('bSub').textContent=v.sub?'— '+v.sub:'';
+  $('bNo').textContent=`판 #${S.sel||'-'}`;
+  // 새로 불량이 뜨면 띠를 몇 번 깜빡임
+  const key=v.k==='ng'?S.coil+':'+S.sel:null;if(key&&key!==S.lastNg&&S.follow){b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');}S.lastNg=key||S.lastNg;
+}
+function side(d){
+  if(!d||!d.max){$('mx').textContent='-';$('mxW').textContent='';$('mxS').textContent='';$('cx').innerHTML='';$('tip').hidden=true;return;}
+  const M=d.max,c=M.level>=4?'#b3261e':M.level>=2?'#c26a00':'#1e6b41';
+  $('mx').innerHTML=`<span style="color:${c}">${PV.fmtV(M.v,d).replace(d.unit,'')}<span style="font-size:.45em">${d.unit}</span></span>`;
+  $('mxW').textContent=M.level>=1?M.where:'평평함';
+  $('mxS').textContent=M.level>=1?`판 앞에서 ${PV.meters(M.fromFront)} · ${M.levelName}${d.unit==='px'?' (mm 보정 전)':''}`:`${M.levelName}${d.unit==='px'?' (mm 보정 전)':''}`;
+  PV.cross($('cx'),d);
+  const t=PV.tip(d);$('tip').hidden=!t;$('tip').textContent=t;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sheet]');if(b){S.sel=+b.dataset.sheet;S.follow=false;S.pickedAt=Date.now();head();strip();loadShape();}});
+$('bFollow').addEventListener('click',()=>{S.follow=true;pickLatest();head();strip();loadShape();});
+addEventListener('resize',()=>{strip();draw();});
+(async function(){
+  if(S.fixed){await loadMap();await loadShape();}else await findCoil();
+  setInterval(()=>{if(!S.fixed)findCoil();},15000);
+  // 라인 가동 중 3초마다 최신 판 확인(판이 레이저를 다 지나고 약 3~5초 안에 바뀜), 멈춤이면 15초마다
+  let n=0;setInterval(async()=>{n++;const live=S.map&&S.map.live;if(!live&&n%5)return;const before=S.sel;await loadMap();if(S.sel!==before||S.follow||!S.shape)loadShape();},3000);
+})();
+</script>
+</body>
+</html>

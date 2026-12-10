@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>레벨러 평탄도 — 실시간 · 판 입체 · 코일 지도 (개발 PC)</title>
+<title>레벨러 평탄도 — 실시간 · 판 모양 · 코일 지도 (개발 PC)</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
 <style>
 /* 2026-12-10 3탭 화면. 모든 데이터는 개발 PC가 직접(공장 DB·한줌 실시간 중계·개발 PC 레이저 단면 기록). Supabase 트래픽 없음.
@@ -63,6 +63,14 @@ aside{display:flex;flex-direction:column;gap:12px}
 .pill{border-radius:999px;padding:2px 10px;color:#fff;font-size:13px;font-weight:900}
 .legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--sec)}
 .legend span{display:flex;align-items:center;gap:6px}
+.verdict{min-height:60px;border-radius:12px;padding:8px 18px;color:#fff;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#8a93a6}
+.verdict svg{width:30px;height:30px;flex:none}.verdict b{font-size:28px;font-weight:900}.verdict span{font-size:20px;font-weight:900}.verdict .sp{font-size:16px;font-weight:700;opacity:.9}
+.pvEmpty[hidden]{display:none}
+.pvEmpty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--sec);font-size:18px;background:rgba(255,255,255,.85);white-space:pre-line;padding:20px}
+.follow{height:36px;padding:0 14px;border-radius:9px;background:var(--acc);color:#fff;font-size:14px}
+.tipc{background:#fdf3e3;border:1.5px solid #e8a33d;border-radius:16px;padding:12px 16px;font-size:16px;line-height:1.5;color:#7a4d0a}
+.leg{display:flex;height:18px;border-radius:6px;overflow:hidden}.leg i{flex:1}
+.legt{display:flex;justify-content:space-between;font-size:13px;color:var(--sec);margin-top:4px}
 @media (max-width:980px){.page.on{grid-template-columns:1fr}nav button{padding:0 14px;font-size:16px}}
 </style>
 </head>
@@ -78,7 +86,7 @@ aside{display:flex;flex-direction:column;gap:12px}
   </header>
   <nav>
     <button data-tab="live" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>실시간 화면</button>
-    <button data-tab="d3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5v8l-9 5-9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>3D 입체</button>
+    <button data-tab="d3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 10q4.5-3 9 0t9 0"/></svg>판 모양</button>
     <button data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>전체 지도</button>
   </nav>
 
@@ -103,25 +111,23 @@ aside{display:flex;flex-direction:column;gap:12px}
     </aside>
   </section>
 
-  <!-- ② 3D 입체 -->
+  <!-- ② 판 모양(위에서 본 판) — 2026-12-10 작업자용 -->
   <section class="page" id="p-d3">
     <div class="main">
-      <div class="row">
-        <div class="seg row" id="exSeg"><button data-ex="1">높이 과장 작게</button><button data-ex="2" class="on">보통</button><button data-ex="3">크게</button></div>
-        <span class="sp muted" id="sInfo"></span>
-      </div>
-      <div class="view3d" id="v3"><svg id="s3" role="img" aria-label="판 한 장 실측 표면 입체 그림"></svg><span class="note">레이저 실측 단면으로 그림 · 높이는 과장</span><div class="empty" id="v3e" hidden></div></div>
+      <div class="verdict" id="vBan"><svg id="vIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><b id="vTit">-</b><span id="vSub"></span><span class="sp" id="vNo"></span></div>
+      <div style="position:relative"><svg id="pvSvg" style="width:100%;height:auto;display:block" role="img" aria-label="철판을 위에서 본 그림 — 색이 붉을수록 많이 휜 곳, 위아래 줄은 양쪽 가장자리를 옆에서 본 모양"></svg>
+        <div class="pvEmpty" id="pvEmpty" hidden></div></div>
       <div>
-        <div class="muted" style="margin-bottom:6px">판 고르기 — 색 = 실측 최대 높이</div>
+        <div class="row" style="margin-bottom:6px"><span class="muted">판 고르기 — 색 = 판정</span><button class="sp follow" id="bFollow" hidden>최신 판 따라가기</button></div>
         <div class="strip" id="dStrip"></div>
       </div>
     </div>
     <aside>
-      <div class="card"><h3>가장 많이 솟은 곳</h3><div class="big" id="mxV">-</div><div id="mxW" style="margin-top:4px"></div></div>
+      <div class="card"><h3>제일 많이 휜 곳</h3><div id="mxBig" class="big">-</div><div id="mxWhere" style="margin-top:4px;line-height:1.45"></div></div>
+      <div class="card"><h3>그 자리를 가로로 자른 모양</h3><svg id="pvCross" style="width:100%;height:auto;display:block" role="img" aria-label="폭 방향 단면"></svg></div>
+      <div class="card"><h3>색 읽는 법</h3><div id="pvLeg"></div></div>
+      <div class="tipc" id="pvTip" hidden></div>
       <div class="card"><h3>이 판의 한줌 판정 · 표면 검출</h3><div id="sJudge" class="muted" style="line-height:1.6"></div></div>
-      <div class="card"><h3>보는 법</h3><div class="muted" style="line-height:1.6">현장 카메라 자리에서 테이블 위 판을 내려다본 모습입니다. 개발 PC가 레이저 선을 초당 3번 직접 읽은 단면을 이어 붙였습니다. 색이 붉을수록 많이 솟은 곳입니다.</div>
-        <div style="height:12px;border-radius:6px;margin-top:10px;background:linear-gradient(90deg,#aeb7c4,#c3d6b9,#e3e0a0,#f2c46e,#ec9554,#d9603e)"></div>
-        <div class="row muted" style="justify-content:space-between;font-size:13px"><span>0</span><span>0.8px(국부 기준)</span><span>4px 이상</span></div></div>
     </aside>
   </section>
 
@@ -136,13 +142,14 @@ aside{display:flex;flex-direction:column;gap:12px}
     <aside id="mSide"></aside>
   </section>
 </div>
+<script src="plateview.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),enc=encodeURIComponent;
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json();}
 const qs=new URLSearchParams(location.search);
-const S={tab:'live',coil:qs.get('coil')||null,date:qs.get('date')||null,fixed:!!qs.get('coil'),map:null,sel:null,ex:2,surf:null,live:null,prof:null,esAt:0};
+const S={follow:true,tab:'live',coil:qs.get('coil')||null,date:qs.get('date')||null,fixed:!!qs.get('coil'),map:null,sel:null,ex:2,surf:null,live:null,prof:null,esAt:0};
 const N=64;
 // 색: |높이| px 기준 (0.8px = 한줌 국부 기준)
 const CUT=[0.4,0.8,1.5,2.5,4],COL=['#aeb7c4','#c3d6b9','#e3e0a0','#f2c46e','#ec9554','#d9603e'];
@@ -154,7 +161,7 @@ const fmtm=mm=>mm==null?'-':(mm>=10000?(mm/1000).toFixed(1)+'m':Math.round(mm).t
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab);});
 function setTab(t){S.tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
-  if(t==='d3')loadSurf();if(t==='map')drawMap();}
+  if(t==='d3')loadShape();if(t==='map')drawMap();}
 
 // ---------- 코일 찾기 ----------
 async function findCoil(){
@@ -170,7 +177,7 @@ async function loadMap(){
   if(!S.coil)return;
   try{const d=await api(`api/map?coil=${enc(S.coil)}${S.date?'&date='+enc(S.date):''}`);if(d.error){S.map=null;$('mNote').textContent=d.error;return;}
     S.map=d;
-    if(!S.sel){const done=d.sheets.filter(s=>!s.partial&&s.prof>0);S.sel=(done.length?done[done.length-1]:d.sheets[d.sheets.length-1]||{}).i||null;}
+    if(!S.sel||S.follow)pickLatest();if(!S.sel)S.sel=(d.sheets[d.sheets.length-1]||{}).i||null;
   }catch(e){}
   head();strips();if(S.tab==='map')drawMap();
 }
@@ -193,8 +200,7 @@ function strips(){
   const html=sel=>last.map(s=>{const k=sheetJudge(s),c=SJ[k];return `<button data-sheet="${s.i}" style="background:${c[0]};color:${c[1]};${s.i===sel?'border:2.5px solid var(--acc)':''}" title="판 ${s.i}">${s.i}</button>`;}).join('');
   $('lStrip').innerHTML=html(-1);$('dStrip').innerHTML=html(S.sel);
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-sheet]');if(b){S.sel=+b.dataset.sheet;strips();setTab('d3');}
-  const x=e.target.closest('[data-ex]');if(x){S.ex=+x.dataset.ex;document.querySelectorAll('[data-ex]').forEach(z=>z.classList.toggle('on',z===x));draw3d();}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sheet]');if(b&&b.dataset.sheet){S.sel=+b.dataset.sheet;S.follow=false;strips();setTab('d3');}});
 
 // ---------- ① 실시간 ----------
 let imgBusy=false,lastUrl=null;
@@ -238,66 +244,52 @@ function drawProf(d){
   $('pLanes').innerHTML=L.map(([n,v])=>{const w=Math.abs(v)>=th;return `<div class="card" style="padding:10px 14px;background:${w?'#fdf3e3':'#e7f4ec'};border-color:${w?'#e8a33d':'#9fd1b4'}"><div class="muted">${n}</div><div style="font-size:26px;font-weight:900">${v>=0?'+':''}${v.toFixed(2)} <span class="muted">px</span></div></div>`;}).join('');
 }
 
-// ---------- ② 3D ----------
-async function loadSurf(){
-  if(!S.coil||!S.sel){show3dEmpty('판을 고르세요');return;}
-  try{const d=await api(`api/surface?coil=${enc(S.coil)}&sheet=${S.sel}${S.date?'&date='+enc(S.date):''}`);S.surf=d;}catch(e){S.surf={error:'읽지 못함'};}
-  draw3d();side3d();
+// ---------- ② 판 모양(위에서 본 판) ----------
+async function loadShape(){
+  if(!S.coil||!S.sel){pvEmpty('판을 고르세요');return;}
+  const want=S.sel;let d;
+  try{d=await api(`api/shape?coil=${enc(S.coil)}&sheet=${want}${S.date?'&date='+enc(S.date):''}`);}catch(e){d={error:'읽지 못함'};}
+  if(want!==S.sel)return;   // 그 사이 다른 판을 골랐으면 버림
+  S.shape=d;drawShape();
 }
-function show3dEmpty(t){$('v3e').hidden=false;$('v3e').textContent=t;$('s3').innerHTML='';}
-function draw3d(){
-  const d=S.surf;if(!d)return;
-  if(d.error){show3dEmpty(d.error);return;}
-  if(!d.rows||!d.rows.length){show3dEmpty(`판 #${d.sheet}은 레이저 단면 기록이 없습니다.\n(수집기 시작 전이거나 라인이 멈춘 동안 지나간 판)`);$('sInfo').textContent='';return;}
-  $('v3e').hidden=true;
-  const R=d.rows,NB=R.length,L=d.cut||2438,W=d.wd||1219,K=[0,60,110,180][S.ex];
-  const th=0.68,cs=Math.cos(th),sn=Math.sin(th),cam=[L/2,W+1700,1750];
-  const r1=v=>Math.round(v*10)/10;
-  const pr=(X,Y,Z)=>{const px=X-cam[0],py=Y-cam[1],pz=Z-cam[2];const dd=-py*cs-pz*sn,up=-py*sn+pz*cs;return [r1(px/dd*1000),r1(-up/dd*1000)];};
-  // 행 = 길이 구간(판 앞→뒤 = 화면 왼쪽→오른쪽), 열 = 폭(먼 쪽 = 카메라 화면 왼쪽? → 폭 0을 먼 쪽에 둠)
-  const gx=i=>i/(NB-1||1)*L,gy=j=>j/(N-1)*W;
-  const P=(i,j)=>pr(gx(i),gy(j),R[i][j]*K);
-  const q=(a,b,c,e)=>'M'+a+'L'+b+'L'+c+'L'+e+'Z';
-  const bands=COL.map(()=>'');
-  for(let j=0;j<N-1;j++)for(let i=0;i<NB-1;i++){const m=(R[i][j]+R[i+1][j]+R[i][j+1]+R[i+1][j+1])/4;let k=0;while(k<CUT.length&&Math.abs(m)>=CUT[k])k++;bands[k]+=q(P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1));}
-  let wire='';for(let j=0;j<N;j+=4){wire+='M'+P(0,j);for(let i=1;i<NB;i++)wire+='L'+P(i,j);}
-  const st=Math.max(1,Math.round(NB/12));for(let i=0;i<NB;i+=st){wire+='M'+P(i,0);for(let j=1;j<N;j++)wire+='L'+P(i,j);}
-  const T=25;let pf='M'+P(0,N-1);for(let i=1;i<NB;i++)pf+='L'+P(i,N-1);pf+='L'+pr(L,W,-T)+'L'+pr(0,W,-T)+'Z';
-  const tx0=-700,tx1=L+700,ty0=-350,ty1=W+260,tz=-T;
-  const top=q(pr(tx0,ty0,tz),pr(tx1,ty0,tz),pr(tx1,ty1,tz),pr(tx0,ty1,tz)),front=q(pr(tx0,ty1,tz),pr(tx1,ty1,tz),pr(tx1,ty1,-260),pr(tx0,ty1,-260));
-  let roll='';for(let x=tx0+150;x<tx1;x+=300)roll+='M'+pr(x,ty0+40,tz)+'L'+pr(x,ty1-20,tz);
-  const M=d.max,li=M.li,wi=M.wi;let laser='M'+pr(gx(li),-300,tz);for(let j=0;j<N;j++)laser+='L'+P(li,j);laser+='L'+pr(gx(li),ty1-10,tz);
-  const mp=P(li,wi),right=li<NB/2,tip=[mp[0]+(right?140:-140),mp[1]-140];
-  const minX=pr(-150,W,0)[0]-20,maxX=pr(L+150,W,0)[0]+90,maxZ=Math.max(...R.flat().map(v=>v*K),0);
-  const minY=Math.min(tip[1],pr(0,0,maxZ)[1])-80,maxY=pr(L*0.4,W+200,-120)[1]+40;
-  const w=maxX-minX,hh=maxY-minY,box=$('v3').getBoundingClientRect(),sc=Math.max(w/box.width,hh/box.height),vw=box.width*sc,vh=box.height*sc;
-  const sv=$('s3');sv.setAttribute('viewBox',`${r1(minX-(vw-w)/2)} ${r1(minY-(vh-hh)/2)} ${r1(vw)} ${r1(vh)}`);
-  const fs=v=>Math.round(v*sc);
-  const fl=pr(L*0.04,-60,maxZ+40),nl=pr(L*0.06,W+120,-60),dl=pr(L*0.36,W+200,-120);
-  const mv=M.v;
-  sv.innerHTML=`<path d="${top}" fill="#151b23"/><path d="${front}" fill="#0c1016"/><path d="${roll}" stroke="#2f3a48" stroke-width="${fs(5)}" fill="none"/>
-  ${bands.map((b,k)=>b?`<path d="${b}" fill="${COL[k]}"/>`:'').join('')}
-  <path d="${wire}" fill="none" stroke="rgba(15,30,51,.25)" stroke-width="${fs(1)}"/>
-  <path d="${pf}" fill="#6f7a8a" stroke="#4a5462" stroke-width="${fs(1)}"/>
-  <path d="${laser}" fill="none" stroke="rgba(57,211,83,.35)" stroke-width="${fs(10)}" stroke-linecap="round"/><path d="${laser}" fill="none" stroke="#39d353" stroke-width="${fs(3)}" stroke-linecap="round"/>
-  <path d="M${mp}L${tip}" stroke="#fff" stroke-width="${fs(2.5)}"/><circle cx="${mp[0]}" cy="${mp[1]}" r="${fs(8)}" fill="none" stroke="#fff" stroke-width="${fs(3.5)}"/>
-  <text x="${tip[0]}" y="${tip[1]-fs(10)}" text-anchor="middle" font-size="${fs(22)}" font-weight="900" fill="#fff">여기 ${mv>=0?'+':''}${mv.toFixed(2)}px ${mv>=0?'솟음':'꺼짐'}</text>
-  <text x="${fl[0]}" y="${fl[1]}" font-size="${fs(16)}" font-weight="700" fill="#cfd6e2">판 앞쪽 (먼저 나간 쪽)</text>
-  <text x="${nl[0]}" y="${nl[1]}" font-size="${fs(15)}" font-weight="700" fill="#9aa6b8">가까운 쪽 = 카메라 화면 오른쪽 가장자리</text>
-  <text x="${dl[0]}" y="${dl[1]}" font-size="${fs(15)}" font-weight="700" fill="#9aa6b8">← 판이 나가는 방향</text>`;
-  $('sInfo').textContent=`판 #${d.sheet} · 박스 ${d.box??'-'} · ${fmtm(d.cut)} · 단면 ${d.n}개${d.partial?' · 지나가는 중':''}`;
+function pvEmpty(t){$('pvEmpty').hidden=false;$('pvEmpty').textContent=t;}
+function drawShape(){
+  const d=S.shape;$('bFollow').hidden=S.follow;
+  const ps=S.map?S.map.plates.filter(p=>p.sheet===S.sel):[];
+  const svgW=Math.max(600,Math.min(1100,Math.round($('pvSvg').getBoundingClientRect().width||826)));
+  if(!d||d.error||!d.grid){
+    PV.render($('pvSvg'),demoBlank(),{W:826,H:446});
+    pvEmpty(d&&d.error?d.error:`판 #${S.sel||'-'}은 레이저 단면 기록이 없습니다.\n(수집기 시작 전이거나 라인이 멈춘 동안 지나간 판)`);
+    setBan(PV.verdict(null,ps),null);side(null);return;
+  }
+  $('pvEmpty').hidden=true;
+  PV.render($('pvSvg'),d,{W:826,H:446});void svgW;
+  setBan(PV.verdict(d,ps),d);side(d);
 }
-function side3d(){
-  const d=S.surf;if(!d||!d.rows||!d.rows.length){$('mxV').textContent='-';$('mxW').textContent='';$('sJudge').textContent='';return;}
-  const M=d.max,NB=d.rows.length,L=d.cut||2438,W=d.wd||1219;
-  $('mxV').innerHTML=`${M.v>=0?'+':''}${M.v.toFixed(2)} <span class="muted" style="font-size:16px">px</span>`;
-  $('mxW').innerHTML=`판 앞에서 <b>${fmtm((M.li+.5)/NB*L)}</b> · 폭 (화면 왼쪽부터) <b>${fmtm(M.wi/(N-1)*W)}</b><div class="muted">${Math.abs(M.v)>=0.8?'국부 기준 0.8px를 넘음':'기준 0.8px 안'} · 0.8px ≈ 한줌 국부 굴곡 기준</div>`;
-  const m=S.map;if(!m)return;
-  const ps=m.plates.filter(p=>p.sheet===d.sheet&&p.mv!==0),ds=m.defects.filter(x=>x.sheet===d.sheet&&x.kind==='sf');
+function demoBlank(){const nb=12,g=20;return{grid:Array.from({length:nb},()=>Array(g).fill(0)),edge0:Array(nb).fill(0),edge1:Array(nb).fill(0),cross:Array(64).fill(0),levels:[.6,1,1.5,2.5],sides:['작업자 쪽','카메라 쪽'],len:2438,unit:'px',max:{v:0,li:0,wi:32,level:0,zone:1,fromFront:0,where:'가운데'},have:null};}
+function setBan(v,d){
+  const b=$('vBan');b.style.background=v.bg;$('vIco').innerHTML=PV.icon(v.k);$('vTit').textContent=v.title;$('vSub').textContent=v.sub?'— '+v.sub:'';
+  $('vNo').textContent=`판 #${S.sel||'-'}${d&&d.partial?' · 지나가는 중':''}${d&&d.n?` · 단면 ${d.n}개`:''}`;
+}
+function side(d){
+  const leg=$('pvLeg'),L=(d&&d.levels)||[.6,1,1.5,2.5],u=(d&&d.unit)||'px';
+  leg.innerHTML=`<div class="leg">${PV.COL.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="legt"><span>평평</span><span>조금</span><span>주의</span><span>많이</span><span style="color:#b3261e">불량</span></div><div class="muted" style="margin-top:6px;font-size:13px">불량 = ${L[3]}${u} 이상${u==='px'?' · px = 레이저 선이 움직인 칸 수(mm 보정 전)':''}</div>`;
+  if(!d||!d.max){$('mxBig').textContent='-';$('mxWhere').textContent='';$('pvCross').innerHTML='';$('pvTip').hidden=true;sJudge();return;}
+  const M=d.max,c=M.level>=4?'#b3261e':M.level>=2?'#c26a00':'#1e6b41';
+  $('mxBig').innerHTML=`<span style="color:${c}">${PV.fmtV(M.v,d).replace(d.unit,'')}<span style="font-size:20px">${d.unit}</span></span> <span class="muted" style="font-size:16px">${M.levelName} · 기준 ${d.levels[3]}</span>`;
+  $('mxWhere').innerHTML=`<b style="font-size:18px">${esc(M.where)}</b><br><span class="muted" style="font-size:15px">판 앞에서 ${PV.meters(M.fromFront)} · ${esc(d.shape)}${M.peaks>=2?' '+M.peaks+'개':''}</span>`;
+  PV.cross($('pvCross'),d);
+  const t=PV.tip(d);$('pvTip').hidden=!t;$('pvTip').textContent=t;
+  sJudge();
+}
+function sJudge(){
+  const m=S.map;if(!m){$('sJudge').textContent='';return;}
+  const ps=m.plates.filter(p=>p.sheet===S.sel&&p.mv!==0),ds=m.defects.filter(x=>x.sheet===S.sel&&x.kind==='sf');
   const pj=ps.length?ps.map(p=>`${p.t.slice(11,19)} <b style="color:${p.j==='NG'?'var(--bad)':p.j==='OK'?'var(--ok)':'var(--obs)'}">${p.j==='NG'?'불량':p.j==='OK'?'정상':'가림'}</b>${p.j==='NG'?' · '+(FN[p.w]||p.w):''}`).join('<br>'):'평탄 판정 없음';
   $('sJudge').innerHTML=pj+'<br>'+(ds.length?ds.map(x=>`표면 검출 ${x.at.slice(11,19)} · <a href="det/${x.id}" target="_blank">사진</a>`).join('<br>'):'표면 검출 없음');
 }
-window.addEventListener('resize',()=>{if(S.tab==='d3')draw3d();});
+$('bFollow').addEventListener('click',()=>{S.follow=true;pickLatest();strips();loadShape();});
+function pickLatest(){const m=S.map;if(!m)return;const done=m.sheets.filter(s=>!s.partial&&s.prof>0);const t=done.length?done[done.length-1]:m.sheets.filter(s=>!s.partial).slice(-1)[0];if(t)S.sel=t.i;}
 
 // ---------- ③ 지도 ----------
 function drawMap(){
@@ -342,7 +334,8 @@ function drawMap(){
   startStream();setInterval(pollLive,1000);
   setInterval(liveImg,450);setInterval(liveProf,1000);
   setInterval(()=>{if(!S.fixed)findCoil();},15000);
-  setInterval(()=>{if(S.map&&S.map.live){loadMap();if(S.tab==='d3'&&S.surf&&S.surf.partial)loadSurf();}},12000);
+  // 판 모양 탭: 3초마다(라인 가동 중) 최신 판 따라가기 — 판이 레이저를 다 지나고 약 3~5초 안에 그림이 바뀜
+  setInterval(async()=>{if(!S.map||!S.map.live)return;if(S.tab==='d3'){const before=S.sel;await loadMap();if(S.follow||before===S.sel)loadShape();}else if((S.tick=(S.tick||0)+1)%2===0){loadMap();}},3000);
 })();
 </script>
 </body>

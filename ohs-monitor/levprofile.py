@@ -17,6 +17,7 @@
   mm 환산은 한줌의 세로 보정값이 있어야 함(없으면 추정하지 않음).
 """
 import array
+import hashlib
 import io
 import os
 import sqlite3
@@ -33,7 +34,7 @@ REF_W = 1280                             # 좌표 기준 해상도
 Y0 = int(os.environ.get("OHS_LASER_Y0", "262"))   # 레이저 찾는 세로 범위(판정 그림 기준, 아래 잔차 그래프·위 글씨 제외)
 Y1 = int(os.environ.get("OHS_LASER_Y1", "408"))
 X0, X1, STEP = 120, 1160, 4
-FPS = float(os.environ.get("OHS_PROFILE_FPS", "3"))
+FPS = float(os.environ.get("OHS_PROFILE_FPS", "5"))   # 중계가 위쪽에 묻는 최대 횟수(초당 5장)와 맞춤
 KEEP_DAYS = 14
 
 
@@ -223,6 +224,7 @@ class Sampler:
         self.last = None
         self.stat = {"ok": 0, "miss": 0, "err": None, "running": False, "moving": None, "ms": None}
         self._last_frame_at = None
+        self._last_hash = None
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
@@ -248,8 +250,9 @@ class Sampler:
                     continue
                 body, inf = self.ll.frame("flat", hq=True)
                 fa = inf.get("frameAt")
-                if body and fa and fa != self._last_frame_at:
-                    self._last_frame_at = fa
+                hsh = hashlib.md5(body).digest() if body else None
+                if body and fa and fa != self._last_frame_at and hsh != self._last_hash:   # 같은 그림을 두 번 받으면 건너뜀
+                    self._last_frame_at, self._last_hash = fa, hsh
                     t = time.time()
                     p = extract(body)
                     self.stat["ms"] = round((time.time() - t) * 1000)

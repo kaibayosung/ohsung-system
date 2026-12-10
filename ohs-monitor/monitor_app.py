@@ -386,6 +386,17 @@ def page_flat3d_live():
     return FileResponse(str(STATIC / "flat-3d-live.html"), media_type="text/html", headers=NOCACHE)
 
 
+@app.get("/flat-tablet")
+def page_flat_tablet():
+    """현장 태블릿용 판 모양(위에서 본 판) 화면 — 가로 853×533부터 (2026-12-10)."""
+    return FileResponse(str(STATIC / "flat-tablet.html"), media_type="text/html", headers=NOCACHE)
+
+
+@app.get("/plateview.js")
+def js_plateview():
+    return FileResponse(str(STATIC / "plateview.js"), media_type="application/javascript", headers=NOCACHE)
+
+
 @app.get("/flat-3tab")
 def page_flat3tab():
     """실시간 · 판 입체(실측 단면) · 코일 길이 지도 3탭 화면 (2026-12-10)."""
@@ -653,7 +664,7 @@ def coil_track(coil: str, date: str | None):
             bx["load"] = round(sum(lds) / len(lds)) if lds else None
         return {"coil": coil, "day": day, "t0": esec(t0), "t1": esec(t1), "T": T, "L": L, "sheets": allp, "boxes": boxes,
                 "live": bool(live)}
-    return cached(f"track:{coil}:{date}", 10, f)
+    return cached(f"track:{coil}:{date}", 4, f)
 
 
 def len_at(tr, t: float):
@@ -697,7 +708,8 @@ def _med(v):
 def _prof_peak(h):
     """단면 하나의 대표 최대 높이(3칸 중앙값으로 점 하나짜리 튐 제거)와 위치(0~1)."""
     best, at = 0.0, 0
-    for i in range(1, len(h) - 1):
+    t = max(1, EDGE_TRIM)   # 판 양 끝(레이저 끊김 튐) 제외
+    for i in range(t, len(h) - t):
         v = _med([h[i - 1], h[i], h[i + 1]])
         if abs(v) > abs(best):
             best, at = v, i
@@ -783,14 +795,14 @@ def api_map(coil: str, date: str | None = None):
                 "defects": defects, "plates": plates, "live": tr["live"], "total": round(tr["L"][-1]) if tr["L"] else 0,
                 "camOffset": CAM_OFFSET, "profiles": sum(s["prof"] for s in sheets)}
     try:
-        return _j(cached(f"map:{coil}:{date}", 8, f))
+        return _j(cached(f"map:{coil}:{date}", 4, f))
     except Exception as e:  # noqa: BLE001
         return _j({"error": str(e)[:160]}, 503)
 
 
-@app.get("/api/surface")
-def api_surface(coil: str, sheet: int, date: str | None = None):
-    """판 1장의 실측 표면: 길이 방향 구간 × 폭 64칸, 높이 px(위로 솟으면 +). 구간마다 단면들의 중앙값."""
+def surface(coil: str, sheet: int, date: str | None = None):
+    """판 1장의 실측 표면: 길이 방향 구간 × 폭 64칸, 높이 px(위로 솟으면 +). 구간마다 단면들의 중앙값.
+    rows[0] = 판 앞 끝(먼저 카메라를 지난 쪽), 열 0 = 카메라 화면 왼쪽 가장자리."""
     def f():
         tr = coil_track(coil, date)
         if not tr:
@@ -800,7 +812,8 @@ def api_surface(coil: str, sheet: int, date: str | None = None):
             return {"error": "그 판이 없습니다"}
         a, b = s["len0"], s["len1"]
         rows = [(ln, h) for ln, h, ts in _prof_rows(tr) if a <= ln <= b]
-        nb = max(8, min(60, int(round((b - a) / 50)) or 8))
+        # 구간 수: 약 50mm 간격, 단 단면 수보다 많으면 빈 구간이 생기므로 단면 수까지만(최소 6)
+        nb = max(6, min(60, int(round((b - a) / 50)) or 8, len(rows) or 6))
         bins = [[] for _ in range(nb)]
         for ln, h in rows:
             k = min(nb - 1, int((ln - a) / max(1.0, b - a) * nb))
@@ -837,8 +850,114 @@ def api_surface(coil: str, sheet: int, date: str | None = None):
         return {"sheet": sheet, "len0": round(a), "len1": round(b), "cut": s["cut"], "box": s["box"], "partial": bool(s.get("partial")),
                 "wd": wd, "rows": grid, "have": have, "n": len(rows),
                 "max": {"v": mx[0], "li": mx[1], "wi": mx[2]}, "N": LP.N}
+    return cached(f"surf:{coil}:{sheet}:{date}", 3, f)
+
+
+@app.get("/api/surface")
+def api_surface(coil: str, sheet: int, date: str | None = None):
     try:
-        return _j(cached(f"surf:{coil}:{sheet}:{date}", 5, f))
+        return _j(surface(coil, sheet, date))
+    except Exception as e:  # noqa: BLE001
+        return _j({"error": str(e)[:160]}, 503)
+
+
+# ── 판 모양(위에서 본 판) — 2026-12-10 작업자용 ──
+# 높이 단위: 보정 전에는 px(레이저 선이 화면에서 움직인 칸 수). OHS_PX_MM(1px = ? mm)을 넣으면 mm로 표시.
+# 단계: 평평 / 조금 / 주의 / 많이 / 불량(마지막 값 이상). 판 양쪽 끝 EDGE_TRIM칸(≈15mm씩)은 레이저가 끊겨 튀므로 뺌.
+def _flist(name, dflt):
+    try:
+        v = [float(x) for x in str(_env(name, dflt) or dflt).split(",") if x.strip()]
+        return v if len(v) == 4 else [float(x) for x in dflt.split(",")]
+    except Exception:  # noqa: BLE001
+        return [float(x) for x in dflt.split(",")]
+
+
+PX_MM = float(_env("OHS_PX_MM", "0") or 0)
+LV_PX = _flist("OHS_FLAT_LV_PX", "0.6,1.0,1.5,2.5")
+LV_MM = _flist("OHS_FLAT_LV_MM", "0.4,0.8,1.1,1.5")
+EDGE_TRIM = max(0, min(8, int(_env("OHS_EDGE_TRIM", "2") or 2)))
+SIDE0 = _env("OHS_SIDE0", "작업자 쪽") or "작업자 쪽"   # 카메라 화면 왼쪽(폭 0) 가장자리 이름 — 현장에서 확인 필요
+SIDE1 = _env("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"
+LV_NAME = ["평평", "조금", "주의", "많이", "불량"]
+
+
+def _lv(v, cuts):
+    a, k = abs(v), 0
+    while k < 4 and a >= cuts[k]:
+        k += 1
+    return k
+
+
+def _peaks(line, thr):
+    """길이 방향 선에서 기준(thr) 넘는 봉우리 개수(물결 개수)."""
+    n, up = 0, False
+    for v in line:
+        if abs(v) >= thr and not up:
+            n, up = n + 1, True
+        elif abs(v) < thr * 0.6:
+            up = False
+    return n
+
+
+def shape_of(coil: str, sheet: int, date: str | None = None):
+    d = surface(coil, sheet, date)
+    if not d or d.get("error") or not d.get("rows"):
+        return d
+    R, nb, n = d["rows"], len(d["rows"]), d.get("N", LP.N)
+    k = PX_MM if PX_MM > 0 else 1.0
+    unit, cuts = ("mm", LV_MM) if PX_MM > 0 else ("px", LV_PX)
+    a, b = EDGE_TRIM, n - 1 - EDGE_TRIM
+    # 폭 방향 3칸 중앙값(점 하나 튐 제거) + 단위 변환, 양 끝 EDGE_TRIM칸은 None
+    G = []
+    for r in R:
+        G.append([round(_med(r[j - 1:j + 2]) * k, 2) if a <= j <= b and 0 < j < n - 1 else None for j in range(n)])
+    best = (0.0, 0, a)
+    for i, r in enumerate(G):
+        for j, v in enumerate(r):
+            if v is not None and abs(v) > abs(best[0]):
+                best = (v, i, j)
+    v, li, wi = best
+    def _amax(v):
+        v = [x for x in v if x is not None]
+        return round(max(v, key=abs), 2) if v else 0.0
+    edge0 = [_amax(r[a:a + 4]) for r in G]          # 가장자리 4칸(≈60mm) 중 가장 큰 값
+    edge1 = [_amax(r[b - 3:b + 1]) for r in G]
+    mid = [round(_med([x for x in r[n // 2 - 8:n // 2 + 8] if x is not None]), 2) for r in G]
+    # 화면용 폭 묶음(20칸, 칸마다 절댓값 최대의 부호 있는 값)
+    NG_ = 20
+    span = b - a + 1
+    grid = []
+    for r in G:
+        row = []
+        for g in range(NG_):
+            seg = [x for x in r[a + g * span // NG_:a + (g + 1) * span // NG_] if x is not None]
+            row.append(max(seg, key=abs) if seg else 0.0)
+        grid.append(row)
+    zone = 0 if wi < n * 0.25 else 2 if wi > n * 0.75 else 1
+    where = [SIDE0 + " 가장자리", "가운데", SIDE1 + " 가장자리"][zone]
+    thr = cuts[1]
+    if zone == 1:
+        shape = "가운데 볼록" if v >= 0 else "가운데 꺼짐"
+    else:
+        line = edge0 if zone == 0 else edge1
+        other = edge1 if zone == 0 else edge0
+        pk = _peaks(line, thr)
+        both = max((abs(x) for x in other), default=0) >= cuts[2]
+        shape = ("양쪽 가장자리 물결" if both else "가장자리 물결") if pk >= 2 else ("가장자리 솟음" if v >= 0 else "가장자리 처짐")
+    L = (d.get("len1") or 0) - (d.get("len0") or 0) or d.get("cut") or 0
+    lvl = _lv(v, cuts)
+    return {"sheet": d["sheet"], "box": d.get("box"), "cut": d.get("cut"), "len": round(L), "partial": d.get("partial"), "wd": d.get("wd"),
+            "n": d.get("n"), "have": d.get("have"), "unit": unit, "levels": cuts, "levelNames": LV_NAME, "sides": [SIDE0, SIDE1],
+            "grid": grid, "edge0": edge0, "edge1": edge1, "mid": mid, "cross": G[li],
+            "max": {"v": v, "li": li, "wi": wi, "fromFront": round((li + 0.5) / nb * L), "zone": zone, "where": where,
+                    "level": lvl, "levelName": LV_NAME[lvl], "peaks": _peaks(edge0 if zone == 0 else edge1 if zone == 2 else mid, thr)},
+            "shape": shape, "calibrated": PX_MM > 0}
+
+
+@app.get("/api/shape")
+def api_shape(coil: str, sheet: int, date: str | None = None):
+    try:
+        return _j(shape_of(coil, sheet, date))
     except Exception as e:  # noqa: BLE001
         return _j({"error": str(e)[:160]}, 503)
 
