@@ -389,6 +389,12 @@ def page_flat3d_live():
     return FileResponse(str(STATIC / "flat-3d-live.html"), media_type="text/html", headers=NOCACHE)
 
 
+@app.get("/flat-field")
+def page_flat_field():
+    """현장 대형 태블릿용 — 켜 두기만 하는 화면(탭 없음). 평소 실시간, 불량이면 저절로 확인 화면 (2026-12-10)."""
+    return FileResponse(str(STATIC / "flat-field.html"), media_type="text/html", headers=NOCACHE)
+
+
 @app.get("/flat-tablet")
 def page_flat_tablet():
     """현장 태블릿용 판 모양(위에서 본 판) 화면 — 가로 853×533부터 (2026-12-10)."""
@@ -963,6 +969,57 @@ def api_shape(coil: str, sheet: int, date: str | None = None):
         return _j(shape_of(coil, sheet, date))
     except Exception as e:  # noqa: BLE001
         return _j({"error": str(e)[:160]}, 503)
+
+
+# ── 현장 확인(AI 판정이 맞는지 사람이 누른 결과) — 개발 PC 로컬 SQLite, 한줌 DB에는 쓰지 않음 ──
+_verify_lock = threading.Lock()
+_VERIFY = {"db": None}
+VERDICTS = {"ng": "진짜 불량", "ok": "정상(AI 틀림)", "skip": "넘김"}
+
+
+def _vdb():
+    import sqlite3
+    with _verify_lock:
+        if _VERIFY["db"] is None:
+            (BASE / "data").mkdir(exist_ok=True)
+            c = sqlite3.connect(str(BASE / "data" / "verify.sqlite"), check_same_thread=False)
+            c.execute("CREATE TABLE IF NOT EXISTS verify(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, coil TEXT, sheet INTEGER, "
+                      "plate_seq TEXT, db_id INTEGER, ai_judge TEXT, ai_feature TEXT, verdict TEXT, src TEXT, note TEXT)")
+            c.commit()
+            _VERIFY["db"] = c
+        return _VERIFY["db"]
+
+
+@app.post("/api/verify")
+async def api_verify(request: Request):
+    try:
+        b = await request.json()
+    except Exception:  # noqa: BLE001
+        return _j({"error": "bad json"}, 400)
+    v = str(b.get("verdict") or "")
+    if v not in VERDICTS:
+        return _j({"error": "verdict"}, 400)
+    def num(x):
+        try:
+            return int(x)
+        except Exception:  # noqa: BLE001
+            return None
+    row = (now_kst().strftime("%Y-%m-%d %H:%M:%S"), str(b.get("coil") or "")[:40], num(b.get("sheet")), str(b.get("plate") or "")[:40],
+           num(b.get("dbId")), str(b.get("aiJudge") or "")[:20], str(b.get("aiFeature") or "")[:40], v, str(b.get("src") or "")[:20],
+           str(b.get("note") or "")[:200])
+    with _verify_lock:
+        c = _vdb()
+        cur = c.execute("INSERT INTO verify(at,coil,sheet,plate_seq,db_id,ai_judge,ai_feature,verdict,src,note) VALUES(?,?,?,?,?,?,?,?,?,?)", row)
+        c.commit()
+    return _j({"ok": True, "id": cur.lastrowid})
+
+
+@app.get("/api/verify/today")
+def api_verify_today():
+    day = now_kst().strftime("%Y-%m-%d")
+    with _verify_lock:
+        rows = _vdb().execute("SELECT verdict, COUNT(*) FROM verify WHERE at LIKE ? GROUP BY verdict", (day + "%",)).fetchall()
+    return _j({"day": day, "count": {k: n for k, n in rows}})
 
 
 @app.get("/api/live/profile")

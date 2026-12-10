@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레벨러 평탄도 — 현장 화면 (개발 PC)</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+/* 2026-12-10 현장 대형 태블릿용 「켜 두기만 하는 화면」 — 탭 없음, 손대지 않아도 됨.
+   평소: 레이저 카메라 실시간 + 큰 판정 글씨.  AI가 불량을 감지하면 저절로 「불량 확인」 화면:
+   그 순간 AI 판정 그림 + 그 앞뒤 몇 초를 반복 재생(이 화면이 받아 둔 카메라 그림) + 찾는 곳.
+   약 10초 뒤 장비 최종 판정으로 「불량 확정」 또는 「취소」. 30초 뒤(또는 버튼) 실시간으로 돌아감.
+   확인 버튼: 화면 터치 또는 키보드형 실물 버튼(1 = 진짜 불량, 2 = 평평함, 3·스페이스 = 넘기기) → 개발 PC에 저장.
+   데이터는 모두 개발 PC 직접(한줌 실시간 판정 중계 · 공장 DB). Supabase 미사용. */
+:root{color-scheme:dark;--ink:#f4f6fb;--sec:#a9b3c6;--bg:#0d1117;--card:#161c26;--line:#273042;--ok:#1f9d57;--bad:#d13a2a;--warn:#e0a01a;--obs:#6b7385}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{color:var(--ink);font:800 18px/1.3 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:10px 14px;border:6px solid transparent;transition:border-color .3s}
+.app.alarm{border-color:var(--bad);animation:fl 1s 6}
+@keyframes fl{50%{border-color:#ff7a66}}
+.top{display:flex;align-items:center;gap:12px;white-space:nowrap}
+.top h1{font-size:24px;font-weight:900}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:#123222;border-color:#1f6b41;color:#7de3a6}.chip.off{background:#2a2412;border-color:#6b5a1f;color:#f0d68a}
+.sp{margin-left:auto}
+.sound{border:1.5px dashed var(--warn);color:var(--warn);border-radius:999px;padding:4px 12px;font-size:15px}
+/* 평소 */
+.live{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,28vw,420px);gap:12px;min-height:0}
+.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;min-height:0}
+.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cam .tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.6);border-radius:8px;padding:4px 10px;font-size:15px;color:var(--sec)}
+.cam .none{position:absolute;inset:0;display:grid;place-items:center;color:var(--sec);font-size:28px;text-align:center}
+.state{display:flex;flex-direction:column;gap:12px;min-height:0}
+.big{border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:var(--obs);flex:1;min-height:0}
+.big b{font-size:clamp(56px,9vw,120px);font-weight:900;line-height:1}
+.big span{font-size:clamp(18px,2.2vw,26px);margin-top:10px;opacity:.95}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px}
+.card h3{font-size:15px;color:var(--sec);margin-bottom:6px}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:12px;color:#fff}
+/* 불량 확인 */
+.alert{display:none;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;min-height:0}
+.app.alarm .alert{display:grid}.app.alarm .live{display:none}
+.ban{border-radius:14px;padding:10px 18px;display:flex;align-items:center;gap:14px;background:var(--bad)}
+.ban svg{width:40px;height:40px;flex:none}
+.ban b{font-size:clamp(28px,3.4vw,44px);font-weight:900}
+.ban .st{font-size:clamp(18px,2vw,26px);opacity:.95}
+.ban .cd{margin-left:auto;font-size:18px;opacity:.9;white-space:nowrap}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0}
+.pane{display:grid;grid-template-rows:auto minmax(0,1fr);gap:6px;min-height:0}
+.pane h2{font-size:20px;font-weight:900}.pane h2 span{color:var(--sec);font-size:16px}
+.pane .cam .tag{color:#fff}
+.find{border-radius:14px;background:#2a2412;border:2px solid #8a6a1a;color:#f6d488;padding:10px 18px;font-size:clamp(20px,2.4vw,30px);font-weight:900;display:flex;align-items:center;gap:12px}
+.btns{display:grid;grid-template-columns:1.2fr 1.2fr 1fr;gap:12px;height:clamp(84px,14vh,130px)}
+.btns button{border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.btns b{font-size:clamp(26px,3.2vw,40px);font-weight:900}.btns small{font-size:16px;opacity:.9}
+.b1{background:var(--bad)}.b2{background:var(--ok)}.b3{background:transparent;border:2px solid #5a6478!important;color:var(--sec)}
+.key{display:inline-block;border:1.5px solid rgba(255,255,255,.6);border-radius:6px;padding:0 6px;font-size:13px;margin-left:4px}
+.foot{display:flex;gap:14px;align-items:center;color:var(--sec);font-size:16px;white-space:nowrap;overflow:hidden}
+.toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:#111a;backdrop-filter:blur(4px);border-radius:18px;padding:24px 40px;font-size:40px;font-weight:900;display:none}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <h1>레벨러 평탄도</h1>
+    <span class="chip" id="cLine">연결 중</span>
+    <span class="chip" id="cCoil">-</span>
+    <button class="sound" id="bSound">소리 켜기</button>
+    <span class="sp" id="cToday"></span>
+  </div>
+
+  <!-- 평소: 실시간 -->
+  <section class="live">
+    <div class="cam"><img id="lImg" alt="레이저 카메라 실시간 AI 판정 그림" style="visibility:hidden" onload="this.style.visibility='visible'"><div class="none" id="lNone" hidden></div><span class="tag" id="lTag">레이저 카메라 · 실시간</span></div>
+    <div class="state">
+      <div class="big" id="jBig"><b id="jTxt">-</b><span id="jSub">AI 판정 기다리는 중</span></div>
+      <div class="card"><h3>최근 판 (오른쪽이 최신)</h3><div class="dots" id="dots"></div></div>
+    </div>
+  </section>
+
+  <!-- 불량: 확인 -->
+  <section class="alert">
+    <div class="ban" id="ban"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+      <b id="aTit">불량 감지</b><span class="st" id="aSt">장비 최종 판정 기다리는 중</span><span class="cd" id="aCd"></span></div>
+    <div class="pair">
+      <div class="pane"><h2>AI가 본 그림 <span>— 빨간 원이 AI가 불량이라고 본 곳</span></h2>
+        <div class="cam"><img id="aImg" alt="불량 감지 순간 AI 판정 그림"><span class="tag" id="aImgT"></span></div></div>
+      <div class="pane"><h2>그 순간 영상 <span>— 앞뒤 몇 초 반복</span></h2>
+        <div class="cam"><img id="aVid" alt="불량 감지 앞뒤 카메라 그림 반복 재생"><span class="tag" id="aVidT"></span></div></div>
+    </div>
+    <div class="find" id="aFind"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="aFindT">찾는 곳: 판 위치 확인 중…</span></div>
+    <div class="btns">
+      <button class="b1" data-v="ng"><b>진짜 불량<span class="key">1</span></b><small>AI가 맞음</small></button>
+      <button class="b2" data-v="ok"><b>평평함<span class="key">2</span></b><small>AI가 틀림</small></button>
+      <button class="b3" data-v="skip"><b>넘기기<span class="key">3</span></b><small>판 못 찾음 · 나중에</small></button>
+    </div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(u,o){const r=await fetch(u,Object.assign({cache:'no-store'},o||{}));if(!r.ok)throw new Error(r.status);return r.json();}
+const qs=new URLSearchParams(location.search);
+const HOLD=+(qs.get('hold')||30);          // 불량 화면 유지 초
+const FN={jump:'꺾임',local_dev:'국부 굴곡',resid:'잔차',bow:'전체 휨',gap:'끊김(들뜸)',edge_dev:'가장자리'};
+const S={coil:null,map:null,line:{},esAt:0,buf:[],cur:null,alert:null,done:new Set(),pending:[],recent:[],today:{}};
+const kst=t=>Date.parse(String(t).replace(' ','T')+'+09:00');
+
+// ---------- 화면 꺼짐 방지 · 소리 ----------
+let wake=null;async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen');}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake();});
+let AC=null;function soundOn(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();$('bSound').hidden=true;try{localStorage.setItem('ff_snd','1');}catch(e){}}catch(e){}}
+$('bSound').addEventListener('click',()=>{soundOn();beep(2);});
+document.addEventListener('pointerdown',()=>{if(!AC)soundOn();keepAwake();},{once:true});
+function beep(n){if(!AC||AC.state!=='running')return;for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=880;g.gain.value=.18;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+i*.35;o.start(t);o.stop(t+.22);}}
+
+// ---------- 코일·지도(판 위치·최종 판정) ----------
+async function findCoil(){
+  try{const j=await api('api/job');S.line=j.line||S.line;let c=j.active&&j.active.p;if(!c&&j.recent&&j.recent.c&&!/^0+$/.test(j.recent.c))c=j.recent.c;
+    if(!c){const a=await api('api/last');c=a.coil;S.idle=true;}else S.idle=false;
+    if(c&&c!==S.coil){S.coil=c;S.map=null;await loadMap();}
+    const i=j.active;$('cCoil').textContent=c?(c+(i&&i.c?' · '+i.c:'')+(i&&i.s?' · '+i.s:'')):'작업 없음';
+  }catch(e){}
+  head();
+}
+async function loadMap(){if(!S.coil)return;try{const d=await api(`api/map?coil=${enc(S.coil)}`);if(!d.error){S.map=d;matchAlert();dots();}}catch(e){}}
+function head(){
+  const ln=S.line||{},c=$('cLine');
+  if(S.idle){c.className='chip off';c.textContent='작업 없음';}else if(ln.moving){c.className='chip on';c.textContent='● 가동 중';}else{c.className='chip off';c.textContent='라인 멈춤';}
+  const m=S.map,ng=m?m.plates.filter(p=>p.mv!==0&&p.j==='NG').length:0,t=S.today||{};
+  $('cToday').innerHTML=`오늘 불량 <b style="color:#ff8a7a">${ng}</b> · 확인 <b>${(t.ng||0)+(t.ok||0)}</b>`;
+}
+function dots(){
+  const m=S.map;if(!m)return;const ps=m.plates.filter(p=>p.mv!==0).slice(-24);
+  $('dots').innerHTML=ps.map(p=>{const c=p.j==='NG'?'var(--bad)':p.j==='OK'?'var(--ok)':'var(--obs)';return `<i style="background:${c}" title="판 ${p.s}">${p.j==='NG'?'!':''}</i>`;}).join('')||'<span style="color:var(--sec)">아직 판정 없음</span>';
+  const pend=S.pending.length;$('foot').innerHTML=(pend?`확인 못 한 불량 ${pend}건 · `:'')+'버튼: 1 진짜 불량 · 2 평평함 · 3 넘기기';
+}
+// 판 위치: 박스 안에서 위에서 몇 번째(가장 나중에 쌓인 판이 맨 위)
+function findText(p){
+  const m=S.map;if(!m||!p||p.sheet==null)return null;
+  const b=m.boxes.find(x=>p.sheet>=x.s1&&p.sheet<=x.s2);const last=m.sheets[m.sheets.length-1];
+  const top=b?((b.s2===(last&&last.i)&&m.live?last.i:b.s2)-p.sheet+1):null;
+  return `찾는 곳: ${b?'박스 '+b.n+', ':''}${top?'위에서 '+top+'번째 판':'판 '+p.sheet}`+(p.w?` · AI가 본 문제: ${FN[p.w]||p.w}`:'');
+}
+
+// ---------- 실시간 카메라(앞뒤 몇 초를 기억해 둠) ----------
+let imgBusy=false;
+async function pullFrame(){
+  if(document.hidden||imgBusy)return;imgBusy=true;
+  try{const r=await fetch('api/live/frame?_='+Date.now(),{cache:'no-store'});
+    if(r.ok){const b=await r.blob(),u=URL.createObjectURL(b),t=Date.now();
+      S.buf.push({u,t,keep:false});while(S.buf.length>40){const o=S.buf.shift();if(!o.keep)URL.revokeObjectURL(o.u);}
+      if(S.alert&&!S.alert.closed&&t<S.alert.t0+5000){S.alert.frames.push({u,t});S.buf[S.buf.length-1].keep=true;}
+      $('lImg').src=u;$('lNone').hidden=true;$('lTag').textContent='레이저 카메라 · '+(r.headers.get('X-Frame-Age')||'?')+'초 전';
+    }else{$('lNone').hidden=false;$('lNone').textContent=S.line&&S.line.moving?'판이 카메라 아래에 없음':'라인 멈춤 — 판 없음';$('lImg').style.visibility='hidden';}
+  }catch(e){}
+  imgBusy=false;
+}
+
+// ---------- 실시간 판정(한줌 0.4초 신호) ----------
+function onStatus(st){
+  S.esAt=Date.now();const j=st.judge,ln=st._line||{};S.line=ln;head();
+  const big=$('jBig');
+  if(!st.plateId||/NO_PLATE/i.test(j||'')){big.style.background='var(--obs)';$('jTxt').textContent='판 없음';$('jSub').textContent=ln.moving?'다음 판 기다리는 중':'라인 멈춤';return;}
+  const ng=j==='NG';
+  big.style.background=ng?'var(--bad)':j==='OK'?'var(--ok)':'var(--obs)';
+  $('jTxt').textContent=ng?'불량':j==='OK'?'정상':'판정 보류';
+  const f=st.features||{},worst=Object.keys(FN).filter(k=>f[k]).map(k=>[k,(+f[k].value||0)/(+f[k].threshold||1)]).sort((a,b)=>b[1]-a[1])[0];
+  $('jSub').textContent=`지금 판 · ${(st.lastCheckedAt||'').slice(11,19)}`+(worst&&worst[1]>=.6?` · ${FN[worst[0]]} ${Math.round(worst[1]*100)}%`:'');
+  // 라인이 움직일 때의 불량만 알림(멈춘 동안 판정 = 가짜 판)
+  if(ng&&ln.moving){
+    const key=S.coil+':'+st.plateId;
+    if(!S.done.has(key)&&!(S.alert&&S.alert.key===key&&!S.alert.closed))startAlert(key,st,worst);
+  }
+}
+let ES=null;
+function startStream(){try{ES&&ES.close();}catch(e){}ES=new EventSource('api/live/stream');ES.onmessage=ev=>{try{onStatus(JSON.parse(ev.data));}catch(e){}};}
+async function pollLive(){if(Date.now()-S.esAt<6000)return;try{onStatus(await api('api/live/state'));}catch(e){} if(Date.now()-S.esAt>30000&&Date.now()-(S.esTry||0)>30000){S.esTry=Date.now();startStream();}}
+
+// ---------- 불량 확인 화면 ----------
+let cdTimer=null,vidTimer=null;
+function startAlert(key,st,worst){
+  if(S.alert&&!S.alert.closed&&!S.alert.answered)S.pending.push(S.alert);   // 앞의 것은 확인 전으로 남김
+  const t0=Date.now(),pre=S.buf.filter(f=>f.t>=t0-6000);pre.forEach(f=>f.keep=true);
+  const last=S.buf[S.buf.length-1];
+  S.alert={key,pid:st.plateId,t0,tEnd:t0,closed:false,answered:false,frames:pre.map(f=>({u:f.u,t:f.t})),img:last?last.u:null,
+    feat:worst?worst[0]:null,db:null,final:null,until:t0+HOLD*1000};
+  $('app').classList.add('alarm');
+  $('aTit').textContent=`불량 감지 — 판 ${st.plateId}`;$('aSt').textContent='장비 최종 판정 기다리는 중';$('ban').style.background='var(--bad)';
+  if(last)$('aImg').src=last.u;$('aImgT').textContent=new Date(t0+9*3600e3).toISOString().slice(11,19)+' 감지';
+  $('aFindT').textContent='찾는 곳: 판 위치 확인 중…';
+  beep(3);playLoop();tick();
+}
+function playLoop(){clearInterval(vidTimer);let i=0;vidTimer=setInterval(()=>{const a=S.alert;if(!a||a.closed||!a.frames.length)return;const f=a.frames[i%a.frames.length];$('aVid').src=f.u;
+  const d=((f.t-a.t0)/1000);$('aVidT').textContent=(d>=0?'+':'')+d.toFixed(1)+'초'+(Math.abs(d)<0.8?' · 감지 순간':'');i++;},450);}
+function tick(){clearInterval(cdTimer);cdTimer=setInterval(()=>{const a=S.alert;if(!a||a.closed){clearInterval(cdTimer);return;}
+  const left=Math.ceil((a.until-Date.now())/1000);$('aCd').textContent=left>0?`${left}초 뒤 실시간으로`:'';
+  if(left<=0)closeAlert(false);},500);}
+function matchAlert(){
+  const a=S.alert,m=S.map;if(!a||a.closed||!m)return;
+  // 감지 시각 -5초 ~ +30초 사이의 장비 판정 중 가장 가까운 것(같은 판)
+  let best=null,bd=1e9;for(const p of m.plates){if(p.mv===0)continue;const d=(kst(p.t)-a.t0)/1000;if(d>-5&&d<30&&Math.abs(d)<bd){bd=Math.abs(d);best=p;}}
+  if(!best)return;a.db=best;
+  const ft=findText(best);if(ft)$('aFindT').textContent=ft;
+  if(best.j==='NG'){$('aTit').textContent=`불량 확정 — 판 ${best.s}`;$('aSt').textContent=`장비 판정: 불량${best.w?' ('+(FN[best.w]||best.w)+')':''}`;}
+  else if(!a.final){a.final=best.j;$('ban').style.background='var(--obs)';$('aTit').textContent='취소 — AI가 다시 보니 '+(best.j==='OK'?'정상':'가림');$('aSt').textContent='확인 안 해도 됩니다';
+    a.until=Math.min(a.until,Date.now()+6000);}
+}
+async function answer(v){
+  const a=S.alert;if(!a||a.closed)return;a.answered=true;
+  const p=a.db||{};
+  try{await api('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:S.coil,sheet:p.sheet,plate:a.pid,dbId:p.id,aiJudge:p.j||'NG(실시간)',aiFeature:p.w||a.feat,verdict:v,src:'field'})});}catch(e){}
+  toast(v==='ng'?'진짜 불량 — 기록했어요':v==='ok'?'AI가 틀림 — 기록했어요':'넘겼어요');
+  closeAlert(true);refreshToday();
+}
+function closeAlert(byUser){
+  const a=S.alert;if(!a||a.closed)return;a.closed=true;S.done.add(a.key);
+  if(!byUser&&!a.answered&&a.final!=='OK'&&a.final!=='OBSTRUCTION')S.pending.push(a);
+  S.pending=S.pending.slice(-50);
+  $('app').classList.remove('alarm');clearInterval(vidTimer);clearInterval(cdTimer);
+  // 기억해 둔 그림 정리(최근 버퍼에 없는 것만)
+  const live=new Set(S.buf.map(f=>f.u));a.frames.forEach(f=>{if(!live.has(f.u))URL.revokeObjectURL(f.u);});S.buf.forEach(f=>f.keep=false);
+  dots();
+}
+document.querySelector('.btns').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)answer(b.dataset.v);});
+// 키보드형 실물 버튼: 1/2/3, 넘패드, 스페이스·엔터
+addEventListener('keydown',e=>{const k=e.key;if(!S.alert||S.alert.closed)return;
+  if(k==='1'||k==='End')answer('ng');else if(k==='2'||k==='ArrowDown')answer('ok');else if(k==='3'||k===' '||k==='Enter'||k==='PageDown')answer('skip');else return;e.preventDefault();});
+function toast(t){const el=$('toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',1800);}
+async function refreshToday(){try{const d=await api('api/verify/today');S.today=d.count||{};head();}catch(e){}}
+
+// ---------- 시작 ----------
+(async function(){
+  try{if(localStorage.getItem('ff_snd')==='1')$('bSound').textContent='소리 켜기 (한 번 누르기)';}catch(e){}
+  keepAwake();await findCoil();refreshToday();
+  startStream();setInterval(pollLive,1000);setInterval(pullFrame,600);
+  setInterval(findCoil,15000);setInterval(()=>{loadMap();head();},4000);setInterval(refreshToday,60000);
+  // 6시간마다 새로 고침(실시간 화면일 때만) — 오래 켜 둬도 느려지지 않게
+  setInterval(()=>{if(!S.alert||S.alert.closed)location.reload();},6*3600e3);
+})();
+</script>
+</body>
+</html>
