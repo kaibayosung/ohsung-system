@@ -420,6 +420,7 @@ function renderInfo(){
   $('accCard').innerHTML=`<b style="font-size:14px">이 판 측정 정확도</b>
    <div class="kv"><span>실측 단면</span><b>${d?d.n:s.n}개</b><span>길이 덮음</span><b>${cov}% <span class="muted" style="font-size:12px">(50mm 칸 기준)</span></b><span>가장 긴 빈 곳</span><b>${(d?d.gap:s.gap).toLocaleString()} mm</b><span>위치 오차</span><b>약 ±${m.posErr} mm <span class="muted" style="font-size:12px">(길이 방향)</span></b></div>
    <div class="bar"><i style="width:${cov}%;background:${cov>=60?'#1e7a46':cov>=35?'#c26a00':'#b3261e'}"></i></div>${A}
+   ${m.still?`<div class="acc"><i style="background:#5c6478">i</i><span>절단하느라 판이 서 있는 동안 찍힌 단면 ${m.still.toLocaleString()}개는 뺌 — 서 있을 때는 카메라 쪽 가장자리가 약 1.2px 처져 보여 모든 판 양 끝에 가짜 꺼짐이 생김(판이 움직일 때 단면 ${m.movingN.toLocaleString()}개로 그림).</span></div>`:''}
    ${m.base?`<div class="acc"><i style="background:#5c6478">i</i><span>코일 전체에 똑같이 나오는 단면 모양(카메라·레이저 고유 휨 등, 최대 ${m.base.max>0?'+':''}${m.base.max}px)은 빼고 그림 — 판마다 다른 굴곡만 보이게.${d&&d.db?` 잡음 ±${d.db}px 안은 평평하게 그림(숫자는 실제 값).`:''}</span></div>`:''}
    <div class="acc"><i style="background:#5c6478">i</i><span>높이는 카메라 화소(px) 단위 — 한줌 판정 기준(국부 0.8px)과 같은 눈금. mm 환산은 세로 보정값이 생기면 바뀝니다.</span></div>`;
   const B=m.boxes.map(b=>{const pl=b.plan!=null?b.plan+(b.planNote?1:0):null;return `<tr><td>박스 ${b.n}</td><td>${b.count}</td><td>${pl==null?'-':pl}${b.planNote?' <span class="muted" style="font-size:11px">(처음 1장)</span>':''}</td><td style="color:${pl==null?'#7d8ba1':b.count===pl?'#1e7a46':'#c26a00'}">${pl==null?'-':b.count===pl?'같음':(b.count>pl?'+':'')+(b.count-pl)}</td></tr>`;}).join('');

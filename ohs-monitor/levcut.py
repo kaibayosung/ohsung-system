@@ -366,15 +366,24 @@ def estimate_lag(tr, P, curve=None):
     return best, round(sc[best], 2), len(ch), round(sharp, 2)
 
 
-def assign(tr, P, lag, cam_mm):
-    """단면마다 (판 위치 mm, 이동 중 여부). 멈춘 동안 같은 자리 단면은 1개로 합침."""
+def assign(tr, P, lag, cam_mm, stats=None):
+    """단면마다 (판 위치 mm, 이동 중 여부). 판이 서 있는 동안(절단 중) 찍힌 단면은 뺌:
+    12/10 실측 — 절단하느라 서 있는 3~4초 동안은 카메라 쪽 가장자리가 −1.2px 처지고 레이저 선 전체가 1px 내려감
+    (판이 움직일 때는 0 근처) → 판 모양이 아니라 '서 있을 때 상태'라 모든 판 양 끝에 가짜 꺼짐이 생김."""
     out = []
+    still = 0
     for ts, x0, x1, y, h in P:
         tp = ts - lag
         if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
             continue
+        if speed_at(tr, tp) <= 40:
+            still += 1
+            continue
         c = pos_at(tr, tp) - cam_mm
-        out.append([c, h, ts, speed_at(tr, tp) > 40])
+        out.append([c, h, ts, True])
+    if stats is not None:
+        stats["still"] = still
+        stats["moving"] = len(out)
     # 같은 자리(5mm 안) 연속 단면 → 중앙값 1개
     merged, grp = [], []
     def flush():
@@ -414,19 +423,27 @@ def coil_calc(coil, day, live=False):
     erp = erp_info(coil)
     sheets, boxes = sheets_of(tr, erp)
     P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
-    base = None
-    if len(P) >= 200:
-        n = len(P[0][4])
-        base = [_med([p[4][x] for p in P]) for x in range(n)]
-        base = _smooth_w(base)
-        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P]
     lag_set = _env_f("OHS_CUT_LAG_S", 0)
     cam_mm = _env_f("OHS_CUT_CAM_MM", 0)
+    base = None
+    P0 = P
+    if len(P) >= 200:
+        n = len(P[0][4])
+        b0 = _smooth_w([_med([p[4][x] for p in P]) for x in range(n)])      # 1차: 전체 중앙값(시간 맞춤용)
+        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, b0)]) for ts, x0, x1, y, h in P0]
     lag, score, nch, sharp = estimate_lag(tr, P)
     use_lag, lag_ok = lag_set, False
     if lag is not None and score >= 0.3 and sharp >= 0.12 and nch >= 120:
         use_lag, lag_ok = lag, True
-    prof = assign(tr, P, use_lag, cam_mm)
+    if len(P0) >= 200:
+        # 2차 기준면: 판이 움직일 때 단면만(서 있을 때 처짐이 기준면에 섞이지 않게)
+        mv = [p for p in P0 if speed_at(tr, p[0] - use_lag) > 40]
+        src = mv if len(mv) >= 100 else P0
+        n = len(P0[0][4])
+        base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
+        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
+    st = {}
+    prof = assign(tr, P, use_lag, cam_mm, st)
     starts = [s["start"] for s in sheets]
     per = {}
     for p in prof:
@@ -443,7 +460,7 @@ def coil_calc(coil, day, live=False):
         s.update(_summary(s, skey))
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
-           "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(),
+           "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
@@ -776,7 +793,7 @@ def meta(res):
             "count": {"basis": basis[0], "n": basis[1], "text": basis[2], "plc": done},
             "base": res.get("base"), "boxes": res["boxes"],
             "speed": round(tr["v"] * 0.06, 1), "speedSet": tr["spset"], "resets": len(tr["resets"]), "profiles": res["nprof"],
-            "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "posErr": err,
+            "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "posErr": err, "still": res.get("still", 0), "movingN": res.get("moving", 0),
             "from": _ts(tr["t0"]), "to": _ts(tr["t1"])}
 
 
