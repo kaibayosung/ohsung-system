@@ -1,6 +1,6 @@
 ﻿# OHS 레벨러 모니터 - 한 줄 업데이트
 #   수동:  powershell -ExecutionPolicy Bypass -File C:\ohs-monitor\update.ps1      (또는 update.bat 더블클릭)
-#   자동:  monitor_app.py가 5분마다 -Auto 로 실행 (끄기: 사용자 환경변수 OHS_AUTO_UPDATE=0)
+#   자동:  monitor_app.py가 1분마다 -Auto 로 실행(간격: 사용자 환경변수 OHS_AUTO_UPDATE_SEC) (끄기: 사용자 환경변수 OHS_AUTO_UPDATE=0)
 # 순서: GitHub에서 ohs-monitor 폴더만 받기 → 바뀐 게 없으면 끝 → 임시 폴더에서 문법·import 검사
 #       → 현재 파일 백업 → 새 파일 복사 → restart.flag로 서버 재시작 → /health 버전 확인
 #       → 실패하면 백업으로 되돌리고 다시 재시작

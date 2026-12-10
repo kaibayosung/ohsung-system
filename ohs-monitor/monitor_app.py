@@ -107,8 +107,11 @@ def _watch_restart():
             os._exit(0)
 
 
+AUTO_UPDATE_SEC = max(30, int(_env("OHS_AUTO_UPDATE_SEC", "60") or 60))   # 깃허브 확인 간격(초) — 바뀐 게 없으면 바로 끝나는 가벼운 확인
+
+
 def _auto_update():
-    """5분마다 update.ps1 -Auto 실행: GitHub에 새 커밋(ohs-monitor 폴더)이 있으면 받아서 검사 후 배포·재시작, 실패 시 되돌림.
+    """1분마다 update.ps1 -Auto 실행: GitHub에 새 커밋(ohs-monitor 폴더)이 있으면 받아서 검사 후 배포·재시작, 실패 시 되돌림.
     끄려면 사용자 환경 변수 OHS_AUTO_UPDATE=0."""
     if (_env("OHS_AUTO_UPDATE", "1") or "1").strip() == "0" or os.name != "nt":
         return
@@ -124,7 +127,7 @@ def _auto_update():
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(300)
+        time.sleep(AUTO_UPDATE_SEC)
 
 
 threading.Thread(target=_watch_restart, daemon=True).start()
