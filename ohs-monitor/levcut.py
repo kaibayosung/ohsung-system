@@ -471,7 +471,7 @@ def make_tmap(pairs):
     return f
 
 
-def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None):
+def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     """단면마다 (판 위치 mm, 이동 중 여부). 판이 서 있는 동안(절단 중) 찍힌 단면은 뺌:
     12/10 실측 — 절단하느라 서 있는 3~4초 동안은 카메라 쪽 가장자리가 −1.2px 처지고 레이저 선 전체가 1px 내려감
     (판이 움직일 때는 0 근처) → 판 모양이 아니라 '서 있을 때 상태'라 모든 판 양 끝에 가짜 꺼짐이 생김."""
@@ -483,13 +483,15 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None):
         if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
             continue
         k = bisect.bisect_right(evs, ts) - 1
-        if k >= 0 and ts <= events[k][1] + 0.3:     # 카메라에 보이는 멈춤 구간(서서히 처지고 펴지는 단면 포함, 앞뒤 0.3초)
-            still += 1
-            continue
-        if speed_at(tr, tp) <= 40:
-            still += 1
-            continue
+        stop = (k >= 0 and ts <= events[k][1] + 0.3) or speed_at(tr, tp) <= 40   # 카메라 멈춤 구간(앞뒤 0.3초) 또는 PLC 정지
         c = pos_at(tr, tp) + cam_mm      # 레이저는 칼날보다 cam_mm 앞(코일 쪽) → 그 자리는 cam_mm 더 보낸 뒤 칼날에 닿음
+        if stop:
+            still += 1
+            if not sig:
+                continue
+            # 멈춰 있을 때 모양(코일 평균 '멈춤 − 움직임' 차이)을 빼서 그 자리 판 모양을 추정
+            out.append([c, [hv - sv for hv, sv in zip(h, sig)], ts, False])
+            continue
         out.append([c, h, ts, True])
     if stats is not None:
         stats["still"] = still
@@ -499,13 +501,14 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None):
     def flush():
         if not grp:
             return
+        sgn = 1 if any(g[3] for g in grp) else -1      # 음수 = 멈춤 보정(예측) 단면
         if len(grp) == 1:
-            merged.append((grp[0][0], grp[0][1], grp[0][2], 1))
+            merged.append((grp[0][0], grp[0][1], grp[0][2], sgn))
         else:
             n = len(grp[0][1])
-            merged.append((_med([g[0] for g in grp]), [round(_med([g[1][j] for g in grp]), 2) for j in range(n)], grp[0][2], len(grp)))
+            merged.append((_med([g[0] for g in grp]), [round(_med([g[1][j] for g in grp]), 2) for j in range(n)], grp[0][2], sgn * len(grp)))
     for r in out:
-        if grp and abs(r[0] - grp[-1][0]) <= 5 and r[2] - grp[-1][2] < 3:
+        if grp and abs(r[0] - grp[-1][0]) <= 5 and r[2] - grp[-1][2] < 3 and r[3] == grp[-1][3]:
             grp.append(r)
         else:
             flush()
@@ -576,8 +579,20 @@ def coil_calc(coil, day, live=False):
         base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
         P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
         _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok)
+    # 멈춤 모양 = (멈춤 단면 중앙값) − (움직일 때 단면 중앙값), 열마다. 멈춤 단면에서 빼면 그 자리 판 모양 추정
+    sig = None
+    if events and len(P) >= 200:
+        evs2 = [e[0] - 0.3 for e in events]
+        def _ev(ts):
+            k = bisect.bisect_right(evs2, ts) - 1
+            return k >= 0 and ts <= events[k][1] + 0.3
+        stp = [p[4] for p in P if _ev(p[0])]
+        mvp = [p[4] for p in P if not _ev(p[0])]
+        if len(stp) >= 50 and len(mvp) >= 100:
+            n = len(P[0][4])
+            sig = _smooth_w([_med([h[x] for h in stp]) - _med([h[x] for h in mvp]) for x in range(n)])
     st = {}
-    prof = assign(tr, P, use_lag, cam_mm, st, tmap, events)
+    prof = assign(tr, P, use_lag, cam_mm, st, tmap, events, sig)
     starts = [s["start"] for s in sheets]
     per = {}
     for p in prof:
@@ -595,7 +610,7 @@ def coil_calc(coil, day, live=False):
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
-           "anchor": anchor,
+           "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
@@ -655,7 +670,7 @@ def _smooth_w(h):
     return out
 
 
-def _grid(s, smooth=True):
+def _grid(s, smooth=True, fill_all=True):
     """판 1장 → 50mm 칸 × 폭 64칸. smooth: 폭 방향 평활 + 길이 방향 가우스(실제 단면 위치 기준) 가중 평균.
     측정 단면이 150mm 안에 없는 칸은 None(측정 없음)."""
     L = s["cut"] or 2438
@@ -676,11 +691,27 @@ def _grid(s, smooth=True):
                 have.append(0)
                 filled.append(0)
                 continue
-            ws = [math.exp(-0.5 * ((us[x] - c) / SIG_MM) ** 2) * math.sqrt(pr[x][3]) for x in range(a, b)]
+            ws = [math.exp(-0.5 * ((us[x] - c) / SIG_MM) ** 2) * math.sqrt(abs(pr[x][3])) * (1.0 if pr[x][3] > 0 else 0.5) for x in range(a, b)]
             sw = sum(ws) or 1.0
             grid.append([round(sum(w * hs[x][jj] for w, x in zip(ws, range(a, b))) / sw, 2) for jj in range(N)])
             have.append(inbin)
-            filled.append(0 if inbin else 1)
+            nm = min((abs(us[x] - c) for x in range(a, b) if pr[x][3] > 0), default=None)
+            filled.append(0 if nm is not None and nm <= 75 else 1)     # 75mm 안에 실측 단면이 있으면 '측정', 아니면 '예측'(빗금)
+        # 빈 칸 예측: 앞뒤 칸을 직선으로 이음(판 모양은 길이 방향으로 이어져 있음), 판 끝 바깥은 가장 가까운 칸
+        idx = [k for k, g in enumerate(grid) if g is not None]
+        if idx and fill_all:
+            for k in range(nb):
+                if grid[k] is not None:
+                    continue
+                lo = max((x for x in idx if x < k), default=None)
+                hi = min((x for x in idx if x > k), default=None)
+                if lo is not None and hi is not None:
+                    w = (k - lo) / (hi - lo)
+                    grid[k] = [round(x + (y - x) * w, 2) for x, y in zip(grid[lo], grid[hi])]
+                    filled[k] = 1
+                else:
+                    grid[k] = list(grid[lo if lo is not None else hi])
+                    filled[k] = 2
         return grid, have, filled, nb, N
     bins = [[] for _ in range(nb)]
     for u, h, ts, kk in pr:
@@ -744,7 +775,7 @@ def _regions(grid, filled, N, nb, L, thr, sides):
     e = max(1, _edge())
     seen, out = set(), []
     for k, r in enumerate(grid):
-        if r is None:
+        if r is None or filled[k] == 2:
             continue
         for j in range(e, N - e):
             if (k, j) in seen or abs(r[j]) < thr:
@@ -756,7 +787,7 @@ def _regions(grid, filled, N, nb, L, thr, sides):
                 cells.append((a, b))
                 for da, dbb in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     x, y = a + da, b + dbb
-                    if 0 <= x < nb and e <= y < N - e and (x, y) not in seen and grid[x] is not None and abs(grid[x][y]) >= thr * 0.8:
+                    if 0 <= x < nb and e <= y < N - e and (x, y) not in seen and grid[x] is not None and filled[x] != 2 and abs(grid[x][y]) >= thr * 0.8:
                         seen.add((x, y))
                         st.append((x, y))
             if len(cells) < 3:
@@ -803,7 +834,8 @@ def surface(res, i, smooth=True):
     out = {"i": i, "box": s["box"], "fromTop": s["fromTop"], "cut": L, "t": _ts(s["t"]), "partial": bool(s.get("partial")),
            "fed": round(s["fed"]) if s.get("partial") else None,
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
-           "pos": [round(u) for u, *_ in sorted(pr)], "n": len(pr), "cov": s["cov"], "gap": s["gap"],
+           "pos": [round(p[0]) for p in sorted(pr) if p[3] > 0], "posStop": [round(p[0]) for p in sorted(pr) if p[3] < 0],
+           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     if not idx:
@@ -927,11 +959,12 @@ def meta(res):
         acc.append({"k": "anchor", "ok": True, "text": f"판마다 시각 맞춤: 카메라에 찍힌 '절단 멈춤' {an['n']}번 ↔ PLC 절단 {an['cuts']}번 짝지음(두 시계 차이 중앙값 {an['off']:+.1f}초) — 판 앞 끝·뒤 끝 기준 위치를 매 판 다시 맞춤"})
     elif an:
         acc.append({"k": "anchor", "ok": False, "text": f"카메라 '절단 멈춤' {an['events']}번 찾았으나 PLC 절단과 짝이 부족 → 시간 차 방식 사용"})
-    acc.append({"k": "lag", "ok": lg["ok"] or bool(an and not an.get("unused")), "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
+    if not (an and not an.get("unused")):
+      acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
                                                     else f"카메라↔PLC 시간 차: 이 코일은 아직 맞춤 전 → {lg['used']:+.1f}초 사용 ({'앞 코일에서 맞춘 값' if lg['used'] != lg['set'] else '설정값'})")})
     acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
                                                           else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
-    err = round(tr["v"] * (0.3 if lg["ok"] else 1.0))
+    err = 80 if (an and not an.get("unused")) else round(tr["v"] * (0.3 if lg["ok"] else 1.0))   # 판마다 맞춤: 합성 시험 위치 오차 중앙 45~67mm
     return {"coil": res["coil"], "day": res["day"], "company": erp.get("company"), "spec": erp.get("spec"), "rule": erp.get("rule"),
             "wd": erp.get("wd"), "planTotal": erp.get("planTotal"), "estSheets": est, "done": done,
             "count": {"basis": basis[0], "n": basis[1], "text": basis[2], "plc": done},

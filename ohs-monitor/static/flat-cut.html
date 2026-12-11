@@ -130,6 +130,7 @@ h1{font-size:24px;font-weight:900;white-space:nowrap}
         <span class="muted" id="sInfo"></span>
         <span style="flex:1"></span>
         <div class="seg" id="views"><button data-v="one" class="on">한 장 크게</button><button data-v="grid">모아 보기</button></div>
+        <div class="seg" id="prs"><button data-p="1" class="on" title="측정 사이 빈 곳을 앞뒤 실측으로 이어 그림(빗금)">예측 포함</button><button data-p="0" title="레이저가 실제로 잰 곳만">측정만</button></div>
         <div class="seg" id="sms"><button data-r="0" class="on" title="잡음을 걸러 실제 판처럼 매끄럽게">판 모양</button><button data-r="1" title="레이저 단면 그대로(잡음 포함, 코일 공통 모양은 뺌)">원본 단면</button></div>
         <div class="seg" id="exs"><button data-k="30">높이 낮게</button><button data-k="60" class="on">보통</button><button data-k="120">높게</button></div>
       </div>
@@ -170,7 +171,7 @@ const HC=['#b4bcc8','#e8dc8c','#f2b45c','#e9803f','#d4452f'],HCUT=[0.6,1.0,1.5,2
 const LVC=['#1e7a46','#7a9a2e','#c26a00','#d9603e','#b3261e'],LVN=['평평','조금','주의','많이','불량'];
 const hcol=v=>{if(v==null)return '#3a4452';const a=Math.abs(v);let k=0;while(k<HCUT.length&&a>=HCUT[k])k++;return HC[k];};
 const S={mode:qs.get('coil')?'past':'live',date:qs.get('date')||kstToday(),coil:qs.get('coil')||null,sel:qs.get('sheet')?+qs.get('sheet'):null,
-  follow:!qs.get('sheet'),view:'one',K:60,raw:0,mtab:'vid',media:null,detSel:0,filter:'all',meta:null,sheets:[],surf:null,now:null,thumbs:{}};
+  follow:!qs.get('sheet'),view:'one',K:60,pred:1,raw:0,mtab:'vid',media:null,detSel:0,filter:'all',meta:null,sheets:[],surf:null,now:null,thumbs:{}};
 
 // ---------- 모드 ----------
 function setMode(m,init){S.mode=m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
@@ -275,6 +276,7 @@ function renderMedia(){
 }
 $('mtabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;S.mtab=b.dataset.m;document.querySelectorAll('#mtabs button').forEach(x=>x.classList.toggle('on',x===b));renderMedia();});
 $('mNote').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){S.detSel=+b.dataset.k;renderMedia();}});
+$('prs').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;S.pred=+b.dataset.p;document.querySelectorAll('#prs button').forEach(x=>x.classList.toggle('on',x===b));draw();});
 $('sms').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;S.raw=+b.dataset.r;document.querySelectorAll('#sms button').forEach(x=>x.classList.toggle('on',x===b));if(S.sel!=null){S.surf=null;selectSheet(S.sel,true);}});
 function order(){return S.sheets.filter(s=>shown(s));}
 function step(d){const L=order();if(!L.length)return;let k=L.findIndex(s=>s.i===S.sel);k=k<0?L.length-1:Math.max(0,Math.min(L.length-1,k+d));S.follow=false;selectSheet(L[k].i);}
@@ -301,7 +303,7 @@ $('exs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b
 addEventListener('resize',()=>draw());
 function draw(){
   const sv=$('v3'),em=$('vEmpty'),gr=$('grid');
-  $('legend').innerHTML=`<span>높이</span><span style="width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,${HC.join(',')})"></span><span>평평 · 0.6 · 1.0 · 1.5 · 2.5px 이상</span><span style="width:18px;height:10px;border-radius:3px;background:repeating-linear-gradient(135deg,#55606f 0 3px,#2b333e 3px 6px)"></span><span>측정 없음</span>`;
+  $('legend').innerHTML=`<span>높이</span><span style="width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,${HC.join(',')})"></span><span>평평 · 0.6 · 1.0 · 1.5 · 2.5px 이상</span><span style="width:18px;height:10px;border-radius:3px;background:repeating-linear-gradient(135deg,#55606f 0 3px,#2b333e 3px 6px)"></span><span>측정 없음</span><span style="width:18px;height:10px;border-radius:3px;background:repeating-linear-gradient(135deg,#b4bcc8 0 3px,#8b95a3 3px 5px)"></span><span>예측</span>${S.surf&&S.surf.n?`<span style="color:#1d6fa3">│ 실측 ${S.surf.n}</span>${S.surf.nStop?`<span style="color:#c26a00">│ 멈춤 보정 ${S.surf.nStop}</span>`:''}`:''}`;
   gr.hidden=S.view!=='grid';sv.style.display=S.view==='grid'?'none':'';
   if(S.view==='grid'){em.hidden=true;return;}
   if(!S.meta||S.sel==null){sv.innerHTML='';em.hidden=false;em.textContent=S.err||'판을 고르세요';return;}
@@ -311,7 +313,7 @@ function draw(){
   em.hidden=true;draw3d();
 }
 function draw3d(){
-  const sv=$('v3'),d=S.surf,R=d.rows,nb=R.length,N=d.N,M=d.max||{v:0,li:0,wi:0,level:0,levelName:'평평',fromFront:0},box=$('view').getBoundingClientRect();
+  const sv=$('v3'),d=S.surf,F=d.filled||[],R=S.pred?d.rows:d.rows.map((r,i)=>F[i]?null:r),nb=R.length,N=d.N,M=d.max||{v:0,li:0,wi:0,level:0,levelName:'평평',fromFront:0},box=$('view').getBoundingClientRect();
   const L=d.cut||2438,W=d.wd||(S.meta&&S.meta.wd)||1219,K=S.K,r1=v=>Math.round(v*10)/10;
   const th=0.62,cs=Math.cos(th),sn=Math.sin(th),cam=[L/2,W+1600+W*0.3,1600+W*0.3];
   const pr=(X,Y,Z)=>{const px=X-cam[0],py=Y-cam[1],pz=Z-cam[2];const dd=-py*cs-pz*sn,up=-py*sn+pz*cs;return [r1(px/dd*1000),r1(-up/dd*1000)];};
@@ -326,6 +328,7 @@ function draw3d(){
     if(!R[i]||!R[i+1]){if(!(d.partial&&d.fed!=null&&(i+0.5)/nb*L>d.fed))holes+=q(pr(gx(i),0,0),pr(gx(i+1),0,0),pr(gx(i+1),W,0),pr(gx(i),W,0));continue;}
     for(let j=0;j<N-js;j+=js){const j2=Math.min(N-1,j+js),vs=[R[i][j],R[i+1][j],R[i][j2],R[i+1][j2]],m=vs.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0);let k=0;const a=Math.abs(m);while(k<HCUT.length&&a>=HCUT[k])k++;bands[k]+=q(P(i,j),P(i+1,j),P(i+1,j2),P(i,j2));}
   }
+  let pred='';if(S.pred)for(let i=0;i<nb-1;i++){if(R[i]&&R[i+1]&&(F[i]||F[i+1])){pred+=q(P(i,0),P(i+1,0),P(i+1,N-1),P(i,N-1));}}
   // 앞 끝·뒤 끝 반 칸
   let wire='';for(let j=0;j<N;j+=Math.max(8,Math.round(N/6))){let pen=false;for(let i=0;i<nb;i++){if(!R[i]){pen=false;continue;}wire+=(pen?'L':'M')+P(i,j);pen=true;}}
   const st=Math.max(1,Math.round(nb/8));for(let i=0;i<nb;i+=st){if(!R[i])continue;wire+='M'+P(i,0);for(let j=1;j<N;j++)wire+='L'+P(i,j);}
@@ -336,7 +339,8 @@ function draw3d(){
   {const t=pr(0,W+W*0.18,-T);tt+=`<text x="${t[0]}" y="${t[1]}" text-anchor="middle" class="t1">${Math.round(L).toLocaleString()}</text>`;}
   [0,0.5,1].forEach(f=>{const mm=Math.round(W*f),a=pr(-L*0.01,mm,-T),b=pr(-L*0.04,mm,-T),t=pr(-L*0.06,mm,-T);ticks+='M'+a+'L'+b;tt+=`<text x="${t[0]}" y="${t[1]}" text-anchor="end" class="t1">${mm.toLocaleString()}</text>`;});
   // 실측 단면 위치(판 앞면 아래 작은 눈금)
-  let meas='';(d.pos||[]).forEach(u=>{const a=pr(L-u,W,-T*0.2),b=pr(L-u,W,-T*1.4);meas+='M'+a+'L'+b;});
+  let meas='',measS='';(d.pos||[]).forEach(u=>{const a=pr(L-u,W,-T*0.2),b=pr(L-u,W,-T*1.4);meas+='M'+a+'L'+b;});
+  (d.posStop||[]).forEach(u=>{const a=pr(L-u,W,-T*0.2),b=pr(L-u,W,-T*1.4);measS+='M'+a+'L'+b;});
   let regs='';(d.regions||[]).forEach((g,n)=>{const x0=L-g.k0/nb*L,x1=L-(g.k1+1)/nb*L,y0=gy(Math.max(0,g.j0-1)),y1=gy(Math.min(N-1,g.j1+1));
     const c=[pr(x0,y0,0),pr(x1,y0,0),pr(x1,y1,0),pr(x0,y1,0)],pk=pr(gx(g.k),gy(g.j),z(g.k,g.j)+W*0.05);
     regs+=`<path d="M${c[0]}L${c[1]}L${c[2]}L${c[3]}Z" fill="none" stroke="#ffd166" stroke-width="ZW" stroke-dasharray="DASH"/>`+
@@ -354,16 +358,17 @@ function draw3d(){
   const zz=v=>r1(v*sc),val=M.v,lvl=M.level>=4?'#ff8a7a':M.level>=2?'#ffd166':'#c9f2d4';
   const tw=zz(430),thh=zz(64),tx=Math.min(maxX-tw,Math.max(minX,tip[0]-tw/2)),ty=tip[1]-thh;
   const s0=pr(-L*0.06,-W*0.16,0),s1=pr(L*0.5,W*1.28,-T),ff=pr(L*1.02,W*1.28,-T);
-  sv.innerHTML=`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="${zz(8)}" height="${zz(8)}" patternTransform="rotate(45)"><rect width="${zz(8)}" height="${zz(8)}" fill="#2b333e"/><rect width="${zz(3)}" height="${zz(8)}" fill="#55606f"/></pattern></defs>
+  sv.innerHTML=`<defs><pattern id="predh" patternUnits="userSpaceOnUse" width="${zz(10)}" height="${zz(10)}" patternTransform="rotate(45)"><rect width="${zz(2.2)}" height="${zz(10)}" fill="rgba(15,30,51,.22)"/></pattern><pattern id="hatch" patternUnits="userSpaceOnUse" width="${zz(8)}" height="${zz(8)}" patternTransform="rotate(45)"><rect width="${zz(8)}" height="${zz(8)}" fill="#2b333e"/><rect width="${zz(3)}" height="${zz(8)}" fill="#55606f"/></pattern></defs>
   <style>.t1{font:700 ${zz(13)}px Pretendard,sans-serif;fill:#c9d2df}.t2{font:900 ${zz(16)}px Pretendard,sans-serif}.t3{font:900 ${zz(13)}px Pretendard,sans-serif;fill:#ffd166}</style>
   <path d="${floor}" fill="#151b23"/>
   ${d.partial&&d.fed!=null?`<path d="${q(pr(L-d.fed,0,0),pr(0,0,0),pr(0,W,0),pr(L-d.fed,W,0))}" fill="rgba(255,255,255,.03)" stroke="#7d8ba1" stroke-width="${zz(1.5)}" stroke-dasharray="${zz(8)} ${zz(6)}"/>
   <text x="${pr((L-d.fed)/2,W/2,0)[0]}" y="${pr((L-d.fed)/2,W/2,0)[1]}" text-anchor="middle" class="t2" fill="#9aa6b8">아직 레이저 앞 · ${Math.round(L-d.fed).toLocaleString()} mm 남음</text>`:''}
   <path d="${holes}" fill="url(#hatch)" stroke="#55606f" stroke-width="${zz(.6)}"/>
   ${bands.map((b,k)=>b?`<path d="${b}" fill="${HC[k]}"/>`:'').join('')}
+  <path d="${pred}" fill="url(#predh)" stroke="none"/>
   <path d="${wire}" fill="none" stroke="rgba(15,30,51,.28)" stroke-width="${zz(1)}"/>
   <path d="${front}" fill="#6f7a8a" stroke="#4a5462" stroke-width="${zz(1)}"/>
-  <path d="${meas}" stroke="#7fd0ff" stroke-width="${zz(1.6)}"/>
+  <path d="${meas}" stroke="#7fd0ff" stroke-width="${zz(1.6)}"/><path d="${measS}" stroke="#ffb15c" stroke-width="${zz(2.2)}"/>
   ${regs.replace(/ZW/g,zz(2)).replace(/DASH/g,zz(7)+' '+zz(5)).replace(/RR/g,zz(12))}
   <path d="${ticks}" stroke="#c9d2df" stroke-width="${zz(1.5)}"/>${tt}
   ${M.level>=1?`<path d="${dimL}" fill="none" stroke="#ffd166" stroke-width="${zz(2)}" stroke-dasharray="${zz(6)} ${zz(5)}"/>
@@ -374,7 +379,7 @@ function draw3d(){
   <text x="${r1(tx+zz(12))}" y="${r1(ty+zz(27))}" style="font:900 ${zz(20)}px Pretendard,sans-serif" fill="${lvl}">${val>=0?'+':'−'}${Math.abs(val).toFixed(2)} px ${val>=0?'솟음':'꺼짐'} · ${esc(M.levelName)}</text>
   <text x="${r1(tx+zz(12))}" y="${r1(ty+zz(50))}" style="font:700 ${zz(13)}px Pretendard,sans-serif" fill="#ffd9a8">앞 끝에서 ${fromFront.toLocaleString()} mm · ${esc(nearS1?d.sides[1]:d.sides[0])} 끝에서 ${(nearS1?fromS1:fromS0).toLocaleString()} mm</text>`:''}
   <text x="${s0[0]}" y="${s0[1]}" text-anchor="end" class="t2" fill="#e8ecf3">↑ ${esc(d.sides[0])} 가장자리</text>
-  <text x="${s1[0]}" y="${s1[1]}" text-anchor="middle" class="t2" fill="#e8ecf3">${esc(d.sides[1])} 가장자리 · <tspan fill="#7fd0ff">파란 눈금 = 실측 단면 ${d.n}개</tspan></text>
+  <text x="${s1[0]}" y="${s1[1]}" text-anchor="middle" class="t2" fill="#e8ecf3">${esc(d.sides[1])} 가장자리</text>
   <text x="${ff[0]}" y="${ff[1]}" text-anchor="end" class="t2" fill="#e8ecf3">판 앞 끝 (먼저 나간 쪽) →</text>`;
 }
 // ---------- 모아 보기 ----------
@@ -442,7 +447,7 @@ function renderInfo(){
   $('accCard').innerHTML=`<b style="font-size:14px">이 판 측정 정확도</b>
    <div class="kv"><span>실측 단면</span><b>${d?d.n:s.n}개</b><span>길이 덮음</span><b>${cov}% <span class="muted" style="font-size:12px">(50mm 칸 기준)</span></b><span>가장 긴 빈 곳</span><b>${(d?d.gap:s.gap).toLocaleString()} mm</b><span>위치 오차</span><b>약 ±${m.posErr} mm <span class="muted" style="font-size:12px">(길이 방향)</span></b></div>
    <div class="bar"><i style="width:${cov}%;background:${cov>=60?'#1e7a46':cov>=35?'#c26a00':'#b3261e'}"></i></div>${A}
-   ${m.still?`<div class="acc"><i style="background:#5c6478">i</i><span>절단하느라 판이 서 있는 동안 찍힌 단면 ${m.still.toLocaleString()}개는 뺌 — 서 있을 때는 카메라 쪽 가장자리가 약 1.2px 처져 보여 모든 판 양 끝에 가짜 꺼짐이 생김(판이 움직일 때 단면 ${m.movingN.toLocaleString()}개로 그림).</span></div>`:''}
+   ${m.still?`<div class="acc"><i style="background:#5c6478">i</i><span>절단하느라 판이 서 있는 동안 찍힌 단면 ${m.still.toLocaleString()}개는 '멈춤 모양'(선 1px 내려감·양쪽 가장자리 처짐)을 빼고 보정해서 그 자리 판 모양으로 씀 — 주황 눈금. 실측 사이 빈 곳은 앞뒤 실측을 이어 예측(빗금), 「측정만」을 누르면 실측만 보임.</span></div>`:''}
    ${m.base?`<div class="acc"><i style="background:#5c6478">i</i><span>코일 전체에 똑같이 나오는 단면 모양(카메라·레이저 고유 휨 등, 최대 ${m.base.max>0?'+':''}${m.base.max}px)은 빼고 그림 — 판마다 다른 굴곡만 보이게.${d&&d.db?` 잡음 ±${d.db}px 안은 평평하게 그림(숫자는 실제 값).`:''}</span></div>`:''}
    <div class="acc"><i style="background:#5c6478">i</i><span>높이는 카메라 화소(px) 단위 — 한줌 판정 기준(국부 0.8px)과 같은 눈금. mm 환산은 세로 보정값이 생기면 바뀝니다.</span></div>`;
   const B=m.boxes.map(b=>{const pl=b.plan!=null?b.plan+(b.planNote?1:0):null;return `<tr><td>박스 ${b.n}</td><td>${b.count}</td><td>${pl==null?'-':pl}${b.planNote?' <span class="muted" style="font-size:11px">(처음 1장)</span>':''}</td><td style="color:${pl==null?'#7d8ba1':b.count===pl?'#1e7a46':'#c26a00'}">${pl==null?'-':b.count===pl?'같음':(b.count>pl?'+':'')+(b.count-pl)}</td></tr>`;}).join('');
