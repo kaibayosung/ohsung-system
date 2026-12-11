@@ -1127,3 +1127,10 @@ import levcut as LC  # noqa: E402
 LC.register(app, {"db": db, "lit": lit, "fmt": fmt, "parse": parse, "esec": esec, "now_kst": now_kst, "cached": cached,
                   "prof": PROF, "N": LP.N, "env": _env, "line_state": line_state, "json": _j, "safe_day": _day,
                   "static": STATIC, "sampler": lambda: _PROF["sampler"]})
+
+# ───────────────────────── 레벨링 불량 실시간(현장 태블릿, 새 서비스 2026-12-11) — levdefect.py ─────────────────────────
+# 절단 판 입체(levcut) 계산 결과를 읽기만 함. /flat-defect, /api/defect/* 만 추가.
+import levdefect as LD  # noqa: E402
+
+LD.register(app, {"fmt": fmt, "now_kst": now_kst, "cached": cached, "env": _env, "line_state": line_state, "json": _j,
+                  "safe_day": _day, "static": STATIC})

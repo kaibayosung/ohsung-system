@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨링 불량 실시간</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* 레벨링 불량 실시간 — 현장 태블릿 (2026-12-11). 계산은 절단 판 입체(levcut)와 같음, 판정만 OHS_DEFECT_PX 기준 */
+:root{color-scheme:dark;--bg:#14181e;--stage:#1c222b;--ink:#f2f4f6;--mut:#9aa6b2;--y:#f6c445;--ok:#4cc47f;--warn:#f39a1f;--bad:#e8352a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.n{font-family:"Inter Tight","Noto Sans KR",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px max(1.6vw,12px);background:#0d1014}
+.top b{font-size:21px}.k{color:var(--mut);font-size:14px;margin-right:5px}
+.live{display:flex;align-items:center;gap:8px;font-weight:600}.dot{width:12px;height:12px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok);animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+.cnt{display:flex;gap:14px;margin-left:auto}.cnt span{font-size:15px;color:var(--mut)}.cnt b{font-size:24px;margin-left:4px}
+.clock{font-size:21px}.ver{font-size:12px;color:var(--mut)}
+.alert{display:none;width:100%;padding:14px max(1.6vw,12px);background:var(--bad);color:#fff;font-size:21px;font-weight:800;text-align:left;animation:p 1s 3}
+.alert.on{display:block}
+@media(prefers-reduced-motion:reduce){.dot,.alert,.go{animation:none!important}}
+.stage{position:relative;background:var(--stage);margin:10px max(1.6vw,12px) 0;border-radius:14px;height:clamp(330px,52vh,580px);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.leg{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;color:#222;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;max-width:calc(100% - 420px)}
+.leg .gr{width:100px;height:10px;border-radius:5px;background:linear-gradient(90deg,#c3c9d1,#f6e08a,#f6c445,#f39a1f,#e8352a)}
+.leg .ht{width:22px;height:10px;border-radius:2px;background:repeating-linear-gradient(135deg,#9aa3ad 0 2px,#c3c9d1 2px 5px)}
+.nav{position:absolute;right:12px;top:12px;display:flex;gap:8px}
+.nav button{background:#fff;color:#222;border-radius:9px;padding:0 16px;min-height:50px;font-size:16px;font-weight:800}
+.nav .go{background:var(--y)}.nav .go.pulse{animation:p 1.2s infinite}
+.badge{position:absolute;left:12px;top:56px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;pointer-events:none}
+.pill{padding:6px 20px;border-radius:999px;font-size:30px;font-weight:800;color:#fff}
+.g0{background:var(--ok);color:#06170d}.g1{background:var(--warn);color:#1a1000}.g2{background:var(--bad)}.gx{background:#4a5360}
+.badge .t{font-size:22px;font-weight:800}.badge small{display:block;font-size:14px;color:var(--mut);font-weight:400}
+.msg{position:absolute;inset:0;display:none;place-items:center;font-size:22px;color:var(--mut);text-align:center;padding:20px}.msg.on{display:grid}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:10px;padding:10px max(1.6vw,12px)}
+.card{background:#fff;color:#1d232b;border-radius:12px;padding:12px 14px}
+.card h3{margin:0 0 4px;font-size:15px}
+.sec{position:relative;height:130px}.sec svg{position:absolute;inset:0;width:100%;height:100%}
+.zone{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e3e7eb;font-size:15px}
+.num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#1c222b;color:#fff;font-size:15px}
+.chk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.chk button{min-height:64px;border-radius:10px;font-size:19px;font-weight:800;background:#eef1f4;color:#1d232b;border:3px solid transparent}
+.chk button.sel{border-color:#1d232b}.chk .y{color:#c4231a}.chk .no{color:#1f7a45}
+.vbtn{width:100%;min-height:52px;margin-top:8px;border-radius:10px;background:#1c222b;color:#fff;font-size:17px;font-weight:800}
+.toast{font-size:14px;color:#5b6671;min-height:20px;margin-top:4px}
+.strip{padding:0 max(1.6vw,12px) 12px}.strip p{margin:4px 0 6px;color:var(--mut);font-size:14px}
+.tiles{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 6px}
+.tile{position:relative;flex:none;width:60px;height:60px;border-radius:9px;display:grid;place-items:center;font-size:18px}
+.tile.cur{outline:3px solid #fff;outline-offset:2px}.tile i{position:absolute;right:4px;top:2px;font-style:normal;font-size:13px}
+.ov{position:fixed;inset:0;background:rgba(8,10,13,.92);display:none;z-index:9;padding:14px;flex-direction:column;gap:10px}.ov.on{display:flex}
+.ov .bar{display:flex;gap:10px;align-items:center}.ov .bar button{background:#fff;color:#222;border-radius:9px;padding:0 18px;min-height:50px;font-weight:800}
+.ov .body{flex:1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.ov iframe,.ov .pic{width:100%;height:100%;border:0;border-radius:10px;background:#000}.ov .pic{display:grid;place-items:center;color:var(--mut)}.ov .pic img{max-width:100%;max-height:100%}
+@media(max-width:1000px){.leg{display:none}.badge{top:72px}.below{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.below .card:last-child{grid-column:1/-1}.ov .body{grid-template-columns:1fr}}
+@media(max-width:700px){.below{grid-template-columns:minmax(0,1fr)}.cnt{margin-left:0}.leg{display:none}.nav button{padding:0 10px;font-size:14px}}
+</style></head><body>
+<header class="top">
+  <span class="live"><span class="dot" id="dot"></span><span id="lst">연결 중</span></span>
+  <span><span class="k">코일</span><b class="n" id="coil">-</b></span>
+  <span><span class="k">규격</span><b id="spec">-</b></span>
+  <span><span class="k">박스</span><b class="n" id="box">-</b></span>
+  <span><span class="k">판</span><b class="n" id="sheet">-</b></span>
+  <span class="cnt"><span>양호<b class="n" id="c0" style="color:var(--ok)">0</b></span><span>주의<b class="n" id="c1" style="color:var(--warn)">0</b></span><span>불량<b class="n" id="c2" style="color:var(--bad)">0</b></span></span>
+  <span class="clock n" id="clock">--:--</span>
+</header>
+<button class="alert" id="alert"></button>
+<section class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="leg">높이 <span class="gr"></span> 평평 · <span id="lgw">주의 1.0</span> · <span id="lgb">불량 1.5px</span> <span class="ht"></span> 예측 <span style="color:#888">|</span> 번호 = 웨이브 구역</div>
+  <div class="nav"><button class="go" id="go">최신 판으로 ▶▶</button><button id="prev">◀ 이전 판</button><button id="next">다음 판 ▶</button></div>
+  <div class="badge"><span class="pill gx" id="pill">-</span><span class="t" id="tt">-<small id="tsub"></small></span></div>
+  <div class="msg" id="msg">불러오는 중…</div>
+</section>
+<section class="below">
+  <div class="card"><h3 id="hx">가로 단면</h3><div class="sec"><svg id="sx"></svg></div></div>
+  <div class="card"><h3 id="hy">길이 단면</h3><div class="sec"><svg id="sy"></svg></div></div>
+  <div class="card"><h3>어디가 문제인가</h3><div id="zones"></div>
+    <button class="vbtn" id="vbtn">▶ 이 판 영상 · 판정 그림 보기</button>
+    <div class="chk"><button class="y" data-v="ng">불량 맞음</button><button class="no" data-v="ok">괜찮음</button><button data-v="skip">모르겠음</button></div>
+    <div class="toast" id="toast"></div></div>
+</section>
+<section class="strip"><p>최근 판 · 왼쪽이 최신 · 눌러서 보기 · ✓ = 현장 확인함</p><div class="tiles" id="tiles"></div></section>
+<div class="ov" id="ov"><div class="bar"><button id="ovx">✕ 닫기</button><b id="ovt"></b><span class="ver" id="ovn"></span></div><div class="body"><div id="ovv"></div><div class="pic" id="ovp"></div></div></div>
+<script>
+{
+const VIDEO_PLAYER='https://ohsung-system.vercel.app/leveling-video.html';
+const Q=new URLSearchParams(location.search),QC=Q.get('coil'),QD=Q.get('date');
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('ko-KR'),r10=n=>fmt(Math.round(n/10)*10);
+const GN=['양호','주의','불량'],GC=['g0','g1','g2'],VN={ng:'불량 맞음',ok:'괜찮음',skip:'모르겠음'};
+const S={now:null,view:null,follow:true,surf:{},ver:{},cuts:[1,1.5],lastSeen:null,busy:false};
+async function api(u,o){const r=await fetch(u,Object.assign({cache:'no-store'},o||{}));if(!r.ok)throw new Error(r.status);return r.json();}
+const gcls=g=>g==null?'gx':GC[g];
+function col(v,db){const a=Math.abs(v),w=S.cuts[0],b=S.cuts[1],lo=Math.min(.6,w*.6);if(a<Math.max(lo,db||0))return[195,201,209];
+  const st=[[lo,[246,224,138]],[w,[246,196,69]],[b,[243,154,31]],[b*1.5,[232,53,42]]];
+  if(a>=st[3][0])return st[3][1];for(let k=1;k<4;k++)if(a<=st[k][0]){const[p0,c0]=st[k-1],[p1,c1]=st[k],t=(a-p0)/(p1-p0);return c0.map((c,j)=>Math.round(c+(c1[j]-c)*t))}return st[0][1]}
+const sideTxt=(d,j)=>j<d.N/2?d.sides[0]:d.sides[1];
+function wdMm(d){let w=d.wd||1219;if(w<20)w*=304.8;return w}
+function draw(){
+  const cv=$('cv'),W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;cv.width=W*dp;cv.height=H*dp;const c=cv.getContext('2d');c.scale(dp,dp);
+  const d=S.surf[S.view];if(!d||!d.rows||!d.rows.length)return;
+  const R=d.rows,nb=d.nb,N=d.N,e=2,L=d.cut||2438,WD=wdMm(d),db=d.db||0;
+  const top=Math.max(H*.37,165),bot=Math.max(H*.80,top+120),cx=W/2,hwT=Math.min(W*.30,(bot-top)*1.9),hwB=Math.min(W*.42,hwT*1.38);
+  const P=(u,v,z=0)=>{const hw=hwT+(hwB-hwT)*v;return[cx+hw*(1-2*u),top+(bot-top)*v-z*5]};
+  const poly=(pts)=>{c.beginPath();pts.forEach((p,k)=>k?c.lineTo(...p):c.moveTo(...p));c.closePath()};
+  c.fillStyle='#161b22';poly([P(-.08,-.25),P(1.08,-.25),P(1.2,1.15),P(-.2,1.15)]);c.fill();
+  c.fillStyle='#5d6876';const b0=P(0,1),b1=P(1,1);poly([b0,b1,[b1[0],b1[1]+9],[b0[0],b0[1]+9]]);c.fill();
+  const val=(k,j)=>{const r=R[k];if(!r)return 0;return r[Math.max(e,Math.min(N-e-1,j))]};
+  for(let k=0;k<nb;k++)for(let j=0;j<N;j++){
+    const v=val(k,j),z=Math.abs(v)<Math.max(db,.35)?0:v,cc=col(v,db);
+    const q=[P(k/nb,j/N,z),P((k+1)/nb,j/N,z),P((k+1)/nb,(j+1)/N,z),P(k/nb,(j+1)/N,z)];
+    c.fillStyle='rgb('+cc+')';poly(q);c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1.2;c.stroke();
+    if(d.filled&&d.filled[k]&&(k+j)%3===0){c.strokeStyle='rgba(70,80,92,.45)';c.lineWidth=1;c.beginPath();c.moveTo(...q[3]);c.lineTo(...q[1]);c.stroke()}}
+  c.strokeStyle='rgba(60,70,82,.55)';c.lineWidth=1;
+  for(let m=500;m<L;m+=500){c.beginPath();c.moveTo(...P(m/L,0));c.lineTo(...P(m/L,1));c.stroke()}
+  for(let k=1;k<4;k++){c.beginPath();c.moveTo(...P(0,k/4));c.lineTo(...P(1,k/4));c.stroke()}
+  c.fillStyle='#d5dbe2';c.font='700 14px "Inter Tight",sans-serif';c.textAlign='center';
+  [0,500,1000,1500,2000].filter(m=>m<L-200).concat([L]).forEach(m=>{const p=P(m/L,1);c.fillText(fmt(m),p[0],p[1]+40)});
+  c.textAlign='right';[0,Math.round(WD/2),Math.round(WD)].forEach(m=>{const p=P(1,m/WD);c.fillText(fmt(m),p[0]-26,p[1]+5)});
+  c.font='800 15px "Noto Sans KR",sans-serif';c.textAlign='left';const pa=P(1,0);c.fillText('↑ '+d.sides[0]+' 가장자리',pa[0]-10,pa[1]-14);
+  c.textAlign='center';const pc=P(.5,1);c.fillText(d.sides[1]+' 가장자리',pc[0],pc[1]+66);
+  c.textAlign='right';const pf=P(0,1);c.fillText('판 앞 끝 (먼저 나간 쪽) →',pf[0]+40,pf[1]+66);
+  const Z=d.regions||[];
+  Z.forEach((z,k)=>{const u0=z.k0/nb,u1=(z.k1+1)/nb,v0=z.j0/N,v1=(z.j1+1)/N;
+    c.setLineDash([7,5]);c.strokeStyle='#f6c445';c.lineWidth=2;poly([P(u0,v0),P(u1,v0),P(u1,v1),P(u0,v1)]);c.stroke();c.setLineDash([]);
+    const m=P((u0+u1)/2,v0);c.fillStyle='#1c222b';c.beginPath();c.arc(m[0],m[1],14,0,7);c.fill();c.strokeStyle='#f6c445';c.stroke();
+    c.fillStyle='#fff';c.font='800 15px "Inter Tight",sans-serif';c.textAlign='center';c.fillText(k+1,m[0],m[1]+5)});
+  const mx=d.max;
+  if(mx&&Math.abs(mx.v)>=Math.max(db,S.cuts[0]*.6)){
+    const m=P((mx.li+.5)/nb,(mx.wi+.5)/N,mx.v),bw=Math.min(400,W*.56),bh=62,bx=Math.max(8,Math.min(W-bw-8,m[0]-bw/2)),by=Math.max(top-130,110);
+    c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(m[0],by+bh);c.lineTo(m[0],m[1]-10);c.stroke();c.beginPath();c.arc(m[0],m[1],9,0,7);c.stroke();
+    c.fillStyle='#0f1a2e';c.fillRect(bx,by,bw,bh);c.strokeRect(bx,by,bw,bh);c.textAlign='left';
+    c.fillStyle=mx.v>0?'#ffd27a':'#a9e4ff';c.font='800 21px "Inter Tight","Noto Sans KR",sans-serif';
+    c.fillText((mx.v>0?'+':'−')+Math.abs(mx.v).toFixed(2)+' px '+(mx.v>0?'솟음':'꺼짐')+' · '+(d.g==null?'-':GN[d.g]),bx+14,by+27);
+    const jm=mx.wi+.5,fromSide=(jm<N/2?jm:N-jm)/N*WD;
+    c.fillStyle='#ffd27a';c.font='600 14px "Noto Sans KR",sans-serif';
+    c.fillText('앞 끝에서 '+r10(mx.fromFront)+' mm · '+sideTxt(d,mx.wi)+' 끝에서 '+r10(fromSide)+' mm',bx+14,by+50)}
+  else{c.fillStyle='#c3c9d1';c.font='800 22px "Noto Sans KR",sans-serif';c.textAlign='center';c.fillText('평평한 판 — 웨이브 구역 없음',cx,top-40)}
+}
+function sec(svg,arr,l0,l1){
+  const W=svg.clientWidth,H=svg.clientHeight,b=S.cuts[1],lim=Math.max(b*1.4,...arr.filter(v=>v!=null).map(Math.abs)),y=v=>H/2-v/lim*(H/2-16),x=k=>6+k/Math.max(1,arr.length-1)*(W-12);
+  const pts=arr.map((v,k)=>v==null?null:x(k).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean).join(' ');
+  svg.innerHTML='<rect x="0" y="'+y(S.cuts[0])+'" width="'+W+'" height="'+(y(-S.cuts[0])-y(S.cuts[0]))+'" fill="#eef1f4"/><line x1="0" x2="'+W+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#b8c0c8"/>'+[b,-b].map(v=>'<line x1="0" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e8352a" stroke-dasharray="4 4"/>').join('')+'<polyline points="'+pts+'" fill="none" stroke="#2b6fd6" stroke-width="2.5"/><text x="6" y="'+(H-2)+'" font-size="12" fill="#5b6671">'+esc(l0)+'</text><text x="'+(W-6)+'" y="'+(H-2)+'" font-size="12" fill="#5b6671" text-anchor="end">'+esc(l1)+'</text><text x="'+(W-6)+'" y="'+(y(b)-4)+'" font-size="12" fill="#e8352a" text-anchor="end">불량 '+b+'px</text>';
+}
+function sheetsOf(){return(S.now&&S.now.sheets)||[]}
+function render(){
+  const n=S.now||{},sh=sheetsOf(),s=sh.find(x=>x.i===S.view),d=S.surf[S.view];
+  $('dot').className='dot'+(n.active&&n.line&&n.line.moving?' on':'');
+  $('lst').textContent=n.active?(n.line&&n.line.moving?'가동 중':'라인 정지'):(QC?'지난 작업':'최근 작업');
+  $('coil').textContent=n.coil||'-';$('spec').textContent=n.spec||'-';
+  const last=sh[sh.length-1];$('box').textContent=last?last.box+' / '+(n.boxes||'-'):'-';
+  $('sheet').textContent=last?last.i+' / '+(n.total||'-'):'-';
+  const ct=n.cnt||[0,0,0];$('c0').textContent=ct[0];$('c1').textContent=ct[1];$('c2').textContent=ct[2];
+  $('go').classList.toggle('pulse',!S.follow);
+  const msg=$('msg');
+  if(n.error||!sh.length){msg.textContent=n.error||(n.coil?'아직 잘린 판이 없습니다':'작업 기록이 없습니다');msg.classList.add('on')}
+  else if(!d){msg.textContent='판 #'+S.view+' 불러오는 중…';msg.classList.add('on')}
+  else if(d.error){msg.textContent=d.error;msg.classList.add('on')}else msg.classList.remove('on');
+  if(s){const p=$('pill');p.textContent=s.g==null?'측정 없음':GN[s.g];p.className='pill '+gcls(s.g);
+    $('tt').firstChild.textContent=(s===last&&n.active?'방금 잘린 판 #':'판 #')+s.i;
+    const v=S.ver[s.i];$('tsub').textContent='박스 '+s.box+' 위에서 '+s.top+'번째 · '+s.t+' 절단'+(v?' · 현장 확인: '+VN[v]:'')}
+  draw();
+  if(d&&!d.error&&d.max){
+    $('hx').textContent='가로 단면 — 앞 끝에서 '+r10(d.max.fromFront)+' mm';$('hy').textContent='길이 단면 — 가장 높은 곳 줄';
+    sec($('sx'),d.cross||[],d.sides[0],d.sides[1]);sec($('sy'),(d.line||[]).slice().reverse(),'뒤 끝','앞 끝');
+    const Z=d.regions||[],WD=wdMm(d);
+    $('zones').innerHTML=Z.length?Z.map((z,k)=>'<div class="zone"><span class="num">'+(k+1)+'</span><span><b>'+esc(z.where)+'</b> · 앞 끝에서 <b class="n">'+r10((z.f0+z.f1)/2)+' mm</b> · '+esc(z.kind)+' <b class="n">'+Math.abs(z.v).toFixed(1)+' px</b>'+(z.g?' · <b style="color:'+(z.g===2?'#c4231a':'#b86a00')+'">'+GN[z.g]+'</b>':'')+'</span></div>').join(''):'<div class="zone">웨이브 구역이 없습니다.</div>';
+  }else{$('zones').innerHTML='';$('sx').innerHTML='';$('sy').innerHTML=''}
+  document.querySelectorAll('.chk button').forEach(b=>b.classList.toggle('sel',S.ver[S.view]===b.dataset.v));
+  if(!$('toast').dataset.keep)$('toast').textContent=S.ver[S.view]?'저장됨: '+VN[S.ver[S.view]]:'자로 대어 본 뒤 눌러 주세요';
+  $('tiles').innerHTML=sh.slice(-40).reverse().map(x=>'<button class="tile n '+gcls(x.g)+(x.i===S.view?' cur':'')+'" data-i="'+x.i+'">'+x.i+(S.ver[x.i]?'<i>✓</i>':'')+'</button>').join('');
+}
+async function loadSheet(i){
+  if(i==null)return;const n=S.now;if(!n||!n.coil)return;
+  const isLast=n.active&&i===n.last;
+  if(S.surf[i]&&!(S.surf[i]._live&&!isLast))return;
+  try{const d=await api('api/defect/sheet?coil='+enc(n.coil)+'&sheet='+i+(n.day?'&date='+n.day:'')+'&live='+(n.active?1:0));d._live=isLast;S.surf[i]=d;if(d.cutsPx)S.cuts=d.cutsPx}catch(e){S.surf[i]={error:'불러오기 실패'}}
+  if(i===S.view)render();
+}
+function show(i){const sh=sheetsOf();if(!sh.length)return;const a=sh[0].i,b=sh[sh.length-1].i;S.view=Math.max(a,Math.min(b,i));S.follow=S.view===b;$('toast').dataset.keep='';render();loadSheet(S.view)}
+async function poll(){
+  if(S.busy)return;S.busy=true;
+  try{const n=await api('api/defect/now'+(QC?'?coil='+enc(QC)+(QD?'&date='+enc(QD):''):''));
+    const coilChanged=!S.now||S.now.coil!==n.coil;if(coilChanged){S.surf={};S.ver={};S.lastSeen=null;S.follow=true;loadVerify(n.coil)}
+    S.now=n;const sh=n.sheets||[];
+    if(sh.length){const last=sh[sh.length-1];
+      if(S.lastSeen!=null&&last.i>S.lastSeen){sh.filter(x=>x.i>S.lastSeen&&x.g===2).slice(-1).forEach(alertOf)}
+      S.lastSeen=last.i;if(S.follow||S.view==null)S.view=last.i}
+    render();loadSheet(S.view);
+  }catch(e){$('lst').textContent='연결 끊김 — 다시 시도 중'}
+  S.busy=false;
+}
+function alertOf(s){const a=$('alert');a.textContent='⚠ 불량 판 #'+s.i+' — '+(s.h!=null?Math.abs(s.h).toFixed(1)+' px · ':'')+'박스 '+s.box+' 위에서 '+s.top+'번째 · 눌러서 보기';a.dataset.i=s.i;a.classList.add('on');clearTimeout(alertOf.t);alertOf.t=setTimeout(()=>a.classList.remove('on'),30000)}
+async function loadVerify(coil){if(!coil)return;try{const d=await api('api/verify/list?coil='+enc(coil));(d.rows||d.list||d||[]).forEach(r=>{if(r&&r.sheet!=null&&r.verdict)S.ver[r.sheet]=r.verdict});render()}catch(e){}}
+document.querySelectorAll('.chk button').forEach(b=>b.onclick=async()=>{
+  const n=S.now,s=sheetsOf().find(x=>x.i===S.view);if(!n||!s)return;const v=b.dataset.v,t=$('toast');
+  try{const r=await api('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:n.coil,sheet:s.i,verdict:v,src:'defect',aiJudge:s.g==null?'':GN[s.g],aiFeature:s.h==null?'':String(s.h)})});
+    if(r.ok){S.ver[s.i]=v;t.textContent='저장됨: '+VN[v]+' ('+new Date().toTimeString().slice(0,5)+')';t.dataset.keep='1'}else t.textContent='저장 실패'}catch(e){t.textContent='저장 실패 — 네트워크 확인'}
+  render()});
+$('prev').onclick=()=>show(S.view-1);$('next').onclick=()=>show(S.view+1);$('go').onclick=()=>{const sh=sheetsOf();if(sh.length)show(sh[sh.length-1].i)};
+$('tiles').onclick=e=>{const b=e.target.closest('[data-i]');if(b)show(+b.dataset.i)};
+$('alert').onclick=()=>{show(+$('alert').dataset.i);$('alert').classList.remove('on')};
+$('vbtn').onclick=async()=>{
+  const n=S.now,i=S.view;if(!n||i==null)return;$('ov').classList.add('on');$('ovt').textContent=n.coil+' 판 #'+i;$('ovn').textContent='불러오는 중…';$('ovv').innerHTML='';$('ovp').innerHTML='';
+  try{const m=await api('api/defect/media?coil='+enc(n.coil)+'&sheet='+i+(n.day?'&date='+n.day:'')+'&live='+(n.active?1:0));
+    if(m.error){$('ovn').textContent=m.error;return}
+    $('ovn').textContent='레이저 아래를 지난 시각 '+m.from.slice(11,19)+'~'+m.to.slice(11,19)+' · 3초 전부터 재생';
+    const v=m.video;$('ovv').innerHTML=v?'<iframe src="'+esc(VIDEO_PLAYER+'?seg='+enc(v.seg)+'&file='+enc(v.file)+'&st='+enc(v.st||'')+'&en='+enc(v.en||'')+'&title='+enc(n.coil+' 판 '+i)+'&t='+v.t)+'" allow="fullscreen" title="녹화 영상"></iframe>':'<div class="pic">이 시각의 녹화 영상을 찾지 못했습니다</div>';
+    const D=m.det||[];$('ovp').innerHTML=D.length?'<img src="det/'+enc(D[0].id)+'" alt="평탄도 판정 그림">':'<span>이 판이 지나가는 동안 판정 그림(기준 초과)이 없습니다</span>'}
+  catch(e){$('ovn').textContent='불러오기 실패'}};
+$('ovx').onclick=()=>{$('ov').classList.remove('on');$('ovv').innerHTML=''};
+const clk=()=>$('clock').textContent=new Date().toTimeString().slice(0,8);clk();setInterval(clk,1000);
+api('api/defect/config').then(c=>{S.cuts=[c.warn,c.bad];$('lgw').textContent='주의 '+c.warn.toFixed(1);$('lgb').textContent='불량 '+c.bad.toFixed(1)+'px';$('clock').title='패치 '+c.patch.ver+' '+c.patch.at}).catch(()=>{});
+let wl=null;async function wake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',wake);document.addEventListener('click',wake,{once:true});wake();
+poll();setInterval(poll,3000);
+const ro=new ResizeObserver(()=>render());ro.observe($('stage'));
+}
+</script>
+</body></html>
