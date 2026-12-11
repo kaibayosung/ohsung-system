@@ -185,7 +185,7 @@ def build_track(coil, rows):
             knots.append((tc, Lc))
             knots.append((max(tc, tb - t2), Lc))
             done = Lc
-            cuts.append({"t": tc, "at": Lc, "cut": a["cut"], "b": a["b"], "c": a["c"], "row": k})
+            cuts.append({"t": tc, "t2": max(tc, tb - t2), "at": Lc, "cut": a["cut"], "b": a["b"], "c": a["c"], "row": k})
             L = done + b["mv"]
             knots.append((tb, L))
             continue
@@ -382,15 +382,109 @@ def estimate_lag(tr, P, curve=None):
     return best, round(sc[best], 2), len(ch), round(sharp, 2)
 
 
-def assign(tr, P, lag, cam_mm, stats=None):
+# ───────────────────────── 카메라에 보이는 '멈춤'으로 판마다 시각 맞춤 ─────────────────────────
+# 12/10 AU01729A 실측: 판을 자르려고 라인이 서는 동안 레이저 선 전체가 약 1px 내려가고 양쪽 가장자리가 처짐(C자).
+# 이 '멈춤 표시'가 판 1장마다 한 번씩 카메라에 찍힘(91번/PLC 절단 93번, 15:00~15:20) → 카메라 스스로 '지금 절단 중'을 앎.
+# 이 순간을 PLC 절단 순간과 1:1로 짝지으면, 두 컴퓨터 시계 차이·카메라 지연과 상관없이 판마다 시각을 다시 맞출 수 있음.
+def detect_events(P):
+    """카메라 단면만으로 '멈춤(절단 중)' 구간 찾기 → [(시작, 끝, 단면 수)]."""
+    if len(P) < 200:
+        return []
+    ys = [p[3] for p in P]
+    e1 = [sum(p[4][-9:-2]) / 7 for p in P]
+    e0 = [sum(p[4][2:9]) / 7 for p in P]
+    # 평소(움직일 때) 값: 멈춤 단면이 많아도 끌려가지 않게 위쪽 분위수
+    ym, m1, m0 = _pct(ys, 0.75), _pct(e1, 0.7), _pct(e0, 0.7)
+    ev, cur = [], None
+    for p, y, a, b in zip(P, ys, e1, e0):
+        if y <= ym - 0.5 and (a <= m1 - 0.5 or b <= m0 - 0.5):
+            if cur and p[0] - cur[1] <= 1.5:
+                cur[1] = p[0]
+                cur[2] += 1
+            else:
+                if cur:
+                    ev.append(cur)
+                cur = [p[0], p[0], 1]
+    if cur:
+        ev.append(cur)
+    ev = [e for e in ev if e[2] >= 2]
+    # 멈춤 앞뒤로 서서히 처지고 펴지는 단면까지(감속·재출발 중) 넓힘: 기준의 절반만 넘어도 이어 붙임(최대 2초)
+    tsl = [p[0] for p in P]
+    soft = [(y <= ym - 0.25) or (a <= m1 - 0.25) or (b <= m0 - 0.25) for y, a, b in zip(ys, e1, e0)]
+    for e in ev:
+        i = bisect.bisect_left(tsl, e[0])
+        while i > 0 and soft[i - 1] and e[0] - tsl[i - 1] <= 2.0 and tsl[i] - tsl[i - 1] <= 1.5:
+            i -= 1
+        e0_ = tsl[i]
+        k = bisect.bisect_right(tsl, e[1]) - 1
+        while k < len(tsl) - 1 and soft[k + 1] and tsl[k + 1] - e[1] <= 2.0 and tsl[k + 1] - tsl[k] <= 1.5:
+            k += 1
+        e[0], e[1] = e0_, tsl[k]
+    out = []
+    for e in ev:                       # 3초 안으로 끊긴 것은 한 번의 멈춤
+        if out and e[0] - out[-1][1] <= 3:
+            out[-1] = [out[-1][0], e[1], out[-1][2] + e[2]]
+        else:
+            out.append(list(e))
+    return out
+
+
+def match_events(ev, tr, P):
+    """카메라 멈춤 ↔ PLC 절단을 짝지음. 반환: (짝 [(카메라 가운데, PLC 멈춤 가운데)], 중앙 차이, 범위 안 절단 수) 또는 None."""
+    cuts = tr["cuts"]
+    if len(ev) < 8 or not cuts or not P:
+        return None
+    cm = [(c["t"] + c.get("t2", c["t"])) / 2 for c in cuts]
+    em = [(a + b) / 2 for a, b, n in ev]
+    off = []
+    for x in em:
+        k = min(range(len(cm)), key=lambda i: abs(cm[i] - (x)))
+        if abs(cm[k] - x) <= 8:
+            off.append(x - cm[k])
+    if len(off) < 8:
+        return None
+    md = _med(off)
+    pairs, used = [], set()
+    for x in em:
+        k = min(range(len(cm)), key=lambda i: abs(cm[i] + md - x))
+        if abs(cm[k] + md - x) <= 4 and k not in used:
+            used.add(k)
+            pairs.append((x, cm[k]))
+    pairs.sort()
+    inr = sum(1 for c in cm if P[0][0] - md - 5 <= c <= P[-1][0] - md + 5)
+    return pairs, md, inr
+
+
+def make_tmap(pairs):
+    """카메라 시각 → PLC 시각(앞뒤 짝 사이를 직선으로)."""
+    ca = [a for a, b in pairs]
+    def f(ts):
+        i = bisect.bisect_left(ca, ts)
+        if i <= 0:
+            return ts - (pairs[0][0] - pairs[0][1])
+        if i >= len(ca):
+            return ts - (pairs[-1][0] - pairs[-1][1])
+        (a1, b1), (a2, b2) = pairs[i - 1], pairs[i]
+        if a2 - a1 > 120:   # 짝 사이가 너무 멀면(긴 멈춤 등) 가까운 쪽 차이 그대로
+            return ts - ((a1 - b1) if ts - a1 < a2 - ts else (a2 - b2))
+        return b1 + (ts - a1) / (a2 - a1) * (b2 - b1)
+    return f
+
+
+def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None):
     """단면마다 (판 위치 mm, 이동 중 여부). 판이 서 있는 동안(절단 중) 찍힌 단면은 뺌:
     12/10 실측 — 절단하느라 서 있는 3~4초 동안은 카메라 쪽 가장자리가 −1.2px 처지고 레이저 선 전체가 1px 내려감
     (판이 움직일 때는 0 근처) → 판 모양이 아니라 '서 있을 때 상태'라 모든 판 양 끝에 가짜 꺼짐이 생김."""
     out = []
     still = 0
+    evs = [e[0] - 0.3 for e in events or []]
     for ts, x0, x1, y, h in P:
-        tp = ts - lag
+        tp = tmap(ts) if tmap else ts - lag
         if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
+            continue
+        k = bisect.bisect_right(evs, ts) - 1
+        if k >= 0 and ts <= events[k][1] + 0.3:     # 카메라에 보이는 멈춤 구간(서서히 처지고 펴지는 단면 포함, 앞뒤 0.3초)
+            still += 1
             continue
         if speed_at(tr, tp) <= 40:
             still += 1
@@ -461,16 +555,29 @@ def coil_calc(coil, day, live=False):
         elif _last_lag.get("v") is not None:
             # 코일 시작 직후처럼 단면이 적으면, 앞서 확실히 맞춘 시간 차(장비 고유 값)를 이어 씀
             use_lag = _last_lag["v"]
+    Praw = P0 if P0 is not None else C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+    events = detect_events(Praw)
+    mt = match_events(events, tr, Praw)
+    tmap, anchor = None, None
+    if mt and mt[2] and len(mt[0]) >= max(8, 0.6 * mt[2]):
+        tmap = make_tmap(mt[0])
+        anchor = {"n": len(mt[0]), "cuts": mt[2], "off": round(mt[1], 1), "events": len(events)}
+    elif events:
+        anchor = {"n": len(mt[0]) if mt else 0, "cuts": mt[2] if mt else 0, "off": round(mt[1], 1) if mt else None, "events": len(events), "unused": True}
     if P0 is not None and len(P0) >= 200:
-        # 2차 기준면: 판이 움직일 때 단면만(서 있을 때 처짐이 기준면에 섞이지 않게)
-        mv = [p for p in P0 if speed_at(tr, p[0] - use_lag) > 40]
+        # 2차 기준면: 판이 움직일 때 단면만(멈춤 표시·서 있을 때 처짐이 기준면에 섞이지 않게)
+        evs = [e[0] - 0.5 for e in events]
+        def _in_ev(ts):
+            k = bisect.bisect_right(evs, ts) - 1
+            return k >= 0 and ts <= events[k][1] + 0.5
+        mv = [p for p in P0 if not _in_ev(p[0]) and speed_at(tr, (tmap(p[0]) if tmap else p[0] - use_lag)) > 40]
         src = mv if len(mv) >= 100 else P0
         n = len(P0[0][4])
         base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
         P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
         _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok)
     st = {}
-    prof = assign(tr, P, use_lag, cam_mm, st)
+    prof = assign(tr, P, use_lag, cam_mm, st, tmap, events)
     starts = [s["start"] for s in sheets]
     per = {}
     for p in prof:
@@ -481,13 +588,14 @@ def coil_calc(coil, day, live=False):
         u = p[0] - s["start"]
         if 0 <= u <= s["cut"]:
             per.setdefault(s["i"], []).append((u, p[1], p[2], p[3]))
-    skey = (coil, day, round(use_lag, 1), cam_mm)
+    skey = (coil, day, round(use_lag, 1), cam_mm, (anchor or {}).get("n"))
     for s in sheets:
         s["prof"] = per.get(s["i"], [])
         s.update(_summary(s, skey))
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
+           "anchor": anchor,
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
@@ -759,6 +867,9 @@ def media_of(res, i):
     if not s:
         return {"error": "그 판이 없습니다"}
     tr, lag, cam = res["tr"], res["lag"]["used"], res["camMm"]
+    an = res.get("anchor")
+    if an and not an.get("unused") and an.get("off") is not None:
+        lag = an["off"]          # 판마다 맞춘 카메라−PLC 시각 차(중앙값)
     ta = _time_at(tr, s["start"] - cam)    # 판 앞 끝이 레이저에 온 때 = 칼날 기준 위치가 (앞 끝 − 2m)일 때
     tb = _time_at(tr, s["end"] - cam)
     if ta is None:
@@ -811,7 +922,12 @@ def meta(res):
         if erp.get("planTotal") is not None else (("weight", est, f"가공규격 {erp.get('rule') or ''} · 무게 {erp.get('weight') or 0:,.0f}kg 환산") if est is not None else (None, None, "가공규격 장수 정보 없음"))
     acc = []
     lg = res["lag"]
-    acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
+    an = res.get("anchor")
+    if an and not an.get("unused"):
+        acc.append({"k": "anchor", "ok": True, "text": f"판마다 시각 맞춤: 카메라에 찍힌 '절단 멈춤' {an['n']}번 ↔ PLC 절단 {an['cuts']}번 짝지음(두 시계 차이 중앙값 {an['off']:+.1f}초) — 판 앞 끝·뒤 끝 기준 위치를 매 판 다시 맞춤"})
+    elif an:
+        acc.append({"k": "anchor", "ok": False, "text": f"카메라 '절단 멈춤' {an['events']}번 찾았으나 PLC 절단과 짝이 부족 → 시간 차 방식 사용"})
+    acc.append({"k": "lag", "ok": lg["ok"] or bool(an and not an.get("unused")), "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
                                                     else f"카메라↔PLC 시간 차: 이 코일은 아직 맞춤 전 → {lg['used']:+.1f}초 사용 ({'앞 코일에서 맞춘 값' if lg['used'] != lg['set'] else '설정값'})")})
     acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
                                                           else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
@@ -821,7 +937,7 @@ def meta(res):
             "count": {"basis": basis[0], "n": basis[1], "text": basis[2], "plc": done},
             "base": res.get("base"), "boxes": res["boxes"],
             "speed": round(tr["v"] * 0.06, 1), "speedSet": tr["spset"], "resets": len(tr["resets"]), "profiles": res["nprof"],
-            "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "posErr": err, "still": res.get("still", 0), "movingN": res.get("moving", 0),
+            "lag": res["lag"], "camMm": res["camMm"], "accuracy": acc, "anchor": res.get("anchor"), "posErr": err, "still": res.get("still", 0), "movingN": res.get("moving", 0),
             "from": _ts(tr["t0"]), "to": _ts(tr["t1"])}
 
 
