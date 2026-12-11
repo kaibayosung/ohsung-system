@@ -36,7 +36,9 @@ import threading
 import time
 
 # 패치 기록(화면 머리에 「패치 날짜·시간」으로 보임). 고칠 때마다 맨 위 줄을 바꿈.
-PATCH = {"at": "2026-12-11 09:50", "note": "패치 시각 표시 · 판마다 '절단 멈춤'으로 위치 맞춤 · 예측 포함(빈칸 없이) · 나이프~레이저 2m"}
+# 버전 기록: v1.0 첫 공개(12/10) · v1.1~1.3 장수=가공규격·매끈하게·태블릿 실시간 · v1.4 나이프~레이저 2m · v1.5 멈춤 제외
+#            · v1.6 판마다 위치 맞춤·예측 포함(12/11 09:19 반영) · v1.7 버전·패치 시각 표시
+PATCH = {"ver": "v1.7", "at": "2026-12-11 10:10", "note": "패치 시각 표시 · 판마다 '절단 멈춤'으로 위치 맞춤 · 예측 포함(빈칸 없이) · 나이프~레이저 2m"}
 
 C = {}            # register()가 monitor_app의 도구를 넣어 줌
 _lock = threading.Lock()
@@ -1029,7 +1031,7 @@ def register(app, ctx):
                 ver = f.read().strip()[:7] or None
         except Exception:  # noqa: BLE001
             pass
-        return j({"patch": PATCH["at"], "note": PATCH["note"], "deployed": max(filter(None, [mt("levcut.py"), mt("static/flat-cut.html")]), default=None),
+        return j({"ver": PATCH["ver"], "patch": PATCH["at"], "note": PATCH["note"], "deployed": max(filter(None, [mt("levcut.py"), mt("static/flat-cut.html")]), default=None),
                   "v": ver})
 
     @app.get("/api/cut/now")
