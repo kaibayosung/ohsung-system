@@ -80,6 +80,8 @@ h1{font-size:24px;font-weight:900;white-space:nowrap}
 .btab th:first-child,.btab td:first-child{text-align:left}
 .btab th{font-size:11.5px;color:var(--sec)}
 .muted{color:var(--sec)}
+.ver{font-size:12px;font-weight:800;color:var(--sec);background:#fff;border:1.5px solid var(--line);border-radius:8px;padding:3px 8px;white-space:nowrap;cursor:help}
+.ver.new{background:#ffd166;color:#0f1e33;border-color:#e0a800;cursor:pointer}
 .reg{display:flex;gap:8px;align-items:flex-start;margin-top:5px;line-height:1.35}.reg i{flex:none;width:20px;height:20px;border-radius:50%;background:#0f1e33;color:#ffd166;font-style:normal;font-size:12px;display:grid;place-items:center;border:2px solid #ffd166}
 .media{position:relative;width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#10151c;margin-top:6px}
 .media img,.media iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:contain}
@@ -111,6 +113,7 @@ h1{font-size:24px;font-weight:900;white-space:nowrap}
   <header>
     <h1>레벨러 절단 판 입체</h1>
     <span class="tag">개발 PC</span>
+    <span class="ver" id="ver" title="">패치 확인 중…</span>
     <div class="seg" id="modes"><button data-m="live" class="on">● 지금 작업</button><button data-m="past">지난 작업</button></div>
     <span class="past" id="pastCtl" hidden>
       <input type="date" class="ctl" id="date" aria-label="날짜">
@@ -477,6 +480,19 @@ async function renderJust(){
     <div class="muted" style="font-size:12px;margin-top:3px">눌러서 크게 보기</div></button>`;
   $('bJust').onclick=()=>{S.follow=false;selectSheet(j.i);};
 }
+// ---------- 패치 날짜·시간 ----------
+let VER0=null;
+async function checkVer(){
+  try{const v=await api('api/cut/version');const el=$('ver');
+    if(VER0==null)VER0=v.patch+'|'+(v.deployed||'');
+    const changed=VER0!==v.patch+'|'+(v.deployed||'');
+    el.classList.toggle('new',changed);
+    el.textContent=changed?`새 패치 ${v.patch.slice(5,16)} 반영됨 — 눌러서 새로 고침`:`패치 ${v.patch.slice(5,16)} · 반영 ${(v.deployed||'-').slice(5,16)}`;
+    el.title=`${v.note}\n패치: ${v.patch}\n개발 PC 반영: ${v.deployed||'-'}\n배포 버전: ${v.v||'-'}`;
+    el.onclick=changed?()=>location.reload():null;
+  }catch(e){$('ver').textContent='패치 정보 없음';}
+}
+checkVer();setInterval(checkVer,60000);
 function renderAll(){renderHead();renderList();renderStrip();draw();renderSections();renderInfo();}
 setMode(S.mode,true);
 </script>
