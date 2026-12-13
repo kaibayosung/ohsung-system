@@ -1134,3 +1134,11 @@ import levdefect as LD  # noqa: E402
 
 LD.register(app, {"fmt": fmt, "now_kst": now_kst, "cached": cached, "env": _env, "line_state": line_state, "json": _j,
                   "safe_day": _day, "static": STATIC})
+
+
+# ───────────────────────── 레벨링 불량 모니터링(현장 상용, 2026-12-14) ─────────────────────────
+# 탭 ① 판 상태(= /flat-defect 와 같은 /api/defect/* 사용) · 탭 ② 불량 원본 영상(녹화 영상 + 판정 그림). 화면 파일만 추가, 기존 화면·API 변경 없음.
+@app.get("/defect-monitor")
+def page_defect_monitor():
+    """레벨링 불량 모니터링 — 큰 글자 2탭(판 상태 / 불량 원본 영상) (2026-12-14)."""
+    return FileResponse(str(STATIC / "defect-monitor.html"), media_type="text/html", headers=NOCACHE)
