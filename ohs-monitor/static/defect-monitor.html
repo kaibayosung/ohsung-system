@@ -176,8 +176,12 @@ function draw(){
   c.fillStyle='#d5dbe2';c.font='700 18px "Inter Tight",sans-serif';c.textAlign='center';
   [0,1000,2000].filter(m=>m<L-300).concat([L]).forEach(m=>{const p=P(m/L,1);c.fillText(fmt(m)+(m===L?' mm':''),p[0],p[1]+36)});
   c.font='800 20px "Noto Sans KR",sans-serif';c.textAlign='left';const pa=P(1,0);c.fillText('↑ '+d.sides[0]+' 끝',pa[0]-6,pa[1]-14);
-  c.textAlign='center';const pc=P(.5,1);c.fillText(d.sides[1]+' 끝',pc[0],pc[1]+70);
-  c.textAlign='right';const pf=P(0,1);c.fillText('판 앞 끝 →',pf[0]+30,pf[1]+70);
+  c.textAlign='left';const pc=P(1,1);c.fillText('↓ '+d.sides[1]+' 끝',pc[0]-6,pc[1]+70);
+  c.textAlign='right';const pf=P(0,1);c.fillText('판 앞 끝',pf[0]+30,pf[1]+70);
+  // 철판 진행 방향(왼쪽 → 오른쪽): 판 아래 화살표
+  {const y=pf[1]+64,x0=P(.5,1)[0],x1=pf[0]-110;c.strokeStyle='#ec3b2f';c.fillStyle='#ec3b2f';c.lineWidth=5;c.beginPath();c.moveTo(x0,y);c.lineTo(x1-16,y);c.stroke();
+   c.beginPath();c.moveTo(x1,y);c.lineTo(x1-22,y-12);c.lineTo(x1-22,y+12);c.closePath();c.fill();
+   c.font='800 20px "Noto Sans KR",sans-serif';c.textAlign='right';c.fillText('철판 진행',x0-12,y+7)}
   const Z=d.regions||[];
   Z.forEach((z,k)=>{const u0=z.k0/nb,u1=(z.k1+1)/nb,v0=z.j0/N,v1=(z.j1+1)/N;
     c.setLineDash([8,6]);c.strokeStyle='#f6c445';c.lineWidth=2.5;poly([P(u0,v0,ZV(z.k0,z.j0)),P(u1,v0,ZV(z.k1+1,z.j0)),P(u1,v1,ZV(z.k1+1,z.j1+1)),P(u0,v1,ZV(z.k0,z.j1+1))]);c.stroke();c.setLineDash([])});
@@ -193,8 +197,6 @@ function draw(){
     c.fillStyle='#ffe3a8';c.font='600 20px "Noto Sans KR",sans-serif';
     c.fillText(t2,bx+16,by+64)}
   else{c.fillStyle='#c3c9d1';c.font='800 30px "Noto Sans KR",sans-serif';c.textAlign='center';c.fillText('평평한 판',cx,top-44)}
-  c.fillStyle='#8f9aa6';c.font='600 16px "Noto Sans KR",sans-serif';c.textAlign='right';c.textAlign='left';c.fillText('← 불량 '+S.cuts[1]+' px 높이 (굴곡은 크게 과장해서 그림)',30,H-12);
-  c.strokeStyle='#ec3b2f';c.lineWidth=4;c.beginPath();c.moveTo(18,H-10);c.lineTo(18,H-10-HB*.75);c.stroke()
 }
 
 /* ───── 화면 갱신 ───── */
