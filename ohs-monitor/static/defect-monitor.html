@@ -302,11 +302,17 @@ $('msheets').onclick=e=>{const b=e.target.closest('[data-i]');if(b)goHist(S.md.c
 $('hback').onclick=goNow;
 
 /* ───── 데이터 ───── */
+// 화면 아래 = 작업자가 서 있는 쪽(12/14 사용자 확인). 서버 단면은 sides[0]부터 → 폭 방향을 뒤집어 sides[0](작업자 쪽)이 아래로 가게
+function flipW(d){if(!d||!d.rows||!d.N||!d.sides)return d;const N=d.N,f=j=>N-1-j;
+  d.rows=d.rows.map(r=>r?r.slice().reverse():r);d.sides=[d.sides[1],d.sides[0]];
+  if(d.max&&d.max.wi!=null)d.max.wi=f(d.max.wi);
+  (d.regions||[]).forEach(z=>{const a=f(z.j1),b=f(z.j0);z.j0=a;z.j1=b});
+  if(d.cross)d.cross=d.cross.slice().reverse();return d}
 async function loadSheet(i){
   if(i==null)return;const n=S.now;if(!n||!n.coil)return;
   const isLast=n.active&&i===n.last;
   if(S.surf[i]&&!(S.surf[i]._live&&!isLast))return;
-  try{const d=await api('api/defect/sheet?coil='+enc(n.coil)+'&sheet='+i+dateQ());d._live=isLast;S.surf[i]=d;if(d.cutsPx)S.cuts=d.cutsPx}catch(e){S.surf[i]={error:'불러오기 실패'}}
+  try{const d=flipW(await api('api/defect/sheet?coil='+enc(n.coil)+'&sheet='+i+dateQ()));d._live=isLast;S.surf[i]=d;if(d.cutsPx)S.cuts=d.cutsPx}catch(e){S.surf[i]={error:'불러오기 실패'}}
   if(i===S.view&&S.tab===1)render1();
 }
 function show(i){const sh=sheetsOf();if(!sh.length)return;const a=sh[0].i,b=sh[sh.length-1].i;S.view=Math.max(a,Math.min(b,i));S.follow=S.view===b;$('toast').dataset.keep='';render();loadSheet(S.view)}
