@@ -152,18 +152,27 @@ function draw(){
   const d=S.surf[S.view];if(!d||!d.rows||!d.rows.length||!d.n)return;
   const R=d.rows,nb=d.nb,N=d.N,e=2,L=d.cut||2438,WD=wdMm(d),db=d.db||0;
   const bd=document.querySelector('.badge'),bb=bd.offsetTop+bd.offsetHeight;
-  const top=Math.max(H*.3,bb+96),bot=Math.max(H-100,top+110),cx=W/2,hwB=Math.min(W*.46,(bot-top)*2.6),hwT=hwB*.76;
-  const P=(u,v)=>{const hw=hwT+(hwB-hwT)*v;return[cx+hw*(1-2*u),top+(bot-top)*v]};
+  const top=Math.max(H*.28,bb+96+Math.min(60,(H-bb)*.1)),bot=Math.max(H-96,top+110),cx=W/2,hwB=Math.min(W*.46,(bot-top)*2.6),hwT=hwB*.76;
+  const P=(u,v,z=0)=>{const hw=hwT+(hwB-hwT)*v;return[cx+hw*(1-2*u),top+(bot-top)*v-z*(.75+.25*v)]};
+  // 굴곡 과장: 평평한 곳(데드밴드 아래)은 0, 웨이브만 솟거나 꺼지게. 불량 기준 높이 = 화면에서 약 HB px
+  const HB=Math.max(36,Math.min(110,(bot-top)*.36)),K=HB/S.cuts[1],dz0=Math.max(db,.35);
+  const zOf=v=>{const a=Math.abs(v);if(a<dz0*.5)return 0;const t=Math.min(1,(a-dz0*.5)/(dz0*.5)),sm=t*t*(3-2*t);return Math.sign(v)*Math.min(a,S.cuts[1]*2.2)*K*sm};
   const poly=pts=>{c.beginPath();pts.forEach((p,k)=>k?c.lineTo(...p):c.moveTo(...p));c.closePath()};
   c.fillStyle='#141920';poly([P(-.08,-.25),P(1.08,-.25),P(1.2,1.15),P(-.2,1.15)]);c.fill();
   c.fillStyle='#5d6876';const b0=P(0,1),b1=P(1,1);poly([b0,b1,[b1[0],b1[1]+10],[b0[0],b0[1]+10]]);c.fill();
   const val=(k,j)=>{const r=R[k];if(!r)return 0;return r[Math.max(e,Math.min(N-e-1,j))]};
-  for(let k=0;k<nb;k++)for(let j=0;j<N;j++){
-    const v=val(k,j),cc=col(v,db),q=[P(k/nb,j/N),P((k+1)/nb,j/N),P((k+1)/nb,(j+1)/N),P(k/nb,(j+1)/N)];
+  const ZC=[];for(let k=0;k<nb;k++){ZC.push([]);for(let j=0;j<N;j++)ZC[k].push(zOf(val(k,j)))}
+  const zc=(k,j)=>ZC[Math.max(0,Math.min(nb-1,k))][Math.max(0,Math.min(N-1,j))];
+  const ZV=(k,j)=>(zc(k-1,j-1)+zc(k,j-1)+zc(k-1,j)+zc(k,j))/4;   // 꼭짓점 높이 = 둘레 4칸 평균 → 매끈한 면
+  for(let j=0;j<N;j++)for(let k=0;k<nb;k++){   // 먼 쪽(위)부터 그려서 앞쪽 굴곡이 뒤를 가림
+    const v=val(k,j),z00=ZV(k,j),z10=ZV(k+1,j),z11=ZV(k+1,j+1),z01=ZV(k,j+1);
+    const sl=((z00+z10)-(z01+z11))/2,sh=Math.max(.62,Math.min(1.28,1-sl/HB*1.1-((z10+z11)-(z00+z01))/HB*.25));
+    const cc=col(v,db).map(x=>Math.round(Math.min(255,x*sh)));
+    const q=[P(k/nb,j/N,z00),P((k+1)/nb,j/N,z10),P((k+1)/nb,(j+1)/N,z11),P(k/nb,(j+1)/N,z01)];
     c.fillStyle='rgb('+cc+')';poly(q);c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1.2;c.stroke();
     if(d.filled&&d.filled[k]&&(k+j)%3===0){c.strokeStyle='rgba(70,80,92,.45)';c.lineWidth=1;c.beginPath();c.moveTo(...q[3]);c.lineTo(...q[1]);c.stroke()}}
   c.strokeStyle='rgba(60,70,82,.55)';c.lineWidth=1;
-  for(let m=500;m<L;m+=500){c.beginPath();c.moveTo(...P(m/L,0));c.lineTo(...P(m/L,1));c.stroke()}
+  for(let m=500;m<L;m+=500){const kk=Math.round(m/L*nb);c.beginPath();for(let j=0;j<=N;j++)c[j?'lineTo':'moveTo'](...P(m/L,j/N,ZV(kk,j)));c.stroke()}
   c.fillStyle='#d5dbe2';c.font='700 18px "Inter Tight",sans-serif';c.textAlign='center';
   [0,1000,2000].filter(m=>m<L-300).concat([L]).forEach(m=>{const p=P(m/L,1);c.fillText(fmt(m)+(m===L?' mm':''),p[0],p[1]+36)});
   c.font='800 20px "Noto Sans KR",sans-serif';c.textAlign='left';const pa=P(1,0);c.fillText('↑ '+d.sides[0]+' 끝',pa[0]-6,pa[1]-14);
@@ -171,18 +180,21 @@ function draw(){
   c.textAlign='right';const pf=P(0,1);c.fillText('판 앞 끝 →',pf[0]+30,pf[1]+70);
   const Z=d.regions||[];
   Z.forEach((z,k)=>{const u0=z.k0/nb,u1=(z.k1+1)/nb,v0=z.j0/N,v1=(z.j1+1)/N;
-    c.setLineDash([8,6]);c.strokeStyle='#f6c445';c.lineWidth=2.5;poly([P(u0,v0),P(u1,v0),P(u1,v1),P(u0,v1)]);c.stroke();c.setLineDash([])});
+    c.setLineDash([8,6]);c.strokeStyle='#f6c445';c.lineWidth=2.5;poly([P(u0,v0,ZV(z.k0,z.j0)),P(u1,v0,ZV(z.k1+1,z.j0)),P(u1,v1,ZV(z.k1+1,z.j1+1)),P(u0,v1,ZV(z.k0,z.j1+1))]);c.stroke();c.setLineDash([])});
   const mx=d.max;
   if(mx&&Math.abs(mx.v)>=Math.max(db,S.cuts[0]*.6)){
-    const m=P((mx.li+.5)/nb,(mx.wi+.5)/N),bw=Math.min(520,W*.62),bh=80,bx=Math.max(8,Math.min(W-bw-8,m[0]-bw/2)),by=Math.max(bb+8,top-92);
-    c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(m[0],by+bh);c.lineTo(m[0],m[1]-12);c.stroke();c.beginPath();c.arc(m[0],m[1],11,0,7);c.stroke();
+    const m=P((mx.li+.5)/nb,(mx.wi+.5)/N,zc(mx.li,mx.wi)),jm0=mx.wi+.5,t2='앞 끝에서 '+r10(mx.fromFront)+' mm · '+sideTxt(d,mx.wi)+' 끝에서 '+r10((jm0<N/2?jm0:N-jm0)/N*WD)+' mm  (±15cm)',bw=(c.font='600 20px "Noto Sans KR",sans-serif',Math.min(W-16,c.measureText(t2).width+34)),bh=80,left=m[0]<W/2,bx=Math.max(8,Math.min(W-bw-8,left?m[0]+60:m[0]-bw-60)),by=Math.max(bb+8,Math.min(H-bh-8,m[1]-bh-50));
+    // 말풍선은 굽은 곳 옆으로(가리지 않게), 선으로 연결
+    const ax=left?bx:bx+bw;c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(ax,by+bh/2);c.lineTo(m[0],m[1]-12);c.stroke();c.beginPath();c.arc(m[0],m[1],11,0,7);c.stroke();
     c.fillStyle='#0f1a2e';c.fillRect(bx,by,bw,bh);c.strokeRect(bx,by,bw,bh);c.textAlign='left';
     c.fillStyle=mx.v>0?'#ffd27a':'#a9e4ff';c.font='800 28px "Inter Tight","Noto Sans KR",sans-serif';
     c.fillText((mx.v>0?'+':'−')+Math.abs(mx.v).toFixed(2)+' px '+(mx.v>0?'솟음':'꺼짐'),bx+16,by+34);
     const jm=mx.wi+.5,fromSide=(jm<N/2?jm:N-jm)/N*WD;
     c.fillStyle='#ffe3a8';c.font='600 20px "Noto Sans KR",sans-serif';
-    c.fillText('앞 끝에서 '+r10(mx.fromFront)+' mm · '+sideTxt(d,mx.wi)+' 끝에서 '+r10(fromSide)+' mm',bx+16,by+64)}
+    c.fillText(t2,bx+16,by+64)}
   else{c.fillStyle='#c3c9d1';c.font='800 30px "Noto Sans KR",sans-serif';c.textAlign='center';c.fillText('평평한 판',cx,top-44)}
+  c.fillStyle='#8f9aa6';c.font='600 16px "Noto Sans KR",sans-serif';c.textAlign='right';c.textAlign='left';c.fillText('← 불량 '+S.cuts[1]+' px 높이 (굴곡은 크게 과장해서 그림)',30,H-12);
+  c.strokeStyle='#ec3b2f';c.lineWidth=4;c.beginPath();c.moveTo(18,H-10);c.lineTo(18,H-10-HB*.75);c.stroke()
 }
 
 /* ───── 화면 갱신 ───── */
