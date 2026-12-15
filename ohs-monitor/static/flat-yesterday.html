@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨링 지난 작업 보기</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* 레벨링 지난 작업 보기 (2026-12-16) — 기본 = 어제(KST). 날짜 → 그날 코일 → 판(불량만/주의 이상/전체).
+   계산·판정·그림은 /flat-defect·/defect-monitor 와 같음(API /api/cut/coils, /api/defect/*), 기존 화면·API 변경 없음.
+   화면 아래 = 작업자 쪽, 철판은 왼쪽 → 오른쪽(defect-monitor 와 같은 방향) */
+:root{color-scheme:dark;--bg:#11151a;--stage:#1a2028;--bar:#0a0d10;--ink:#f4f6f8;--mut:#a3aeb9;--y:#f6c445;--ok:#4cc47f;--warn:#f39a1f;--bad:#ec3b2f;--line:#2a323d;--card:#212833}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Noto Sans KR",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+.n{font-family:"Inter Tight","Noto Sans KR",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid var(--y);outline-offset:2px}
+.top{display:flex;align-items:center;gap:10px 24px;padding:10px 16px;background:var(--bar);flex-wrap:wrap}
+.top h1{margin:0;font-size:22px;font-weight:800}
+.dnav{display:flex;align-items:center;gap:8px}
+.dnav button{min-height:48px;padding:0 16px;border-radius:10px;background:#fff;color:#1a1f26;font-size:18px;font-weight:800}
+.dnav button.yd{background:var(--y)}
+.dnav input{font:inherit;font-size:20px;min-height:48px;padding:0 10px;border-radius:10px;border:0;background:#fff;color:#1a1f26}
+.dlab{font-size:20px;font-weight:800;color:var(--y)}
+.tot{display:flex;gap:18px;margin-left:auto;align-items:baseline;flex-wrap:wrap}
+.tot span{color:var(--mut);font-size:15px}.tot b{font-size:26px;margin-left:5px;color:var(--ink)}
+.main{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:12px;padding:12px 16px}
+.list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 24px);overflow-y:auto;position:sticky;top:12px;align-self:start;padding:2px}
+.lh{color:var(--mut);font-size:14px}
+.it{display:block;width:100%;padding:10px 12px;border-radius:12px;background:var(--card);text-align:left;border:4px solid transparent}
+.it.cur{border-color:var(--y)}
+.it b{font-size:21px}.it .s{display:block;font-size:14px;color:var(--mut)}
+.it .g{display:flex;gap:10px;margin-top:4px;font-size:15px;font-weight:800}
+.it .g .ld{color:var(--mut);font-weight:600}
+.empty{padding:24px 12px;font-size:19px;color:var(--mut);text-align:center}
+.view{display:flex;flex-direction:column;gap:10px}
+.ch{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;background:var(--bar);border-radius:12px;padding:10px 14px}
+.ch .k{color:var(--mut);font-size:14px;margin-right:5px}.ch b{font-size:22px}
+.stage{position:relative;background:var(--stage);border-radius:14px;height:max(380px,calc(100vh - 330px));overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.badge{position:absolute;left:16px;top:14px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;pointer-events:none;max-width:calc(100% - 420px)}
+.pill{padding:4px 26px;border-radius:999px;font-size:40px;font-weight:800;line-height:1.25;color:#fff}
+.g0{background:var(--ok);color:#06170d}.g1{background:var(--warn);color:#1a1000}.g2{background:var(--bad);color:#fff}.gx{background:#4a5360;color:#fff}
+.badge .t{font-size:28px;font-weight:800;line-height:1.2}.badge small{display:block;font-size:17px;color:var(--mut);font-weight:600}
+.nav{position:absolute;right:14px;top:14px;display:flex;gap:8px}
+.nav button{background:#fff;color:#1a1f26;border-radius:12px;padding:0 18px;min-height:56px;font-size:18px;font-weight:800}
+.msg{position:absolute;inset:0;white-space:pre-line;display:none;place-items:center;font-size:24px;font-weight:600;color:var(--mut);text-align:center;padding:20px}.msg.on{display:grid}
+.toast{position:absolute;left:16px;bottom:12px;font-size:17px;font-weight:600;color:var(--y);pointer-events:none}
+.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.flt .lh{margin-right:4px}
+.flt button{min-height:46px;padding:0 16px;border-radius:999px;background:#252c36;color:var(--mut);font-size:17px;font-weight:800}
+.flt button.on{background:#fff;color:#1a1f26}
+.foot{display:flex;gap:10px;align-items:center}
+.tiles{flex:1;display:flex;gap:6px;overflow-x:auto;padding:4px}
+.tile{position:relative;flex:none;width:64px;height:58px;border-radius:10px;display:grid;place-items:center;font-size:19px}
+.tile.cur{outline:4px solid #fff;outline-offset:2px}.tile i{position:absolute;right:4px;top:1px;font-style:normal;font-size:13px}
+.chk{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(420px,40vw)}
+.chk button{min-height:58px;border-radius:12px;font-size:18px;font-weight:800;background:#eef1f4;color:#1d232b;border:4px solid transparent}
+.chk button.sel{border-color:var(--y);background:#fff}.chk .y{color:#c4231a}.chk .no{color:#1f7a45}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr);gap:10px}
+.card{background:#fff;color:#1d232b;border-radius:12px;padding:12px 14px}
+.card h3{margin:0 0 4px;font-size:15px}
+.sec{position:relative;height:130px}.sec svg{position:absolute;inset:0;width:100%;height:100%}
+.zone{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e3e7eb;font-size:15px}
+.num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#1c222b;color:#fff;font-size:14px}
+.vbtn{width:100%;min-height:52px;margin-top:8px;border-radius:10px;background:#1c222b;color:#fff;font-size:17px;font-weight:800}
+.ov{position:fixed;inset:0;background:rgba(8,10,13,.92);display:none;z-index:9;padding:14px;flex-direction:column;gap:10px}.ov.on{display:flex}
+.ov .bar{display:flex;gap:10px;align-items:center}.ov .bar button{background:#fff;color:#222;border-radius:9px;padding:0 18px;min-height:50px;font-weight:800}
+.ov .bar .ver{color:var(--mut);font-size:14px}
+.ov .body{flex:1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.ov iframe,.ov .pic{width:100%;height:100%;border:0;border-radius:10px;background:#000}.ov .pic{display:grid;place-items:center;color:var(--mut)}.ov .pic img{max-width:100%;max-height:100%}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:1100px){.badge{max-width:calc(100% - 20px);top:84px}.pill{font-size:32px}.badge .t{font-size:23px}.below{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.below .card:last-child{grid-column:1/-1}.ov .body{grid-template-columns:1fr}}
+@media(max-width:860px){.main{grid-template-columns:1fr}.list{position:static;max-height:none;flex-direction:row;overflow-x:auto}.list .it{flex:none;width:250px}.list .lh{display:none}.tot{margin-left:0}.foot{flex-wrap:wrap}.chk{width:100%}.below{grid-template-columns:1fr}}
+</style></head><body>
+<header class="top">
+  <h1>레벨링 지난 작업</h1>
+  <span class="dnav"><button id="dprev" aria-label="전날">◀</button><input type="date" id="dday" aria-label="작업 일자"><button id="dnext" aria-label="다음날">▶</button><button class="yd" id="dyest">어제</button></span>
+  <span class="dlab" id="dlab"></span>
+  <span class="tot"><span>코일<b class="n" id="tc">-</b></span><span>판<b class="n" id="tp">-</b></span><span>양호<b class="n" id="t0" style="color:var(--ok)">-</b></span><span>주의<b class="n" id="t1" style="color:var(--warn)">-</b></span><span>불량<b class="n" id="t2" style="color:var(--bad)">-</b></span></span>
+</header>
+<main class="main">
+  <nav class="list" id="list" aria-label="그날 작업한 코일"><div class="empty">불러오는 중…</div></nav>
+  <section class="view">
+    <div class="ch"><span><span class="k">코일</span><b class="n" id="coil">-</b></span><span><span class="k">거래처</span><b id="comp" style="font-size:18px">-</b></span><span><span class="k">규격</span><b id="spec" style="font-size:18px">-</b></span><span><span class="k">작업</span><b class="n" id="when" style="font-size:18px">-</b></span><span><span class="k">판</span><b class="n" id="cnt">-</b></span></div>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="badge"><span class="pill gx" id="pill">-</span><span class="t" id="tt">-<small id="tsub"></small></span></div>
+      <div class="nav"><button id="prev">◀ 이전</button><button id="next">다음 ▶</button></div>
+      <div class="msg on" id="msg">왼쪽에서 코일을 고르세요</div>
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="flt" id="flt"></div>
+    <div class="foot">
+      <div class="tiles" id="tiles" aria-label="판 목록"></div>
+      <div class="chk"><button class="y" data-v="ng">불량 맞음</button><button class="no" data-v="ok">괜찮음</button><button data-v="skip">모르겠음</button></div>
+    </div>
+    <div class="below">
+      <div class="card"><h3 id="hx">가로 단면</h3><div class="sec"><svg id="sx"></svg></div></div>
+      <div class="card"><h3 id="hy">길이 단면</h3><div class="sec"><svg id="sy"></svg></div></div>
+      <div class="card"><h3>어디가 문제인가</h3><div id="zones"></div><button class="vbtn" id="vbtn">▶ 이 판 영상 · 판정 그림 보기</button></div>
+    </div>
+  </section>
+</main>
+<div class="ov" id="ov"><div class="bar"><button id="ovx">✕ 닫기</button><b id="ovt"></b><span class="ver" id="ovn"></span></div><div class="body"><div id="ovv"></div><div class="pic" id="ovp"></div></div></div>
+<script>
+{
+const VIDEO_PLAYER='https://ohsung-system.vercel.app/leveling-video.html';
+const Q=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id),enc=encodeURIComponent;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('ko-KR'),r10=n=>fmt(Math.round(n/10)*10);
+const GN=['양호','주의','불량'],GC=['g0','g1','g2'],VN={ng:'불량 맞음',ok:'괜찮음',skip:'모르겠음'},WD7=['일','월','화','수','목','금','토'];
+const gcls=g=>g==null?'gx':GC[g];
+async function api(u,o){const r=await fetch(u,Object.assign({cache:'no-store'},o||{}));if(!r.ok)throw new Error(r.status);return r.json();}
+// 한국 시간 기준 날짜(기기 시간대와 무관): UTC 밀리초 + 9시간 → toISOString
+const kstDay=(k=0)=>new Date(Date.now()+9*3600000+k*86400000).toISOString().slice(0,10);
+const addDay=(d,k)=>new Date(Date.parse(d+'T00:00:00Z')+k*86400000).toISOString().slice(0,10);
+const isDay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const F=[['2','불량만',x=>x.g===2],['1','주의 이상',x=>x.g>=1],['all','전체',()=>true],['x','측정 없음',x=>x.g==null]];
+const S={day:isDay(Q.get('date'))?Q.get('date'):kstDay(-1),coils:[],info:{},coil:Q.get('coil')||null,flt:null,view:Q.get('sheet')!=null?+Q.get('sheet'):null,
+  surf:{},ver:{},cuts:[1,1.5],gen:0};
+
+/* ───── 날짜 ───── */
+function dayLabel(d){const t=kstDay(),w=WD7[new Date(d+'T00:00:00Z').getUTCDay()];
+  return d.slice(5).replace('-','/')+' ('+w+')'+(d===addDay(t,-1)?' · 어제':d===t?' · 오늘':'')}
+function setDay(d){if(!isDay(d))return;S.day=d;S.coil=null;S.view=null;loadDay()}
+$('dprev').onclick=()=>setDay(addDay(S.day,-1));$('dnext').onclick=()=>setDay(addDay(S.day,1));$('dyest').onclick=()=>setDay(kstDay(-1));
+$('dday').onchange=()=>setDay($('dday').value);
+function url(){const p=new URLSearchParams();p.set('date',S.day);if(S.coil)p.set('coil',S.coil);if(S.view!=null)p.set('sheet',S.view);history.replaceState(null,'',location.pathname+'?'+p)}
+
+/* ───── 그날 코일 목록 + 코일별 양호/주의/불량(하나씩 차례로 계산) ───── */
+async function loadDay(){
+  const g=++S.gen;$('dday').value=S.day;$('dlab').textContent=dayLabel(S.day);S.coils=[];S.info={};S.surf={};S.ver={};
+  $('list').innerHTML='<div class="empty">불러오는 중…</div>';clearView('왼쪽에서 코일을 고르세요');totals();url();
+  let C=[];try{const d=await api('api/cut/coils?date='+enc(S.day));if(g!==S.gen)return;C=d.coils||[];if(d.error)throw new Error(d.error)}
+  catch(e){if(g===S.gen)$('list').innerHTML='<div class="empty">불러오기 실패 — 네트워크 확인</div>';return}
+  S.coils=C;
+  if(!C.length){$('list').innerHTML='<div class="empty">'+esc(dayLabel(S.day))+'에는 레벨링 작업이 없습니다</div>';clearView('이 날은 레벨링 작업이 없습니다');totals();return}
+  const keep=!!S.coil&&C.some(c=>c.coil===S.coil);if(!keep){S.coil=C[0].coil;S.view=null}
+  list();totals();pick(S.coil,keep);
+  const order=[S.coil,...C.map(c=>c.coil).filter(x=>x!==S.coil)];
+  for(const c of order){if(g!==S.gen)return;if(!S.info[c])await loadCoil(c,g)}
+}
+async function loadCoil(c,g){
+  try{const n=await api('api/defect/now?coil='+enc(c)+'&date='+enc(S.day));if(g!==S.gen)return;S.info[c]=n}
+  catch(e){if(g===S.gen)S.info[c]={error:'불러오기 실패'}}
+  if(g!==S.gen)return;list();totals();if(c===S.coil)coilView();
+}
+function list(){
+  $('list').innerHTML='<div class="lh">'+esc(dayLabel(S.day))+' 작업한 코일 · 시간순</div>'+S.coils.map(c=>{const n=S.info[c.coil],ct=n&&n.cnt;
+    return '<button class="it'+(c.coil===S.coil?' cur':'')+'" data-c="'+esc(c.coil)+'"><b class="n">'+esc(c.coil)+'</b><span class="s">'+esc(c.from)+'~'+esc(c.to)+(c.company?' · '+esc(c.company):'')+'</span>'+(c.spec?'<span class="s">'+esc(c.spec)+'</span>':'')+
+      '<span class="g">'+(ct?'<span style="color:var(--ok)">양호 '+ct[0]+'</span><span style="color:var(--warn)">주의 '+ct[1]+'</span><span style="color:var(--bad)">불량 '+ct[2]+'</span>':n&&n.error?'<span class="ld">'+esc(n.error)+'</span>':'<span class="ld">판정 계산 중…</span>')+'</span></button>'}).join('');
+}
+function totals(){
+  const I=S.coils.map(c=>S.info[c.coil]).filter(n=>n&&n.cnt),all=I.length===S.coils.length,t=[0,0,0];let p=0;
+  I.forEach(n=>{n.cnt.forEach((v,k)=>t[k]+=v);p+=(n.sheets||[]).length});const sf=all?'':'…';
+  $('tc').textContent=S.coils.length||(S.gen?0:'-');$('tp').textContent=I.length?fmt(p)+sf:'-';
+  ['t0','t1','t2'].forEach((id,k)=>$(id).textContent=I.length?fmt(t[k])+sf:'-');
+}
+$('list').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pick(b.dataset.c)};
+
+/* ───── 코일 고르기 / 판 목록 ───── */
+function pick(c,keepView){S.coil=c;if(!keepView)S.view=null;S.flt=null;S.surf={};S.ver={};list();loadVerify(c);coilView()}
+const sheets=()=>{const n=S.info[S.coil];return(n&&n.sheets)||[]};
+const fltF=()=>(F.find(f=>f[0]===S.flt)||F[2])[2];
+const shown=()=>sheets().filter(fltF());
+function coilView(){
+  const n=S.info[S.coil],c=S.coils.find(x=>x.coil===S.coil)||{};
+  $('coil').textContent=S.coil||'-';$('comp').textContent=(n&&n.company)||c.company||'-';$('spec').textContent=(n&&n.spec)||c.spec||'-';
+  $('when').textContent=c.from?c.from+'~'+c.to:'-';
+  if(!n){$('cnt').textContent='-';msg('코일 '+S.coil+' 판정 계산 중…\n(큰 코일은 몇 초 걸립니다)');$('flt').innerHTML='';$('tiles').innerHTML='';return}
+  const sh=sheets();$('cnt').textContent=sh.length+(n.total?' / '+n.total:'');
+  if(n.error||!sh.length){msg(n.error||'이 코일은 잘린 판 기록이 없습니다');$('flt').innerHTML='';$('tiles').innerHTML='';return}
+  if(S.flt==null){const v=S.view!=null&&sh.find(x=>x.i===S.view);S.flt=v?(v.g===2?'2':v.g===1?'1':'all'):sh.some(x=>x.g===2)?'2':sh.some(x=>x.g===1)?'1':'all'}
+  const L=shown();if(S.view==null||!sh.some(x=>x.i===S.view))S.view=L.length?L[0].i:sh[0].i;
+  show(S.view);
+}
+function show(i){S.view=i;$('toast').dataset.keep='';url();render();loadSheet(i)}
+function step(k){const L=shown(),p=L.findIndex(x=>x.i===S.view);
+  if(p<0){const sh=sheets(),q=sh.findIndex(x=>x.i===S.view),t=sh[q+k];if(t)show(t.i);return}
+  const t=L[p+k];if(t)show(t.i);else{$('toast').textContent=k>0?'마지막 판입니다':'첫 판입니다';$('toast').dataset.keep='1'}}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('flt').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;S.flt=b.dataset.f;const L=shown();if(L.length&&!L.some(x=>x.i===S.view))show(L[0].i);else render()};
+$('tiles').onclick=e=>{const b=e.target.closest('[data-i]');if(b)show(+b.dataset.i)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+
+/* ───── 판 데이터 ───── */
+// 화면 아래 = 작업자 쪽(defect-monitor 와 같음): 서버 단면은 sides[0]부터 → 폭 방향을 뒤집음
+function flipW(d){if(!d||!d.rows||!d.N||!d.sides)return d;const N=d.N,f=j=>N-1-j;
+  d.rows=d.rows.map(r=>r?r.slice().reverse():r);d.sides=[d.sides[1],d.sides[0]];
+  if(d.max&&d.max.wi!=null)d.max.wi=f(d.max.wi);
+  (d.regions||[]).forEach(z=>{const a=f(z.j1),b=f(z.j0);z.j0=a;z.j1=b});
+  if(d.cross)d.cross=d.cross.slice().reverse();return d}
+async function loadSheet(i){
+  const c=S.coil;if(i==null||!c||S.surf[i])return;
+  try{const d=flipW(await api('api/defect/sheet?coil='+enc(c)+'&sheet='+i+'&date='+enc(S.day)+'&live=0'));if(c!==S.coil)return;S.surf[i]=d;if(d.cutsPx)S.cuts=d.cutsPx}
+  catch(e){if(c===S.coil)S.surf[i]={error:'불러오기 실패'}}
+  if(c===S.coil&&i===S.view)render();
+  const L=shown(),p=L.findIndex(x=>x.i===i);[L[p+1],L[p-1]].forEach(x=>{if(x&&!S.surf[x.i]&&c===S.coil)prefetch(c,x.i)});
+}
+async function prefetch(c,i){try{const d=flipW(await api('api/defect/sheet?coil='+enc(c)+'&sheet='+i+'&date='+enc(S.day)+'&live=0'));if(c===S.coil&&!S.surf[i])S.surf[i]=d}catch(e){}}
+async function loadVerify(c){try{const d=await api('api/verify/list?coil='+enc(c));if(c!==S.coil)return;(d.rows||[]).forEach(r=>{if(r&&r.sheet!=null&&r.verdict)S.ver[r.sheet]=r.verdict});render()}catch(e){}}
+
+/* ───── 화면 ───── */
+function msg(t){const m=$('msg');m.textContent=t;m.classList.add('on');draw()}
+function clearView(t){['coil','comp','spec','when','cnt'].forEach(id=>$(id).textContent='-');$('flt').innerHTML='';$('tiles').innerHTML='';$('pill').textContent='-';$('pill').className='pill gx';
+  $('tt').firstChild.textContent='-';$('tsub').textContent='';$('zones').innerHTML='';$('sx').innerHTML='';$('sy').innerHTML='';msg(t)}
+function render(){
+  const sh=sheets(),s=sh.find(x=>x.i===S.view),d=S.surf[S.view];if(!s)return;
+  const m=$('msg');
+  if(!d){m.textContent='판 #'+S.view+' 불러오는 중…';m.classList.add('on')}
+  else if(d.error){m.textContent=d.error;m.classList.add('on')}
+  else if(!d.n){m.textContent='판 #'+S.view+'은 레이저 단면이 저장되지 않아 판 모양을 그릴 수 없습니다\n(판정 불가)';m.classList.add('on')}else m.classList.remove('on');
+  const p=$('pill');p.textContent=s.g==null?'측정 없음':GN[s.g];p.className='pill '+gcls(s.g);
+  $('tt').firstChild.textContent='판 #'+s.i;$('tsub').textContent='박스 '+s.box+' · 위에서 '+s.top+'번째 · '+s.t+' 절단'+(S.ver[s.i]?' · 현장 확인: '+VN[S.ver[s.i]]:'');
+  draw();
+  if(d&&!d.error&&d.n&&d.max){
+    $('hx').textContent='가로 단면 — 앞 끝에서 '+r10(d.max.fromFront)+' mm';$('hy').textContent='길이 단면 — 가장 높은 곳 줄';
+    sec($('sx'),d.cross||[],d.sides[0],d.sides[1]);sec($('sy'),(d.line||[]).slice().reverse(),'뒤 끝','앞 끝');
+    const Z=d.regions||[];
+    $('zones').innerHTML=Z.length?Z.map((z,k)=>'<div class="zone"><span class="num">'+(k+1)+'</span><span><b>'+esc(z.where)+'</b> · 앞 끝에서 <b class="n">'+r10((z.f0+z.f1)/2)+' mm</b> · '+esc(z.kind)+' <b class="n">'+Math.abs(z.v).toFixed(1)+' px</b>'+(z.g?' · <b style="color:'+(z.g===2?'#c4231a':'#b86a00')+'">'+GN[z.g]+'</b>':'')+'</span></div>').join(''):'<div class="zone">웨이브 구역이 없습니다.</div>';
+  }else{$('zones').innerHTML='';$('sx').innerHTML='';$('sy').innerHTML=''}
+  document.querySelectorAll('.chk button').forEach(b=>b.classList.toggle('sel',S.ver[S.view]===b.dataset.v));
+  const t=$('toast');if(!t.dataset.keep)t.textContent=S.ver[S.view]?'현장 확인: '+VN[S.ver[S.view]]:'';
+  $('flt').innerHTML='<span class="lh">판 보기</span>'+F.map(([k,tx,f])=>{const c=sh.filter(f).length;return k==='x'&&!c?'':'<button class="'+(S.flt===k?'on':'')+'" data-f="'+k+'">'+tx+' '+c+'</button>'}).join('');
+  const L=shown();
+  $('tiles').innerHTML=L.length?L.map(x=>'<button class="tile n '+gcls(x.g)+(x.i===S.view?' cur':'')+'" data-i="'+x.i+'" title="'+(x.h==null?'측정 없음':Math.abs(x.h).toFixed(1)+' px')+'">'+x.i+(S.ver[x.i]?'<i>✓</i>':'')+'</button>').join(''):'<span class="lh" style="padding:16px">해당하는 판이 없습니다</span>';
+  const cur=$('tiles').querySelector('.cur');if(cur)cur.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+
+/* ───── 판 입체 (defect-monitor 와 같은 그림) ───── */
+function col(v,db){const a=Math.abs(v),w=S.cuts[0],b=S.cuts[1],lo=Math.min(.6,w*.6);if(a<Math.max(lo,db||0))return[195,201,209];
+  const st=[[lo,[246,224,138]],[w,[246,196,69]],[b,[243,154,31]],[b*1.5,[232,53,42]]];
+  if(a>=st[3][0])return st[3][1];for(let k=1;k<4;k++)if(a<=st[k][0]){const[p0,c0]=st[k-1],[p1,c1]=st[k],t=(a-p0)/(p1-p0);return c0.map((c,j)=>Math.round(c+(c1[j]-c)*t))}return st[0][1]}
+const sideTxt=(d,j)=>j<d.N/2?d.sides[0]:d.sides[1];
+function wdMm(d){let w=d.wd||1219;if(w<20)w*=304.8;return w}
+function draw(){
+  const cv=$('cv'),W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W||!H)return;cv.width=W*dp;cv.height=H*dp;const c=cv.getContext('2d');c.scale(dp,dp);
+  if($('msg').classList.contains('on'))return;
+  const d=S.surf[S.view];if(!d||!d.rows||!d.rows.length||!d.n)return;
+  const R=d.rows,nb=d.nb,N=d.N,e=2,L=d.cut||2438,WD=wdMm(d),db=d.db||0;
+  const bd=document.querySelector('.badge'),bb=bd.offsetTop+bd.offsetHeight;
+  const top=Math.max(H*.28,bb+90+Math.min(50,(H-bb)*.1)),bot=Math.max(H-90,top+110),cx=W/2,hwB=Math.min(W*.46,(bot-top)*2.6),hwT=hwB*.76;
+  const P=(u,v,z=0)=>{const hw=hwT+(hwB-hwT)*v;return[cx+hw*(1-2*u),top+(bot-top)*v-z*(.75+.25*v)]};
+  const HB=Math.max(36,Math.min(110,(bot-top)*.36)),K=HB/S.cuts[1],dz0=Math.max(db,.35);
+  const zOf=v=>{const a=Math.abs(v);if(a<dz0*.5)return 0;const t=Math.min(1,(a-dz0*.5)/(dz0*.5)),sm=t*t*(3-2*t);return Math.sign(v)*Math.min(a,S.cuts[1]*2.2)*K*sm};
+  const poly=pts=>{c.beginPath();pts.forEach((p,k)=>k?c.lineTo(...p):c.moveTo(...p));c.closePath()};
+  c.fillStyle='#141920';poly([P(-.08,-.25),P(1.08,-.25),P(1.2,1.15),P(-.2,1.15)]);c.fill();
+  c.fillStyle='#5d6876';const b0=P(0,1),b1=P(1,1);poly([b0,b1,[b1[0],b1[1]+10],[b0[0],b0[1]+10]]);c.fill();
+  const val=(k,j)=>{const r=R[k];if(!r)return 0;return r[Math.max(e,Math.min(N-e-1,j))]};
+  const ZC=[];for(let k=0;k<nb;k++){ZC.push([]);for(let j=0;j<N;j++)ZC[k].push(zOf(val(k,j)))}
+  const zc=(k,j)=>ZC[Math.max(0,Math.min(nb-1,k))][Math.max(0,Math.min(N-1,j))];
+  const ZV=(k,j)=>(zc(k-1,j-1)+zc(k,j-1)+zc(k-1,j)+zc(k,j))/4;
+  for(let j=0;j<N;j++)for(let k=0;k<nb;k++){
+    const v=val(k,j),z00=ZV(k,j),z10=ZV(k+1,j),z11=ZV(k+1,j+1),z01=ZV(k,j+1);
+    const sl=((z00+z10)-(z01+z11))/2,sh=Math.max(.62,Math.min(1.28,1-sl/HB*1.1-((z10+z11)-(z00+z01))/HB*.25));
+    const cc=col(v,db).map(x=>Math.round(Math.min(255,x*sh)));
+    const q=[P(k/nb,j/N,z00),P((k+1)/nb,j/N,z10),P((k+1)/nb,(j+1)/N,z11),P(k/nb,(j+1)/N,z01)];
+    c.fillStyle='rgb('+cc+')';poly(q);c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1.2;c.stroke();
+    if(d.filled&&d.filled[k]&&(k+j)%3===0){c.strokeStyle='rgba(70,80,92,.45)';c.lineWidth=1;c.beginPath();c.moveTo(...q[3]);c.lineTo(...q[1]);c.stroke()}}
+  c.strokeStyle='rgba(60,70,82,.55)';c.lineWidth=1;
+  for(let m=500;m<L;m+=500){const kk=Math.round(m/L*nb);c.beginPath();for(let j=0;j<=N;j++)c[j?'lineTo':'moveTo'](...P(m/L,j/N,ZV(kk,j)));c.stroke()}
+  c.fillStyle='#d5dbe2';c.font='700 16px "Inter Tight",sans-serif';c.textAlign='center';
+  [0,1000,2000].filter(m=>m<L-300).concat([L]).forEach(m=>{const p=P(m/L,1);c.fillText(fmt(m)+(m===L?' mm':''),p[0],p[1]+34)});
+  c.font='800 18px "Noto Sans KR",sans-serif';c.textAlign='left';const pa=P(1,0);c.fillText('↑ '+d.sides[0]+' 끝',pa[0]-6,pa[1]-14);
+  const pc=P(1,1);c.fillText('↓ '+d.sides[1]+' 끝',pc[0]-6,pc[1]+64);
+  c.textAlign='right';const pf=P(0,1);c.fillText('판 앞 끝',pf[0]+30,pf[1]+64);
+  {const y=pf[1]+58,x0=P(.5,1)[0],x1=pf[0]-110;c.strokeStyle='#ec3b2f';c.fillStyle='#ec3b2f';c.lineWidth=5;c.beginPath();c.moveTo(x0,y);c.lineTo(x1-16,y);c.stroke();
+   c.beginPath();c.moveTo(x1,y);c.lineTo(x1-22,y-12);c.lineTo(x1-22,y+12);c.closePath();c.fill();
+   c.font='800 18px "Noto Sans KR",sans-serif';c.textAlign='right';c.fillText('철판 진행',x0-12,y+7)}
+  const Z=d.regions||[];
+  Z.forEach((z,k)=>{const u0=z.k0/nb,u1=(z.k1+1)/nb,v0=z.j0/N,v1=(z.j1+1)/N;
+    c.setLineDash([8,6]);c.strokeStyle='#f6c445';c.lineWidth=2.5;poly([P(u0,v0,ZV(z.k0,z.j0)),P(u1,v0,ZV(z.k1+1,z.j0)),P(u1,v1,ZV(z.k1+1,z.j1+1)),P(u0,v1,ZV(z.k0,z.j1+1))]);c.stroke();c.setLineDash([]);
+    const m=P((u0+u1)/2,v0,ZV(Math.round((z.k0+z.k1)/2),z.j0));c.fillStyle='#1c222b';c.beginPath();c.arc(m[0],m[1],13,0,7);c.fill();c.strokeStyle='#f6c445';c.stroke();
+    c.fillStyle='#fff';c.font='800 14px "Inter Tight",sans-serif';c.textAlign='center';c.fillText(k+1,m[0],m[1]+5)});
+  const mx=d.max;
+  if(mx&&Math.abs(mx.v)>=Math.max(db,S.cuts[0]*.6)){
+    const m=P((mx.li+.5)/nb,(mx.wi+.5)/N,zc(mx.li,mx.wi)),jm0=mx.wi+.5,t2='앞 끝에서 '+r10(mx.fromFront)+' mm · '+sideTxt(d,mx.wi)+' 끝에서 '+r10((jm0<N/2?jm0:N-jm0)/N*WD)+' mm  (±15cm)',bw=(c.font='600 17px "Noto Sans KR",sans-serif',Math.min(W-16,c.measureText(t2).width+30)),bh=70,left=m[0]<W/2,bx=Math.max(8,Math.min(W-bw-8,left?m[0]+60:m[0]-bw-60)),by=Math.max(bb+8,Math.min(H-bh-8,m[1]-bh-50));
+    const ax=left?bx:bx+bw;c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(ax,by+bh/2);c.lineTo(m[0],m[1]-12);c.stroke();c.beginPath();c.arc(m[0],m[1],11,0,7);c.stroke();
+    c.fillStyle='#0f1a2e';c.fillRect(bx,by,bw,bh);c.strokeRect(bx,by,bw,bh);c.textAlign='left';
+    c.fillStyle=mx.v>0?'#ffd27a':'#a9e4ff';c.font='800 24px "Inter Tight","Noto Sans KR",sans-serif';
+    c.fillText((mx.v>0?'+':'−')+Math.abs(mx.v).toFixed(2)+' px '+(mx.v>0?'솟음':'꺼짐'),bx+14,by+30);
+    c.fillStyle='#ffe3a8';c.font='600 17px "Noto Sans KR",sans-serif';c.fillText(t2,bx+14,by+56)}
+  else{c.fillStyle='#c3c9d1';c.font='800 26px "Noto Sans KR",sans-serif';c.textAlign='center';c.fillText('평평한 판',cx,top-40)}
+}
+function sec(svg,arr,l0,l1){
+  const W=svg.clientWidth,H=svg.clientHeight,b=S.cuts[1],lim=Math.max(b*1.4,...arr.filter(v=>v!=null).map(Math.abs)),y=v=>H/2-v/lim*(H/2-16),x=k=>6+k/Math.max(1,arr.length-1)*(W-12);
+  const pts=arr.map((v,k)=>v==null?null:x(k).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean).join(' ');
+  svg.innerHTML='<rect x="0" y="'+y(S.cuts[0])+'" width="'+W+'" height="'+(y(-S.cuts[0])-y(S.cuts[0]))+'" fill="#eef1f4"/><line x1="0" x2="'+W+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#b8c0c8"/>'+[b,-b].map(v=>'<line x1="0" x2="'+W+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e8352a" stroke-dasharray="4 4"/>').join('')+'<polyline points="'+pts+'" fill="none" stroke="#2b6fd6" stroke-width="2.5"/><text x="6" y="'+(H-2)+'" font-size="12" fill="#5b6671">'+esc(l0)+'</text><text x="'+(W-6)+'" y="'+(H-2)+'" font-size="12" fill="#5b6671" text-anchor="end">'+esc(l1)+'</text><text x="'+(W-6)+'" y="'+(y(b)-4)+'" font-size="12" fill="#e8352a" text-anchor="end">불량 '+b+'px</text>';
+}
+
+/* ───── 현장 확인 · 영상 ───── */
+document.querySelectorAll('.chk button').forEach(b=>b.onclick=async()=>{
+  const s=sheets().find(x=>x.i===S.view);if(!S.coil||!s)return;const v=b.dataset.v,t=$('toast');
+  try{const r=await api('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:S.coil,sheet:s.i,verdict:v,src:'defect',aiJudge:s.g==null?'':GN[s.g],aiFeature:s.h==null?'':String(s.h)})});
+    if(r.ok){S.ver[s.i]=v;t.textContent='저장됨 — 판 #'+s.i+' '+VN[v];t.dataset.keep='1'}else t.textContent='저장 실패'}catch(e){t.textContent='저장 실패 — 네트워크 확인'}
+  render()});
+$('vbtn').onclick=async()=>{
+  const c=S.coil,i=S.view;if(!c||i==null)return;$('ov').classList.add('on');$('ovt').textContent=c+' 판 #'+i;$('ovn').textContent='불러오는 중…';$('ovv').innerHTML='';$('ovp').innerHTML='';
+  try{const m=await api('api/defect/media?coil='+enc(c)+'&sheet='+i+'&date='+enc(S.day)+'&live=0');
+    if(m.error){$('ovn').textContent=m.error;return}
+    $('ovn').textContent='레이저 아래를 지난 시각 '+m.from.slice(11,19)+'~'+m.to.slice(11,19)+' · 3초 전부터 재생';
+    const v=m.video;$('ovv').innerHTML=v?'<iframe src="'+esc(VIDEO_PLAYER+'?seg='+enc(v.seg)+'&file='+enc(v.file)+'&st='+enc(v.st||'')+'&en='+enc(v.en||'')+'&title='+enc(c+' 판 '+i)+'&t='+v.t)+'" allow="fullscreen" title="녹화 영상"></iframe>':'<div class="pic">이 시각의 녹화 영상을 찾지 못했습니다</div>';
+    const D=m.det||[];$('ovp').innerHTML=D.length?'<img src="det/'+enc(D[0].id)+'" alt="평탄도 판정 그림">':'<span>이 판이 지나가는 동안 판정 그림(기준 초과)이 없습니다</span>'}
+  catch(e){$('ovn').textContent='불러오기 실패'}};
+$('ovx').onclick=()=>{$('ov').classList.remove('on');$('ovv').innerHTML=''};
+
+api('api/defect/config').then(c=>{S.cuts=[c.warn,c.bad]}).catch(()=>{});
+new ResizeObserver(()=>draw()).observe($('stage'));
+loadDay();
+}
+</script>
+</body></html>

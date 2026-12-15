@@ -64,6 +64,11 @@ def register(app, ctx):
         """레벨링 불량 실시간 — 현장 태블릿 (2026-12-11)."""
         return FileResponse(str(ctx["static"] / "flat-defect.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
 
+    @app.get("/flat-yesterday")
+    def page_flat_yesterday():
+        """레벨링 지난 작업 보기 — 기본 어제(KST), 날짜 → 코일 → 판 (2026-12-16). 기존 /api/cut/coils, /api/defect/* 만 사용."""
+        return FileResponse(str(ctx["static"] / "flat-yesterday.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
+
     @app.get("/api/defect/config")
     def api_defect_config():
         w, b = cuts()
