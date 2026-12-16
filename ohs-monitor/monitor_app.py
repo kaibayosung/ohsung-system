@@ -439,7 +439,11 @@ def _db_state() -> str:
 @app.get("/health")
 def health(request: Request):
     if not _authed(request):  # 접속 코드 없이는 살아있는지만(내부 정보 숨김) + 배포 버전 + DB 상태(외부 감시용)
-        return {"ok": True, "v": DEPLOYED, "db": _db_state(), "upd": _upd_last()}
+        sp = _PROF.get("sampler")
+        # 레이저 단면 저장이 도는지 밖에서도 확인(숫자만: 저장 장수·못 찾은 장수·마지막 저장 몇 초 전) — 2026-12-16
+        pf = {"ok": sp.stat["ok"], "miss": sp.stat["miss"], "lastAgo": round(time.time() + 9 * 3600 - sp.last["ts"], 1) if sp.last else None,
+              "err": bool(sp.stat.get("err"))} if sp else None
+        return {"ok": True, "v": DEPLOYED, "db": _db_state(), "upd": _upd_last(), "prof": pf}
     st = LL.status["flat"]
     return {"ok": True, "v": DEPLOYED, "upd": _upd_last(), "uptime": round(time.time() - STARTED), "db": {"mode": DB_MODE, "err": db.err,
             "lastOk": round(time.time() - db.last_ok, 1) if db.last_ok else None, "calls": db.calls,
