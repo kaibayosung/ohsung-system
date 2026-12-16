@@ -36,6 +36,17 @@ Y1 = int(os.environ.get("OHS_LASER_Y1", "408"))
 X0, X1, STEP = 120, 1160, 4
 FPS = float(os.environ.get("OHS_PROFILE_FPS", "5"))   # 중계가 위쪽에 묻는 최대 횟수(초당 5장)와 맞춤
 KEEP_DAYS = 14
+MISS_KEEP_DAYS = int(os.environ.get("OHS_MISS_KEEP_DAYS", "3"))   # 레이저 선 못 찾은 원본 그림 보관 일수
+
+
+def work_hours():
+    """작업 시간(KST) 여부. OHS_PROFILE_HOURS 기본 '0-24'(항상 저장, 12/16 사용자 요청). 예: '7-19', '0-0' 이면 끔."""
+    try:
+        a, b = [int(x) for x in (os.environ.get("OHS_PROFILE_HOURS") or "0-24").split("-")[:2]]
+    except Exception:  # noqa: BLE001
+        a, b = 0, 24
+    h = time.gmtime(time.time() + 9 * 3600).tm_hour
+    return a <= h < b
 
 
 def _bad(r, g, b):
@@ -201,12 +212,36 @@ class Store:
             out.append((ts, x0, x1, y, [v / 100 for v in a]))
         return out
 
+    def keep_miss(self, ts, jpeg):
+        """레이저 선을 못 찾은 프레임: data/miss/날짜/시분초_밀리초.jpg 로 보관(같은 초에는 1장만)."""
+        try:
+            sec = int(ts)
+            if getattr(self, "_miss_sec", None) == sec:
+                return
+            self._miss_sec = sec
+            tm = time.gmtime(ts)
+            d = os.path.join(os.path.dirname(self.path), "miss", time.strftime("%Y-%m-%d", tm))
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, time.strftime("%H%M%S", tm) + "_%03d.jpg" % int((ts - sec) * 1000)), "wb") as f:
+                f.write(jpeg)
+        except Exception:  # noqa: BLE001
+            pass
+
     def prune(self, keep_days=KEEP_DAYS):
         with self.lock:
             c = self._c()
             c.execute("DELETE FROM prof WHERE ts<?", (time.time() + 9 * 3600 - keep_days * 86400,))
             c.commit()
             c.close()
+        try:
+            root = os.path.join(os.path.dirname(self.path), "miss")
+            old = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - MISS_KEEP_DAYS * 86400))
+            for name in os.listdir(root) if os.path.isdir(root) else []:
+                if name < old:
+                    import shutil
+                    shutil.rmtree(os.path.join(root, name), ignore_errors=True)
+        except Exception:  # noqa: BLE001
+            pass
 
     def first(self):
         """가장 오래된 단면 시각(KST 초) — 수집 시작(또는 보관 기간 시작) 시점."""
@@ -253,7 +288,8 @@ class Sampler:
                 if now >= next_prune:
                     self.store.prune()
                     next_prune = now + 3600
-                if not moving:
+                # 2026-12-16: PLC 기록상 멈춤이어도 저장 시간(기본 항상)에는 계속 저장(DB 지연·출발 직후 몇 초에 짧은 판이 통째로 비던 문제)
+                if not moving and not work_hours():
                     time.sleep(2)
                     continue
                 body, inf = self.ll.frame("flat", hq=True)
@@ -271,6 +307,7 @@ class Sampler:
                         self.stat["ok"] += 1
                     else:
                         self.stat["miss"] += 1
+                        self.store.keep_miss(fa + 9 * 3600, body)   # 레이저 선 못 찾은 원본 그림도 버리지 않고 보관(1초 1장)
                 time.sleep(max(0.05, 1.0 / FPS - (time.time() - now)))
             except Exception as e:  # noqa: BLE001
                 self.stat["err"] = str(e)[:80]
