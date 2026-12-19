@@ -1146,11 +1146,3 @@ LD.register(app, {"fmt": fmt, "now_kst": now_kst, "cached": cached, "env": _env,
 def page_defect_monitor():
     """레벨링 불량 모니터링 — 큰 글자 2탭(판 상태 / 불량 원본 영상) (2026-12-14)."""
     return FileResponse(str(STATIC / "defect-monitor.html"), media_type="text/html", headers=NOCACHE)
-
-
-# ───────────────────────── 공장 디오라마(장관 방문 시연, 2026-12-19) ─────────────────────────
-# 슬리터2·레벨링 3D 디오라마. 화면 파일만 추가 — PLC·ERP·비전검사는 Supabase 함수, 판 평탄도는 기존 /api/defect/* 를 읽기만 함.
-@app.get("/factory")
-def page_factory():
-    """공장 디오라마 — 전체·장비별·실적·품질·판 1장 평탄도 (2026-12-19)."""
-    return FileResponse(str(STATIC / "factory.html"), media_type="text/html", headers=NOCACHE)
