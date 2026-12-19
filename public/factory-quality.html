@@ -31,7 +31,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;pad
 .col h2 .tag{font-size:15px;font-weight:800;padding:4px 10px;border-radius:999px}
 .s2 .tag{background:rgba(56,189,248,.15);color:var(--s2)}.lv .tag{background:rgba(167,139,250,.15);color:var(--lv)}
 .col h2 small{margin-left:auto;font-size:15px;color:var(--mute);font-weight:600}
-.stage{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:31vh;width:100%;margin:0 auto}
+.stage{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:28vh;width:100%;margin:0 auto}
 .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .8s}
 .stage .cap{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0));display:flex;gap:12px;align-items:flex-end}
 .stage .cap b{font-size:26px}.stage .cap span{font-size:17px;color:#e5ebf4}
@@ -63,7 +63,7 @@ tbody tr{cursor:pointer}
 footer{padding:0 28px 14px;font-size:15px;color:var(--mute)}
 @media(max-width:1100px){main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.stage .scan,.live.on i{animation:none}}
-.tw{max-height:150px;overflow:hidden}
+.tw{max-height:150px;overflow:auto}
 .stage img.raw{top:-8%;height:108%}
 .back{font-size:16px;font-weight:800;color:var(--ink);text-decoration:none;background:#1b2538;border:1px solid #2b3956;border-radius:10px;padding:9px 12px;white-space:nowrap}
 .dayn{color:#fbbf24;font-size:16px;font-weight:700}
@@ -114,7 +114,7 @@ const md=d=>d?d.slice(5).replace('-','/'):'';
 const dayAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
 async function J(u,ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
 /* 고객사 이름 가리기 (시연 기본). ?names=1 이면 실제 이름 */
-const CO={};const co=n=>{if(NAMES||!n)return n||'';if(!CO[n])CO[n]='고객사 '+String.fromCharCode(65+Object.keys(CO).length%26);return CO[n];};
+const CO={};const co=n=>{if(NAMES||!n)return n||'';if(!CO[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;CO[n]='고객사 '+String.fromCharCode(65+h%26);}return CO[n];};
 $('foot').textContent='실데이터 · 그린ERP 작업 지시 + 세이지 빔스 비전 검사 + 레벨링 평탄도·표면 측정. AI 판정은 사람이 확인하기 전 기록이며 불량 확정이 아닙니다.'+(NAMES?'':' 고객사 이름은 가렸습니다.');
 const S={pick:null,s2day:null,lvday:null,s2:[],s2coil:null,s2defs:[],s2i:0,lv:[],lvq:{},lvcoil:null,lvimgs:[],lvi:0,auto:true,err:false};
 const worked=c=>(+c.cams>0)||!!c.work_start;

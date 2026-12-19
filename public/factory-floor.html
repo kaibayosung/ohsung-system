@@ -123,7 +123,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#e5e7eb;
 
 <div id="top">
   <a class="btn ghost" href="/ohsung-services.html" style="text-decoration:none;margin-right:14px;pointer-events:auto">← 서비스 지도</a>
-  <h1>오성철강 현장 상태 <small>슬리터 2 · 레벨링 — 지금 공장이 실제로 돌아가는 모습</small></h1>
+  <h1>오성철강 현장 상태 <small>슬리터 2 · 레벨링 — 실제 장비 데이터로 움직이는 공장</small></h1>
   <div class="sp"></div>
   <div class="seg" id="seg">
     <button data-f="all" class="on">전체</button>
@@ -402,7 +402,7 @@ function tablet(x,z,rotY,draw){const g=new THREE.Group();g.position.set(x,0,z);g
   scr.position.y+=.0;scr.position.z+=0.0;frame.add(scr);scr.position.set(0,0,.03);scr.rotation.x=0;return s;}
 const live={line:142,ten:18.6,len:1044,plate:118,dfx:0};
 const s2tab=tablet(-14,Z1-3.0,Math.PI,(g,w,h)=>{g.fillStyle='#0f172a';g.fillRect(0,0,w,h);g.fillStyle='#1e293b';g.fillRect(0,0,w,70);
-  g.fillStyle='#e2e8f0';g.font=`800 34px ${FONT}`;g.fillText('SLITTER 2  ·  H3D263017322',24,48);
+  g.fillStyle='#e2e8f0';g.font=`800 34px ${FONT}`;g.fillText('SLITTER 2',24,48);
   g.font=`700 26px ${FONT}`;g.fillStyle='#94a3b8';g.fillText('LENGTH',30,130);g.fillText('SPEED',430,130);
   g.fillStyle='#fff';g.font=`800 92px ${FONT}`;g.fillText(Math.round(live.len).toLocaleString()+' m',26,230);g.fillText(Math.round(live.line)+'',426,230);
   g.font=`700 26px ${FONT}`;g.fillStyle='#94a3b8';g.fillText('m/min',620,230);
@@ -420,7 +420,7 @@ box(1.6,.25,2.2,M.dark,-30,.12,Z2);
 box(.1,1.8,.1,M.dark,-31.5,.9,Z2+2.6);
 box(.7,.55,.3,M.paintGray,-31.5,2.0,Z2+2.6);
 const tens=screenTex(320,200,(g,w,h)=>{g.fillStyle='#0c2a1a';g.fillRect(0,0,w,h);g.fillStyle='#7CFF9B';g.font=`700 26px monospace`;g.fillText('PR-DTC-3100',16,36);
-  g.font=`700 70px monospace`;g.fillText(live.ten.toFixed(1),20,130);g.font=`700 26px monospace`;g.fillText('kgf  TENSION',20,176);});
+  g.font=`700 70px monospace`;g.fillText(isNaN(live.ten)?'--':live.ten.toFixed(1),20,130);g.font=`700 26px monospace`;g.fillText('kgf  TENSION',20,176);});
 {const s=new THREE.Mesh(new THREE.PlaneGeometry(.5,.32),new THREE.MeshBasicMaterial({map:tens.t,toneMapped:false}));s.position.set(-31.5,2.03,Z2+2.76);scene.add(s);}
 // 피더 롤
 box(1.0,2.0,.3,M.paintB,-27.2,1.0,Z2-.8);box(1.0,2.0,.3,M.paintB,-27.2,1.0,Z2+.8);cylZ(.15,1.4,M.rubber,-27.2,1.28,Z2);cylZ(.15,1.4,M.rubber,-27.2,.95,Z2);
@@ -508,10 +508,10 @@ function paintHolo(get,dbz,n,st,mx,txt2){const pos=hGeo.attributes.position,col=
     pos.setY(i,v*.15);const c=colorOf(Math.min(1,Math.abs(v)/(CUTS[1]*1.2)));col.setXYZ(i,c.r,c.g,c.b);}
   pos.needsUpdate=true;col.needsUpdate=true;hGeo.computeVertexNormals();
   secLines.forEach((l,k)=>{const u=(k+.5)/19,p=l.geometry.attributes.position;for(let j=0;j<33;j++){const w=j/32;let v=get(u,w)||0;if(Math.abs(v)<dbz)v=0;p.setXYZ(j,(u-.5)*L,v*.15+.012,(w-.5)*Wd);}p.needsUpdate=true;});
-  hLabel.f=()=>{const c=hLabel.t.image,g=c.getContext('2d');g.clearRect(0,0,1024,200);g.fillStyle=st==='bad'?'rgba(185,28,28,.92)':st==='warn'?'rgba(180,83,9,.92)':'rgba(21,128,61,.9)';
+  hLabel.f=()=>{const c=hLabel.t.image,g=c.getContext('2d');g.clearRect(0,0,1024,200);g.fillStyle=st==='wait'?'rgba(51,65,85,.92)':st==='bad'?'rgba(185,28,28,.92)':st==='warn'?'rgba(180,83,9,.92)':'rgba(21,128,61,.9)';
     g.beginPath();g.roundRect(0,0,1024,200,30);g.fill();g.fillStyle='#fff';g.font=`800 64px ${FONT}`;
-    g.fillText(`판 #${n}  ${st==='bad'?'확인 필요':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 42px ${FONT}`;g.fillText(txt2,36,160);hLabel.t.needsUpdate=true;};hLabel.f();
-  PL.n=n;PL.st=st;PL.mx=mx;live.plate=n;live.dfx=st==='bad'?6:0;}
+    g.fillText(st==='wait'?'판 정보 대기 중':`판 #${n}  ${st==='bad'?'확인 필요':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 42px ${FONT}`;g.fillText(txt2,36,160);hLabel.t.needsUpdate=true;};hLabel.f();
+  PL.n=n;PL.st=st==='wait'?null:st;PL.mx=mx;live.plate=n;live.dfx=(st==='bad'||st==='warn')?6:0;}
 function showPlateReal(d,now){const R=d.rows,nb=d.nb,N=d.N;if(!R||!nb||!N)return;
   if(d.cutsPx)CUTS=d.cutsPx;
   const get=(u,w)=>{const li=Math.min(nb-1,Math.max(0,Math.floor((1-u)*nb))),wi=Math.min(N-1,Math.max(0,Math.floor(w*N)));const r=R[li];return r?r[wi]:null;};
@@ -642,17 +642,17 @@ const kstDay=(off=0)=>new Date(kstNow()-off*864e5).toISOString().slice(0,10);
 const wall=t=>t?Date.parse(String(t).replace(' ','T').replace(/Z?$/,'Z')):NaN; // DB 시각은 KST 그대로 → Z 붙여 비교
 async function J(u,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
 const SQL=q=>J(FN+'/leveler-explore?sql='+encodeURIComponent(q));
-const NAMES=new URLSearchParams(location.search).get('names')==='1',COM={};const co=n=>{if(NAMES||!n)return n||'';if(!COM[n])COM[n]='고객사 '+String.fromCharCode(65+Object.keys(COM).length%26);return COM[n];};
+const NAMES=new URLSearchParams(location.search).get('names')==='1',COM={};const co=n=>{if(NAMES||!n)return n||'';if(!COM[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;COM[n]='고객사 '+String.fromCharCode(65+h%26);}return COM[n];};
 const fmtN=(v,d=0)=>v==null||v===''||isNaN(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
 async function pollPlc(){
   try{const r=(await SQL('SELECT * FROM plc_data ORDER BY ID DESC LIMIT 1')).rows[0];D.ok.plc=1;
     const age=(kstNow()-wall(r.TIMESTAMP))/1000;D.s2.age=age;D.s2.plc=r;
     D.s2.run=age<180&&r.LINE_SPEED_VALUE>0;D.s2.on=age<180;}catch(e){D.ok.plc=0;}
   try{const r=(await SQL('SELECT * FROM LEVELING_DATA ORDER BY ID DESC LIMIT 1')).rows[0];D.ok.lvplc=1;
-    const age=(kstNow()-wall(r.TIMESTAMP))/1000;D.lv.age=age;D.lv.plc=r;D.lv.on=age<180;D.lv.run=(age<90&&+r.SPEEDPPS>0)||!!(D.lv.def&&D.lv.def.active);}catch(e){D.ok.lvplc=0;}}
+    const age=(kstNow()-wall(r.TIMESTAMP))/1000;D.lv.age=age;D.lv.plc=r;D.lv.on=age<180;D.lv.run=age<90&&+r.SPEEDPPS>0;}catch(e){D.ok.lvplc=0;}}
 async function findDay(fn){for(let i=0;i<8;i++){const d=kstDay(i);try{const x=await fn(d);if(x)return [d,x];}catch(e){}}return [null,null];}
 async function pollLists(){
-  const [d1,rows]=await findDay(async d=>{const j=await J(FN+'/leveler-explore?slitter_work_date='+d);return j.rows&&j.rows.length?j.rows:null;});
+  const [d1,rows]=await findDay(async d=>{const j=await J(FN+'/leveler-explore?slitter_work_date='+d);return j.rows&&j.rows.some(r=>r.status!=='준비')?j.rows:null;});
   if(rows){D.ok.s2list=1;D.day=d1;D.s2.rows=rows;D.s2.cur=rows.find(r=>r.status==='진행중')||null;
     const done=rows.filter(r=>r.status==='완료');D.s2.doneN=done.length;D.s2.ton=done.reduce((a,r)=>a+(+r.used_weight||+r.original_weight||0),0)/1000;
     try{const v=await J(FN+'/vims?mode=worklist&date='+d1,25000);if(v.coils){D.ok.vims=1;const wk=v.coils.filter(c=>(+c.cams>0)||c.work_start);D.s2.vims=wk;D.s2.ng=wk.reduce((a,c)=>a+(+c.ng||0),0);D.s2.cams=Math.max(0,...wk.map(c=>+c.cams||0));}}catch(e){}}
@@ -668,7 +668,7 @@ async function pollLvq(){ // 연구실(Vercel) 판: 판 1장 장비 판정(한�
   const L=D.lv.list;if(!L)return;const c=L.running||(L.done&&L.done.length?L.done[L.done.length-1]:null);if(!c)return;
   try{const q=await J(FN+'/leveling-quality?mode=coil&coil='+encodeURIComponent(c.coil)+'&date='+D.lvDay,25000);if(!q.ok)return;D.ok.defect=1;D.lv.q=q;
     const n=+q.sheets||0,by={};(q.defects||[]).forEach(x=>{const k=+(x.abs||x.sheet);const b=by[k]||(by[k]={fl:0,sf:0,w:0});b[x.kind==='fl'?'fl':'sf']++;if(x.warp!=null)b.w=Math.max(b.w,+x.warp);});
-    const sheets=[];for(let i=1;i<=n;i++){const b=by[i];sheets.push({i,g:b?1:0,h:b&&b.w?b.w:null,t:''});}
+    const sheets=[];for(let i=1;i<=n;i++){const b=by[i];sheets.push({i,g:b?2:0,h:b&&b.w?b.w:null,t:''});}
     const cnt=[0,0,0];sheets.forEach(x=>cnt[x.g]++);
     D.lv.def={coil:c.coil,company:q.company||c.company,spec:c.spec,active:!!L.running,sheets,cnt,last:n,src:'equip'};
     if(n&&n!==lastSheet){const first=lastSheet===null;lastSheet=n;const x=sheets[n-1],b=by[n];/*abs*/
@@ -694,7 +694,7 @@ function VAL(k){const s2=D.s2,lv=D.lv,p=s2.plc||{},q=lv.plc||{},df=lv.def||{};
    case 'lv.cnt0':case 'lv.cnt1':case 'lv.cnt2':{const i=+k.slice(-1);if(df.cnt)return fmtN(df.cnt[i]);return fmtN(hist.filter(h=>h.st===['ok','warn','bad'][i]).length);}
    case 'lv.coil':return df.coil||(lv.running&&lv.running.coil)||'없음';case 'lv.sheets':return df.sheets?fmtN(df.sheets.length):'-';
    case 'erp.coils':return fmtN(D.erp.coils);case 'erp.ton':return fmtN(D.erp.ton,1);case 'erp.sync':return D.erp.t||'-';
-   case 'srv.api':return String(Object.values(D.ok).filter(Boolean).length)+' / 6';case 'srv.age':return s2.age!=null?fmtN(Math.min(s2.age,99999)):'-';
+   case 'srv.api':return String(Object.values(D.ok).filter(Boolean).length)+' / 6';case 'srv.age':return s2.age==null?'-':s2.age<3600?fmtN(s2.age):s2.age<86400?fmtN(s2.age/3600,0)+'시간':fmtN(s2.age/86400,0)+'일';
    case 'srv.mode':return liveMode()?'실데이터':'시연 동작';}return '-';}
 function liveMode(){return !!(D.ok.plc||D.ok.s2list);}
 function paintMetrics(){document.querySelectorAll('#pbody [data-k]').forEach(b=>b.textContent=VAL(b.dataset.k));
@@ -785,11 +785,11 @@ function spark(series,base,unit){if(!series||!series.length)return '<p class="mu
   g+=`<text x="0" y="12" fill="#94a3b8" font-size="11">${esc(unit)}</text></svg>`;return g;}
 function verdictSpeed(cur,base){if(!cur||!base)return ['', '비교할 기준 없음'];const r=cur/base;
   return r>1.15?['fast',`빠름 · 같은 규격 평균보다 ${Math.round((r-1)*100)}% 빠름`]:r<.85?['slow',`느림 · 같은 규격 평균보다 ${Math.round((1-r)*100)}% 느림`]:['ok',`적정 · 같은 규격 평균 ${base} m/min 의 ±15% 안`];}
-function renderLine(k){let h='';const money=v=>SHOWMONEY?`<div><b>${fmtN(v/10000)}</b><span>가공 금액 (만원)</span></div>`:'';
+function renderLine(k){let h='';if(!liveMode()&&!D.ok.lvlist)return '<div class="lhead"><span class="ls demo">● 연결 안 됨</span></div><p class="muted" style="font-size:17px;line-height:1.6">데이터 서버에 연결하지 못했습니다. 잠시 후 자동으로 다시 시도합니다. 지금 3D 장비는 시연 동작(예시)으로 움직입니다.</p>';const money=v=>SHOWMONEY?`<div><b>${fmtN(v/10000)}</b><span>가공 금액 (만원)</span></div>`:'';
   if(k==='s2'){const S=D.s2,p=S.plc||{},rows=S.rows||[],cur=S.cur,done=rows.filter(r=>r.status==='완료');
     const [st,stt]=lineState('s2');const amt=done.reduce((a,r)=>a+(+((S.vims||[]).find(v=>v.coil===r.product_name)||{}).amount||0),0);
     h+=`<div class="lhead"><span class="ls ${st}">● ${stt}</span><small>작업일 ${esc(D.day||'-')}</small></div>`;
-    h+=`<div class="kpi"><div><b>${fmtN(done.length)}</b><span>완료 코일</span></div><div><b>${fmtN(S.ton,1)}</b><span>처리 (t)</span></div><div><b>${fmtN(rows.filter(r=>r.status!=='완료').length)}</b><span>남은 코일</span></div>${money(amt)}</div>`;
+    h+=`<div class="kpi"><div><b>${fmtN(done.length)}</b><span>완료 코일</span></div><div><b>${fmtN(S.ton,1)}</b><span>처리 (t)</span></div>${D.day===kstDay(0)?`<div><b>${fmtN(rows.filter(r=>r.status!=='완료').length)}</b><span>남은 코일</span></div>`:''}${money(amt)}</div>`;
     const ref=cur||done[0];
     if(ref){const sp=(S.coilSpd||{})[ref.product_name]||{},base=((S.base||{})[ref.specification]||{}).avg,nowv=cur&&S.run?p.LINE_SPEED_VALUE:sp.avg;const [vc,vt]=verdictSpeed(nowv,base);
       const tot=estLen(+ref.original_weight,ref.specification),len=cur?+p.LENGTH:null;
@@ -800,7 +800,7 @@ function renderLine(k){let h='';const money=v=>SHOWMONEY?`<div><b>${fmtN(v/10000
     h+=`<h3>${D.day===kstDay(0)?'오늘':(D.day||'').slice(5).replace('-','/')} 속도 <small>10분 평균, m/min</small></h3>`+spark(S.series,ref&&((S.base||{})[ref.specification]||{}).avg,'m/min');
     h+=`<h3>AI 외관 검사 <small>세이지 빔스 · 카메라 슬리팅 이전·이후</small></h3>`;
     if(S.vims){h+=`<p class="muted">${D.day===kstDay(0)?'오늘':(D.day||'').slice(5).replace('-','/')} ${fmtN(S.vims.length)}코일 전수 검사 · 의심 부위 ${fmtN(S.ng)}곳 자동 기록 (사람 확인 전)</p>`;
-      if(S.cls)h+=`<div class="chips">${Object.entries(S.cls).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<span>${esc(c)} <b>${fmtN(n)}</b></span>`).join('')}</div>`;
+      if(S.cls)h+=`<p class="muted" style="margin:4px 0 2px">유형별 (사진을 받은 최근 코일 ${fmtN(new Set((S.defs||[]).map(r=>r.coil)).size)}개 기준)</p><div class="chips">${Object.entries(S.cls).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<span>${esc(c)} <b>${fmtN(n)}</b></span>`).join('')}</div>`;
       if(S.defs&&S.defs.length){const pick=S.defs.slice().sort((a,b)=>(+b.max_score)-(+a.max_score)).slice(0,6);
         h+=`<div class="gal">${pick.map(r=>`<figure><img loading="lazy" src="${esc(FN+'/vims'+(r.image_url||''))}" alt=""><figcaption><b style="color:${esc(r.class_color||'#f87171')}">${esc(r.class_name||'')}</b> ${fmtN(+r.distance,0)}m · ${esc(String(r.camera_name||'').replace('[실시간] ',''))}</figcaption></figure>`).join('')}</div><p class="muted">AI 이상 점수가 가장 높은 6곳 (최근 코일 ${fmtN(new Set(S.defs.map(r=>r.coil)).size)}개)</p>`;}
     }else h+='<p class="muted">비전 검사 연결 대기</p>';
@@ -815,7 +815,7 @@ function renderLine(k){let h='';const money=v=>SHOWMONEY?`<div><b>${fmtN(v/10000
     h+=`<h3>${D.lvDay===kstDay(0)?'오늘':(D.lvDay||'').slice(5).replace('-','/')} 운전 <small>10분 평균 설정 속도 · 막대 높이</small></h3>`+spark(D.lv.series,null,'설정 속도');
     h+=`<h3>판 1장마다 품질 <small>평탄도 레이저 · 표면 카메라 (AI 판정, 사람 확인 전)</small></h3>`;
     if(df&&df.sheets&&df.sheets.length){h+=`<p class="muted">${esc(df.coil)} · 판 ${fmtN(df.sheets.length)}장 전수 측정 · 이상 없음 ${fmtN(df.cnt[0])}장 · 확인 필요 ${fmtN(df.cnt[1]+df.cnt[2])}장</p><div id="plateStrip2" class="mini">`+df.sheets.map(x=>`<span class="pl ${['ok','warn','bad'][x.g]||''}" title="판 ${x.i}"></span>`).join('')+'</div>';}
-    if(q&&q.defects){const sf=q.defects.filter(x=>x.kind==='sf'&&x.hasImg).slice(-3),fl=q.defects.filter(x=>x.kind==='fl'&&x.hasImg&&x.warp!=null&&+x.warp<=25).slice(-3);
+    if(q&&q.defects){const _sd={},sf=q.defects.filter(x=>x.kind==='sf'&&x.hasImg&&!_sd[x.abs||x.sheet]&&(_sd[x.abs||x.sheet]=1)).slice(-3),fl=q.defects.filter(x=>x.kind==='fl'&&x.hasImg&&x.warp!=null&&+x.warp<=25).slice(-3);
       h+=`<div class="gal">${[...sf,...fl].map(x=>`<figure><img loading="lazy" src="${esc(FN+'/leveling-quality?mode=img&id='+x.id)}" alt=""><figcaption><b style="color:${x.kind==='sf'?'#a78bfa':'#fbbf24'}">${x.kind==='sf'?'표면 확인 필요':'평탄도 확인 필요'}</b> ${esc(x.abs||x.sheet)}번째 판 · ${esc(String(x.at||'').slice(11,16))}</figcaption></figure>`).join('')}</div>`;}
     else h+='<p class="muted">판 품질 데이터 불러오는 중</p>';
   }
@@ -840,7 +840,7 @@ function tick(){const dt=Math.min(clock.getDelta(),.05);tAcc+=dt;const now=perfo
   
   // 실시간 값(예시)
   if(D.s2.plc){live.line=D.s2.plc.LINE_SPEED_VALUE;live.len=D.s2.plc.LENGTH;}else{live.line=142+Math.sin(tAcc*.7)*4;live.len+=dt*live.line/60;}
-  live.ten=D.lv.plc?(+D.lv.plc.SPEEDSET||0):18.6+Math.sin(tAcc*1.1)*.6;
+  live.ten=D.lv.plc?NaN:18.6+Math.sin(tAcc*1.1)*.6;
   // 절단
   if(A2demo){nextCut-=dt;if(nextCut<=0){nextCut=2.6;const bad=Math.random()<.16;live.plate=(+live.plate||0)+1;showPlate(live.plate,bad);spawnPlate(bad);}}
   if(blade.userData.cut>0){blade.userData.cut-=dt;blade.position.y=1.45-Math.sin(Math.max(0,blade.userData.cut)/.25*Math.PI)*.32;}
@@ -872,7 +872,7 @@ if(Q.has('flow'))setTimeout(()=>{document.getElementById('flowBtn').click();fly=
 if(Q.has('spot'))setTimeout(()=>{select(+Q.get('spot'));fly.d=1;},50);
 if(Q.has('lv')){camera.position.set(...VIEWS.lv.p);controls.target.set(...VIEWS.lv.t);}
 if(Q.has('s2')){camera.position.set(...VIEWS.s2.p);controls.target.set(...VIEWS.s2.t);}
-paintHolo(()=>0,0,'-','ok',null,'판 정보를 불러오는 중');PL.n=null;PL.st=null;
+paintHolo(()=>0,0,0,'wait',null,'판 정보를 불러오는 중');PL.n=null;PL.st=null;
 if(Q.has('board'))setTimeout(()=>openBoard(Q.get('board')),3000);
 window.__demo={renderer,scene,camera,controls,select,flyTo,SPOTS};
 tick();

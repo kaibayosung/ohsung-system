@@ -63,6 +63,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 #legend{position:fixed;right:18px;bottom:24px;display:flex;gap:6px}
 #hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;color:var(--mute);font-weight:700}
 @media (max-height:920px){#persona{top:118px;gap:5px}#persona button{padding:6px 12px;font-size:14px;min-width:120px}#persona button small{display:none}#quick{bottom:88px;gap:5px;width:230px}#quick a{padding:7px 12px;font-size:14px}#quick a small{display:none}#panel{top:104px;bottom:84px}}
+@media (max-height:820px){.kpis .kpi:nth-child(n+3){display:none}}
 @media (max-width:1100px){#persona,#quick{display:none}#panel{width:min(470px,94vw)}.kpis .kpi:nth-child(n+3){display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -175,7 +176,7 @@ let persona='all';
 
 /* ───────── 실데이터 ───────── */
 const LIVE={};
-async function findDay(){for(let i=0;i<8;i++){const d=kstDay(i);try{const v=await J(FN+'/vims?mode=worklist&date='+d);if(v.coils&&v.coils.length)return d;}catch(e){}}return null;}
+async function findDay(){for(let i=0;i<8;i++){const d=kstDay(i);try{const v=await J(FN+'/vims?mode=worklist&date='+d);if((v.coils||[]).some(x=>(+x.cams>0)||x.work_start))return d;}catch(e){}}return null;}
 async function loadLive(){
   try{
     const plcQ=s=>J(FN+'/leveler-explore?sql='+encodeURIComponent(s)).catch(()=>null);
@@ -354,7 +355,7 @@ const v3=new THREE.Vector3();let last=performance.now();const sp=Q.get('still')!
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   if(fly){const k=Math.min(1,(now-fly.t0)/1600),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0v,fly.t1,e);if(k>=1)fly=null;}
   ctl.update();
-  const s2on=LIVE.ok?LIVE.s2run!==false:true,lvon=LIVE.ok?LIVE.lvrun!==false:true;const sp2=s2on?1:.15,splv=lvon?1:.15;
+  const s2on=LIVE.ok?LIVE.s2run!==false:false,lvon=LIVE.ok?LIVE.lvrun!==false:false;const sp2=s2on?1:.15,splv=lvon?1:.15;
   G.slit.rot.forEach((o,i)=>{if(i===0)o.children[0].rotation.y+=dt*.8*sp2;else o.rotation.y+=dt*3*sp2;});
   G.lev.rot.forEach((o,i)=>{if(i===0)o.children[0].rotation.y+=dt*.6*splv;else o.rotation.y+=dt*4*splv;});
   strips.forEach((m,i)=>{m.map.offset.x-=dt*(i<6?.6*sp2:.4*splv);});
@@ -364,7 +365,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/
   G.data.leds.forEach((l,i)=>{l.visible=Math.sin(t*6+i*1.7)>-.4;});G.data.cloud.position.y=10+Math.sin(t)*.3;
   flows.forEach(f=>f.dots.forEach((d,i)=>{const k=(t*f.spd+i/f.dots.length)%1;f.cur.getPoint(k,d.position);}));
   R.render(scene,cam);
-  const W=innerWidth,H=innerHeight;ZONES.forEach(z=>{v3.copy(z.anchor).project(cam);const vis=v3.z<1;z.pinEl.style.display=vis?'':'none';z.pinEl.style.left=((v3.x+1)/2*W)+'px';z.pinEl.style.top=((1-v3.y)/2*H)+'px';});
+  const W=innerWidth,H=innerHeight;ZONES.forEach(z=>{v3.copy(z.anchor).project(cam);const vis=v3.z<1;const py=(1-v3.y)/2*H;z.pinEl.style.display=vis&&(z===cur||py>(H<900?185:150))?'':'none';z.pinEl.style.left=((v3.x+1)/2*W)+'px';z.pinEl.style.top=((1-v3.y)/2*H)+'px';});
   if(!sp)requestAnimationFrame(frame);}
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
 $('hint').remove();applyPersona();paintLive();requestAnimationFrame(frame);
