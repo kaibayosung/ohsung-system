@@ -37,6 +37,10 @@ import { DailyBriefingScreen } from './test/dailyBriefingScreen';
 // 분류 섹션 순서·소분류 순서·소분류 안의 서비스 순서를 모두 "최근에 만든 것이 위" 기준(git 최초
 // 배포일)으로 재정렬했습니다. 목업 승인 내역은 대화 기록 참고.
 const PROJECTS = [
+  // ── 장관 시연 (2026-12-20) — 대형 화면·태블릿용, 실데이터 읽기 전용. 매출 금액은 표시 안 함 ──────────────
+  { key: 'minister-services-map', label: '오성철강 스마트 공장 서비스 지도 (3D)', icon: '🗺️', category: '장관 시연', desc: '주문 접수 → 창고 → 슬리터·레벨링 → AI 품질 → 출하·고객사 → 경영 → 데이터 센터까지 8개 구역을 3D 공장 지도로 보여 주고, 구역을 누르면 그 공정에서 쓰는 서비스 50개를 목적·사용자·단계(현장 사용/실데이터/시연)와 함께 바로 엽니다. 장관·대표님·이사·현장·고객사별 보기, 자동 둘러보기. 가동 상태·코일 수·AI 기록은 실데이터.', external: '/ohsung-services.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
+  { key: 'minister-factory-floor', label: '현장 상태 디오라마 — 슬리터2 · 레벨링 3D', icon: '🏭', category: '장관 시연', desc: '실사형 3D 공장에서 슬리터2·레벨링이 실제 PLC 값으로 움직입니다(라인 정지면 장비도 멈춤, 「시연 동작」 버튼은 예시 표시). 장비를 누르면 오늘(작업 없으면 최근 작업일) 생산 코일·무게, 속도와 같은 규격 평균 비교, AI 외관 검사(세이지 빔스)·판 1장마다 평탄도 결과가 나옵니다.', external: '/factory-floor.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
+  { key: 'minister-factory-quality', label: '품질 관제 — AI 외관 검사 + 판 1장마다 평탄도', icon: '🔍', category: '장관 시연', desc: '큰 화면 한 장에 슬리터2 AI 외관 검사 실제 사진·코일 길이 지도(의심 위치)와 레벨링 판 지도·측정 사진을 6초마다 자동으로 넘겨 보여 줍니다. AI 기록은 사람 확인 전 의심 기록으로 표시. 날짜 선택 가능.', external: '/factory-quality.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
   // ── 0. 레벨러 평탄도 (개발 PC) — 연구실 맨 위 탭 (2026-12-10) ──────────────
   { key: 'leveling-flat-defect-devpc', label: '⭐ 레벨링 불량 실시간 — 현장 태블릿 (개발 PC)', icon: '🚨', category: '레벨러 평탄도 (개발 PC)', desc: '현장 태블릿에 켜 두는 화면. 방금 잘린 판 1장을 입체로 크게 보여 주고 양호·주의·불량을 크게 표시합니다(기준: 가장 높은 실측 칸 1.0px 이상 주의, 1.5px 이상 불량 — 개발 PC 환경변수 OHS_DEFECT_PX로 변경). 가장 큰 곳은 말풍선으로 「앞 끝에서 몇 mm · 어느 쪽 끝에서 몇 mm」, 웨이브 구역은 번호. 아래에 가로·길이 단면, 구역 목록, 영상·판정 그림 보기, 현장 확인 버튼(불량 맞음/괜찮음/모르겠음 — 개발 PC verify.sqlite에 저장). 불량 판이 잘리면 위에 빨간 띠 30초. 맨 아래 최근 판 줄(색 = 판정). 탭 없음, 화면 꺼짐 방지. 계산은 「절단 판 입체」와 같음. 지난 코일은 주소 뒤에 ?coil=코일번호&date=날짜. 바로가기 desktop-tdp9hrt…/mon/flat-defect', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-defect', badge: '실데이터 연동', isNew: true, updated: '2026-12-11' },
   { key: 'leveling-flat-cut-devpc', label: '⭐ 레벨러 절단 판 입체 — 잘린 판 1장마다 (지금 작업 · 지난 작업, 개발 PC)', icon: '🧱', category: '레벨러 평탄도 (개발 PC)', desc: '실제로 잘린 판 1장마다 레이저 실측 표면을 입체로 봅니다. 「지금 작업」은 새 판이 잘릴 때마다 자동으로 따라가고(지나가는 중인 판 진행 mm 표시), 「지난 작업」은 날짜·코일로. 왼쪽에 박스별 판 번호 타일(색 = 가장 높은 곳 단계, 줄무늬 = 측정 부족), 가운데 판 1장 크게(가장 높은 곳 이름표·「앞 끝에서 몇 mm」 치수선, 파란 눈금 = 실측 단면 위치, 빗금 = 측정 없음) 또는 박스 안 24장 모아 보기, 판 모양(잡음 걸러 매끄럽게) / 원본 단면 전환. 오른쪽에 판 정보, 그 판이 레이저 아래를 지난 순간의 녹화 영상(3초 전부터)과 평탄도 판정 그림, 측정 정확도(실측 단면 수·덮은 비율·위치 오차·시간 맞춤), 박스별 PLC 절단 장수와 작업지시 대조. 절단 장수는 역송·수동 리셋·머리 자르기를 빼고 셈(12/10 QJ3CXB 278장 = 지시 68·68·68·73 + 처음 1장). 카메라~칼날 거리는 현장 실측 전이라 미보정 표시. Supabase 미사용(영상 재생만 기존 플레이어). 바로가기 desktop-tdp9hrt…/mon/flat-cut', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-cut', badge: '실데이터 연동', isNew: true, updated: '2026-12-11' },
@@ -175,6 +179,7 @@ const PROJECTS = [
 // 분류(category)마다 아이콘·강조색을 부여해 홈 화면에서 한눈에 구분되게 합니다.
 // (기존 COLORS 토큰을 최대한 재사용하고, 없는 색만 새로 추가했습니다.)
 const CATEGORY_META = {
+  '장관 시연': { icon: '🏛️', accent: '#1d4ed8', accentBg: '#e6edfc' },
   '레벨러 평탄도 (개발 PC)': { icon: '🧊', accent: '#c2410c', accentBg: '#fdeee4' },
   '업무 지원': { icon: '📬', accent: '#3672b0', accentBg: '#e6eef8' },
   '제품 시연': { icon: '🎬', accent: '#6b4fa0', accentBg: '#efe9f9' },

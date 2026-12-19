@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오성철강 스마트 공장 서비스 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#070c16;--ink:#eef3fb;--mute:#a7b4c8;--line:rgba(148,163,184,.22);--card:rgba(13,20,34,.86);--acc:#38bdf8;--ok:#34d399;--warn:#fbbf24;--pur:#a78bfa}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Pretendard,system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0}
+header{position:fixed;left:0;right:0;top:0;padding:18px 26px;display:flex;align-items:flex-start;gap:20px;pointer-events:none;background:linear-gradient(180deg,rgba(7,12,22,.92),rgba(7,12,22,0))}
+header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{margin:4px 0 0;color:var(--mute);font-size:15px;font-weight:600}
+.kpis{margin-left:auto;display:flex;gap:10px;pointer-events:auto}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:128px;backdrop-filter:blur(6px)}
+.kpi b{display:block;font-size:30px;font-weight:800;line-height:1.1}.kpi span{font-size:14px;color:#b4c0d2;font-weight:700}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);font-weight:700;margin-top:8px}
+.live i{width:8px;height:8px;border-radius:50%;background:#64748b}.live.on i{background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+#pins{position:fixed;inset:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;text-align:center;transition:opacity .3s}
+.pin .box{background:var(--card);border:1.5px solid var(--c,var(--acc));border-radius:12px;padding:7px 12px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+.pin .box b{font-size:18px;font-weight:800;display:block}.pin .box span{font-size:14px;color:var(--mute);font-weight:700}
+.pin .box em{font-style:normal;font-size:14.5px;font-weight:800;color:var(--c,var(--acc));display:block;margin-top:2px}
+.pin .stem{width:2px;height:26px;margin:0 auto;background:linear-gradient(var(--c,var(--acc)),transparent)}
+.pin.dim{opacity:.22}.pin.sel .box{background:#13213a;transform:scale(1.06)}
+.pin .no{color:#04111f!important;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:#04111f;font-size:12px;font-weight:900;margin-right:6px;vertical-align:1px}
+#persona{position:fixed;left:26px;top:126px;display:flex;flex-direction:column;gap:8px}
+#persona .lb{font-size:12.5px;color:var(--mute);font-weight:800;margin-bottom:2px}
+#persona button{all:unset;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:15px;font-weight:800;min-width:150px}
+#persona button small{display:block;font-size:12px;color:var(--mute);font-weight:600;margin-top:2px}
+#persona button.on{border-color:var(--acc);background:#0f2440}
+#quick{position:fixed;left:26px;bottom:96px;display:flex;flex-direction:column;gap:8px;width:250px}
+#quick .lb{font-size:12.5px;color:var(--mute);font-weight:800}
+#quick a{display:block;text-decoration:none;color:var(--ink);background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(167,139,250,.14));border:1px solid rgba(56,189,248,.45);border-radius:12px;padding:10px 14px;font-weight:800;font-size:15px}
+#quick a small{display:block;color:var(--mute);font-size:12px;font-weight:600;margin-top:2px}
+#flow{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px;backdrop-filter:blur(6px)}
+#flow .st{cursor:pointer;padding:6px 10px;border-radius:10px;font-size:16px;font-weight:800;white-space:nowrap;color:var(--mute)}
+#flow .st i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--c);color:#04111f;font-size:12px;margin-right:6px}
+#flow .st.on{background:#13213a;color:var(--ink)}#flow .ar{color:#475569;font-weight:800}
+#flow .tour{all:unset;white-space:nowrap;cursor:pointer;margin-left:8px;background:var(--acc);color:#04111f;font-weight:900;border-radius:10px;padding:7px 12px;font-size:14px}
+#panel{position:fixed;right:18px;top:110px;bottom:90px;width:470px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 12px;transform:translateX(110%);transition:transform .45s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;backdrop-filter:blur(10px)}
+#panel.open{transform:none}
+#panel .hd{display:flex;align-items:flex-start;gap:10px}
+#panel h2{margin:0;font-size:24px;font-weight:800}#panel .why{color:#cbd5e1;font-size:15px;font-weight:600;line-height:1.5;margin:8px 0 10px}
+#panel .ba{display:flex;align-items:stretch;gap:8px;margin:0 0 10px;font-size:15px;font-weight:700}#panel .ba>div{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px;line-height:1.4}#panel .ba .nw{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.08)}#panel .ba small{display:block;font-size:12.5px;color:var(--mute);font-weight:800}#panel .ba>span{align-self:center;color:var(--ok);font-weight:900}
+#panel .x{all:unset;cursor:pointer;margin-left:auto;font-size:22px;color:var(--mute);padding:0 4px}
+#panel .live2{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);border-radius:12px;padding:10px 12px;font-size:14.5px;font-weight:700;margin-bottom:10px;line-height:1.55}
+#panel .list{overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.svc{display:block;text-decoration:none;color:var(--ink);background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.svc:hover{border-color:var(--acc);background:rgba(56,189,248,.07)}
+.svc .t{display:flex;align-items:center;gap:8px;font-size:17.5px;font-weight:800}
+.svc .t .ic{font-size:18px}.svc .t .go{margin-left:auto;color:var(--mute);font-size:14px}
+.svc p{margin:5px 0 7px;color:#c6d0de;font-size:15px;font-weight:600;line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:13px;font-weight:800;border-radius:999px;padding:3px 8px;border:1px solid var(--line);color:#cbd5e1}
+.chip.s1{background:rgba(52,211,153,.15);border-color:rgba(52,211,153,.5);color:#6ee7b7}
+.chip.s2{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.45);color:#7dd3fc}
+.chip.s3{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.45);color:#fcd34d}
+.chip.s4{background:rgba(148,163,184,.12);color:#cbd5e1}
+.svc.dim{opacity:.32}
+#panel .foot{font-size:13.5px;color:var(--mute);font-weight:600;margin-top:8px;line-height:1.5}
+#legend{position:fixed;right:18px;bottom:24px;display:flex;gap:6px}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:18px;color:var(--mute);font-weight:700}
+@media (max-height:920px){#persona{top:118px;gap:5px}#persona button{padding:6px 12px;font-size:14px;min-width:120px}#persona button small{display:none}#quick{bottom:88px;gap:5px;width:230px}#quick a{padding:7px 12px;font-size:14px}#quick a small{display:none}#panel{top:104px;bottom:84px}}
+@media (max-width:1100px){#persona,#quick{display:none}#panel{width:min(470px,94vw)}.kpis .kpi:nth-child(n+3){display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hint">공장 지도를 그리는 중…</div>
+<div id="pins"></div>
+<header>
+  <div>
+    <h1>오성철강 스마트 공장 서비스 지도</h1>
+    <p>주문부터 출하·경영까지, 직접 만든 서비스가 공정마다 어디서 일하는지 한 장에</p>
+    <div class="live" id="live"><i></i><span>실데이터 연결 중</span></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</header>
+<div id="persona"><div class="lb">누가 보나요</div></div>
+<div id="quick"><div class="lb">바로 보기 (시연 화면)</div>
+  <a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a>
+  <a href="/factory-quality.html">🔍 품질 관제<small>AI 외관 검사 + 판 1장마다 평탄도</small></a>
+  <a href="/flatness-showcase.html">📐 평탄도 쇼케이스<small>수집 데이터로 오성이 해낸 것</small></a>
+</div>
+<div id="flow"></div>
+<aside id="panel"><div class="hd"><div><h2 id="pT"></h2></div><button class="x" id="pX" aria-label="닫기">✕</button></div>
+  <div class="why" id="pW"></div><div class="ba" id="pB"></div><div class="live2" id="pL" hidden></div><div class="list" id="pS"></div>
+  <div class="foot">● 현장 사용 = 지금 현장·사무실에서 매일 씀 · ● 실데이터 = 실제 데이터로 동작 · ● 시연 = 예시 데이터 화면 · 🔒 = 직원 로그인 필요 · 🏠 = 사내망에서만 열림</div></aside>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const Q=new URLSearchParams(location.search);
+const FN=Q.get('fn')||'https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1';
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=0)=>v==null||isNaN(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const kstDay=(o=0)=>new Date(Date.now()+9*3600e3-o*864e5).toISOString().slice(0,10);
+async function J(u,ms=25000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
+
+/* ───────── 구역(공정·목적) ───────── */
+const ZONES=[
+ {id:'order',no:1,name:'주문 접수',c:'#f472b6',pos:[-30,0,-14],bf:'팩스·카톡을 보고 사람이 ERP에 옮겨 적음',nw:'AI가 읽고 작업지시 초안을 만듦',why:'고객사 주문이 팩스·카카오톡·사진으로 들어옵니다. AI가 읽고 작업지시 초안까지 만들어 사람이 옮겨 적는 일을 줄입니다.'},
+ {id:'stock',no:2,bf:'창고를 직접 돌며 코일을 찾음',nw:'거래처·두께로 검색, 3D 위치 확인',name:'원자재 코일 창고',c:'#fb923c',pos:[-30,0,10],why:'고객사가 맡긴 코일이 어디에 몇 개 있는지 3D로 보고, 주문에 맞는 코일을 바로 찾습니다.'},
+ {id:'slit',no:3,bf:'셋팅값·속도를 작업자 경험에 의존',nw:'지난 같은 규격 작업과 비교해 적정 여부 안내',name:'슬리터 라인',c:'#38bdf8',pos:[-6,0,-15],why:'넓은 코일을 여러 줄로 자릅니다. 작업자 태블릿이 셋팅값을 계산하고, 같은 규격 지난 작업과 비교해 속도·텐션이 적정한지 알려 줍니다.'},
+ {id:'lev',no:4,bf:'옛 장비 화면은 사람이 눈으로 읽음',nw:'카메라+AI가 1분마다 숫자로 기록',name:'레벨링 라인',c:'#a78bfa',pos:[-6,0,13],why:'코일을 펴서 판으로 자릅니다. 숫자 출력이 없는 옛 장비 화면도 카메라+AI로 읽고, 지금 무엇을 해야 하는지 안내합니다.'},
+ {id:'qual',no:5,bf:'사람이 일부만 눈으로 검사',nw:'코일 전체 길이·판 1장마다 AI가 기록',name:'AI 품질 검사',c:'#34d399',pos:[14,0,0],why:'슬리터 카메라가 철판 전체 길이를 AI로 검사하고, 레벨링은 잘린 판 1장마다 레이저로 평탄도를 잽니다. 사람이 확인해야 할 위치를 코일 길이·판 번호까지 남깁니다.'},
+ {id:'ship',no:6,bf:'고객사 문의는 전화로 하나하나 답함',nw:'고객사가 포털·챗봇으로 직접 확인',name:'출하 · 고객사',c:'#facc15',pos:[32,0,14],why:'고객사가 직접 재고·작업·출고 내역을 보고, 묻는 말에는 챗봇이 실데이터로 답합니다. 전화 응대가 줄어듭니다.'},
+ {id:'mgmt',no:7,bf:'엑셀을 모아 사람이 보고서 작성',nw:'실적·자금이 자동으로 모여 휴대폰으로 확인',name:'경영 사무동',c:'#f87171',pos:[32,0,-14],why:'오늘 생산 실적, 입금·손익, 지출 결재를 한 곳에서 봅니다. 대표님은 휴대폰으로 바로 확인합니다.'},
+ {id:'data',no:8,bf:'시스템마다 데이터가 따로 있음',nw:'그린ERP·장비·AI 카메라를 하나로 연결',name:'데이터 센터',c:'#22d3ee',pos:[12,0,-22],why:'그린ERP, 장비 PLC, AI 카메라 서버, 클라우드를 서로 잇는 곳입니다. 모든 서비스가 같은 데이터를 보게 하고, 서버가 살아 있는지 늘 점검합니다.'}
+];
+const ZI=Object.fromEntries(ZONES.map(z=>[z.id,z]));
+
+/* ───────── 서비스 (연구실 카드 기준, 2026-12-20) ─────────
+   s: 1 현장 사용, 2 실데이터, 3 시연, 4 개발 중 · w: 장관 m, 대표 c, 이사 d, 현장 f, 고객 k, 사무실 o */
+const L=k=>'/?lab='+k;
+const SV=[
+ ['order','📠','FAX 작업요청서 접수','팩스로 온 작업요청서를 읽어 작업지시 초안을 자동으로 만듭니다.',2,'o',L('fax-joborder'),1],
+ ['order','🧾','OCR 문서 인식','주문서 사진·스캔에서 글자를 자동으로 읽습니다.',3,'o',L('ocr'),1],
+ ['order','💬','카카오톡 주문 접수','카카오톡 채널로 들어온 주문을 자동 접수합니다.',3,'ok',L('kakao'),1],
+ ['order','🔀','주문 통합 흐름','접수 → 배차 → 코일 확정까지 한 화면에서 이어 봅니다.',3,'od',L('order-flow-v2'),1],
+ ['order','🚜','현장 코일 확정','지게차 기사가 태블릿에서 꺼낼 코일을 확정합니다.',3,'f',L('field-confirm'),1],
+ ['stock','🧊','코일창고 3D · 출고 관리','거래처별 보관 코일을 3D 창고 그림으로 보고 출고까지 처리합니다.',1,'ofdm','/warehouse-3d.html'],
+ ['stock','🔎','원자재 코일 검색','발주서의 거래처·두께로 맞는 재고 코일을 바로 찾습니다.',2,'of','/coil-inventory-search.html'],
+ ['stock','🛰️','입출고 · 재고 흐름 관제','입고 → 재고 → 가공 → 출고 흐름과 30일 추이를 한 장에.',2,'cm','/ohsung-flow-hud.html'],
+ ['slit','🏭','현장 상태 디오라마 (3D)','슬리터2·레벨링을 3D로, 장비별 오늘 생산·속도·AI 검사 결과를 실데이터로.',2,'mcd','/factory-floor.html'],
+ ['slit','📟','세퍼레이터 키오스크','슬리터2 현장 태블릿. 작업이 시작되면 화면이 알아서 바뀌고 스페이서 조합을 보여 줍니다.',1,'f','/separator',1],
+ ['slit','🧮','세퍼레이터 셋팅 계산기','가공 규격에 맞는 스페이서 조합을 자동 계산합니다(사무실).',2,'o',L('separator-setup'),1],
+ ['slit','🤖','슬리터2 AI 헬퍼 (작업용)','지금 위치의 속도·텐션을 같은 규격 지난 작업과 비교해 적정/느림/빠름으로 알려 줍니다.',2,'fd',L('coil-ai-helper-work'),1],
+ ['slit','📈','슬리터2 운행 정보 (한/영)','코일 길이를 따라 속도·텐션을 되짚어 봅니다. 외국인 작업자용 영어판 포함.',2,'fd','/slitter2-monitor-kr.html'],
+ ['slit','⏸️','슬리터2 정지 분석','하루 작업 시간과 중간 정지를 자동으로 찾아 통계로 보여 줍니다.',2,'dc','/slitter2-stop-analysis-kr.html'],
+ ['slit','⏱️','슬리터2 오늘 작업 시간','오늘 작업 수·총 작업 시간·교체·정지를 한 화면 요약.',2,'dc','/slitter2-today-worktime.html'],
+ ['slit','📋','슬리터1/2 코일 보드','슬리터1·2 오늘 코일을 나란히 보는 현장 태블릿 화면.',2,'f','/slitter-board'],
+ ['slit','📊','개선 전후 성과 비교','개선 전·후 기간을 같은 기준으로 비교합니다.',2,'cdm','/slitter-before-after-kr.html'],
+ ['lev','🧠','레벨러 AI 헬퍼 (상용)','박스·코일을 고르면 장비 그림 위에 상태·규격·AI 추천값을 한눈에. 현장 태블릿 주소.',1,'fd','/leveler-helper'],
+ ['lev','🖥️','레벨링 현장 화면','오늘 작업 목록, 17:40 마감 전망, 지금 작업의 라인 흐름.',2,'fd','/leveling-floor-kr.html'],
+ ['lev','📷','텐션 컨트롤러 AI 판독','데이터 출력이 없는 옛 텐션 장비 화면을 카메라로 찍어 AI가 1분마다 숫자로 읽습니다.',2,'fdm','/ai-tension-monitor.html'],
+ ['lev','📟','레벨링 실시간 전체 데이터','현장 장비 조작 화면과 같은 19개 값을 5초마다 그대로 보여 줍니다.',2,'d','/leveling-realtime-hmi.html'],
+ ['lev','🛰️','레벨링 라인 통합 관제','작업지시와 장비 실측을 관제실 화면 하나로, 이상 구간 경보까지.',2,'dc',L('leveling-line-nms'),1],
+ ['lev','⏱️','레벨링 코일별 작업 시간','코일별 가동·세팅·정지 시간과 장수를 하루 막대로.',2,'dc','/leveling-coil-times.html'],
+ ['lev','🧭','외국인 근로자 작업 가이드','코일 길이에 따라 텐션을 어떻게 낮출지 쉬운 말로 안내합니다.',3,'f','/taper-tension-guide.html'],
+ ['qual','📐','평탄도 쇼케이스','개발사는 수집까지, 오성은 판 1장마다 입체·불량 위치·현장 알림·사무실 분석까지.',2,'mcd','/flatness-showcase.html'],
+ ['qual','🔍','품질 관제 (큰 화면)','AI 외관 검사 사진과 판 1장마다 평탄도를 큰 화면 하나로.',2,'mcd','/factory-quality.html'],
+ ['qual','👁️','슬리터2 AI 외관 검사 (세이지 빔스)','카메라가 철판 전체 길이를 검사해 스크래치 등 의심 위치를 코일 지도에 남깁니다.',2,'dfc','/slitter2-quality-live'],
+ ['qual','📱','슬리터2 품질 — 현장 태블릿','오늘 작업 신호등 카드 → 코일별 결함 사진.',2,'f','/slitter2-quality-tablet'],
+ ['qual','🚨','레벨링 불량 실시간 (현장)','방금 잘린 판 1장을 입체로 크게, 양호·주의·확인 필요를 바로 표시.',2,'f','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-defect'],
+ ['qual','🧱','절단 판 입체 (판 1장마다)','레이저 실측 표면을 판마다 입체로. 지난 작업도 다시 봅니다.',2,'fd','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-cut'],
+ ['qual','🧭','평탄도 분석 (사무실)','날짜·코일을 골라 판 목록과 불량 위치를 사무실 PC에서.',2,'dc','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-pc'],
+ ['qual','📊','레벨링 품질 대시보드','하루 품질을 한 화면에: 결함 지도·평탄도·박스별.',2,'dc','/leveling-quality-dashboard'],
+ ['qual','🗂️','불량 이미지 저장 · 조회','레벨링·슬리터 불량 사진을 작업자가 등록(한/영)하고 관리자가 조회.',2,'fd','/leveling-defect-hub.html'],
+ ['qual','🧯','장애 원인 분석 (AI)','장비 기록·CCTV를 AI가 분석해 사고 원인을 30분 안에 찾습니다(실제 사고 사례로 만든 시연).',3,'dc',L('incident-analysis'),1],
+ ['ship','🏢','고객사 포털','고객사가 자기 재고·작업·입출고 내역을 직접 보고 인쇄·팩스까지.',1,'k','/portal'],
+ ['ship','🚚','고객 주문 진행 트래커','접수 → 작업지시 → 진행 → 완료 → 출고 5단계를 한눈에.',2,'k',L('customer-order-tracker'),1],
+ ['ship','💬','고객사 AI 챗봇','"내 코일 어디까지 됐어요?" 같은 질문에 Claude가 실데이터로 답합니다.',2,'k',L('customer-chatbot'),1],
+ ['ship','☎️','작업 확인 (거래처별 검색)','전화가 오면 거래처명으로 세 라인 전체 코일 상태를 바로 찾습니다.',2,'o','/work-status-lookup.html'],
+ ['mgmt','🏛️','스마트 ERP 2.0','일계표·작업일보·대표님 보고서·지출결의·계정 관리. 그린ERP 위에 얹은 오성 자체 시스템.',1,'ocd','/',1],
+ ['mgmt','📺','작업현황 대시보드','레벨링·슬리터1·2 라인별 오늘 작업을 PC·휴대폰에서. 대표님은 로그인 없이 바로.',1,'cd','/work-status-3.html'],
+ ['mgmt','💹','계좌 손익 통합','통장 내역 + 그린ERP 매출로 월간 손익을 자동 계산.',2,'c',L('cashflow-pnl'),1],
+ ['mgmt','🧾','거래명세서 입금 확인','명세서와 통장 내역을 맞춰 입금·미입금을 자동 분류.',3,'oc',L('deposit-reconcile'),1],
+ ['mgmt','✍️','자금관리 · 지출결의','기존 엑셀 양식 그대로 지출결의·결재·일계표.',3,'oc','/finance-lab.html'],
+ ['mgmt','🎯','영업 대상 고객사','재고는 맡겼는데 최근 작업이 뜸한 거래처를 자동으로 찾습니다.',2,'c',L('sales-target'),1],
+ ['mgmt','📬','데일리 브리핑','메일·일정을 10분마다 확인해 오늘 할 일을 정리합니다.',2,'c',L('daily-briefing'),1],
+ ['data','🔗','그린ERP 자동 연동','그린ERP 작업지시를 슬리팅 대시보드에 사람 대신 자동 등록. 10분마다 미러링.',1,'o',L('dashboard-sync-monitor'),1],
+ ['data','⚖️','ERP 대조','그린ERP와 대시보드 내용이 다르거나 중복된 곳을 날짜별로 찾아냅니다.',2,'o',L('dashboard-reconcile'),1],
+ ['data','🩺','시스템 상태 모니터','개발 서버·AI 카메라 서버·DB·클라우드가 살아 있는지 15초마다 초록/빨강.',2,'od','/service-monitor.html']
+].map(([z,ic,n,p,s,w,u,lock])=>({z,ic,n,p,s,w,u,lock:!!lock,lan:/ts\.net/.test(u)}));
+const ST={1:['현장 사용','s1'],2:['실데이터','s2'],3:['시연','s3'],4:['개발 중','s4']};
+const WHO={m:'장관 시연',c:'대표님',d:'이사',f:'현장 근로자',k:'고객사',o:'사무실'};
+const PERS=[['all','전체 보기','서비스 전부'],['m','장관 시연','꼭 보여 줄 것'],['c','대표님','실적·속도·품질·자금'],['d','이사','현장 확인'],['f','현장 근로자','태블릿에서 쓰는 것'],['k','고객사','밖에서 보는 것']];
+let persona='all';
+
+/* ───────── 실데이터 ───────── */
+const LIVE={};
+async function findDay(){for(let i=0;i<8;i++){const d=kstDay(i);try{const v=await J(FN+'/vims?mode=worklist&date='+d);if(v.coils&&v.coils.length)return d;}catch(e){}}return null;}
+async function loadLive(){
+  try{
+    const plcQ=s=>J(FN+'/leveler-explore?sql='+encodeURIComponent(s)).catch(()=>null);
+    const [day,plc,lvp]=await Promise.all([findDay(),plcQ('SELECT TIMESTAMP,LINE_SPEED_VALUE,LENGTH FROM plc_data ORDER BY ID DESC LIMIT 1'),plcQ('SELECT TIMESTAMP,SPEEDPPS FROM LEVELING_DATA ORDER BY ID DESC LIMIT 1')]);
+    LIVE.day=day;
+    const row=x=>x&&(x.rows||x.data||x.result||x)[0];
+    const p=row(plc),l=row(lvp),now=Date.now()+9*3600e3;
+    const age=r=>r&&r.TIMESTAMP?(now-Date.parse(String(r.TIMESTAMP).replace(' ','T').replace(/Z?$/,'Z')))/6e4:1e9;
+    LIVE.s2run=p&&age(p)<3&&+p.LINE_SPEED_VALUE>5;LIVE.s2spd=p?+p.LINE_SPEED_VALUE:null;
+    LIVE.lvrun=!!(l&&age(l)<3&&+l.SPEEDPPS>0);LIVE.s2run=!!LIVE.s2run;
+    if(day){const [v,lv]=await Promise.all([J(FN+'/vims?mode=worklist&date='+day).catch(()=>null),J(FN+'/leveling-status?mode=list&date='+day).catch(()=>null)]);
+      const c=(v&&v.coils||[]).filter(x=>(+x.cams>0)||x.work_start);LIVE.s2n=c.length;LIVE.s2ng=c.reduce((a,x)=>a+(+x.ng||0),0);LIVE.s2t=c.reduce((a,x)=>a+(+x.uweight||+x.oweight||0),0)/1000;
+      const lvA=x=>x&&x.ok?[...(x.done||[]),...(x.running?[x.running]:[])]:[];let d=lvA(lv);LIVE.lvday=day;
+      for(let i=1;!d.length&&i<=10;i++){const dd=new Date(Date.parse(day+'T00:00:00Z')-i*864e5).toISOString().slice(0,10);const a=lvA(await J(FN+'/leveling-status?mode=list&date='+dd).catch(()=>null));if(a.length){d=a;LIVE.lvday=dd;}}
+      LIVE.lvn=d.length;LIVE.lvs=d.reduce((a,x)=>a+(+x.sheets||0),0);}
+    LIVE.ok=!!(day||p||l);
+  }catch(e){LIVE.ok=false;}
+  paintLive();
+}
+function zoneLive(id){const d=LIVE.day?(LIVE.day===kstDay(0)?'오늘':LIVE.day.slice(5).replace('-','/')):'';
+  if(!LIVE.ok)return null;
+  if(id==='slit')return LIVE.s2run?`● 슬리터2 가동 중 · ${fmt(LIVE.s2spd)} m/min`:(LIVE.s2n!=null?`${d} 슬리터2 ${fmt(LIVE.s2n)}코일 · ${fmt(LIVE.s2t,1)}t`:null);
+  const dl=LIVE.lvday?(LIVE.lvday===kstDay(0)?'오늘':LIVE.lvday.slice(5).replace('-','/')):'';
+  if(id==='lev')return LIVE.lvrun?'● 레벨링 가동 중':(LIVE.lvn!=null?`${dl} 레벨링 ${fmt(LIVE.lvn)}코일 · 판 ${fmt(LIVE.lvs)}장`:null);
+  if(id==='qual')return LIVE.s2ng!=null?`AI 의심 기록 ${fmt(LIVE.s2ng)}건(${d}) · 판 ${fmt(LIVE.lvs)}장 측정(${dl})`:null;
+  return null;}
+function paintLive(){const lv=$('live');lv.className='live'+(LIVE.ok?' on':'');
+  lv.querySelector('span').textContent=LIVE.ok?`실데이터 연결 · 기준일 ${LIVE.day||'-'}${LIVE.day===kstDay(0)?' (오늘)':' (가장 최근 작업일)'}`:'실데이터 연결 안 됨 — 서비스 지도만 표시';
+  const pub=SV.filter(s=>s.s<=2).length;
+  $('kpis').innerHTML=[[fmt(SV.length),'공정별 대표 서비스'],[LIVE.s2n!=null?fmt((LIVE.s2n||0)+(LIVE.lvn||0)):'-','AI가 검사한 코일 (최근 작업일)'],[LIVE.s2ng!=null?fmt(LIVE.s2ng)+'곳':'-','슬리터 AI 의심 위치 (사람 확인 전)'],[LIVE.lvs!=null?fmt(LIVE.lvs)+'장':'-','레벨링 판 전수 측정']]
+    .map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  ZONES.forEach(z=>{const e=z.pinEl&&z.pinEl.querySelector('em');if(e){const t=zoneLive(z.id);e.textContent=t||'';e.style.display=t?'block':'none';}});
+  if(cur)openZone(cur.id,true);}
+
+/* ───────── 3D 장면 ───────── */
+const cv=$('cv');const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight);
+R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#070c16');scene.fog=new THREE.Fog('#070c16',90,190);
+const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;
+const cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.5,500);cam.position.set(6,62,70);
+const ctl=new OrbitControls(cam,cv);ctl.target.set(2,0,-1);ctl.enableDamping=true;ctl.maxPolarAngle=1.25;ctl.minDistance=20;ctl.maxDistance=140;
+scene.add(new THREE.HemisphereLight('#bcd3ff','#101826',.55));
+const sun=new THREE.DirectionalLight('#fff4e0',2.0);sun.position.set(-40,70,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-70,right:70,top:60,bottom:-60,far:200});scene.add(sun);
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const asphalt=tex(512,512,(g,w,h)=>{g.fillStyle='#1b2230';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const v=20+Math.random()*30|0;g.fillStyle=`rgba(${v+10},${v+18},${v+30},.5)`;g.fillRect(Math.random()*w,Math.random()*h,1.5,1.5);}});
+asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.repeat.set(10,7);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(170,120),new THREE.MeshStandardMaterial({map:asphalt,roughness:.95}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const panelTex=tex(256,256,(g,w,h)=>{g.fillStyle='#c9d1db';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='rgba(60,70,85,.28)';g.fillRect(x,0,3,h);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(x+4,0,2,h);}});
+panelTex.wrapS=panelTex.wrapT=THREE.RepeatWrapping;
+const M={wall:c=>new THREE.MeshStandardMaterial({map:panelTex,color:c||'#d9e0ea',roughness:.6,metalness:.35}),
+ steel:new THREE.MeshStandardMaterial({color:'#c0c8d2',metalness:.9,roughness:.32}),
+ dark:new THREE.MeshStandardMaterial({color:'#2a3342',metalness:.6,roughness:.5}),
+ glass:new THREE.MeshPhysicalMaterial({color:'#9fd8ff',metalness:.1,roughness:.08,transmission:.6,transparent:true,opacity:.55,thickness:.5}),
+ conc:new THREE.MeshStandardMaterial({color:'#3a4250',roughness:.9})};
+const box=(w,h,d,m,x,y,z,p)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;};
+const cyl=(r,h,m,x,y,z,p,rx,rz)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,40),m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;o.castShadow=o.receiveShadow=true;(p||scene).add(o);return o;};
+const coilMat=new THREE.MeshStandardMaterial({map:tex(256,256,(g,w,h)=>{const gr=g.createRadialGradient(w/2,h/2,30,w/2,h/2,128);gr.addColorStop(0,'#5b6573');gr.addColorStop(.3,'#cfd6de');gr.addColorStop(1,'#8a949f');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='rgba(40,50,60,.35)';for(let r=40;r<128;r+=3){g.beginPath();g.arc(w/2,h/2,r,0,7);g.stroke();}g.fillStyle='#0b0f16';g.beginPath();g.arc(w/2,h/2,34,0,7);g.fill();}),metalness:.85,roughness:.35});
+const coil=(x,y,z,p,s=1,ax='z')=>{const g=new THREE.Group();const m=new THREE.Mesh(new THREE.CylinderGeometry(1.3*s,1.3*s,1.1*s,40),[M.steel,coilMat,coilMat]);m.castShadow=true;if(ax==='z')m.rotation.x=Math.PI/2;else m.rotation.z=Math.PI/2;g.add(m);g.position.set(x,y,z);(p||scene).add(g);return g;};
+/* 바닥 구역 패드 + 이름 바닥 글씨 */
+function pad(z,w,d){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({color:z.c,transparent:true,opacity:.09,roughness:1}));m.rotation.x=-Math.PI/2;m.position.set(z.pos[0],.02,z.pos[2]);scene.add(m);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w,d)),new THREE.LineBasicMaterial({color:z.c,transparent:true,opacity:.7}));e.rotation.x=-Math.PI/2;e.position.set(z.pos[0],.05,z.pos[2]);scene.add(e);z.pad=m;z.edge=e;}
+const G={};
+/* 1 주문 접수 — 작은 사무동 + 위성 안테나 + 팩스 */
+{const z=ZI.order,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,16,14);
+ box(10,4.5,7,M.wall('#e8ecf2'),0,2.25,0,g);box(10.4,.4,7.4,M.dark,0,4.7,0,g);
+ for(let i=-1;i<=1;i++)box(2.2,1.6,.1,M.glass,i*3,2.6,3.55,g);
+ const dish=new THREE.Mesh(new THREE.SphereGeometry(1.4,24,12,0,Math.PI*2,0,1.1),M.steel);dish.position.set(3,6.2,-1);dish.rotation.x=-.8;g.add(dish);cyl(.12,1.5,M.dark,3,5.3,-1,g);
+ G.order={g,docs:[]};for(let i=0;i<5;i++){const d=new THREE.Mesh(new THREE.PlaneGeometry(1,1.3),new THREE.MeshBasicMaterial({color:i%2?'#fde68a':'#f9a8d4',transparent:true,opacity:.9,side:2}));g.add(d);G.order.docs.push(d);}}
+/* 2 원자재 창고 — 큰 창고 (앞면 열림) + 코일 줄 */
+{const z=ZI.stock,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,18,16);
+ box(15,.3,11,M.conc,0,.15,0,g);box(.3,6,11,M.wall(),-7.5,3,0,g);box(.3,6,11,M.wall(),7.5,3,0,g);box(15,6,.3,M.wall(),0,3,-5.5,g);
+ const roof=box(15.6,.35,11.6,M.dark,0,6.2,0,g);roof.material=new THREE.MeshStandardMaterial({color:'#4b5566',metalness:.5,roughness:.5,transparent:true,opacity:.35});
+ for(let r=0;r<3;r++)for(let i=0;i<5;i++)coil(-5.2+i*2.6,1.6+(r===2?2.4:0),-3+r%2*3.4,g,1,'z');
+ box(.25,5.6,.25,M.steel,-6,2.8,4.6,g);box(.25,5.6,.25,M.steel,6,2.8,4.6,g);box(12.3,.35,.4,new THREE.MeshStandardMaterial({color:'#f59e0b',metalness:.4,roughness:.5}),0,5.5,4.6,g);}
+/* 공장 홀 (슬리터·레벨링) — 지붕을 반쯤 벗긴 긴 건물 */
+function hall(z,len){const [x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,len+4,13);
+ box(len,.3,10,M.conc,0,.15,0,g);box(len,5.5,.3,M.wall(),0,2.75,-5,g);box(.3,5.5,10,M.wall(),-len/2,2.75,0,g);box(.3,5.5,10,M.wall(),len/2,2.75,0,g);
+ for(let i=0;i<=4;i++){const xx=-len/2+i*len/4;box(.3,6.2,.3,M.dark,xx,3.1,4.8,g);box(.3,.4,10,M.dark,xx,6.2,0,g);}
+ const rf=box(len,.25,10.4,new THREE.MeshStandardMaterial({color:'#5b6575',metalness:.6,roughness:.45}),-len/4,6.5,0,g);rf.scale.x=.5;
+ return g;}
+const strips=[];
+function strip(g,x0,x1,y,z,w,col){const m=new THREE.MeshStandardMaterial({color:col||'#dfe6ee',metalness:.85,roughness:.28,map:tex(256,32,(q,W,H)=>{q.fillStyle='#d7dee6';q.fillRect(0,0,W,H);for(let i=0;i<60;i++){q.fillStyle=`rgba(255,255,255,${Math.random()*.4})`;q.fillRect(Math.random()*W,0,2,H);}})});
+ m.map.wrapS=THREE.RepeatWrapping;const o=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,w),m);o.rotation.x=-Math.PI/2;o.position.set((x0+x1)/2,y,z);g.add(o);strips.push(m);return o;}
+/* 3 슬리터 라인 */
+{const z=ZI.slit,g=hall(z,20);G.slit={rot:[]};
+ const un=coil(-8,1.9,0,g,1.25,'z');G.slit.rot.push(un);
+ box(1.4,2.6,4.2,new THREE.MeshStandardMaterial({color:'#2563eb',metalness:.4,roughness:.45}),-4,1.3,0,g);
+ box(1.6,2.2,4.4,new THREE.MeshStandardMaterial({color:'#0ea5e9',metalness:.4,roughness:.45}),0,1.1,0,g);
+ for(let i=0;i<6;i++){const k=cyl(.55,.08,M.steel,0,2.35,-1.6+i*.64,g,0,0);k.rotation.x=Math.PI/2;G.slit.rot.push(k);}
+ strip(g,-6.7,-.5,1.3,0,3.4);for(let i=0;i<5;i++)strip(g,.6,6.2,1.0,-1.36+i*.68,.6);
+ for(let i=0;i<5;i++){const r=coil(7.6,1.2,-1.36+i*.68,g,.7,'z');r.scale.z=.45;G.slit.rot.push(r);}
+ const tab=box(.9,.65,.06,new THREE.MeshBasicMaterial({color:'#38bdf8'}),-2,2.1,3.2,g);tab.rotation.x=-.4;box(.08,1.7,.08,M.dark,-2,.9,3.2,g);}
+/* 4 레벨링 라인 */
+{const z=ZI.lev,g=hall(z,20);G.lev={rot:[],plates:[]};
+ const un=coil(-8,1.9,0,g,1.25,'z');G.lev.rot.push(un);
+ box(3,2.4,4,new THREE.MeshStandardMaterial({color:'#7c3aed',metalness:.4,roughness:.45}),-3.5,1.2,0,g);
+ for(let i=0;i<6;i++){const r=cyl(.25,3.6,M.steel,-4.7+i*.48,2.55,0,g,Math.PI/2);G.lev.rot.push(r);}
+ box(1.2,3,4.2,new THREE.MeshStandardMaterial({color:'#a855f7',metalness:.4,roughness:.45}),.8,1.5,0,g);
+ const laser=new THREE.Mesh(new THREE.PlaneGeometry(.06,3.4),new THREE.MeshBasicMaterial({color:'#ef4444',transparent:true,opacity:.9}));laser.rotation.x=-Math.PI/2;laser.rotation.z=0;laser.position.set(-1.4,1.32,0);g.add(laser);
+ strip(g,-6.7,.2,1.3,0,3.4);
+ for(let i=0;i<8;i++){const p=box(3,.07,3.2,M.steel,6.5,.5+i*.09,0,g);}
+ const tab=box(.9,.65,.06,new THREE.MeshBasicMaterial({color:'#a78bfa'}),-2,2.1,3.2,g);tab.rotation.x=-.4;box(.08,1.7,.08,M.dark,-2,.9,3.2,g);
+ G.lev.g=g;}
+/* 5 AI 품질 검사 — 유리 큐브 + 스캔 링 + 판 홀로그램 */
+{const z=ZI.qual,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,14,14);
+ box(10,.4,10,M.conc,0,.2,0,g);const cube=box(9,6,9,M.glass,0,3.4,0,g);cube.castShadow=false;
+ const fr=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(9,6,9)),new THREE.LineBasicMaterial({color:'#34d399'}));fr.position.set(0,3.4,0);g.add(fr);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.4,.06,8,80),new THREE.MeshBasicMaterial({color:'#34d399'}));ring.rotation.x=Math.PI/2;g.add(ring);
+ const N=24,geo=new THREE.PlaneGeometry(5,3.4,N,16);const col=[];const pos=geo.attributes.position;
+ for(let i=0;i<pos.count;i++){const px=pos.getX(i),py=pos.getY(i);const h=.35*Math.exp(-((px-1.2)**2+(py+.4)**2)/.9)+.08*Math.sin(px*2.2);pos.setZ(i,h);const cc=new THREE.Color().setHSL(.38-.38*Math.min(1,h/.35),.9,.55);col.push(cc.r,cc.g,cc.b);}
+ geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+ const holo=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,wireframe:true,transparent:true,opacity:.95}));holo.rotation.x=-Math.PI/2;holo.position.y=3;g.add(holo);
+ G.qual={ring,holo};}
+/* 6 출하·고객사 — 도크 + 트럭 */
+{const z=ZI.ship,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,16,14);
+ box(12,1.2,5,M.conc,0,.6,-3,g);box(12,4,.3,M.wall(),0,3.2,-5.4,g);
+ const tr=new THREE.Group();g.add(tr);box(7,.5,2.6,M.dark,0,.8,0,tr);box(2.2,2.4,2.6,new THREE.MeshStandardMaterial({color:'#facc15',metalness:.3,roughness:.4}),4.2,1.9,0,tr);
+ box(.1,1,2.2,M.glass,5.33,2.4,0,tr);for(const xx of[-2.5,1,4.2])for(const zz of[-1.35,1.35])cyl(.5,.4,M.dark,xx,.5,zz,tr,Math.PI/2);
+ coil(-1.5,1.9,0,tr,.9,'x');coil(1.2,1.9,0,tr,.9,'x');tr.position.set(0,0,2.6);G.ship={tr};}
+/* 7 경영 사무동 — 유리 빌딩 */
+{const z=ZI.mgmt,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,14,14);
+ box(9,14,8,new THREE.MeshPhysicalMaterial({color:'#7fb3e6',metalness:.6,roughness:.12,clearcoat:1}),0,7,0,g);
+ for(let y=1;y<14;y+=1.4)box(9.1,.12,8.1,M.dark,0,y,0,g);
+ const lit=new THREE.MeshBasicMaterial({color:'#fde68a'});for(let i=0;i<14;i++)box(.9,.6,.05,lit,-3.6+Math.random()*7.2,1.6+Math.floor(Math.random()*9)*1.4,4.04,g);
+ G.mgmt={g};}
+/* 8 데이터 센터 — 서버 랙 + 클라우드 */
+{const z=ZI.data,[x,,c]=z.pos,g=new THREE.Group();g.position.set(x,0,c);scene.add(g);pad(z,16,10);
+ box(12,4,6,M.wall('#cfd7e2'),0,2,0,g);G.data={leds:[]};
+ for(let i=0;i<6;i++){box(1.3,3,.1,M.dark,-4.2+i*1.7,1.8,3.06,g);for(let j=0;j<6;j++){const l=box(.9,.08,.05,new THREE.MeshBasicMaterial({color:j%3?'#22d3ee':'#34d399'}),-4.2+i*1.7,.6+j*.45,3.12,g);G.data.leds.push(l);}}
+ const cl=new THREE.Group();cl.position.set(0,10,0);g.add(cl);const cm=new THREE.MeshStandardMaterial({color:'#e0f2fe',emissive:'#38bdf8',emissiveIntensity:.25,roughness:.8,transparent:true,opacity:.9});
+ [[0,0,0,1.8],[1.8,-.3,0,1.3],[-1.8,-.3,0,1.3],[.9,.8,0,1.2],[-.8,.7,0,1.1]].forEach(([a,b,c2,r])=>{const s=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),cm);s.position.set(a,b,c2);cl.add(s);});G.data.cloud=cl;}
+
+/* 데이터 흐름: 주문→창고→라인→품질→출하→경영 / 데이터센터↔모두 */
+const flows=[];
+function arc(a,b,col,h=6,n=10,spd=.12){const A=new THREE.Vector3(a[0],1.2,a[2]),B=new THREE.Vector3(b[0],1.2,b[2]);const mid=A.clone().add(B).multiplyScalar(.5);mid.y=h;
+ const cur=new THREE.QuadraticBezierCurve3(A,mid,B);const tube=new THREE.Mesh(new THREE.TubeGeometry(cur,48,.07,6),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.35}));scene.add(tube);
+ const dots=[];for(let i=0;i<n;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshBasicMaterial({color:col}));scene.add(d);dots.push(d);}
+ flows.push({cur,dots,spd,tube});}
+const P=id=>ZI[id].pos;
+arc(P('order'),P('stock'),'#f472b6',4);arc(P('stock'),P('slit'),'#fb923c',5);arc(P('stock'),P('lev'),'#fb923c',5);
+arc(P('slit'),P('qual'),'#38bdf8',5);arc(P('lev'),P('qual'),'#a78bfa',5);arc(P('qual'),P('ship'),'#34d399',5);arc(P('ship'),P('mgmt'),'#facc15',5);
+['order','stock','slit','lev','qual','ship','mgmt'].forEach(id=>arc([P('data')[0],0,P('data')[2]],P(id),'#22d3ee',13,4,.07));
+
+/* ───────── 핀 / 패널 / 흐름 바 ───────── */
+const PINY={order:8,stock:8,slit:8,lev:8,qual:8.5,ship:6,mgmt:15.5,data:13};
+ZONES.forEach(z=>{const n=SV.filter(s=>s.z===z.id).length;const el=document.createElement('div');el.className='pin';el.style.setProperty('--c',z.c);
+  el.innerHTML=`<div class="box"><b><span class="no">${z.no}</span>${esc(z.name)}</b><span>서비스 ${n}개</span><em style="display:none"></em></div><div class="stem"></div>`;
+  el.addEventListener('click',()=>{stopTour();openZone(z.id);});$('pins').appendChild(el);z.pinEl=el;z.anchor=new THREE.Vector3(z.pos[0],PINY[z.id],z.pos[2]);});
+$('flow').innerHTML=ZONES.filter(z=>z.id!=='data').map((z,i)=>`${i?'<span class="ar">›</span>':''}<span class="st" data-z="${z.id}" style="--c:${z.c}"><i>${z.no}</i>${esc(z.name)}</span>`).join('')+`<span class="ar">·</span><span class="st" data-z="data" style="--c:${ZI.data.c}"><i>8</i>${esc(ZI.data.name)}</span><button class="tour" id="tour">▶ 자동 둘러보기</button>`;
+$('flow').addEventListener('click',e=>{const s=e.target.closest('.st');if(s){stopTour();openZone(s.dataset.z);}});
+$('persona').insertAdjacentHTML('beforeend',PERS.map(([k,n,s])=>`<button data-p="${k}" class="${k==='all'?'on':''}">${esc(n)}<small>${esc(s)}</small></button>`).join(''));
+$('persona').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;persona=b.dataset.p;document.querySelectorAll('#persona button').forEach(x=>x.classList.toggle('on',x===b));applyPersona();});
+const fits=s=>persona==='all'||s.w.includes(persona);
+function applyPersona(){ZONES.forEach(z=>{const has=SV.some(s=>s.z===z.id&&fits(s));z.pinEl.classList.toggle('dim',!has);z.pad.material.opacity=has?.09:.02;z.edge.material.opacity=has?.7:.12;});if(cur)openZone(cur.id,true);}
+let cur=null,fly=null;
+const ZV={order:[-14,22,8],stock:[-14,22,30],slit:[6,20,6],lev:[6,20,34],qual:[28,20,18],ship:[46,18,32],mgmt:[48,22,6],data:[26,22,-4]};
+function openZone(id,keep){const z=ZI[id];cur=z;
+  ZONES.forEach(o=>o.pinEl.classList.toggle('sel',o===z));document.querySelectorAll('#flow .st').forEach(s=>s.classList.toggle('on',s.dataset.z===id));
+  $('pT').innerHTML=`<span style="color:${z.c}">${z.no}.</span> ${esc(z.name)}`;$('pW').textContent=z.why;$('pB').innerHTML=`<div><small>예전</small>${esc(z.bf)}</div><span>→</span><div class="nw"><small>지금</small>${esc(z.nw)}</div>`;
+  const lt=zoneLive(id);$('pL').hidden=!lt;if(lt)$('pL').textContent='실데이터 · '+lt;
+  const list=SV.filter(s=>s.z===id).sort((a,b)=>(fits(b)-fits(a))||(a.s-b.s));
+  $('pS').innerHTML=list.map(s=>{const [sn,sc]=ST[s.s];return `<a class="svc${fits(s)?'':' dim'}" href="${esc(s.u)}" target="_blank" rel="noopener"><div class="t"><span class="ic">${s.ic}</span>${esc(s.n)}<span class="go">${s.lock?'🔒 ':''}${s.lan?'🏠 ':''}열기 ↗</span></div><p>${esc(s.p)}</p><div class="chips"><span class="chip ${sc}">● ${sn}</span>${[...s.w].filter(c=>c!=='m').map(c=>`<span class="chip">${esc(WHO[c])}</span>`).join('')}</div></a>`;}).join('');
+  $('panel').classList.add('open');
+  if(!keep){const t1=new THREE.Vector3(z.pos[0]+9,1,z.pos[2]+2),off=new THREE.Vector3(...ZV[id]).sub(new THREE.Vector3(z.pos[0],0,z.pos[2])).multiplyScalar(1.55);fly={t0:performance.now(),p0:cam.position.clone(),t0v:ctl.target.clone(),p1:t1.clone().add(off),t1};}}
+$('pX').addEventListener('click',()=>{$('panel').classList.remove('open');cur=null;ZONES.forEach(o=>o.pinEl.classList.remove('sel'));document.querySelectorAll('#flow .st').forEach(s=>s.classList.remove('on'));
+  fly={t0:performance.now(),p0:cam.position.clone(),t0v:ctl.target.clone(),p1:new THREE.Vector3(6,62,70),t1:new THREE.Vector3(2,0,-1)};});
+/* 자동 둘러보기 */
+let tourT=null,tourI=0;const TOUR=['order','stock','slit','lev','qual','ship','mgmt','data'];
+function stopTour(){if(tourT){clearInterval(tourT);tourT=null;$('tour').textContent='▶ 자동 둘러보기';}}
+$('flow').addEventListener('click',e=>{if(e.target.id!=='tour')return;if(tourT){stopTour();return;}tourI=0;openZone(TOUR[0]);$('tour').textContent='■ 멈춤';tourT=setInterval(()=>{tourI++;if(tourI>=TOUR.length){stopTour();$('pX').click();return;}openZone(TOUR[tourI]);},10000);});
+ctl.addEventListener('start',()=>{fly=null;});
+
+/* ───────── 루프 ───────── */
+const v3=new THREE.Vector3();let last=performance.now();const sp=Q.get('still')!=null;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  if(fly){const k=Math.min(1,(now-fly.t0)/1600),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;cam.position.lerpVectors(fly.p0,fly.p1,e);ctl.target.lerpVectors(fly.t0v,fly.t1,e);if(k>=1)fly=null;}
+  ctl.update();
+  const s2on=LIVE.ok?LIVE.s2run!==false:true,lvon=LIVE.ok?LIVE.lvrun!==false:true;const sp2=s2on?1:.15,splv=lvon?1:.15;
+  G.slit.rot.forEach((o,i)=>{if(i===0)o.children[0].rotation.y+=dt*.8*sp2;else o.rotation.y+=dt*3*sp2;});
+  G.lev.rot.forEach((o,i)=>{if(i===0)o.children[0].rotation.y+=dt*.6*splv;else o.rotation.y+=dt*4*splv;});
+  strips.forEach((m,i)=>{m.map.offset.x-=dt*(i<6?.6*sp2:.4*splv);});
+  G.qual.ring.position.y=.6+(Math.sin(t*1.3)*.5+.5)*5.4;G.qual.holo.rotation.z=t*.3;
+  G.order.docs.forEach((d,i)=>{const k=(t*.35+i/5)%1;d.position.set(-3+k*6,5+Math.sin(k*Math.PI)*3,1.5);d.rotation.y=t+i;d.material.opacity=Math.sin(k*Math.PI);});
+  G.ship.tr.position.x=Math.sin(t*.25)*1.2;
+  G.data.leds.forEach((l,i)=>{l.visible=Math.sin(t*6+i*1.7)>-.4;});G.data.cloud.position.y=10+Math.sin(t)*.3;
+  flows.forEach(f=>f.dots.forEach((d,i)=>{const k=(t*f.spd+i/f.dots.length)%1;f.cur.getPoint(k,d.position);}));
+  R.render(scene,cam);
+  const W=innerWidth,H=innerHeight;ZONES.forEach(z=>{v3.copy(z.anchor).project(cam);const vis=v3.z<1;z.pinEl.style.display=vis?'':'none';z.pinEl.style.left=((v3.x+1)/2*W)+'px';z.pinEl.style.top=((1-v3.y)/2*H)+'px';});
+  if(!sp)requestAnimationFrame(frame);}
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();});
+$('hint').remove();applyPersona();paintLive();requestAnimationFrame(frame);
+if(sp){setTimeout(()=>frame(performance.now()),50);window.__frame=()=>frame(performance.now());}
+if(Q.get('zone'))openZone(Q.get('zone'));
+loadLive();setInterval(loadLive,60000);
+</script>
+</body>
+</html>
