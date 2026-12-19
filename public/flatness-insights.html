@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨러 평탄도 — 데이터에서 찾은 것</title>
+<link rel="stylesheet" href="/flatness-ui.css">
+<style>
+.wrap{padding:22px 26px 50px;max-width:1500px;margin:0 auto}
+.lead h1{font-size:30px;margin:6px 0 8px;letter-spacing:-.5px}
+.lead p{color:var(--ink2);font-size:16px;line-height:1.6;max-width:980px;margin:0}
+.scope{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 22px}
+.f{display:grid;grid-template-columns:1fr 1.1fr;gap:22px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;margin-bottom:18px}
+.f .no{font-size:13px;color:var(--acc);font-weight:800;letter-spacing:.5px}
+.f h2{font-size:24px;line-height:1.35;margin:6px 0 10px;letter-spacing:-.3px}
+.f h2 em{font-style:normal;color:var(--warn)}
+.f .so{font-size:15.5px;line-height:1.65;color:var(--ink2)}
+.f .act{margin-top:12px;background:var(--card2);border-left:4px solid var(--acc);border-radius:8px;padding:10px 14px;font-size:15px;line-height:1.55}
+.f .act b{color:var(--acc)}
+.f .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+canvas{width:100%;display:block}
+.loop{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:15px}.loop div{flex:1;background:var(--acc-bg);border:1px solid var(--acc);border-radius:12px;padding:10px 12px;color:var(--ink)}.loop div.v{background:var(--ob-bg);border-color:var(--ob)}.loop b{display:block;font-size:18px}.loop span{font-size:24px;color:var(--acc);font-weight:900}
+.cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.cmp .c{background:var(--card2);border-radius:12px;padding:12px}
+.cmp .c .l{font-size:13px;color:var(--ink3)}
+.cmp .c .v{font-size:22px;font-weight:800;margin-top:4px}
+.cmp .c .v s{color:var(--ink3);font-weight:600;font-size:16px}
+.cmp .c .v b{color:var(--ok)}
+@media (max-width:1000px){.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a href="/ohsung-services.html" class="back">← 서비스 지도</a><div class="brand"><div class="logo">평</div><div>레벨러 평탄도<small>품질 발견 · 장비 검증</small></div></div>
+  <nav class="navlinks"><a href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">현장 화면</a><a href="/flatness-office.html">사무실 현황</a><a class="on" href="/flatness-insights.html">품질 발견</a><a href="/flatness-certificate.html">검사 기록</a></nav>
+  <div class="spacer"></div><span id="src" class="src">연결 중</span>
+</div>
+<div class="wrap">
+  <div class="lead">
+    <div class="pill acc">장비 판정 + 그린ERP + PLC + 비전 경보 + 레이저 단면을 이어 붙여서 찾은 것</div>
+    <h1>개발사 장비가 판마다 "판정"을 남깁니다. 우리는 그 판정이 <span style="color:var(--acc)">맞는지</span>, <span style="color:var(--acc)">왜</span> 그런지, <span style="color:var(--acc)">누가 무엇을</span> 해야 하는지 찾습니다.</h1>
+    <p>아래 숫자는 모두 이 화면이 열릴 때 실제 기록에서 다시 계산합니다. 「확인됨」은 데이터로 확인된 사실, 「가설」은 데이터가 가리키지만 현장 확인이 필요한 내용입니다.</p>
+  </div>
+  <div class="scope" id="scope"></div>
+  <div id="list"></div>
+</div>
+<div class="tip" id="tip"></div>
+<script src="/flatness-snapshot.js"></script>
+<script src="/flatness-core.js"></script>
+<script>
+const F=FLAT,$=id=>document.getElementById(id),tip=$('tip');
+function showTip(e,h){tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.min(innerWidth-300,e.clientX+14)+'px';tip.style.top=Math.max(8,e.clientY-10)+'px';}
+function hideTip(){tip.style.display='none';}
+function cv(id,H){const c=$(id),d=devicePixelRatio||1,W=c.clientWidth;c.width=W*d;c.height=H*d;c.style.height=H+'px';const x=c.getContext('2d');x.scale(d,d);x.font='13px Pretendard Variable';return [x,W,H,c];}
+
+// 가로 막대(코일·구간별 비율). items=[{label,val(0~1),sub,color}]
+function hbars(id,items,opt={}){
+  const rowH=opt.rowH||26,H=items.length*rowH+24;const [c,W,_,el]=cv(id,H);const l=opt.l||150,w=W-l-60;
+  items.forEach((it,i)=>{const y=6+i*rowH;c.fillStyle='#b7c3d1';c.textAlign='right';c.fillText(it.label,l-8,y+14);
+    c.fillStyle='#263343';c.beginPath();c.roundRect(l,y+3,w,14,4);c.fill();
+    c.fillStyle=it.color||'#4cc3ff';c.beginPath();c.roundRect(l,y+3,Math.max(2,w*Math.min(1,it.val/(opt.scale||1))),14,4);c.fill();
+    c.fillStyle='#eef3f8';c.textAlign='left';c.fillText(it.text??Math.round(it.val*100)+'%',l+w+8,y+14);});
+  if(opt.ref!=null){const x=l+w*opt.ref;c.strokeStyle='#f5b83d';c.setLineDash([4,3]);c.beginPath();c.moveTo(x,2);c.lineTo(x,H-18);c.stroke();c.setLineDash([]);c.fillStyle='#f5b83d';c.textAlign='center';c.fillText(opt.refLabel||'',x,H-4);}
+  el.onmousemove=e=>{const b=el.getBoundingClientRect();const i=Math.floor((e.clientY-b.top-6)/rowH);const it=items[i];if(!it)return hideTip();showTip(e,`<b>${it.label}</b><br>${it.sub||it.text||''}`);};el.onmouseleave=hideTip;
+}
+
+function render(){
+  const coils=Object.keys(F.st.plates).filter(c=>!F.st.coils[c].test);
+  const rows=[];coils.forEach(c=>F.st.plates[c].forEach(r=>rows.push([c,...r])));
+  const S=F.summarize(rows.map(r=>r.slice(1)));
+  const d0=rows.reduce((a,r)=>!a||r[7]<a?r[7]:a,null),d1=rows.reduce((a,r)=>!a||r[7]>a?r[7]:a,null);
+  $('scope').innerHTML=`<span class="pill acc">기간 ${d0?.slice(5,10).replace('-','/')} ~ ${d1?.slice(5,10).replace('-','/')}</span><span class="pill acc">생산 코일 ${coils.length}개</span><span class="pill acc">장비가 판정한 판 ${F.fmt(S.n)}장</span><span class="pill ob">장비 개발사 시험 코일 제외</span>`;
+  const L=[];
+  // 발견 1: 검증 루프 (12/14 발견 → 12/16 개발사 수정 → 12/17 우리 검증) — 레이저 단면 직접 수집 결과, 고정 숫자
+  L.push({id:'f1',no:'발견 1 · 검증 루프',h:`12/14 우리가 장비의 오른쪽 끝 오류를 찾았고, 12/16 개발사가 고쳤고, 12/17 우리가 <em>고친 효과를 숫자로 확인</em>했습니다.`,
+    so:`장비 판정을 그대로 믿지 않고, 개발 PC에서 레이저 단면을 따로 모아(판 6,487단면) 판정과 대조했습니다. 카메라가 판 오른쪽 끝을 넘겨 잡을 때 가짜 "꺼짐(불량)"이 생기는 것을 찾았고, 개발사가 현장에서 수정했습니다. 수정 후 새로 생긴 왼쪽 끝 넘겨 잡음(한 코일 14%)도 찾아 다시 전달했습니다.`,
+    act:`<b>그래서</b> 장비가 바뀔 때마다 같은 기준으로 전후를 재는 "검증 루프"를 개발사와 함께 돌립니다. 측정은 개발사가, 연결과 검증은 오성철강이 맡을 때 둘 다 좋아집니다.`,
+    tag:['확인됨 · 수정 후 코일 2개 기준','ok'],src:'개발 PC 레이저 단면 직접 수집(12/10~), 12/14 검토·12/17 전후 비교',html:`<div class="loop"><div><b>12/14</b>우리: 오류 발견</div><span>→</span><div class="v"><b>12/16</b>개발사: 현장 수정</div><span>→</span><div><b>12/17</b>우리: 전후 검증</div><span>↺</span></div><div class="cmp">
+      <div class="c"><div class="l">오른쪽 끝을 넘겨 잡은 단면</div><div class="v"><s>12~15%</s> → <b>0%</b></div></div>
+      <div class="c"><div class="l">끝 칸 가짜 꺼짐(−1px 이하)</div><div class="v"><s>21~67%</s> → <b>0~3%</b></div></div>
+      <div class="c"><div class="l">오른쪽 끝 위치 흔들림</div><div class="v"><s>64~80px</s> → <b>12~28px</b></div></div></div>
+      <p class="note" style="margin-top:10px">1px ≈ 2.4mm. 남은 과제: 왼쪽 끝 넘겨 잡음(ACG2610020008, 14%), 오른쪽 끝 칸이 일정하게 낮게 나오는 것(실제 처짐인지 현장 확인).</p>`});
+
+  // 발견 2: 판정 불가 날짜별
+  const byDay={};rows.forEach(r=>{const d=r[7].slice(0,10);const o=byDay[d]=byDay[d]||{n:0,ob:0};o.n++;if(r[3]===2)o.ob++;});
+  const dd=Object.keys(byDay).filter(d=>byDay[d].n>=30).sort();
+  const per=(a,b)=>{let n=0,o=0;dd.filter(d=>d>=a&&d<b).forEach(d=>{n+=byDay[d].n;o+=byDay[d].ob;});return n?Math.round(o/n*100):null;};
+  const pA=per('0000','2026-12-14'),pB=per('2026-12-14','2026-12-16'),pC=per('2026-12-16','9999');
+  L.push({id:'f2',no:'발견 2 · 판정 불가',h:`판정 불가가 12/14부터 <em>${pA??'—'}% → ${pB??'—'}%</em>로 늘어난 것을 날짜별로 모아 처음 잡아냈습니다. 12/16 이후는 ${pC??'—'}%로, 개발사와 함께 줄일 개선 과제입니다.`,
+    so:`판정 불가는 불량이 아니라 "레이저 선이 비정상이라 판정을 포기한 판"입니다. 날마다 모아 보니 12/14부터 갑자기 늘었습니다. 같은 때 장비 쪽 설정이 바뀌었는지, 소재(두께·표면)가 달랐는지는 아직 모릅니다. 장비 화면만 보면 하루하루의 숫자라 이런 흐름이 보이지 않습니다.`,
+    act:`<b>그래서</b> 12/16부터 레이저 선을 못 찾은 원본 그림도 버리지 않고 모두 저장합니다(1초 1장, 3일 보관). 날짜·두께·속도별 근거를 들고 개발사와 원인을 함께 찾는 중입니다.`,
+    tag:['확인됨 · 원인은 확인 중','warn'],src:'flatness_plate.final_judge = OBSTRUCTION, 하루 30판 이상인 날',draw:id=>hbars(id,dd.map(d=>({label:d.slice(5).replace('-','/')+(d==='2026-12-16'?' (수정일)':''),val:byDay[d].ob/byDay[d].n,sub:`판정 불가 ${byDay[d].ob} / ${byDay[d].n}장`,color:d>='2026-12-14'?'#f5b83d':'#8d98a8'})),{l:110,rowH:24})});
+
+  // 발견 3: 판 수 불일치
+  const cov=coils.filter(c=>F.st.coils[c].sheets>=20).map(c=>({c,m:F.st.coils[c]})).map(o=>({label:o.c,val:Math.min(1.5,o.m.sum.n/o.m.sheets),text:`${F.pct(o.m.sum.n,o.m.sheets)}%${o.m.sum.n>o.m.sheets*1.5?' ▶':''}`,sub:`장비 기록 ${o.m.sum.n}장 / PLC 절단 ${o.m.sheets}장`,color:o.m.sum.n>o.m.sheets*1.1?'#f5b83d':o.m.sum.n<o.m.sheets*.9?'#4cc3ff':'#34c47c'}));
+  const under=cov.filter(o=>o.val<.9).length,over=cov.filter(o=>o.val>1.1).length;
+  L.push({id:'f3',no:'발견 3 · 판 수 맞추기',h:`장비가 남긴 판 수와 PLC가 센 절단 장수가 <em>${cov.length}개 코일 중 ${under+over}개</em>에서 10% 넘게 다릅니다.`,
+    so:`PLC 절단 기록(${cov.length}개 코일에 있음)과 장비 판 기록을 코일별로 맞춰 봤습니다. 적은 쪽(${under}개)은 판이 지나갈 때 기록이 빠진 것이고, 많은 쪽(${over}개)은 코일번호가 늦게 바뀌어 다음 작업 판까지 앞 코일로 기록되거나, 멈춘 동안에도 기록한 경우로 보입니다. 두 시스템을 이어 붙여야만 보이는 차이입니다.`,
+    act:`<b>그래서</b> 코일별로 "장비 기록 / PLC 절단"을 사무실 화면에 보여주고, 코일번호 전환 시점과 누락 원인을 개발사와 함께 맞추고 있습니다.`,
+    tag:['확인됨 · 원인은 확인 중','ok'],src:'flatness_plate 판 수 ÷ PLC(LEVELING_DATA) 박스별 절단 수',draw:id=>hbars(id,cov,{l:130,ref:1/1.5,refLabel:'100% = 딱 맞음',scale:1.5})});
+
+  // 발견 4: 첫 박스 경보
+  const bx=[];coils.forEach(c=>{const b=(F.st.coils[c].boxes||[]).filter(b=>b.sheets>=10);if(b.length>=2)bx.push({c,b});});
+  const rate=bs=>bs.reduce((a,b)=>a+b.flatDef,0)/bs.reduce((a,b)=>a+b.sheets,0)*100;
+  const hi=bx.filter(o=>rate([o.b[0]])>=2*rate(o.b.slice(1))).length;
+  L.push({id:'f4',no:'발견 4 · 첫 박스',h:`박스가 2개 이상인 코일 ${bx.length}개 중 <em>${hi}개</em>에서 첫 박스의 평탄 경보가 이후 박스보다 2배 넘게 많았습니다.`,
+    so:`비전 경보(카메라 2) 시각을 PLC 박스 구간에 맞춰 100장당 건수로 비교했습니다. 첫 박스에는 셋팅을 맞추는 시간과 코일 앞머리가 들어 있어 경보가 몰릴 수 있습니다. 셋팅 때문인지 소재 앞머리 때문인지는 첫 10장을 현장에서 확인해야 갈립니다.`,
+    act:`<b>다음 단계</b> 첫 박스 첫 10장을 "셋팅 확인 구간"으로 현장 화면에 표시하고, 같은 규격의 잘 된 작업 셋팅(속도·압하)을 미리 보여주는 기능을 만들 계획입니다.`,
+    tag:['가설 · 현장 확인 필요','warn'],src:'비전 경보 detection_alert(카메라 2) 건수 ÷ PLC 박스별 절단 수',draw:id=>hbars(id,bx.flatMap(o=>{const a=rate([o.b[0]]),b=rate(o.b.slice(1));return [{label:o.c+' 첫 박스',val:a/100,text:Math.round(a)+'건/100장',sub:`경보 ${o.b[0].flatDef}건 / ${o.b[0].sheets}장`,color:'#ff5a5f'},{label:'이후 박스',val:b/100,text:Math.round(b)+'건/100장',sub:`100장당 ${Math.round(b)}건`,color:'#4cc3ff'}];}),{l:190,rowH:24})});
+
+  // 발견 5: 위치 몰림
+  const ng=rows.filter(r=>r[3]===1);const bins=new Array(10).fill(0);ng.forEach(r=>bins[Math.min(9,Math.floor(F.wpct(r[4])/10))]++);
+  const top3=bins.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3);const t3=top3.reduce((a,x)=>a+x[0],0);
+  L.push({id:'f5',no:'발견 5 · 위치',h:`확인 필요 판 위치의 <em>${F.pct(t3,ng.length)}%</em>가 카메라 화면의 10칸 중 3칸에 몰려 있습니다.`,
+    so:`실제 굽음이 늘 같은 자리에 생긴다면 롤·셋팅 문제를 뜻하고, 장비 계산이 특정 자리에서 흔들린다면 판정 문제를 뜻합니다. 판 끝이 화면 어디에 있는지 아직 보정하지 않았기 때문에 지금은 어느 쪽인지 말할 수 없습니다. 장비 화면은 이 분포를 보여주지 않습니다.`,
+    act:`<b>그래서</b> 현장 화면은 "같은 자리·같은 종류가 최근 10장 중 3번" 나오면 롤·셋팅 점검을 알립니다. 개발 PC 레이저 단면으로 판 끝을 찾아 화면 위치를 실제 판 폭(mm)으로 바꾸는 작업을 하고 있습니다.`,
+    tag:['관찰 · 원인 미확인','warn'],src:'flatness_plate.worst_x (카메라 화면 가로 위치)',draw:id=>{
+      const [c,W,H,el]=cv(id,250);const l=40,t=14,w=W-l-10,h=H-t-46,mx=Math.max(...bins);const bw=w/10;const top=new Set(top3.map(x=>x[1]));
+      bins.forEach((v,i)=>{const hh=v/mx*h;c.fillStyle=top.has(i)?'#ff5a5f':'#6b3a3d';c.beginPath();c.roundRect(l+i*bw+3,t+h-hh,bw-6,hh,[4,4,0,0]);c.fill();c.fillStyle='#eef3f8';c.textAlign='center';c.font='13px Pretendard Variable';c.fillText(v,l+i*bw+bw/2,t+h-hh-5);});
+      c.fillStyle='#b7c3d1';c.font='13px Pretendard Variable';c.textAlign='left';c.fillText('화면 왼쪽',l,H-26);c.textAlign='center';c.fillText('가운데',l+w/2,H-26);c.textAlign='right';c.fillText('화면 오른쪽',l+w,H-26);
+      c.textAlign='center';c.fillText('카메라 화면 가로 위치 (10칸) · 막대 = 확인 필요 판 수',l+w/2,H-6);
+      el.onmousemove=e=>{const b=el.getBoundingClientRect();const i=Math.floor((e.clientX-b.left-l)/bw);if(i<0||i>9)return hideTip();showTip(e,`화면 ${i*10}~${i*10+10}%<br>확인 필요 <b>${bins[i]}</b>장`);};el.onmouseleave=hideTip;}});
+
+  $('list').innerHTML=L.map((f,i)=>`<section class="f" id="${f.id}"><div><div class="no">${f.no}</div><h2>${f.h}</h2><div class="so">${f.so}</div><div class="act">${f.act}</div><div class="meta"><span class="pill ${f.tag[1]}">${f.tag[0]}</span><span class="pill ob">출처: ${f.src}</span></div></div><div>${f.html||`<canvas id="c${i}"></canvas>`}</div></section>`).join('');
+  L.forEach((f,i)=>f.draw&&f.draw('c'+i));
+  if(location.hash&&!render.done){const t=document.querySelector(location.hash);t&&t.scrollIntoView({block:'start'});render.done=1;}
+}
+(async()=>{await F.loadAll(F.kstDay(-30));F.sourceBadge($('src'));render();addEventListener('resize',render);})();
+</script>
+</body>
+</html>

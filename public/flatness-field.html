@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레벨러 평탄도 — 현장 작업자 화면</title>
+<link rel="stylesheet" href="/flatness-ui.css">
+<style>
+html,body{height:100%;overflow:hidden}
+body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh}
+.bar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.bar .coil{font-size:26px;font-weight:850;letter-spacing:-.3px}
+.bar .meta{font-size:19px;color:var(--ink2);font-weight:600}
+.clock{font-size:24px;font-weight:800}
+#replayBand{display:none;background:var(--warn);color:#1b1300;font-weight:800;font-size:20px;padding:8px 18px;align-items:center;gap:14px}
+#replayBand button{background:#1b1300;color:var(--warn);border:0;border-radius:12px;min-height:52px;min-width:110px;font-weight:800;font-size:18px}
+main{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;padding:14px 18px;min-height:0}
+.left,.right{display:grid;gap:14px;min-height:0}
+.left{grid-template-rows:auto minmax(0,1fr)}
+.right{grid-template-rows:auto auto auto minmax(0,1fr)}
+.verdict{border-radius:20px;padding:18px 24px;display:flex;flex-direction:column;gap:6px}
+.verdict.ok{background:linear-gradient(135deg,#123826,#0f2a1d);border:3px solid var(--ok)}
+.verdict.ng{background:linear-gradient(135deg,#4a1416,#2c0d0e);border:3px solid var(--ng)}
+.verdict.ob{background:linear-gradient(135deg,#252c36,#1a2028);border:3px dashed var(--ob)}
+.verdict.none{background:var(--card);border:3px solid var(--line)}
+.verdict.flash{animation:flash 1s 6}
+@keyframes flash{50%{box-shadow:0 0 0 12px rgba(255,90,95,.4)}}
+.vtop{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.vword{font-size:76px;font-weight:900;letter-spacing:-2px;line-height:1}
+.vword .ic{font-size:60px;margin-right:6px}
+.verdict.ok .vword{color:var(--ok)} .verdict.ng .vword{color:#ff7a7e} .verdict.ob .vword{color:#d5dce4}
+.vsheet{font-size:26px;font-weight:800;color:var(--ink)}
+.vwhy{font-size:28px;font-weight:800}
+.vsub{font-size:20px;color:var(--ink2);line-height:1.4}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;display:flex;flex-direction:column;min-height:0}
+.panel h3{margin:0 0 6px;font-size:20px;color:var(--ink2);font-weight:800;display:flex;gap:10px;align-items:center}
+canvas{display:block;width:100%;flex:1;min-height:0}
+.todo{border-radius:18px;padding:16px 20px;background:var(--card2);border:2px solid var(--line2)}
+.todo .lab{font-size:17px;color:var(--ink3);font-weight:800;margin-bottom:4px}
+.todo .msg{font-size:30px;font-weight:900;line-height:1.25}
+.todo .msg2{font-size:20px;color:var(--ink2);margin-top:6px;line-height:1.4}
+.todo.alert{background:var(--ng-bg);border-color:var(--ng)} .todo.warn{background:var(--warn-bg);border-color:var(--warn)}
+.cnts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cnt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px}
+.cnt b{display:block;font-size:46px;font-weight:900;line-height:1.05}
+.cnt span{font-size:19px;color:var(--ink2);font-weight:700}
+.cnt.ok b{color:var(--ok)} .cnt.ng b{color:#ff7a7e} .cnt.ob b{color:#d5dce4}
+.prog{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:19px;color:var(--ink2);font-weight:700}
+.prog b{color:var(--ink);font-size:26px}
+footer{padding:8px 18px 12px;border-top:1px solid var(--line)}
+footer .lab{display:flex;justify-content:space-between;font-size:17px;color:var(--ink2);margin-bottom:6px;font-weight:700}
+#strip{display:flex;gap:4px;height:54px}
+#strip .s{flex:1;border-radius:7px;display:grid;place-items:center;font-size:18px;font-weight:900;color:rgba(0,0,0,.6);min-width:0;cursor:pointer}
+#strip .s.ok{background:var(--ok)} #strip .s.ng{background:var(--ng);color:#fff}
+#strip .s.ob{background:repeating-linear-gradient(45deg,#8d98a8 0 5px,#5b6574 5px 10px);color:#11161c}
+#strip .s.cur{outline:4px solid #fff;outline-offset:1px}
+#strip .s.empty{background:var(--card)}
+.btn{background:var(--card2);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:6px 14px;font-weight:800;font-size:16px}
+@media (max-height:620px){
+  .vword{font-size:52px}.vword .ic{font-size:42px}.vsheet{font-size:20px}.vwhy{font-size:22px}.vsub{font-size:16px}
+  .todo .msg{font-size:22px}.todo .msg2{font-size:16px}.cnt b{font-size:32px}.cnt span{font-size:15px}
+  .right{grid-template-rows:auto auto auto}#mapPanel{display:none}.left{grid-template-rows:auto}.left .panel{display:none}
+  #strip{height:40px}#strip .s{font-size:14px}.bar .coil{font-size:20px}.bar .meta{font-size:15px}
+  .prog{font-size:15px}.prog b{font-size:20px}main{gap:10px;padding:10px 12px}.panel h3{font-size:16px}
+  footer .lab .legend{display:none}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="/ohsung-services.html" class="back">← 서비스 지도</a><div class="brand"><div class="logo">평</div><div>레벨러 평탄도<small>현장 작업자 화면</small></div></div>
+  <div><div class="coil" id="coil">—</div><div class="meta" id="meta">불러오는 중…</div></div>
+  <div class="spacer"></div>
+  <span id="src" class="src">연결 중</span>
+  <div class="clock tnum" id="clock"></div>
+</div>
+<div id="replayBand"><span id="replayTxt"></span><span class="spacer"></span><button id="replayStop">멈춤</button></div>
+<main>
+  <section class="left">
+    <div class="verdict none" id="verdict">
+      <div class="vtop"><div class="vword" id="vword">대기</div><div class="vsheet tnum" id="vsheet"></div></div>
+      <div class="vwhy" id="vwhy">판 정보를 기다리는 중</div>
+      <div class="vsub" id="vsub"></div>
+    </div>
+    <div class="panel">
+      <h3>방금 지나간 판 <span class="spacer"></span><button class="btn" id="sideBtn" title="작업자가 서는 쪽을 바꿉니다"></button></h3>
+      <canvas id="plate"></canvas>
+    </div>
+  </section>
+  <section class="right">
+    <div class="todo" id="todo"><div class="lab">지금 할 일</div><div class="msg" id="todoMsg">—</div><div class="msg2" id="todoMsg2"></div></div>
+    <div class="cnts">
+      <div class="cnt ok"><b class="tnum" id="cOk">0</b><span>✓ 양호</span></div>
+      <div class="cnt ng"><b class="tnum" id="cNg">0</b><span>! 확인 필요</span></div>
+      <div class="cnt ob"><b class="tnum" id="cOb">0</b><span>? 판정 불가</span></div>
+    </div>
+    <div class="prog"><span>장비가 본 판</span><b class="tnum" id="pTxt">—</b><span id="pPlc"></span></div>
+    <div class="panel" id="mapPanel"><h3>이 코일 지도 <span class="note" style="font-size:15px">가로 = 판 순서 · 세로 = 화면 위치</span></h3><canvas id="cmap"></canvas></div>
+  </section>
+</main>
+<footer>
+  <div class="lab"><span>최근 판 (오른쪽이 최근 · 누르면 그 판을 다시 봄)</span><span class="legend" style="font-size:16px"><span><i class="dot ok"></i>✓ 양호</span><span><i class="dot ng"></i>! 확인</span><span><i class="dot ob"></i>? 판정 불가</span></span></div>
+  <div id="strip"></div>
+</footer>
+<div class="tip" id="tip"></div>
+<script src="/flatness-snapshot.js"></script>
+<script src="/flatness-core.js"></script>
+<script>
+const F=FLAT, $=id=>document.getElementById(id);
+// 카메라 화면 왼쪽이 작업자 쪽인지는 아직 현장 확인 전 → 버튼으로 바꿀 수 있게 둡니다(기기마다 저장)
+let camLeftOp=localStorage.getItem('flatCamLeftOp')!=='0';
+const S={coil:null,rows:[],lastId:0,pick:null,replay:false,ri:0,timer:null,meta:{}};
+function clock(){$('clock').textContent=F.kstNow().slice(11,16);} setInterval(clock,1000);clock();
+const N=r=>'판 '+F.pno(r);
+
+function explain(r){
+  if(!r) return {cls:'none',word:'대기',why:'판 정보를 기다리는 중',sub:''};
+  const f=F.FEAT[r[4]]||[r[4],''];
+  if(r[2]===0) return {cls:'ok',word:'<span class="ic">✓</span>양호',why:'평탄도 기준 안',sub:'그대로 진행하세요.'};
+  if(r[2]===1) return {cls:'ng',word:'<span class="ic">!</span>확인 필요',why:`${f[0]} 의심 · ${sideWord(r[3])}`,sub:`${f[1]}. 적재대에서 이 판을 눈으로 확인해 주세요.`};
+  return {cls:'ob',word:'<span class="ic">?</span>판정 불가',why:'레이저가 판을 제대로 못 봤어요',sub:'불량이라는 뜻은 아니에요. 계속되면 카메라 앞을 봐 주세요.'};
+}
+function sideWord(wx){const p=F.wpct(wx);const nearOp=camLeftOp?p<33:p>=67;const far=camLeftOp?p>=67:p<33;return nearOp?'작업자 쪽':far?'반대쪽':'가운데쪽';}
+
+function advise(rows){
+  const last=rows.slice(-10); if(!last.length) return {cls:'',msg:'작업이 시작되면 여기에 할 일이 나와요',msg2:''};
+  const ngs=last.filter(r=>r[2]===1), cur=rows[rows.length-1];
+  let obRun=0; for(let i=rows.length-1;i>=0&&rows[i][2]===2;i--) obRun++;
+  // 같은 위치·같은 종류 반복(±40px) → 장비·셋팅 쪽 원인일 가능성
+  let rep=null; for(const a of ngs){const same=ngs.filter(b=>Math.abs(b[3]-a[3])<=40&&b[4]===a[4]);if(same.length>=3&&(!rep||same.length>rep.length))rep=same;}
+  if(rep) return {cls:'alert',msg:`같은 자리 ${(F.FEAT[rep[0][4]]||[''])[0]} ${rep.length}번 반복`,msg2:`최근 10장 중 ${rep.length}장이 ${sideWord(rep[0][3])} 같은 자리예요. 롤·셋팅을 확인하고 반장님께 알려 주세요.`};
+  if(ngs.length>=3) return {cls:'alert',msg:`최근 10장 중 ${ngs.length}장 확인 필요`,msg2:'적재대에서 확인하고, 실제로 굽었으면 속도·셋팅을 점검해 주세요.'};
+  if(cur[2]===1) return {cls:'warn',msg:`${N(cur)} 눈으로 확인`,msg2:`${(F.FEAT[cur[4]]||[''])[0]} 의심 · ${sideWord(cur[3])}. 실제로 굽었으면 빼 주세요.`};
+  if(obRun>=5) return {cls:'warn',msg:`${obRun}장 연속 판정 불가`,msg2:'레이저 선이 판에 잘 비치는지, 카메라 앞에 가린 것이 없는지 봐 주세요.'};
+  return {cls:'',msg:'계속 진행하세요',msg2:'최근 판들이 대부분 기준 안이에요.'};
+}
+
+function sizeCv(id){const cv=$(id),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.scale(dpr,dpr);return [c,W,H];}
+const yOf=(wx,t,h)=>{const p=F.wpct(wx)/100;return camLeftOp? t+h-p*h : t+p*h;}; // 작업자 쪽 = 화면 아래
+
+function drawPlate(r){
+  const [c,W,H]=sizeCv('plate'); if(H<40) return;
+  const x0=20,y0=30,pw=W-40,ph=H-60;
+  const grd=c.createLinearGradient(x0,y0,x0,y0+ph);grd.addColorStop(0,'#5d6b7b');grd.addColorStop(.5,'#8696a8');grd.addColorStop(1,'#56636f');
+  c.fillStyle=grd;c.beginPath();c.roundRect(x0,y0,pw,ph,8);c.fill();
+  c.font='800 18px Pretendard Variable, sans-serif';c.textAlign='center';c.fillStyle='#d5dde6';c.fillText('진행 방향 →',x0+pw/2,y0-8);
+  c.textAlign='left';c.fillStyle='#f5b83d';c.fillText('▼ 작업자 쪽 (아래)',x0,y0+ph+22);
+  if(!r){c.fillStyle='#eef3f8';c.textAlign='center';c.font='700 22px Pretendard Variable';c.fillText('판이 지나가면 여기에 그려져요',x0+pw/2,y0+ph/2);return;}
+  if(r[2]===2){c.save();c.globalAlpha=.35;c.strokeStyle='#1a2028';c.lineWidth=8;for(let i=-ph;i<pw;i+=26){c.beginPath();c.moveTo(x0+i,y0+ph);c.lineTo(x0+i+ph,y0);c.stroke();}c.restore();
+    c.fillStyle='#fff';c.font='800 26px Pretendard Variable';c.textAlign='center';c.fillText('? 레이저가 판을 못 봄',x0+pw/2,y0+ph/2+9);return;}
+  if(r[2]===0){c.fillStyle='rgba(52,196,124,.95)';c.font='900 56px Pretendard Variable';c.textAlign='center';c.fillText('✓',x0+pw/2,y0+ph/2+20);return;}
+  const yy=yOf(r[3],y0,ph),band=ph*.16;
+  const g2=c.createLinearGradient(0,yy-band,0,yy+band);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(.5,'rgba(255,90,95,.6)');g2.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle=g2;c.fillRect(x0,Math.max(y0,yy-band),pw,Math.min(band*2,ph));
+  c.strokeStyle='#ff5a5f';c.lineWidth=4;c.setLineDash([12,7]);c.beginPath();c.moveTo(x0,yy);c.lineTo(x0+pw,yy);c.stroke();c.setLineDash([]);
+  const lab=`! ${(F.FEAT[r[4]]||[r[4]])[0]} · ${sideWord(r[3])}`;
+  c.font='900 24px Pretendard Variable';const tw=c.measureText(lab).width+28;
+  const bx=x0+(pw-tw)/2,by=Math.min(Math.max(yy-46,y0+6),y0+ph-44);
+  c.fillStyle='#ff5a5f';c.beginPath();c.roundRect(bx,by,tw,38,10);c.fill();c.fillStyle='#fff';c.textAlign='left';c.fillText(lab,bx+14,by+28);
+  c.fillStyle='#d5dde6';c.font='700 15px Pretendard Variable';c.textAlign='right';c.fillText('길이 방향 위치는 장비가 주지 않아 줄로 표시',x0+pw,y0+ph+22);
+}
+function drawMap(rows,cur){
+  const [c,W,H]=sizeCv('cmap'); if(H<30) return;
+  const n=Math.max(rows.length+10,40),l=8,t=6,w=W-16,h=H-t-8;
+  c.fillStyle='#1b2633';c.fillRect(l,t,w,h);
+  rows.forEach((r,i)=>{const x=l+(i+.5)/n*w;if(r[2]===2){c.fillStyle='rgba(141,152,168,.35)';c.fillRect(x-1,t,2,h);return;}if(r[2]!==1)return;
+    c.fillStyle='#ff5a5f';c.beginPath();c.arc(x,yOf(r[3],t,h),5,0,7);c.fill();});
+  if(cur){const i=rows.indexOf(cur);const x=l+(i+.5)/n*w;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(x,t);c.lineTo(x,t+h);c.stroke();}
+  c.fillStyle='#b7c3d1';c.font='700 14px Pretendard Variable';c.textAlign='left';c.fillText('작업자 쪽',l+4,t+h-6);
+}
+
+function render(){
+  const rows=S.replay?S.rows.slice(0,S.ri+1):S.rows;
+  const cur=S.pick!=null?(rows.find(r=>r[0]===S.pick)||rows[rows.length-1]):rows[rows.length-1];
+  const e=explain(cur),v=$('verdict');const was=v.dataset.k;
+  v.className='verdict '+e.cls;$('vword').innerHTML=e.word;$('vwhy').textContent=e.why;$('vsub').textContent=e.sub;
+  $('vsheet').textContent=cur?`${N(cur)} · 박스 ${cur[1]??'—'} · ${S.replay?cur[6].slice(5,10).replace('-','/')+' ':''}${cur[6].slice(11,19)}`:'';
+  const k=cur?cur[0]+'/'+cur[2]:'';if(cur&&cur[2]===1&&was!==k&&S.pick==null)v.classList.add('flash');v.dataset.k=k;
+  drawPlate(cur);
+  const a=advise(rows);$('todo').className='todo '+a.cls;$('todoMsg').textContent=a.msg;$('todoMsg2').textContent=a.msg2;
+  const s=F.summarize(rows);$('cOk').textContent=F.fmt(s.ok);$('cNg').textContent=F.fmt(s.ng);$('cOb').textContent=F.fmt(s.ob);
+  $('pTxt').textContent=S.replay?`${F.fmt(rows.length)} / ${F.fmt(S.rows.length)}장`:F.fmt(rows.length)+'장';
+  $('pPlc').textContent=S.replay?'다시 보기 진행':(S.meta.sheets?`PLC 절단 ${F.fmt(S.meta.sheets)}장`:'');
+  const last=rows.slice(-36),curSeq=cur?.[0];
+  $('strip').innerHTML=last.map(r=>`<div class="s ${F.JC[r[2]]}${r[0]===curSeq?' cur':''}" data-s="${r[0]}">${['✓','!','?'][r[2]]}</div>`).join('')+'<div class="s empty"></div>'.repeat(Math.max(0,36-last.length));
+  drawMap(rows,cur);
+}
+$('strip').addEventListener('click',e=>{const s=e.target.closest('.s[data-s]');if(!s)return;const n=+s.dataset.s;S.pick=(S.pick===n?null:n);render();clearTimeout(S.pt);if(S.pick!=null)S.pt=setTimeout(()=>{S.pick=null;render();},20000);});
+function sideLabel(){$('sideBtn').textContent='작업자 쪽 가정: 카메라 '+(camLeftOp?'왼쪽':'오른쪽')+' (바꾸기)';}
+$('sideBtn').onclick=()=>{camLeftOp=!camLeftOp;localStorage.setItem('flatCamLeftOp',camLeftOp?'1':'0');sideLabel();render();};sideLabel();
+addEventListener('resize',()=>render());
+
+function setHeader(c){
+  const m=S.meta=F.st.coils[c]||{};$('coil').textContent=c;
+  $('meta').textContent=[m.company?F.maskName(m.company):null,m.thk?'두께 '+m.thk:null,m.setup?.speedset?('속도 '+m.setup.speedset):null].filter(Boolean).join(' · ')||'—';
+}
+const isTest=c=>c==='0000000000'||/^HZ/.test(c)||(F.st.coils[c]&&F.st.coils[c].company==='HANZOOM');
+async function poll(){
+  try{
+    const rows=await F.SQL(`select id,captured_at t,plate_seq s,coil_id c,box_idx b,segment_id g,video_start_ms v,final_judge j,rule_score sc,worst_feature wf,worst_x wx from flatness_plate where id>${S.lastId} order by id limit 400`);
+    F.st.live=true;F.sourceBadge($('src'));
+    for(const x of rows){S.lastId=Math.max(S.lastId,x.id);if(isTest(x.c)&&!F.Q.has('all'))continue;
+      if(x.c!==S.coil){S.coil=x.c;S.rows=[];if(!F.st.coils[x.c]){try{F.st.coils[x.c]=await F.coilMeta(x.c,String(x.t).slice(0,10));}catch(e){}}setHeader(x.c);if(S.replay)stopReplay();}
+      S.rows.push([x.s,x.b,{OK:0,NG:1}[x.j]??2,x.wx,x.wf,Math.round((x.sc||0)*100)/100,String(x.t).slice(0,19).replace('T',' '),x.g,x.v]);}
+  }catch(e){F.st.live=false;F.sourceBadge($('src'));}
+  decide();
+}
+function decide(){
+  const last=S.rows[S.rows.length-1];
+  const age=last?(new Date(F.kstNow().replace(' ','T'))-new Date(last[6].replace(' ','T')))/60000:1e9;
+  if(age>15&&!F.Q.has('nolive')){if(!S.replay)startReplay();}else{if(S.replay)stopReplay();render();}
+}
+// 다시 보기 시작 위치: 다음 12장에 양호가 가장 많은 곳(판정 불가가 몰린 구간에서 시작하지 않게)
+function bestStart(rows){let best=Math.min(5,rows.length-1),bs=-1e9;for(let i=5;i<rows.length-12;i++){let s=0;for(let j=i;j<i+12;j++)s+=rows[j][2]===0?2:rows[j][2]===1?1:-2;if(s>bs){bs=s;best=i;}}return best;}
+function tick(){S.ri++;if(S.ri>=S.rows.length)S.ri=S.start;render();}
+function startReplay(){
+  if(!S.rows.length)return render();
+  S.replay=true;S.start=F.Q.has('from')?+F.Q.get('from'):bestStart(S.rows);S.ri=S.start;
+  $('replayBand').style.display='flex';
+  $('replayTxt').textContent=`▶ 다시 보기 · 지금 작업 없음 · ${S.rows[0][6].slice(5,10).replace('-','/')} ${S.coil} 실제 기록 (2초에 1장)`;
+  clearInterval(S.timer);S.timer=setInterval(tick,2000);render();
+}
+function stopReplay(){clearInterval(S.timer);S.timer=null;S.replay=false;$('replayBand').style.display='none';render();}
+$('replayStop').onclick=()=>{if(S.timer){clearInterval(S.timer);S.timer=null;$('replayStop').textContent='계속';}else{S.timer=setInterval(tick,2000);$('replayStop').textContent='멈춤';}};
+
+(async()=>{
+  await F.loadAll(F.kstDay(-14));F.sourceBadge($('src'));
+  const want=F.Q.get('coil');const list=F.prodCoils().filter(c=>!isTest(c));
+  const good=list.find(c=>c==='JC4830H')||list.find(c=>{const s=F.st.coils[c].sum;return s.n>=60&&s.ob/s.n<.3&&s.ng/s.n<.2;})||list[0];
+  const c=want&&F.st.plates[want]?want:good;
+  if(c){S.coil=c;S.rows=F.st.plates[c].slice();setHeader(c);}
+  try{const r=await F.SQL('select max(id) m from flatness_plate');S.lastId=r[0].m;}catch(e){}
+  decide();setInterval(poll,5000);
+  try{let wl=await navigator.wakeLock?.request('screen');document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible')wl=await navigator.wakeLock?.request('screen');});}catch(e){}
+})();
+</script>
+</body>
+</html>

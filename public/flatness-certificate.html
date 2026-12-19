@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨러 평탄도 — 코일별 검사 기록 (시범·내부 참고용)</title>
+<link rel="stylesheet" href="/flatness-ui.css">
+<style>
+body{background:#2a323c}
+.ctl{display:flex;gap:10px;align-items:center;padding:12px 22px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ctl select,.ctl button{background:var(--card2);border:1px solid var(--line2);border-radius:9px;padding:8px 12px;color:var(--ink);font-size:14px;font-weight:600}
+.ctl button.p{background:var(--acc);color:#06121c;border:0}
+.paper{width:210mm;min-height:297mm;margin:22px auto;background:#fff;color:#111;padding:16mm 15mm;box-shadow:0 10px 40px rgba(0,0,0,.4);font-size:12.5px;line-height:1.5}
+.paper h1{font-size:22px;margin:0;letter-spacing:-.3px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #111;padding-bottom:8px;margin-bottom:12px}
+.hd .co{font-weight:800;font-size:15px}
+.hd .no{font-size:11px;color:#555;text-align:right}
+.trial{display:inline-block;margin-top:6px;border:2px solid #c0392b;color:#c0392b;font-weight:800;padding:3px 10px;border-radius:4px;font-size:13px}
+.stamp{display:inline-block;border:2px solid #c0392b;color:#c0392b;font-weight:800;padding:2px 8px;border-radius:4px;font-size:11px;transform:rotate(-3deg)}
+table.k{width:100%;border-collapse:collapse;margin:8px 0 12px}
+table.k th,table.k td{border:1px solid #bbb;padding:6px 8px;text-align:left;font-size:12px}
+table.k th{background:#f1f3f5;width:17%;font-weight:700}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.sum div{border:1px solid #ccc;border-radius:6px;padding:8px 10px}
+.sum b{display:block;font-size:22px}
+.sum .ok b{color:#178a4c} .sum .ng b{color:#c0392b} .sum .ob b{color:#666}
+h3{font-size:13.5px;margin:14px 0 6px;border-left:4px solid #111;padding-left:8px}
+.map{display:flex;flex-wrap:wrap;gap:1.5px;margin:6px 0}
+.map i{width:7px;height:11px;border-radius:1.5px;display:block}
+.map .ok{background:#2fa866} .map .ng{background:#d63c3c} .map .ngE{background:#efa3a3} .map .ob{background:repeating-linear-gradient(45deg,#aaa 0 2px,#ddd 2px 4px)}
+.lg{display:flex;gap:12px;font-size:11px;color:#444}
+.lg span{display:inline-flex;gap:4px;align-items:center}
+.lg i{width:10px;height:10px;display:inline-block;border-radius:2px}
+table.l{width:100%;border-collapse:collapse;font-size:11.5px}
+table.l th,table.l td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}
+table.l th{background:#f6f7f8}
+.fine{font-size:10.5px;color:#555;line-height:1.55}
+.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.sign div{border:1px solid #bbb;height:62px;padding:6px 8px;font-size:11px;color:#555}
+@media print{html,body{background:#fff!important}.paper{margin:0;box-shadow:none;width:auto;min-height:auto;padding:4mm}@page{size:A4;margin:8mm}h3{break-after:avoid}tr,.sign,.sum{break-inside:avoid}.sign{break-before:avoid}table.l{font-size:9pt}.paper{font-size:11.5px}}
+</style>
+</head>
+<body>
+<div class="ctl noprint">
+  <a href="/ohsung-services.html" class="back">← 서비스 지도</a><div class="brand"><div class="logo">평</div><div>레벨러 평탄도<small>코일별 검사 기록</small></div></div>
+  <nav class="navlinks"><a href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">현장 화면</a><a href="/flatness-office.html">사무실 현황</a><a href="/flatness-insights.html">품질 발견</a><a class="on" href="/flatness-certificate.html">검사 기록</a></nav>
+  <span class="spacer"></span>
+  <select id="sel"></select><button class="p" onclick="print()">인쇄 / PDF</button><span id="src" class="src">연결 중</span>
+</div>
+<div class="paper" id="paper">불러오는 중…</div>
+<script src="/flatness-snapshot.js"></script>
+<script src="/flatness-core.js"></script>
+<script>
+const F=FLAT,$=id=>document.getElementById(id);
+function render(c){
+  const m=F.st.coils[c],ps=F.st.plates[c],s=m.sum,judged=s.ok+s.ng,w=F.widthMM(m.spec);
+  const center=ps.filter(r=>r[2]===1);
+  const docNo='OS-LV-'+m.first.slice(0,10).replace(/-/g,'')+'-'+c;
+  const ver=judged?F.pct(s.ok,judged):0;
+  $('paper').innerHTML=`
+  <div class="hd"><div><div class="co">오성철강</div><h1>레벨러 평탄도 검사 기록 (코일별)</h1><div class="trial">시범 운영 · 내부 참고용 · 고객 제공 전 검증 필요</div></div><div class="no">문서 번호 ${F.esc(docNo)}<br>작성 ${F.kstNow().slice(0,16)} · 자동 작성</div></div>
+  <table class="k"><tr><th>코일 번호</th><td><b>${F.esc(c)}</b></td><th>고객사</th><td>${F.esc(F.maskName(m.company))}</td></tr>
+  <tr><th>가공 규격</th><td>${F.esc(m.spec||'—')}${w?` (폭 약 ${F.fmt(w)}mm)`:''}</td><th>두께 · 중량</th><td>${m.thk??'—'}t · ${m.weight?F.fmt(m.weight)+'kg':'—'}</td></tr>
+  <tr><th>작업 일시</th><td>${m.first.slice(0,10)} ${m.first.slice(11,16)} ~ ${m.last.slice(11,16)}</td><th>절단 장수</th><td>${m.sheets?F.fmt(m.sheets)+'장 (PLC)':'—'} · 박스 ${(m.boxes||[]).length||'—'}개</td></tr>
+  <tr><th>설정</th><td>절단 ${m.setup?.cut??'—'}mm · 속도 ${m.setup?.speedset??'—'}</td><th>검사 방식</th><td>레이저 선 평탄도 장비, 판 1장마다 자동 판정</td></tr></table>
+  <div class="sum"><div class="ok"><span>양호</span><b>${F.fmt(s.ok)}장</b></div><div class="ng"><span>확인 필요</span><b>${F.fmt(s.ng)}장</b></div><div class="ob"><span>판정 불가</span><b>${F.fmt(s.ob)}장</b></div><div><span>판정 가능한 판 중 양호</span><b>${ver}%</b></div></div>
+  <p class="fine">장비가 판정한 판 ${F.fmt(s.n)}장${m.sheets?` / PLC 절단 ${F.fmt(m.sheets)}장 (장비 기록 비율 ${F.pct(s.n,m.sheets)}%)`:''}. 장비 기록 수가 절단 장수와 다르면 판별 결과는 참고로만 봅니다.</p>
+  <h3>판별 판정 (왼쪽 위 = 첫 판, 한 칸 = 판 1장, 장비 기록 순서)</h3>
+  <div class="map">${ps.map(r=>`<i class="${r[2]===0?'ok':r[2]===2?'ob':'ng'}" title="판 ${F.pno(r)}"></i>`).join('')}</div>
+  <div class="lg"><span><i style="background:#2fa866"></i>양호</span><span><i style="background:#d63c3c"></i>확인 필요</span><span><i style="background:repeating-linear-gradient(45deg,#aaa 0 2px,#ddd 2px 4px)"></i>판정 불가</span></div>
+  <h3>확인이 필요한 판 (${center.length}장)</h3>${c==='ACG2610020008'?'<p class="fine">※ 왼쪽 끝 넘겨 잡음 개선 전 코일: 화면 왼쪽 선 끊김은 오검출일 수 있습니다.</p>':''}
+  ${center.length?`<table class="l"><tr><th>판</th><th>박스</th><th>시각</th><th>화면 위치</th><th>종류</th><th>녹화 영상 위치</th><th>현장 확인</th></tr>${center.slice(0,10).map(r=>`<tr><td>${F.pno(r)}</td><td>${r[1]??'—'}</td><td>${r[6].slice(11,19)}</td><td>${F.zone(r[3]).t}</td><td>${(F.FEAT[r[4]]||[r[4]])[0]}</td><td>${F.esc(r[7]||'—')} ${r[8]!=null?Math.floor(r[8]/60000)+'분 '+Math.floor(r[8]/1000%60)+'초':''}</td><td>☐ 맞음 ☐ 아님</td></tr>`).join('')}</table>${center.length>10?`<p class="fine">외 ${center.length-10}장은 사무실 현황 화면에서 볼 수 있습니다.</p>`:''}`:'<p>확인이 필요한 판이 없습니다.</p>'}
+  <h3>판정 방법과 한계</h3>
+  <p class="fine">· 판정: 레벨러 출구의 레이저 선 카메라가 판마다 단차·국부 굴곡·휨·선 끊김·가장자리 웨이브·잔류 굴곡 6개 항목을 재고, 하나라도 기준을 넘으면 「확인 필요」입니다(불량 확정이 아님). 레이저 선이 가려지거나 반사로 비정상이면 「판정 불가」입니다.<br>
+  · 이 기록은 장비 시범 운영(섀도 모드) 단계의 자동 판정이며, 판정 기준은 아직 현장 확인으로 맞추는 중입니다. 위치는 카메라 화면 기준(판 끝 보정 전)이며 길이 방향 위치는 녹화 영상으로 확인합니다.<br>
+  · 데이터: 판정 = 비전서버 flatness_plate, 코일·고객·규격 = 그린ERP, 절단 장수·속도 = PLC(LEVELING_DATA). 문서 번호로 원본 기록을 다시 찾을 수 있고, 녹화 영상은 보관 기간 안에서 찾을 수 있습니다.</p>
+  <div class="sign"><div>작업자 확인</div><div>품질 담당 확인</div><div>비고</div></div>`;
+  history.replaceState(null,'','?coil='+encodeURIComponent(c)+(F.Q.get('names')?'&names=1':''));
+}
+(async()=>{await F.loadAll(F.kstDay(-30));F.sourceBadge($('src'));
+  const cs=F.prodCoils();$('sel').innerHTML=cs.map(c=>`<option value="${F.esc(c)}">${F.st.coils[c].first.slice(5,10).replace('-','/')} · ${F.esc(c)} · ${F.esc(F.maskName(F.st.coils[c].company))}</option>`).join('');
+  const want=F.Q.get('coil');const c=want&&F.st.plates[want]?want:cs[0];$('sel').value=c;render(c);$('sel').onchange=e=>render(e.target.value);})();
+</script>
+</body>
+</html>

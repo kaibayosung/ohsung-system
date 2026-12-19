@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>평탄도, 수집 그 너머 — 오성철강 × Claude</title>
+<link rel="stylesheet" href="/flatness-ui.css">
+<style>
+body{background:radial-gradient(1200px 600px at 80% -10%,rgba(76,195,255,.12),transparent),radial-gradient(900px 500px at -10% 30%,rgba(124,140,255,.10),transparent),var(--bg)}
+.sec{max-width:1440px;margin:0 auto;padding:56px 32px}
+.eyebrow{font-size:14px;font-weight:800;color:var(--acc);letter-spacing:1px}
+.hero h1{font-size:56px;line-height:1.18;letter-spacing:-1.5px;margin:12px 0 18px}
+.hero h1 span{background:linear-gradient(90deg,#4cc3ff,#9aa6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:21px;color:var(--ink2);line-height:1.65;max-width:960px;margin:0}
+.ctr{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:34px}
+.ctr div{background:rgba(21,30,41,.75);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.ctr b{display:block;font-size:44px;font-weight:900;letter-spacing:-1px}
+.ctr span{color:var(--ink2);font-size:15px}
+h2.t{font-size:36px;letter-spacing:-.8px;margin:10px 0 8px}
+p.s{font-size:19px;color:#c9d1d9;margin:0 0 26px;line-height:1.6}
+.vs{display:grid;grid-template-columns:1fr 70px 1.2fr;gap:0;align-items:stretch}
+.raw{background:#0a0e13;border:1px solid var(--line);border-radius:16px;padding:20px;font:15px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#8fa3b8;overflow:hidden;position:relative}
+.raw .k{color:#6c7d90} .raw .v{color:#c9d6e3} .raw .hl{color:#ffcf6b}
+.raw .cap{font-family:inherit;font-size:13px;color:var(--ink3);margin-bottom:10px;font-family:'Pretendard Variable',sans-serif;font-weight:700}
+.arrow{display:grid;place-items:center;font-size:34px;color:var(--acc)}
+.ours{background:linear-gradient(160deg,#16222f,#121a24);border:1px solid var(--acc);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 0 40px rgba(76,195,255,.12)}
+.ours .cap{font-size:13px;color:var(--acc);font-weight:800}
+.ours .big{font-size:30px;font-weight:900;letter-spacing:-.5px}
+.ours .big.ng{color:#ff7a7e} .ours .big.ok{color:var(--ok)} .ours .big.ob{color:#cfd6df}
+.ours .rows{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.ours .rows div{background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px;font-size:14.5px;color:var(--ink2)}
+.ours .rows b{display:block;color:var(--ink);font-size:16px;margin-top:2px}
+.ours .do{background:var(--acc-bg);border-radius:10px;padding:12px 14px;font-size:17px;font-weight:700;line-height:1.45}
+.ladder{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
+.step{border-radius:14px;padding:14px 14px 16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;position:relative}
+.step .lv{font-size:12.5px;font-weight:800;color:var(--ink3)}
+.step h3{margin:0;font-size:18px;letter-spacing:-.3px}
+.step p{margin:0;font-size:16px;color:var(--ink2);line-height:1.5;flex:1}
+.step .m{font-size:13px;font-weight:700;color:var(--acc)}
+.step a{font-size:13px;font-weight:700}
+.step.vendor{background:#141a21;border-style:dashed}
+.step.vendor .who{color:var(--ink3)}
+.step.ours2{border-color:rgba(76,195,255,.45);background:linear-gradient(180deg,rgba(76,195,255,.08),var(--card))}
+.who{font-size:12px;font-weight:800;color:var(--acc)}
+.brace{display:grid;grid-template-columns:1fr 6fr;gap:10px;margin-top:10px;font-size:14px;font-weight:800;text-align:center}
+.brace div{border-top:3px solid var(--ob);padding-top:8px;color:var(--ink3)} .brace div+div{border-color:var(--acc);color:var(--acc)}
+.devices{display:grid;grid-template-columns:1fr 1.25fr;gap:26px;align-items:start}
+.dev h3{font-size:20px;margin:0 0 4px} .dev p{margin:0 0 12px;color:var(--ink2);font-size:15px}
+.frame{position:relative;border-radius:26px;background:#05080b;border:10px solid #1c232c;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden}
+.frame.mon{border-radius:14px;border-width:12px}
+.frame iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0;pointer-events:none}
+.open{display:inline-block;margin-top:12px;background:var(--acc);color:#06121c;font-weight:800;border-radius:10px;padding:9px 16px;font-size:15px}
+.stand{width:28%;height:16px;margin:0 auto;background:#1c232c;border-radius:0 0 10px 10px}
+.finds{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.find{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.find b{display:block;font-size:46px;font-weight:900;letter-spacing:-1px;color:var(--warn)}
+.find h4{margin:6px 0 8px;font-size:17px;line-height:1.4}
+.find p{margin:0;font-size:14px;color:var(--ink2);line-height:1.55}
+.tl{position:relative;display:grid;grid-template-columns:repeat(11,1fr);gap:8px}
+.tl::before{content:'';position:absolute;left:0;right:0;top:15px;height:2px;background:var(--line2)}
+.tl div{position:relative;padding-top:34px;font-size:15px;color:var(--ink2);line-height:1.45}
+.tl div::before{content:'';position:absolute;top:8px;left:0;width:16px;height:16px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--bg)}
+.tl div.v::before{background:var(--ob)}
+.tl b{display:block;color:var(--ink);font-size:14px}
+table.cmp2{width:100%;border-collapse:separate;border-spacing:0;font-size:16px;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+table.cmp2 th,table.cmp2 td{padding:14px 18px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.cmp2 th{background:var(--card2);font-size:14px;color:var(--ink3)}
+table.cmp2 td:first-child{color:var(--ink3);font-weight:700;width:16%}
+table.cmp2 td:nth-child(2){color:var(--ink2);width:30%}
+table.cmp2 td:nth-child(3){color:var(--ink);font-weight:600}
+table.cmp2 tr:last-child td{border-bottom:0}
+.go{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+.go a{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:16px 18px;color:var(--ink);font-weight:800;font-size:17px}
+.go a span{display:block;color:var(--ink2);font-weight:500;font-size:13.5px;margin-top:4px}
+.go a:hover{border-color:var(--acc)}
+.foot{color:var(--ink3);font-size:14px;line-height:1.6}
+.base{margin-top:10px;border:1px dashed var(--ob);background:#141a21;border-radius:14px;padding:14px 18px;font-size:16px;color:var(--ink2)}
+.base b{color:var(--ink);margin-right:10px}
+.nb{background:var(--card2);border:1px solid var(--line2);border-radius:9px;padding:6px 12px;font-weight:700;font-size:14px;margin-left:8px}
+.tl div.lp{background:rgba(76,195,255,.07);border-radius:10px;padding:34px 8px 8px}
+.tl div.lp::before{left:8px}
+.loopsec{display:grid;grid-template-columns:repeat(3,1fr) 1.2fr;gap:14px;align-items:stretch}
+.loopsec .st{background:var(--card);border:1px solid var(--acc);border-radius:16px;padding:18px}
+.loopsec .st.v{border-color:var(--ob);border-style:dashed}
+.loopsec .st b{display:block;font-size:15px;color:var(--acc);margin-bottom:6px}.loopsec .st.v b{color:var(--ink3)}
+.loopsec .st h4{margin:0 0 8px;font-size:21px}
+.loopsec .st p{margin:0;font-size:15px;color:var(--ink2);line-height:1.55}
+.loopsec .res{background:linear-gradient(160deg,#122a1f,#0f1d17);border:1px solid var(--ok);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.loopsec .res div{font-size:15px;color:var(--ink2)} .loopsec .res div b{display:block;font-size:24px;color:var(--ink)} .loopsec .res s{color:var(--ink3)} .loopsec .res em{font-style:normal;color:var(--ok)}
+.who2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.who2 div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;font-size:15.5px;color:var(--ink2);line-height:1.6}
+.who2 div h4{margin:0 0 8px;font-size:19px;color:var(--ink)}
+.who2 ul{margin:0;padding-left:18px}
+
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a href="/ohsung-services.html" class="back">← 서비스 지도</a><div class="brand"><div class="logo">평</div><div>평탄도, 수집 그 너머<small>오성철강 × Claude</small></div></div>
+  <nav class="navlinks"><a class="on" href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">현장 화면</a><a href="/flatness-office.html">사무실 현황</a><a href="/flatness-insights.html">품질 발견</a><a href="/flatness-certificate.html">검사 기록</a></nav>
+  <div class="spacer"></div><span id="src" class="src">연결 중</span>
+</div>
+
+<section class="sec hero">
+  <div class="eyebrow">LEVELER FLATNESS · 오성철강 레벨링 라인</div>
+  <h1>개발사는 <span>측정하고 판정합니다.</span><br>오성철강과 Claude는 <span>잇고, 검증하고, 움직입니다.</span></h1>
+  <p>레벨러를 지나는 철판 한 장 한 장을 장비 개발사의 레이저 카메라가 측정하고 판정합니다. 오성철강은 Claude와 함께 그 판정을 작업지시·설비·영상과 이어 붙이고, 직접 모은 레이저 단면으로 판정을 검증해 <b style="color:var(--ink)">현장의 행동, 사무실의 판단, 장비 개선, 고객 대응</b>으로 바꿉니다.</p>
+  <div class="ctr">
+    <div><b class="tnum" id="kPlates">—</b><span>장비가 판정한 판 (생산 코일, <span id="kPeriod"></span>)</span></div>
+    <div><b class="tnum" id="kCoils">—</b><span>코일 · 고객사 <span id="kCust"></span></span></div>
+    <div><b class="tnum">5종</b><span>이어 붙인 데이터: 장비 판정 · 그린ERP · PLC · 비전 경보 · 레이저 단면 (+ 녹화 영상 위치)</span></div>
+    <div><b class="tnum">4개</b><span>목적별 서비스: 현장 작업자 · 사무실 · 품질 발견 · 코일별 검사 기록</span></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">상상하지 못했던 일 ①</div>
+  <h2 class="t">장비 오류를 우리가 찾고, 개발사가 고치고, 우리가 검증했습니다</h2>
+  <p class="s">데이터를 모으는 회사와 데이터를 검증하는 회사가 함께 돌 때 장비도 좋아집니다. 개발 PC에서 레이저 단면을 따로 모아(12/10부터) 장비 판정과 대조한 결과입니다.</p>
+  <div class="loopsec">
+    <div class="st"><b>12/14 · 오성철강 × Claude</b><h4>① 오류 발견</h4><p>단면 6,487개를 분석해, 카메라가 판 오른쪽 끝을 넘겨 잡을 때 가짜 "꺼짐(불량)"이 생기는 것을 찾았습니다.</p></div>
+    <div class="st v"><b>12/16 · 장비 개발사</b><h4>② 현장 수정</h4><p>근거를 받은 개발사가 현장을 방문해 판 끝을 보는 방식을 고쳤습니다.</p></div>
+    <div class="st"><b>12/17 · 오성철강 × Claude</b><h4>③ 전후 검증 ↺</h4><p>같은 기준으로 수정 전후를 다시 쟀습니다. 새로 생긴 왼쪽 끝 문제도 찾아 다시 전달했습니다.</p></div>
+    <div class="res"><div>오른쪽 끝을 넘겨 잡은 단면<b><s>12~15%</s> → <em>0%</em></b></div><div>끝 칸 가짜 꺼짐<b><s>21~67%</s> → <em>0~3%</em></b></div><div>오른쪽 끝 위치 흔들림<b><s>64~80px</s> → <em>12~28px</em></b></div><div class="note">수정 후 코일 2개 기준 · 1px ≈ 2.4mm</div></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">같은 판 1장</div>
+  <h2 class="t">장비가 주는 것 vs 우리가 보여주는 것</h2>
+  <p class="s">왼쪽은 장비가 실제로 남긴 기록 그대로입니다(주석만 덧붙임). 오른쪽은 같은 기록에 고객사·규격(그린ERP), 박스(PLC), 녹화 영상 위치를 이어 붙여 사람이 바로 움직일 수 있게 바꾼 것입니다. <button id="nextPlate" class="nb">다른 판 보기 →</button></p>
+  <div class="vs">
+    <div class="raw" id="raw"></div>
+    <div class="arrow">→</div>
+    <div class="ours" id="ours"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">어디까지 하는가</div>
+  <h2 class="t">측정은 기반입니다. 그 위에 6단계를 쌓습니다.</h2>
+  <p class="s">개발사의 측정 위에 오성철강과 Claude가 쌓은 단계입니다. 「시범」 표시는 지금 돌아가지만 검증을 더 해야 하는 단계입니다.</p>
+  <div class="ladder" id="ladder"></div>
+  <div class="base"><b>기반 · 장비 개발사</b> 레이저 측정과 판정 6항목(단차·국부 굴곡·휨·선 끊김·가장자리 웨이브·잔류 굴곡), 녹화 영상, 장비 수정 <span id="kBase"></span></div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">작업 중에도, 사무실에서도</div>
+  <h2 class="t">같은 데이터, 보는 사람에 맞춘 두 화면</h2>
+  <p class="s">현장 작업자는 멀리서도 보이는 큰 판정과 "지금 할 일" 한 줄. 사무실은 코일별 진행, 코일 지도, 확인할 판 목록. 아래는 실제 서비스가 그대로 돌아가는 모습입니다(지금 작업이 없으면 지난 작업을 다시 보여줍니다).</p>
+  <div class="devices">
+    <div class="dev"><h3>현장 작업자 태블릿</h3><p>판정 · 확인할 위치 · 지금 할 일 · 최근 판 줄. 작업이 없을 때는 지난 작업을 다시 보여줍니다.</p>
+      <div class="frame" id="fField" style="aspect-ratio:1280/800"><iframe src="/flatness-field.html?coil=JC4830H" width="1280" height="800" title="현장 화면" loading="lazy"></iframe></div><a class="open" href="/flatness-field.html?coil=JC4830H">현장 화면 열기 →</a></div>
+    <div class="dev"><h3>사무실 진행 현황</h3><p>코일별 양호율 · 확인할 판과 영상 위치 · 시간대별 흐름 · 박스별 설비 상태.</p>
+      <div class="frame mon" id="fOffice" style="aspect-ratio:1600/1000"><iframe src="/flatness-office.html?coil=JC4830H" width="1600" height="1000" title="사무실 화면" loading="lazy"></iframe></div><div class="stand"></div><a class="open" href="/flatness-office.html?coil=JC4830H">사무실 화면 열기 →</a></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">상상하지 못했던 것</div>
+  <h2 class="t">기록을 이어 붙이자 보이기 시작한 사실</h2>
+  <p class="s">장비 화면만 보면 알 수 없고, 여러 기록을 이어 붙여야 보이는 것들입니다. 숫자는 이 화면을 열 때 실제 기록에서 다시 계산합니다.</p>
+  <div class="finds" id="finds"></div>
+  <div style="margin-top:16px"><a href="/flatness-insights.html" style="font-weight:800">발견 5가지 자세히 보기 →</a></div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">지난 7주</div>
+  <h2 class="t">카메라 설치에서 검증 루프까지</h2>
+  <p class="s">회색은 장비 개발사, 파란색은 오성철강 × Claude가 한 일입니다.</p>
+  <div class="tl">
+    <div class="v"><b>11/02</b>레벨러 검사 카메라 설치</div>
+    <div><b>11/05</b>결함 지도 · 실시간 카메라 화면</div>
+    <div><b>11/10</b>레벨링 품질측정 시스템</div>
+    <div><b>11/19</b>작업 점검판 · 코일별 작업시간</div>
+    <div><b>12/08</b>레벨러 AI 헬퍼 상용 전환</div>
+    <div><b>12/09</b>판 입체 실시간 경보</div>
+    <div><b>12/10</b>레이저 단면 직접 수집 시작</div>
+    <div class="lp"><b>12/14 ①</b>정확도 레드팀 → 장비 오른쪽 끝 오류 발견</div>
+    <div class="v lp"><b>12/16 ②</b>개발사 장비 수정</div>
+    <div class="lp"><b>12/17 ③</b>수정 전후 검증 · 모든 그림 저장</div>
+    <div><b>12/20</b>목적별 평탄도 서비스 4종 · 레드팀 2회</div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">누가 무엇을</div>
+  <h2 class="t">세 주체가 각자 잘하는 일을 합니다</h2>
+  <div class="who2">
+    <div><h4>장비 개발사</h4><ul><li>레이저 카메라 측정</li><li>판정 6항목과 판정 기록</li><li>녹화 영상</li><li>검증 결과를 받아 장비 수정</li></ul></div>
+    <div><h4>오성철강 (사람)</h4><ul><li>현장 확인: 실제로 굽었는지, 방향·거리 실측</li><li>판단: 판정 기준, 빼낼 판, 셋팅</li><li>개발사 협의와 일정</li></ul></div>
+    <div><h4>Claude (AI)</h4><ul><li>5종 데이터를 잇는 코드 작성</li><li>목적별 화면 4종 개발</li><li>정확도 레드팀: 장비 오류 발견, 전후 검증</li><li>데이터 분석으로 발견 5가지</li></ul></div>
+  </div>
+  <p class="s" style="margin-top:22px"><b style="color:var(--ink)">다음 단계</b> · 첫 박스 셋팅 추천(같은 규격 잘 된 작업 기준) · 화면 위치를 실제 판 폭(mm)으로 보정 · 작업자 확인(맞음/아님)을 쌓아 판정 기준 맞추기 · 같은 구조를 슬리터 등 다른 공정으로</p>
+  <p class="s"><b style="color:var(--ink)">다른 중소 제조사로</b> · 측정은 장비사, 현장 데이터는 제조사, 연결과 검증은 AI가 맡는 3자 구조는 다른 공장에도 옮길 수 있습니다. 장비사와 제조사 사이의 표준 데이터 연동, 현장 확인 기록을 쌓는 체계, 다른 공정 확장이 함께 지원되면 속도가 빨라집니다.</p>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">정리</div>
+  <h2 class="t">무엇이 달라지는가</h2>
+  <table class="cmp2" style="margin-top:18px">
+    <tr><th>질문</th><th>측정 데이터만 있을 때</th><th>측정 + 오성철강 × Claude</th></tr>
+    <tr><td>현장</td><td>판정 결과가 장비 화면에 지나감</td><td>"판 123 단차 의심 · 화면 왼쪽, 적재대에서 확인" 한 줄과 멀리서 보이는 색 판정. 같은 자리가 반복되면 롤·셋팅 점검 알림</td></tr>
+    <tr><td>사무실</td><td>장비 화면 앞에서 봐야 함</td><td>어디서나 코일별 진행·양호율·코일 지도·확인할 판 목록, 고객사·규격·박스와 함께</td></tr>
+    <tr><td>정확도</td><td>판정이 맞는지 따로 확인할 방법이 없음</td><td>레이저 단면을 직접 모아 판정을 대조. 오류를 찾아 개발사에 전달하고, 수정 효과를 전후로 검증</td></tr>
+    <tr><td>원인</td><td>날마다의 불량 개수</td><td>날짜·박스·PLC 절단 수와 엮어 원인 후보와 담당을 제시 (판정 불가 급증, 판 수 불일치, 첫 박스 경보)</td></tr>
+    <tr><td>고객</td><td>클레임이 오면 작업일지와 영상을 사람이 찾아봄</td><td>코일번호 하나로 판별 판정·확인할 판·녹화 영상 위치까지 바로 (시범, 고객 제공 전 검증)</td></tr>
+  </table>
+  <div class="go">
+    <a href="/flatness-field.html">현장 작업자 화면<span>태블릿 · 큰 글씨 · 지금 할 일</span></a>
+    <a href="/flatness-office.html">사무실 진행 현황<span>코일별 진행 · 코일 지도</span></a>
+    <a href="/flatness-insights.html">품질 발견 · 장비 검증<span>데이터에서 찾은 5가지</span></a>
+    <a href="/flatness-certificate.html">코일별 검사 기록<span>시범 · 내부 참고용 인쇄</span></a>
+  </div>
+  <p class="foot" style="margin-top:26px">데이터: 판정 = 비전서버 flatness_plate(장비 개발사 레이저 방식, 시범 운영), 코일·고객사·규격 = 그린ERP, 절단 장수·속도·부하 = PLC(LEVELING_DATA), 평탄 경보 = detection_alert. 장비 개발사 시험 코일은 숫자에서 뺐습니다. 고객사 이름은 일부 가렸습니다.</p>
+</section>
+<script src="/flatness-snapshot.js"></script>
+<script src="/flatness-core.js"></script>
+<script>
+const F=FLAT,$=id=>document.getElementById(id);
+function fit(){for(const id of ['fField','fOffice']){const f=$(id),ifr=f.querySelector('iframe');const s=f.clientWidth/ifr.width;ifr.style.transform=`scale(${s})`;}}
+addEventListener('resize',fit);
+
+function rawRow(c,r,m){
+  const J=['OK','NG','OBSTRUCTION'][r[2]];
+  const L=[['plate_seq',r[0],'판 순서 (0부터)'],['coil_id',`"${c}"`,'코일'],['box_idx',r[1],'박스'],['captured_at',`"${r[6]}"`,'시각'],['final_judge',`"${J}"`,'판정',1],['rule_score',r[5],'점수',1],['worst_feature',`"${r[4]}"`,'가장 나쁜 항목',1],['worst_x',r[3],'카메라 화면 가로 픽셀',1],['segment_id',`"${r[7]||''}"`,'녹화 구간'],['video_start_ms',r[8],'영상 시작 후 ms']];
+  return `<div class="cap">장비 개발사가 남기는 기록 (flatness_plate 1행, 실제 값 · 회색 주석은 우리가 붙임)</div>{<br>${L.map(([k,v,cm,h])=>`&nbsp;&nbsp;<span class="k">"${k}"</span>: <span class="${h?'hl':'v'}">${F.esc(v)}</span>,&nbsp;&nbsp;<span class="k">// ${cm}</span>`).join('<br>')}<br>&nbsp;&nbsp;<span class="k">… 항목별 값 6개, 기준값</span><br>}`;
+}
+function oursRow(c,r,m){
+  const f=F.FEAT[r[4]]||[r[4],''];
+  const cls=F.JC[r[2]],word=r[2]===0?'✓ 양호':r[2]===1?`! 확인 필요 · ${f[0]} 의심`:'? 판정 불가';
+  const todo=r[2]===0?'계속 진행. 결과는 코일별 검사 기록에 자동으로 들어갑니다.':r[2]===1?`작업자: 적재대에서 판 ${F.pno(r)}을 확인하고 실제로 굽었으면 빼기. 같은 자리가 반복되면 롤·셋팅 점검 알림. 사무실: 확인할 판 목록에 영상 위치와 함께 올라감.`:'불량이 아니라 "못 봄". 연속되면 카메라 앞 가림·반사를 점검하라고 알림. 날짜별로 모아 개발사와 원인 확인.';
+  const vid=r[8]!=null?`${Math.floor(r[8]/60000)}분 ${Math.floor(r[8]/1000%60)}초`:'—';
+  return `<div class="cap">오성철강 × Claude가 보여주는 것</div>
+   <div class="big ${cls}">${word}</div>
+   <div class="rows">
+     <div>고객사 · 규격 (그린ERP)<b>${F.esc(F.maskName(m.company))} · ${F.esc(m.spec||'—')}</b></div>
+     <div>어느 판 (PLC 박스)<b>박스 ${r[1]??'—'} · 판 ${F.pno(r)} · ${r[6].slice(5,16).replace('-','/')}</b></div>
+     <div>무엇이<b>${r[2]===1?f[1]:r[2]===0?'기준 안':'레이저 선 비정상'}</b></div>
+     <div>영상으로 바로<b>${F.esc(r[7]||'—')} · ${vid}</b></div>
+   </div>
+   <div class="do">${todo}</div>`;
+}
+let demo=[],di=0;
+function cycle(){if(!demo.length)return;const [c,r]=demo[di%demo.length];di++;const m=F.st.coils[c];$('raw').innerHTML=rawRow(c,r,m);$('ours').innerHTML=oursRow(c,r,m);}
+$('nextPlate').onclick=()=>cycle();
+
+function ladder(S,nC){
+  const steps=[
+    ['1','연결','그린ERP 고객사·규격, PLC 박스·절단 수, 녹화 영상 위치를 판마다 붙입니다.',`코일 ${nC}개 연결`,'/flatness-office.html'],
+    ['2','현장 행동','작업자에게 멀리서 보이는 판정과 "지금 할 일" 한 줄. 같은 자리가 반복되면 점검 알림.','태블릿 · 5초 갱신','/flatness-field.html?coil=JC4830H'],
+    ['3','사무실 관제','어디서나 코일별 진행·양호율·코일 지도·확인할 판과 영상 위치.','코일별 진행','/flatness-office.html?coil=JC4830H'],
+    ['4','검증','레이저 단면을 직접 모아 판정과 대조. 장비 오류를 찾아 전달하고 수정 효과를 확인.','가짜 꺼짐 21~67% → 0~3%','/flatness-insights.html#f1'],
+    ['5','원인 후보 제시','날짜·박스·PLC 절단 수와 엮어 원인 후보와 담당을 제시합니다.','발견 5가지','/flatness-insights.html'],
+    ['6','고객 대응 준비 (시범)','코일번호 하나로 판별 판정·확인할 판·녹화 영상 위치까지. 고객 제공 전 검증 중.','코일별 검사 기록','/flatness-certificate.html?coil=JC4830H'],
+  ];
+  $('ladder').innerHTML=steps.map((s,i)=>`<div class="step ours2" style="min-height:${210+i*22}px"><div class="lv">${s[0]}단계</div><div class="who">오성철강 × Claude</div><h3>${s[1]}</h3><p>${s[2]}</p><div class="m">${s[3]}</div><a href="${s[4]}">화면 보기 →</a></div>`).join('');
+  $('kBase').textContent=`· 판 ${F.fmt(S.n)}장 기록`;
+}
+function finds(coils,rows){
+  const byDay={};rows.forEach(r=>{const d=r[7].slice(0,10);const o=byDay[d]=byDay[d]||{n:0,ob:0};o.n++;if(r[3]===2)o.ob++;});
+  const per=(a,b)=>{let n=0,o=0;Object.keys(byDay).filter(d=>byDay[d].n>=30&&d>=a&&d<b).forEach(d=>{n+=byDay[d].n;o+=byDay[d].ob;});return n?Math.round(o/n*100):0;};
+  const cov=coils.filter(c=>F.st.coils[c].sheets>=20);const off=cov.filter(c=>{const v=F.st.coils[c].sum.n/F.st.coils[c].sheets;return v<.9||v>1.1;}).length;
+  const rate=bs=>bs.reduce((a,b)=>a+b.flatDef,0)/bs.reduce((a,b)=>a+b.sheets,0);
+  let nb=0,hi=0;coils.forEach(c=>{const b=(F.st.coils[c].boxes||[]).filter(b=>b.sheets>=10);if(b.length<2)return;nb++;if(rate([b[0]])>=2*rate(b.slice(1)))hi++;});
+  const ng=rows.filter(r=>r[3]===1);const bins=new Array(10).fill(0);ng.forEach(r=>bins[Math.min(9,Math.floor(F.wpct(r[4])/10))]++);const t3=bins.slice().sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
+  const it=[
+    [`${per('0000','2026-12-14')}% → ${Math.min(per('2026-12-14','2026-12-16'),per('2026-12-16','9999'))}~${Math.max(per('2026-12-14','2026-12-16'),per('2026-12-16','9999'))}%`,'12/14부터 늘어난 판정 불가','날짜별로 모아야 보이는 흐름. 원본 그림을 모두 저장해 개발사와 원인을 함께 찾는 중입니다.','#f2'],
+    [`${cov.length}개 중 ${off}개`,'판 수가 PLC 절단 수와 다른 코일','두 시스템을 이어 붙여 처음 드러난 차이. 코일번호 전환·누락 원인을 개발사와 맞추는 중입니다.','#f3'],
+    [`${nb}개 중 ${hi}개`,'첫 박스에 평탄 경보가 2배 넘게 몰린 코일','셋팅 구간인지 코일 앞머리인지 현장에서 가립니다. 셋팅 추천 기능의 근거가 됩니다.','#f4'],
+    [`${F.pct(t3,ng.length)}%`,'확인 필요 판이 화면 10칸 중 3칸에 몰림','같은 자리 반복이면 롤·셋팅 문제일 수 있어, 현장 화면이 반복을 따로 알립니다.','#f5'],
+  ];
+  $('finds').innerHTML=it.map(x=>`<a class="find" href="/flatness-insights.html${x[3]}" style="color:inherit"><b class="tnum">${x[0]}</b><h4>${x[1]}</h4><p>${x[2]}</p></a>`).join('');
+}
+(async()=>{
+  await F.loadAll(F.kstDay(-30));F.sourceBadge($('src'));
+  const coils=Object.keys(F.st.plates).filter(c=>!F.st.coils[c].test);
+  const rows=[];coils.forEach(c=>F.st.plates[c].forEach(r=>rows.push([c,...r])));
+  const S=F.summarize(rows.map(r=>r.slice(1)));
+  const d0=rows.reduce((a,r)=>!a||r[7]<a?r[7]:a,null),d1=rows.reduce((a,r)=>!a||r[7]>a?r[7]:a,null);
+  $('kPeriod').textContent=`${d0.slice(5,10).replace('-','/')}~${d1.slice(5,10).replace('-','/')}`;
+  $('kPlates').textContent=F.fmt(S.n);$('kCoils').textContent=coils.length+'개';
+  $('kCust').textContent='· '+new Set(coils.map(c=>F.normCo(F.st.coils[c].company)).filter(Boolean)).size+'곳';
+  ladder(S,coils.length);finds(coils,rows);
+  // 시연용 판: 불량 의심(영상 위치 있는 것) → 양호 → 판정 불가 순, 최근 생산 코일 우선
+  const rec=F.prodCoils().filter(c=>F.st.coils[c].company&&!F.st.coils[c].test);
+  const pick=(fn,n,pref)=>{const o=[];const order=pref?[pref,...rec.filter(c=>c!==pref)]:rec;for(const c of order){if(!F.st.plates[c])continue;for(const r of F.st.plates[c].slice().reverse()){if(fn(r)&&o.length<n)o.push([c,r]);}if(o.length>=n)break;}return o;};
+  const a=pick(r=>r[2]===1&&r[8]!=null&&r[7],3,'JC4830H'),b=pick(r=>r[2]===0,1,'JC4830H'),d=pick(r=>r[2]===2,1);
+  demo=[a[0],b[0],a[1],d[0],a[2]].filter(Boolean);cycle();fit();
+})();
+</script>
+</body>
+</html>
