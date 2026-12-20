@@ -75,7 +75,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(
     <div class="stage">
       <canvas id="cv" role="img" aria-label="판 1장이 레이저를 지나가며 측정된 높이를 입체 등고선으로 그린 그림"></canvas>
       <div class="legend">높이 <span class="b" id="lgBar"></span><em id="lgTxt">평평 → 2.5px 이상</em></div>
-      <div class="note" id="note">높이는 잘 보이게 과장 · 빗금 = 레이저 단면이 없는 칸(앞뒤 단면으로 이은 예측)</div>
+      <div class="note" id="note">높이는 잘 보이게 과장 · 단면 사이는 앞뒤 레이저 단면으로 매끄럽게 이음</div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
@@ -147,7 +147,16 @@ function show(d,m){S.d=d;$('msg').innerHTML=m||'';$('msg').style.display=m?'grid
 function prep(d){
   const db=d.db||0,N=d.N,nb=d.nb,L=d.cut||2438,W=(d.wd&&d.wd>300?d.wd:1219);
   const H=d.rows.map(r=>r?r.map(v=>Math.abs(v)<db?0:v):null);
-  return Object.assign({},d,{H,L,W,N,nb});
+  // 매끄러운 곡면: 길이 50mm·폭 64칸 격자를 두 배로 촘촘히 이어(이중선형) 3×3로 한 번 부드럽게. 단면 없는 줄은 앞뒤 줄로 이음
+  const rows=H.slice();for(let k=0;k<nb;k++)if(!rows[k]){let a=k-1,b=k+1;while(a>=0&&!H[a])a--;while(b<nb&&!H[b])b++;
+    rows[k]=(a>=0&&b<nb)?H[a].map((v,j)=>v+(H[b][j]-v)*(k-a)/(b-a)):(a>=0?H[a]:(b<nb?H[b]:new Array(N).fill(0)));}
+  const M=Math.min(180,nb*2),Q=Math.min(64,N),g=new Float32Array(M*Q);
+  for(let m=0;m<M;m++){const fk=m/(M-1)*(nb-1),k0=Math.floor(fk),k1=Math.min(nb-1,k0+1),tk=fk-k0;
+    for(let q=0;q<Q;q++){const fj=q/(Q-1)*(N-1),j0=Math.floor(fj),j1=Math.min(N-1,j0+1),tj=fj-j0;
+      const a=rows[k0][j0]*(1-tj)+rows[k0][j1]*tj,b=rows[k1][j0]*(1-tj)+rows[k1][j1]*tj;g[m*Q+q]=a*(1-tk)+b*tk;}}
+  const G=new Float32Array(M*Q);
+  for(let m=0;m<M;m++)for(let q=0;q<Q;q++){let sum=0,w=0;for(let dm=-1;dm<=1;dm++)for(let dq=-1;dq<=1;dq++){const mm=m+dm,qq=q+dq;if(mm<0||mm>=M||qq<0||qq>=Q)continue;const ww=(dm||dq)?((dm&&dq)?1:2):4;sum+=g[mm*Q+qq]*ww;w+=ww;}G[m*Q+q]=sum/w;}
+  return Object.assign({},d,{H,L,W,N,nb,G,M,Q});
 }
 
 // ── 화면 오른쪽 ──
@@ -176,13 +185,13 @@ $('strip').addEventListener('click',e=>{const b=e.target.closest('button[data-i]
 
 // ── 입체 그림 ──
 const cv=$('cv');
-function start(){S.t0=performance.now();S.hl=null;}
+function start(){S.t0=S.live?performance.now():-1e9;S.hl=null;S.dirty=true;}
 function frame(now){
   requestAnimationFrame(frame);
   if(!S.d){return;}
   const p=reduce.matches?1:Math.min(1,(now-S.t0)/S.dur);
-  draw(p);
-  if(p>=1&&S.auto&&!S.live&&now-S.t0>S.dur+2600){const k=S.sheets.findIndex(s=>s.i===S.i);const nx=S.sheets.slice(k+1).find(s=>!s.partial);if(nx){S.t0=now+1e9;loadSheet(nx.i);}else{S.auto=false;$('auto').classList.remove('on');}}
+  if(p<1||S.dirty||S.hl!==S._hl){draw(p);S.dirty=false;S._hl=S.hl;}
+  if(p>=1&&S.auto&&!S.live&&now-(S.tA||0)>2600){const k=S.sheets.findIndex(s=>s.i===S.i);const nx=S.sheets.slice(k+1).find(s=>!s.partial);if(nx){S.tA=now;loadSheet(nx.i);}else{S.auto=false;$('auto').classList.remove('on');}}
 }
 function draw(p){
   const dpr=devicePixelRatio||1,Wc=cv.clientWidth,Hc=cv.clientHeight;if(!Wc||!Hc)return;
@@ -202,19 +211,27 @@ function draw(p){
   const hAt=(kk,j)=>{const r=H[Math.max(0,Math.min(nb-1,kk))];return r?r[Math.max(0,Math.min(N-1,j))]:0;};
   // 그림자
   c.fillStyle='rgba(0,0,0,.35)';c.beginPath();[[off-L,W+100],[off+60,W+100],[off+60,-60],[off-L,-60]].forEach(([x,y],q)=>{const a=P(x,y,0);q?c.lineTo(a[0]+10,a[1]+14):c.moveTo(a[0]+10,a[1]+14);});c.fill();
-  // 면: 먼 쪽(칸 N-1) → 가까운 쪽(칸 0), 길이는 뒤 끝 → 앞 끝
-  const sj=N>48?2:1;                               // 폭 64칸 → 32칸으로 묶어 그림(빠르게)
-  for(let j=N-1;j>0;j-=sj){const j2=Math.max(0,j-sj);
-    for(let kk=nb-1;kk>=0;kk--){
-      const f0=kk*L/nb,f1=(kk+1)*L/nb,scan=f1<=off,row=H[kk];
-      const h=(a,b)=>scan&&row?hAt(a,b):0;
-      const A=P(off-f0,yOf(j),h(kk,j)),B=P(off-f1,yOf(j),h(kk+1,j)),C2=P(off-f1,yOf(j2),h(kk+1,j2)),D=P(off-f0,yOf(j2),h(kk,j2));
+  // 면: 진짜 철판처럼 — 은회색 금속면에 빛(기울기)으로 음영, 높이가 '조금' 이상인 곳만 색을 입힘. 먼 쪽 → 가까운 쪽, 뒤 끝 → 앞 끝
+  const {G,M,Q}=d,TA=[0,.28,.55,.72,.85],RGB=HC.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+  const gv=(m,q)=>G[Math.max(0,Math.min(M-1,m))*Q+Math.max(0,Math.min(Q-1,q))];
+  const yq=q=>(Q-1-q)/(Q-1)*W,fm=m=>m/(M-1)*L;  // q 0(sides[0]) = 가까운 쪽(화면 아래), m 0 = 앞 끝
+  for(let q=Q-1;q>0;q--){
+    for(let m=M-1;m>0;m--){
+      const f0=fm(m-1),f1=fm(m),scan=f1<=off;
+      const h00=scan?gv(m-1,q):0,h10=scan?gv(m,q):0,h11=scan?gv(m,q-1):0,h01=scan?gv(m-1,q-1):0;
+      const A=P(off-f0,yq(q),h00),B=P(off-f1,yq(q),h10),C2=P(off-f1,yq(q-1),h11),D=P(off-f0,yq(q-1),h01);
       c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(C2[0],C2[1]);c.lineTo(D[0],D[1]);c.closePath();
-      if(!scan||!row){c.fillStyle='#4a5563';c.fill();}
-      else{const v=(hAt(kk,j)+hAt(kk,j2))/2;c.fillStyle=HC[lvOf(v)];c.fill();
-        if(fl[kk]){c.fillStyle='rgba(20,28,38,.16)';c.fill();}}
-      if(kk%5===0||j%8===0){c.strokeStyle=scan?'rgba(60,70,85,.5)':'rgba(30,36,44,.55)';c.lineWidth=.7;c.stroke();}
+      let r,gg,b;
+      if(!scan){r=74;gg=82;b=92;}
+      else{const sx=(h00-h10+h01-h11)*0.5,sy=(h01-h00+h11-h10)*0.5;          // 길이·폭 방향 기울기(px/칸)
+        const lit=Math.max(.55,Math.min(1.35,1+sx*0.9+sy*1.4)),sheen=1+0.07*Math.cos(q/(Q-1)*Math.PI*2.2)+0.04*Math.sin(m/(M-1)*Math.PI*1.3);
+        const v=(h00+h10+h11+h01)/4,lv=lvOf(v),t=TA[lv],cc=RGB[lv];
+        r=(176*(1-t)+cc[0]*t)*lit*sheen;gg=(184*(1-t)+cc[1]*t)*lit*sheen;b=(194*(1-t)+cc[2]*t)*lit*sheen;}
+      c.fillStyle=`rgb(${Math.min(255,r)|0},${Math.min(255,gg)|0},${Math.min(255,b)|0})`;c.fill();
+      c.strokeStyle=c.fillStyle;c.lineWidth=.6;c.stroke();                     // 이음매 없애기
     }}
+  // 판 테두리
+  {const o=[P(off,0,0),P(off-L,0,0),P(off-L,W,0),P(off,W,0)];c.strokeStyle='rgba(230,236,242,.55)';c.lineWidth=1.2;c.beginPath();o.forEach((a,z)=>z?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]));c.closePath();c.stroke();}
   // 가까운 쪽 두께
   const n0=P(off-L,W,0),n1=P(off,W,0);c.fillStyle='#2b333d';c.beginPath();c.moveTo(n0[0],n0[1]);c.lineTo(n1[0],n1[1]);c.lineTo(n1[0],n1[1]+6);c.lineTo(n0[0],n0[1]+6);c.fill();
   // 레이저 (고정)
@@ -231,7 +248,7 @@ function draw(p){
   c.textAlign='left';c.font='800 16px Pretendard,sans-serif';c.fillStyle='#eef3f8';
   c.fillText(off<L?`측정 중 · 앞 끝에서 ${fmt(Math.max(0,Math.min(off,L)))} / ${fmt(L)} mm`:`측정 끝 · 판 ${d.i}`,14,Hc-14);
   // 결과: 판이 다 지나간 뒤 구역 상자 + 가장 큰 곳
-  if(off>=L*0.98){const al=Math.min(1,(off-L*0.98)/(L*0.18));c.globalAlpha=al;
+  if(off>=L*0.98){const al=Math.min(1,(off-L*0.98)/(L*0.04));c.globalAlpha=al;
     const rg=(d.regions||[]).filter(r=>r.lv>=1).slice(0,4);
     rg.forEach((r,q)=>{const hi=S.hl==null||S.hl===q;c.globalAlpha=al*(hi?1:.35);
       const bx=[[r.f0,yOf(r.j0)],[r.f1,yOf(r.j0)],[r.f1,yOf(r.j1)],[r.f0,yOf(r.j1)]].map(([f,y])=>P(off-f,y,0));
@@ -247,15 +264,15 @@ function draw(p){
       c.fillStyle='#c3ccd6';c.font='600 13.5px Pretendard,sans-serif';c.fillText(`앞 끝에서 ${fmt(m.fromFront)} mm · ${m.where||''}`,tx+12,ty+44);}
     c.globalAlpha=1;}
 }
-addEventListener('resize',()=>draw(1));
+addEventListener('resize',()=>{S.dirty=true;});
 
 // ── 조작 ──
 $('day').addEventListener('change',e=>{S.live=false;loadCoils(e.target.value);});
 $('coil').addEventListener('change',e=>{S.live=false;loadCoil(e.target.value);});
 $('prev').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);if(k>0)loadSheet(S.sheets[k-1].i);};
 $('next').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);if(k>=0&&k<S.sheets.length-1)loadSheet(S.sheets[k+1].i);};
-$('play').onclick=()=>start();
-$('auto').onclick=()=>{S.auto=!S.auto;$('auto').classList.toggle('on',S.auto);if(S.auto)start();};
+$('play').onclick=()=>{S.t0=performance.now();S.hl=null;};             // ↻ = 지난 판도 측정 모습 다시 보기
+$('auto').onclick=()=>{S.auto=!S.auto;S.tA=performance.now();$('auto').classList.toggle('on',S.auto);};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click();});
 
 // 실시간: 오늘 작업 중이면 새 판이 잘릴 때마다 자동으로 그 판을 측정 그림으로
