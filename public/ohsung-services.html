@@ -85,7 +85,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 </header>
 <div id="persona"><div class="lb">누가 보나요</div></div>
 <div id="quick"><div class="lb">바로 보기 (시연 화면)</div>
-  <div class="qg"><a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a><div class="qs"><a href="/slitter2-diorama.html">슬리터 2만</a><a href="/leveling-diorama.html">레벨링만</a></div></div>
+  <div class="qg"><a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a><div class="qs"><a href="/slitter2-live.html">슬리터 2 장비별</a><a href="/leveling-live.html">레벨링 장비별</a></div></div>
   <div class="qg"><a href="/factory-quality.html">🔍 품질 관제<small>AI 외관 검사 + 판 1장마다 평탄도</small></a><div class="qs"><a href="/slitter2-quality-room.html">슬리터 2만</a><a href="/leveling-quality-room.html">레벨링만</a></div></div>
   <div class="qg"><a href="/factory-vision.html">🌅 오성철강의 끝 그림 · 필요한 것</a></div>
   <div class="qg"><a href="/factory-stock-diorama.html">🏗️ 공장 전체 재고 · 작업 3D (날짜별)</a><div class="qs"><a href="/stock-unshipped.html">재고·미불출</a><a href="/inout-flow.html">입고·출고</a></div></div>
@@ -157,6 +157,8 @@ const SV=[
  ['lev','🛰️','레벨링 라인 통합 관제','작업지시와 장비 실측을 관제실 화면 하나로, 이상 구간 경보까지.',2,'dc',L('leveling-line-nms'),1],
  ['lev','⏱️','레벨링 코일별 작업 시간','코일별 가동·세팅·정지 시간과 장수를 하루 막대로.',2,'dc','/leveling-coil-times.html'],
  ['lev','🧭','외국인 근로자 작업 가이드','코일 길이에 따라 텐션을 어떻게 낮출지 쉬운 말로 안내합니다.',3,'f','/taper-tension-guide.html'],
+ ['slit','🛠️','슬리터 2 장비별 실시간 디오라마','언코일러·교정 롤·루프·AI 카메라·나이프·텐션·리코일러마다 PLC 실데이터. 실시간, 지난 날 다시 보기, 코일별 진행률.',2,'omcd','/slitter2-live.html',1],
+ ['lev','🛠️','레벨링 장비별 실시간 디오라마','텐션 판독·레벨러 부하율·이송 위치·평탄도 레이저·절단 판 수·적재 박스를 장비마다 실데이터로. 실시간·다시 보기.',2,'omcd','/leveling-live.html',1],
  ['qual','👁️','슬리터 2 품질 관제 (큰 화면)','AI 카메라 사진 · 코일 길이 지도 · 코일별 검출 위치를 슬리터 2만 크게.',2,'mcd','/slitter2-quality-room.html'],
  ['qual','🧱','레벨링 품질 관제 (큰 화면)','판 지도 · 측정 사진 · 코일별 불량 판정 판을 레벨링만 크게.',2,'mcd','/leveling-quality-room.html'],
  ['qual','📐','평탄도 쇼케이스','개발사는 수집까지, 오성은 판 1장마다 입체·불량 판정 위치·현장 알림·사무실 분석까지.',2,'mcd','/flatness-showcase.html'],

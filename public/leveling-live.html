@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨링 장비별 실시간 디오라마 — 오성철강</title>
+<meta name="claude:search" content="레벨링 라인 3D 디오라마. 텐션 판독·레벨러 부하율·이송 위치·평탄도 레이저·절단 판 수·적재 박스 장비별 실데이터, 실시간과 날짜별 다시 보기.">
+<script src="/minister-auth.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/OrbitControls":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js","three/RoomEnvironment":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js"}}
+</script>
+<style>
+:root{--ac:#a78bfa;--mute:#a3afc2;--line:#24314a;--run:#22c55e;--stop:#f59e0b;--off:#64748b;--bad:#f87171}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eef2f8;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#c{position:fixed;inset:0;display:block}
+#top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;padding:12px 20px;background:linear-gradient(180deg,rgba(8,13,25,.96),rgba(8,13,25,0));z-index:6;pointer-events:none}
+#top>*{pointer-events:auto}
+.back{font-size:15px;font-weight:700;color:#93c5fd;text-decoration:none;border:1px solid #2a3a58;border-radius:999px;padding:7px 14px;white-space:nowrap;background:rgba(10,15,26,.7)}
+h1{margin:0;font-size:27px;font-weight:800;letter-spacing:-.5px;text-shadow:0 2px 10px #000;white-space:nowrap}
+h1 small{display:block;font-size:14.5px;font-weight:600;color:var(--mute);margin-top:2px}
+.sp{flex:1}
+#state{font-size:22px;font-weight:900;padding:8px 18px;border-radius:14px;white-space:nowrap;border:2px solid currentColor;background:rgba(8,13,25,.85)}
+#state.run{color:var(--run)}#state.stop{color:var(--stop)}#state.off{color:var(--off)}
+#ctl{display:flex;align-items:center;gap:8px;background:rgba(15,22,38,.92);border:1px solid var(--line);border-radius:14px;padding:7px 9px}
+#ctl button{all:unset;cursor:pointer;font-size:15px;font-weight:800;padding:7px 12px;border-radius:9px;background:#1b2740;color:#dbe4f3;white-space:nowrap}
+#ctl button.on{background:var(--ac);color:#0b1220}
+#ctl input[type=date]{font:inherit;font-size:16px;font-weight:800;background:#0b1222;color:#fff;border:1px solid #2a3a58;border-radius:9px;padding:5px 8px;color-scheme:dark}
+#mode{font-size:13.5px;font-weight:800;padding:5px 11px;border-radius:999px;white-space:nowrap}
+#mode.live{background:#0f3a24;color:#86efac}#mode.replay{background:#1e3a5f;color:#93c5fd}
+#clock{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;min-width:118px;text-align:center}
+#age{font-size:12.5px;font-weight:700;color:var(--mute);text-align:center}
+#coil{position:fixed;left:16px;top:92px;width:330px;z-index:5;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 300px)}
+.card{background:rgba(11,17,30,.93);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card .h{font-size:13.5px;font-weight:800;color:var(--mute);display:flex;justify-content:space-between}
+#cur .nm{font-size:22px;font-weight:900;margin-top:4px;line-height:1.3}
+#cur .meta{font-size:15px;font-weight:700;color:#cbd5e1;margin-top:3px;line-height:1.5}
+.pbar{height:12px;background:#1e293b;border-radius:6px;overflow:hidden;margin-top:8px}.pbar b{display:block;height:100%;background:var(--ac)}
+.pl{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--mute);margin-top:4px}
+#list{overflow:auto;padding:6px 6px 8px}
+#list .h{padding:6px 8px}
+.ci{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 8px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:700}
+.ci:hover{background:#17223a}.ci.on{background:#1b2a48;outline:1px solid var(--ac)}
+.ci .tm{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+.ci .r{text-align:right;color:#cbd5e1;font-size:13px;white-space:nowrap}
+.ci .bad{color:var(--bad)}
+.eq{position:fixed;z-index:4;transform:translate(-50%,-100%);cursor:pointer;pointer-events:auto}
+.eq .b{background:rgba(9,14,26,.92);border:1.5px solid var(--sc,#334155);border-radius:12px;padding:6px 10px 7px;min-width:118px;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+.eq .t{font-size:14px;font-weight:800;color:#e2e8f0;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.eq .t i{width:9px;height:9px;border-radius:50%;background:var(--sc,#334155);display:inline-block}
+.eq .v{display:flex;flex-direction:column;gap:1px;margin-top:3px}
+.eq .v div{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
+.eq .v div b{font-size:17px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.eq .v div b u{text-decoration:none;font-size:11.5px;color:var(--mute);margin-left:2px;font-weight:700}
+.eq:after{content:'';display:block;width:2px;height:12px;margin:0 auto;background:var(--sc,#334155)}
+.eq.hot .b{border-color:var(--bad);box-shadow:0 0 0 3px rgba(248,113,113,.25)}
+#strip{position:fixed;left:16px;right:16px;bottom:34px;height:150px;z-index:5;background:rgba(11,17,30,.93);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;display:flex;flex-direction:column}
+#strip .h{display:flex;gap:16px;font-size:13px;font-weight:800;color:var(--mute);align-items:center}
+#strip .h i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+#sc{flex:1;min-height:0;height:0;width:100%;cursor:pointer;display:block}
+#foot{position:fixed;left:16px;right:16px;bottom:8px;font-size:12.5px;font-weight:600;color:#8592a8;z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel{position:fixed;right:16px;top:92px;bottom:196px;width:min(480px,36vw);background:rgba(11,17,30,.96);border:1px solid var(--line);border-radius:16px;z-index:6;display:none;flex-direction:column;overflow:hidden}
+#panel.on{display:flex}
+#panel .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+#panel .hd h2{margin:0;font-size:22px;font-weight:800;flex:1}
+#panel .hd button{all:unset;cursor:pointer;font-size:20px;color:var(--mute);padding:2px 8px}
+#pb{overflow:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
+#pb .lead{font-size:15px;font-weight:600;color:#cbd5e1;line-height:1.55}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{background:#141d30;color:var(--mute);font-weight:700;font-size:12.5px;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 9px;border-bottom:1px solid #182236;font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.unk{font-size:11.5px;color:#fcd34d;font-weight:800}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1220;z-index:20;font-size:22px;font-weight:800;color:var(--mute);text-align:center;line-height:1.7}
+@media (max-height:900px){#strip{height:118px}#panel{bottom:160px}#coil{max-height:calc(100vh - 260px)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">
+  <a class="back" href="/ohsung-services.html">← 서비스 지도</a>
+  <h1>레벨링 · 장비별 지금 상태<small>언코일러·레벨러·이송·평탄도 레이저·절단기·적재대 장비마다 실데이터 · 지난 날 다시 보기</small></h1>
+  <div class="sp"></div>
+  <div id="state" class="off">● -</div>
+  <div id="ctl">
+    <span id="mode"></span>
+    <input type="date" id="dt">
+    <button id="bplay">▶ 다시 보기</button>
+    <button id="bspd">×60</button>
+    <div><div id="clock">--:--:--</div><div id="age"></div></div>
+    <button id="blive">지금</button>
+  </div>
+</div>
+<div id="coil"><div class="card" id="cur"></div><div class="card" id="list"></div></div>
+<div id="panel"><div class="hd"><h2 id="pt"></h2><button id="px" aria-label="닫기">✕</button></div><div id="pb"></div></div>
+<div id="strip"><div class="h" id="sh"></div><canvas id="sc"></canvas></div>
+<div id="foot"></div>
+<div id="load">직원 로그인 확인 중…</div>
+<script>window.LINE='lv';</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/OrbitControls';
+import {RoomEnvironment} from 'three/RoomEnvironment';
+const LINE=window.LINE, IS2=LINE==='s2';
+const FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo';
+const Q=new URLSearchParams(location.search);
+const NAMES=Q.get('names')!=='0', MONEY=Q.get('money')!=='0';
+const BASE=Q.get('fn')&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?Q.get('fn'):FN;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 시간: PLC·평탄도 TIMESTAMP의 'Z'는 실제로 한국 시각(KST) 그대로. 모든 시각을 'KST 벽시계 ms'로 맞춤 */
+const NOWK=()=>Date.now()+9*3600e3;
+const dayOf=ms=>new Date(ms).toISOString().slice(0,10);
+const hms=ms=>new Date(ms).toISOString().slice(11,19);
+const hm=ms=>new Date(ms).toISOString().slice(11,16);
+const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const fmt=(v,d=0)=>v==null||!isFinite(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const man=w=>Math.round(w/10000).toLocaleString('ko-KR')+'만원';
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
+function co(n){if(NAMES)return n||'-';let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+async function J(u,ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal,headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok){let m='HTTP '+r.status;try{const e=await r.json();if(e&&e.error)m+=' · '+e.error;}catch(_){}throw new Error(m);}return await r.json();}finally{clearTimeout(t);}}
+const SQL=async s=>{const d=await J(BASE+'/leveler-explore?sql='+encodeURIComponent(s.replace(/\s+/g,' ')));if(d.ok===false)throw new Error(d.error||'sql');return d.rows||[];};
+
+/* ===================== 장비 정의 ===================== */
+/* k: 값 열쇠, u: 단위, unk: 단위 미확인(PLC 원값) */
+const EQ2=[
+ {id:'unc',name:'언코일러',x:-15,y:4.6,desc:'원판 코일을 풀어 주는 곳. 코일 지름이 줄어드는 걸로 남은 양을 봅니다.',vals:[['지름','uad','mm'],['텐션','ut','',1],['전류','uc','',1]]},
+ {id:'r3',name:'교정 롤 (3롤)',x:-10.5,y:3.6,desc:'풀린 철판을 평평하게 펴 주는 롤.',vals:[['속도','r3','',1]]},
+ {id:'l1',name:'1번 루프',x:-7,y:3.0,desc:'앞뒤 속도 차이를 흡수하는 철판 고리(늘어짐). 값이 크면 많이 늘어진 것.',vals:[['루프','l1','',1]]},
+ {id:'cam',name:'AI 외관 카메라',x:-2.6,y:5.2,desc:'슬리팅 전·후 철판 전체 길이를 AI가 검사합니다. 검출 수는 사람 확인 전 의심 위치입니다.',vals:[['이 코일 검출','ng','곳'],['확인 전','unrev','곳']]},
+ {id:'sl',name:'슬리터 (나이프)',x:0,y:3.9,desc:'원판을 여러 줄로 자르는 칼날 축.',vals:[['속도','ss','',1],['나이프 드로우','kd','',1]]},
+ {id:'l2',name:'2번 루프',x:4.2,y:3.0,desc:'자른 띠들의 속도 차이를 흡수하는 고리.',vals:[['루프','l2','',1]]},
+ {id:'ten',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치.',vals:[['텐션 1','t1','',1],['텐션 2','t2','',1],['텐션 3·4','t34','',1]]},
+ {id:'rec',name:'리코일러',x:12.5,y:4.6,desc:'자른 띠를 다시 감는 곳. 감긴 지름이 커지는 걸로 진행을 봅니다.',vals:[['지름','rad','mm'],['회전','rs','',1]]},
+ {id:'all',name:'라인 전체',x:-2,y:8.2,desc:'라인 속도(설정·실제)와 이 코일 진행 길이.',vals:[['실제 속도','lsv','m/min'],['설정 속도','lss','m/min'],['진행 길이','len','m']]},
+];
+const EQL=[
+ {id:'unc',name:'언코일러 · 텐션',x:-15,y:4.6,desc:'코일을 풀고 텐션을 거는 곳. 옛 텐션 장비(PR-DTC-3100) 화면을 카메라+AI로 읽습니다(약 5분마다).',vals:[['텐션 출력','tp','%'],['두께','thk','μm'],['판독 시각','tat','']]},
+ {id:'lev',name:'레벨러 본체',x:-8,y:4.4,desc:'여러 롤로 철판을 눌러 평평하게 펴는 장치. 부하율 = 인버터 부하.',vals:[['부하율 (30초 평균)','load','%'],['속도 설정','spd',''],['절단 속도','cspd','']]},
+ {id:'surf',name:'표면 AI 카메라',x:-4,y:5.0,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['이 코일 검출','surf','건']]},
+ {id:'feed',name:'이송 (피더)',x:-0.5,y:3.4,desc:'정해진 길이만큼 철판을 밀어 보냅니다. 위치가 0으로 돌아갈 때마다 판 1장이 잘립니다.',vals:[['이송 위치','mov','mm'],['움직임','pps','']]},
+ {id:'laser',name:'평탄도 레이저',x:3,y:5.2,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(개발사 장비 수집). 판정은 「확인 필요」 표시.',vals:[['측정 기록','fpn','장'],['확인 필요','fng','장'],['마지막 판','flast','']]},
+ {id:'cut',name:'절단기 (시어)',x:6,y:4.4,desc:'정해진 길이로 판을 자릅니다.',vals:[['절단 길이','cutlen','mm'],['이 코일 판','sheets','장'],['판당 시간','cyc','초']]},
+ {id:'stk',name:'적재대',x:12,y:3.2,desc:'잘린 판을 박스(묶음) 단위로 쌓습니다.',vals:[['박스','box','번'],['이 박스 판','bsheets','장']]},
+];
+const EQS=IS2?EQ2:EQL;
+
+/* ===================== 데이터 ===================== */
+let DAY=null, ROWS=[], COILS=[], META={}, EXTRA={}, LIVE=false, T=0, PLAY=false, SPD=60, lastId=0, lastRowT=0;
+const S2COLS="ID id,TIMESTAMP ts,COIL_ID c,UNCOILER_SPEED us,UNCOILER_CURRENT uc,UNCOILER_TENSION ut,UNCOILER_WIDTH w,`3ROLL_SPEED` r3,NO1_LOOP_VALUE l1,SLITTER_SPEED ss,SLITTER_KNIFE_DRAW kd,NO2_LOOP_VALUE l2,RECOILER_SPEED rs,LINE_SPEED_SET_VALUE lss,LINE_SPEED_VALUE lsv,UNCOILER_ACTUAL_DIA uad,RECOILER_ACTUAL_DIA rad,LENGTH len,TENSION1 t1,TENSION2 t2,TENSION3 t3,TENSION4 t4";
+const LVCOLS="ID id,TIMESTAMP ts,COIL_ID c,BOXIDX box,CUTLENSET cutlen,MOVELENSV mov,SPEEDPPS pps,CUTSPEED cspd,INVERTERSPEEDPER ldp,SPEEDSET spd";
+const TBL=IS2?'plc_data':'LEVELING_DATA', COLS=IS2?S2COLS:LVCOLS;
+function norm(r){const o={};if('ldp' in r){r.load=r.ldp;delete r.ldp;}for(const k in r)o[k]=k==='ts'?Date.parse(r[k]):k==='c'?r[k]:(r[k]==null?null:+r[k]);if(o.c==='0000000000'||o.c==='')o.c=null;return o;}
+async function lastWorkDay(){const r=await SQL(`SELECT MAX(TIMESTAMP) t FROM ${TBL} WHERE ${IS2?'LINE_SPEED_VALUE':'SPEEDPPS'}>0`);return r[0]&&r[0].t?r[0].t.slice(0,10):dayOf(NOWK());}
+async function loadDay(d){
+  DAY=d;$('dt').value=d;
+  const nx=addDays(d,1);
+  const raw=await SQL(`SELECT ${COLS} FROM ${TBL} WHERE TIMESTAMP>='${d}' AND TIMESTAMP<'${nx}' ORDER BY ID`);
+  ROWS=raw.map(norm);lastId=ROWS.length?ROWS[ROWS.length-1].id:0;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:0;
+  if(!IS2)cutsFrom(ROWS);
+  await loadMeta(d);
+  buildCoils();
+}
+/* 레벨링: 이송 위치가 100mm 넘게 줄면 판 1장 절단 (MOVELENSV 리셋 방식) */
+let CUTS=[];
+function cutsFrom(rows){CUTS=[];for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mov!=null&&b.mov!=null&&a.mov-b.mov>100)CUTS.push({ts:b.ts,c:b.c||a.c,box:b.box,len:a.cutlen});}}
+async function loadMeta(d){
+  META={};EXTRA={};
+  try{
+    if(IS2){const w=await J(BASE+'/vims?mode=worklist&date='+d);for(const c of (w.coils||[]))META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,cams:c.cams,erp:c.status};}
+    else{const w=await J(BASE+'/leveling-status?mode=list&date='+d);for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]={company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets};}
+  }catch(e){EXTRA.metaErr=e.message;}
+  if(!IS2){
+    try{const r=await J(`https://mnlnbwcbgfgftdgawanh.supabase.co/rest/v1/ai_tension_readings?select=captured_at,output_percent,thickness_um,start_dia_mm,parse_ok&parse_ok=eq.true&captured_at=gte.${addDays(d,-1)}T15:00:00Z&captured_at=lt.${d}T15:00:00Z&order=captured_at`,15000).catch(()=>null);
+      EXTRA.tension=(r||[]).map(x=>({ts:Date.parse(x.captured_at)+9*3600e3,p:+x.output_percent,thk:+x.thickness_um,dia:+x.start_dia_mm}));}catch(e){EXTRA.tension=[];}
+    try{EXTRA.flat=(await SQL(`SELECT captured_at ts,coil_id c,final_judge j FROM flatness_plate WHERE captured_at>='${d}' AND captured_at<'${addDays(d,1)}' ORDER BY id`)).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}catch(e){EXTRA.flat=[];}
+  }
+}
+/* 코일 = PLC에 찍힌 코일 번호 구간 */
+function buildCoils(){
+  const m=new Map();
+  for(const r of ROWS){if(!r.c)continue;let g=m.get(r.c);if(!g){g={c:r.c,a:r.ts,b:r.ts,run:0,maxLen:0};m.set(r.c,g);}g.b=r.ts;if(IS2?r.lsv>0:r.pps>0)g.run++;if(IS2&&r.len>g.maxLen)g.maxLen=r.len;}
+  COILS=[...m.values()].filter(g=>g.run>3).sort((a,b)=>a.a-b.a);
+  if(!IS2)for(const g of COILS){g.sheets=CUTS.filter(x=>x.c===g.c).length;}
+}
+function rowAt(t){let lo=0,hi=ROWS.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(ROWS[m].ts<=t){ans=m;lo=m+1;}else hi=m-1;}return ans;}
+async function pollLive(){
+  if(!LIVE)return;
+  try{const raw=await SQL(`SELECT ${COLS} FROM ${TBL} WHERE ID>${lastId} ORDER BY ID LIMIT 300`);
+    if(raw.length){const add=raw.map(norm).filter(r=>dayOf(r.ts)===DAY);
+      ROWS.push(...add);if(!IS2){cutsFrom(ROWS);RUNMIN=null;}lastId=raw[raw.length-1].id;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:lastRowT;buildCoils();}
+  }catch(e){}
+  T=NOWK();
+}
+/* ===================== 그 순간의 장비 값 ===================== */
+function snapshot(t){
+  const i=rowAt(t);const r=i>=0?ROWS[i]:null;
+  const gap=r?(t-r.ts)/1000:Infinity;
+  const fresh=r&&gap<90;
+  const cur=r&&fresh?COILS.find(g=>t>=g.a-60e3&&t<=g.b+60e3):null;
+  let st='off';if(fresh){st=(IS2?r.lsv>0:recentCut(t))?'run':'stop';}
+  const v={};
+  if(r&&fresh){
+    if(IS2){Object.assign(v,r);v.t34=(r.t3||0)+'·'+(r.t4||0);const mm=cur&&META[cur.c];v.ng=mm?mm.ng:null;v.unrev=mm?mm.unrev:null;}
+    else{
+      {const rr=[];for(let k=i;k>=0&&ROWS[k].ts>t-30e3;k--)if(ROWS[k].pps>0&&ROWS[k].load!=null)rr.push(ROWS[k].load);v.load=rr.length?rr.reduce((p,q)=>p+q,0)/rr.length:r.load;}v.spd=r.spd;v.cspd=r.cspd;v.mov=r.mov;v.pps=r.pps>0?'움직이는 중':'멈춤';v.cutlen=r.cutlen;v.box=r.box;
+      const cs=CUTS.filter(x=>x.ts<=t&&cur&&x.c===cur.c);v.sheets=cs.length;
+      const bs=cs.filter(x=>x.box===r.box);v.bsheets=bs.length;
+      const last=cs.slice(-11);v.cyc=last.length>=2?(last[last.length-1].ts-last[0].ts)/1000/(last.length-1):null;
+      const tn=(EXTRA.tension||[]).filter(x=>x.ts<=t).pop();
+      if(tn&&t-tn.ts<15*60e3){v.tp=tn.p;v.thk=tn.thk;v.tat=hm(tn.ts);}else{v.tp=null;v.thk=null;v.tat=(EXTRA.tension||[]).length?'15분 넘게 없음':'이날 판독 없음';}
+      const mm=cur&&META[cur.c];v.surf=mm?mm.surf:null;
+      /* 평탄도: 라인이 움직인 앞뒤 1분 안의 기록만 (정지 중 기록 제외) */
+      const fl=cur?(EXTRA.flat||[]).filter(x=>x.c===cur.c&&x.ts<=t&&nearRun(x.ts)):[];
+      v.fpn=fl.length;v.fng=fl.filter(x=>x.j==='NG').length;const lf=fl[fl.length-1];v.flast=lf?(lf.j==='OK'?'이상 없음':lf.j==='NG'?'확인 필요':'가려짐'):'-';
+    }
+  }
+  return {t,r,fresh,gap,cur,st,v};
+}
+function recentCut(t){for(let k=CUTS.length-1;k>=0;k--){if(CUTS[k].ts<=t)return t-CUTS[k].ts<20e3;}return false;}
+let RUNMIN=null;
+function nearRun(ts){if(!RUNMIN){RUNMIN=new Set();for(const r of ROWS)if(r.pps>0)RUNMIN.add(Math.floor(r.ts/60e3));}const m=Math.floor(ts/60e3);return RUNMIN.has(m)||RUNMIN.has(m-1)||RUNMIN.has(m+1);}
+
+/* ===================== 3D 장면 ===================== */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x121826);scene.fog=new THREE.Fog(0x1a2130,60,120);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.85;
+const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,300);camera.position.set(-1.8,21,33);
+const controls=new OrbitControls(camera,canvas);controls.target.set(-3.6,1.8,-.5);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=6;controls.maxDistance=70;
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x3a3328,.55));
+const sun=new THREE.DirectionalLight(0xfff4e0,2.2);sun.position.set(8,26,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-26,right:26,top:14,bottom:-14,near:1,far:70});sun.shadow.bias=-.0004;scene.add(sun);
+function cnv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+const concrete=new THREE.CanvasTexture(cnv(512,512,(g,w,h)=>{g.fillStyle='#6f7277';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){const v=rnd(90,140)|0;g.fillStyle=`rgba(${v},${v},${v+4},${rnd(.05,.25)})`;g.fillRect(rnd(0,w),rnd(0,h),rnd(1,4),rnd(1,4));}g.strokeStyle='rgba(30,30,30,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}));
+concrete.wrapS=concrete.wrapT=THREE.RepeatWrapping;concrete.repeat.set(6,3);concrete.colorSpace=THREE.SRGBColorSpace;
+function brushed(base=170){const t=new THREE.CanvasTexture(cnv(128,512,(g,w,h)=>{g.fillStyle=`rgb(${base},${base+3},${base+8})`;g.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=base+rnd(-28,30)|0;g.fillStyle=`rgba(${v},${v},${v+6},.35)`;g.fillRect(rnd(0,w),0,rnd(.5,1.6),h);}for(let i=0;i<10;i++){g.fillStyle=`rgba(255,255,255,${rnd(.03,.09)})`;g.fillRect(0,rnd(0,h),w,rnd(8,40));}}));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const ringTex=new THREE.CanvasTexture(cnv(256,256,(g,w,h)=>{const c=w/2;g.fillStyle='#8f959c';g.fillRect(0,0,w,h);for(let r=c;r>c*.42;r-=1.2){const v=rnd(120,190)|0;g.strokeStyle=`rgb(${v},${v+2},${v+6})`;g.lineWidth=1.2;g.beginPath();g.arc(c,c,r,0,7);g.stroke();}g.fillStyle='#16181b';g.beginPath();g.arc(c,c,c*.38,0,7);g.fill();}));ringTex.colorSpace=THREE.SRGBColorSpace;
+const PAINT=new THREE.MeshStandardMaterial({color:IS2?0x4b6886:0x6a5a8c,metalness:.35,roughness:.45});
+const M={steel:new THREE.MeshStandardMaterial({color:0xc9ced4,metalness:.92,roughness:.28,map:brushed()}),dark:new THREE.MeshStandardMaterial({color:0x2a2e34,metalness:.5,roughness:.55}),gray:new THREE.MeshStandardMaterial({color:0xb7bcc2,metalness:.2,roughness:.6}),yellow:new THREE.MeshStandardMaterial({color:0xf2c230,metalness:.2,roughness:.5}),wood:new THREE.MeshStandardMaterial({color:0x8a6a45,roughness:.85}),black:new THREE.MeshStandardMaterial({color:0x111316,metalness:.3,roughness:.6}),
+ lamp:new THREE.MeshStandardMaterial({color:0x22c55e,emissive:0x22c55e,emissiveIntensity:1.2})};
+const coilSide=new THREE.MeshStandardMaterial({color:0xd3d7dc,metalness:.9,roughness:.25,map:brushed(178)});coilSide.map.repeat.set(6,1);
+const coilCap=new THREE.MeshStandardMaterial({map:ringTex,metalness:.8,roughness:.35});
+function add(m,p=scene){m.castShadow=true;m.receiveShadow=true;p.add(m);return m;}
+function box(w,h,d,mat,x,y,z,p){const m=add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat),p);m.position.set(x,y,z);return m;}
+function cylZ(r,len,mat,x,y,z,p){const m=add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,40),mat),p);m.rotation.x=Math.PI/2;m.position.set(x,y,z);return m;}
+{const f=new THREE.Mesh(new THREE.PlaneGeometry(70,34),new THREE.MeshStandardMaterial({map:concrete,color:0xa9adb2,roughness:.85}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;scene.add(f);
+ for(const z of [-3.4,3.4]){const l=new THREE.Mesh(new THREE.PlaneGeometry(36,.14),new THREE.MeshStandardMaterial({color:0xf2c230}));l.rotation.x=-Math.PI/2;l.position.set(-1,.012,z);scene.add(l);}
+ const wallM=new THREE.MeshStandardMaterial({color:0x8d96a3,metalness:.5,roughness:.5,map:brushed(150)});box(70,8,.3,wallM,0,4,-14);for(let x=-32;x<=32;x+=8)box(.5,8.2,.5,PAINT,x,4.1,-13.7);}
+box(32,.3,4.4,M.dark,-1,.15,0);
+const stripMat=new THREE.MeshStandardMaterial({color:0xdfe3e8,metalness:.9,roughness:.22,map:brushed(182)});stripMat.map.repeat.set(1,10);
+/* 언코일러 */
+box(2.4,2.6,.5,PAINT,-15,1.3,-1.7);box(2.4,2.6,.5,PAINT,-15,1.3,1.7);cylZ(.2,4,M.steel,-15,2.4,0);
+const uCoil=add(new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.6,64),[coilSide,coilCap,coilCap]));uCoil.rotation.x=Math.PI/2;uCoil.position.set(-15,2.4,0);
+const ANIM=[];let loop1=null,loop2=null,rCoils=[],plate=null,stack=null,flatBar=null;
+function strip(x1,x2,y,w=1.5){const m=box(x2-x1,.03,w,stripMat,(x1+x2)/2,y,0);return m;}
+function loopMesh(x1,x2,y){const pts=[];for(let i=0;i<=20;i++){const t=i/20;pts.push(new THREE.Vector3(x1+(x2-x1)*t,y,0));}
+  const g=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.04,6),stripMat);add(g);g.userData={x1,x2,y};return g;}
+function setLoop(m,depth){const {x1,x2,y}=m.userData;const pts=[];for(let i=0;i<=20;i++){const t=i/20;pts.push(new THREE.Vector3(x1+(x2-x1)*t,y-depth*Math.sin(Math.PI*t),0));}
+  m.geometry.dispose();m.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.05,6);m.scale.z=18;}
+if(IS2){
+  strip(-14,-11.6,2.4);
+  box(2,2.4,3,PAINT,-10.5,1.2,0);for(const dx of [-.5,0,.5])cylZ(.25,2.6,M.steel,-10.5+dx,2.5+(dx?0:.25),0);
+  strip(-9.5,-8.4,2.4);
+  /* 1번 루프 구덩이 */
+  box(3.6,.06,3.6,M.black,-7,.04,0);loop1=loopMesh(-8.6,-5.4,2.4);
+  /* AI 카메라 문형 */
+  box(.25,4.6,.25,M.yellow,-2.6,2.3,-2.2);box(.25,4.6,.25,M.yellow,-2.6,2.3,2.2);box(.3,.3,4.7,M.yellow,-2.6,4.6,0);
+  for(const z of [-1,1])box(.5,.4,.5,M.black,-2.6,4.3,z);
+  strip(-5.3,-.9,2.4);
+  box(2.6,3.2,3.4,PAINT,0,1.6,0);box(3,.35,3.8,M.dark,0,3.35,0);for(let i=0;i<9;i++)cylZ(.32,.08,M.steel,0,2.4,-1.4+i*.35);
+  /* 2번 루프 */
+  box(3,.06,3.6,M.black,4.2,.04,0);loop2=loopMesh(2.8,5.6,2.4);
+  /* 텐션 스탠드 */
+  box(2,2.6,3,PAINT,8,1.3,0);cylZ(.3,2.6,M.steel,7.6,2.7,0);cylZ(.3,2.6,M.steel,8.4,2.7,0);
+  for(let i=0;i<6;i++)strip(5.7,11.6,2.4,.22).position.z=-1.3+i*.52;
+  /* 리코일러 */
+  box(1.4,3,.5,PAINT,12.5,1.5,-1.9);cylZ(.22,4,M.steel,12.5,2.4,0);
+  for(let i=0;i<6;i++){const m=add(new THREE.Mesh(new THREE.CylinderGeometry(1,1,.42,48),[coilSide,coilCap,coilCap]));m.rotation.x=Math.PI/2;m.position.set(12.5,2.4,-1.3+i*.52);rCoils.push(m);}
+}else{
+  strip(-14,-9.6,2.2);
+  box(4.2,3,3.4,PAINT,-8,1.5,0);box(4.6,.4,3.8,M.dark,-8,3.2,0);for(let i=0;i<7;i++)cylZ(.22,2.8,M.steel,-9.6+i*.53,i%2?2.05:2.35,0);
+  /* 표면 카메라 */
+  box(.25,4.4,.25,M.yellow,-4,2.2,-2.2);box(.25,4.4,.25,M.yellow,-4,2.2,2.2);box(.3,.3,4.7,M.yellow,-4,4.4,0);box(.5,.4,.5,M.black,-4,4.1,0);
+  strip(-5.9,4.8,2.2);
+  /* 피더 */
+  box(2,1.8,3,PAINT,-.5,.9,0);cylZ(.3,2.6,M.steel,-.5,2.45,0);
+  /* 레이저 */
+  box(.25,4.6,.25,M.yellow,3,2.3,-2.2);box(.25,4.6,.25,M.yellow,3,2.3,2.2);box(.3,.3,4.7,M.yellow,3,4.6,0);
+  flatBar=new THREE.Mesh(new THREE.PlaneGeometry(.06,3.2),new THREE.MeshBasicMaterial({color:0xff3b3b,transparent:true,opacity:.9}));flatBar.rotation.x=-Math.PI/2;flatBar.position.set(3,2.24,0);scene.add(flatBar);
+  /* 절단기 */
+  box(1.8,3.4,3.6,PAINT,6,1.7,0);box(.2,.5,3.2,M.steel,6,2.6,0);
+  /* 적재대 */
+  box(6,.8,2.8,M.wood,12,.4,0);
+  plate=box(3,.05,1.5,M.steel,8.6,2.22,0);
+  stack=new THREE.Group();scene.add(stack);
+}
+/* 상태등 */
+const lampMat=M.lamp;{box(.3,1.6,.3,M.dark,-16.8,.8,2.4);const l=add(new THREE.Mesh(new THREE.SphereGeometry(.32,20,14),lampMat));l.position.set(-16.8,1.8,2.4);}
+const lineStrips=scene.children.filter(o=>o.material===stripMat);
+
+/* ===================== DOM 장비 카드 ===================== */
+const cards=EQS.map(e=>{const el=document.createElement('div');el.className='eq';el.innerHTML='<div class="b"><div class="t"><i></i>'+esc(e.name)+'</div><div class="v">'+e.vals.map(v=>'<div><span>'+esc(v[0])+'</span><b data-k="'+v[1]+'">-</b></div>').join('')+'</div></div>';document.body.appendChild(el);el.addEventListener('click',()=>openEq(e.id));return {e,el,pos:new THREE.Vector3(e.x,e.y,e.id==='all'?0:(e.z||0))};});
+const v3=new THREE.Vector3();
+function place(){const W=innerWidth,H=innerHeight;for(const c of cards){v3.copy(c.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>420&&x<W-70&&y>100&&y<H-190;c.el.style.display=vis?'block':'none';c.el.style.left=x+'px';c.el.style.top=y+'px';}}
+const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')return esc(val);const e=EQS.flatMap(q=>q.vals).find(v=>v[1]===k);const u=e?e[2]:'';const d=(k==='cyc'||k==='load')?1:0;return fmt(val,d)+(u?'<u>'+u+'</u>':'');};
+
+/* ===================== 화면 갱신 ===================== */
+let SNAP=null,OPEN=null;
+function paint(){
+  const s=SNAP=snapshot(T);
+  const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'가동 중':s.st==='stop'?'정지 (전원 켜짐)':'꺼짐 · 기록 없음');
+  $('clock').textContent=T?hms(T):'--:--:--';
+  $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(DAY||'')+' 다시 보기';
+  const sc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#475569';
+  for(const c of cards){c.el.style.setProperty('--sc',sc);c.el.querySelectorAll('[data-k]').forEach(b=>{b.innerHTML=s.fresh?fv(b.dataset.k,s.v[b.dataset.k]):'-';});
+    c.el.classList.toggle('hot',c.e.id==='laser'&&s.v.flast==='확인 필요');}
+  lampMat.color.set(sc);lampMat.emissive.set(sc);
+  /* 현재 코일 */
+  const cur=s.cur,mm=cur?META[cur.c]||{}:null;
+  if(cur){let prog='',pct=null;
+    if(IS2){const len=s.v.len||0;const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,s.v.w):null;pct=est?Math.min(100,len/est*100):null;prog='<div class="pl"><span>진행 '+fmt(len)+' m'+(est?' / 예상 '+fmt(est)+' m':'')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
+    else{const sh=s.v.sheets||0,tot=mm.sheetsErp||cur.sheets;pct=tot?Math.min(100,sh/tot*100):null;prog='<div class="pl"><span>판 '+fmt(sh)+'장'+(tot?' / '+fmt(tot)+'장':'')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
+    $('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span><span>'+hm(cur.a)+' 시작</span></div><div class="nm">'+esc(co(mm.company))+'</div><div class="meta">'+esc(mm.spec||'규격 -')+' · '+esc(cur.c)+(mm.w?' · '+fmt(mm.w/1000,1)+'t':'')+(MONEY&&mm.amt?' · '+man(mm.amt):'')+'</div>'+(pct!=null?'<div class="pbar"><b style="width:'+pct+'%"></b></div>':'')+prog;}
+  else $('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span></div><div class="nm" style="color:var(--mute)">'+(s.fresh?'코일 교체·셋팅 중':'라인 꺼짐')+'</div><div class="meta">'+(COILS.length?'이날 '+COILS.length+'코일 작업':'이날 작업 기록 없음')+'</div>';
+  document.querySelectorAll('.ci').forEach(e=>e.classList.toggle('on',cur&&e.dataset.c===cur.c));
+  if(OPEN)openEq(OPEN,true);
+  drawStrip();
+}
+function estLen(kg,spec,wmm){const m=String(spec).match(/^([\d.]+)X(\d+)/i);if(!m)return null;const t=+m[1]/1000;let w=wmm>300?wmm/1000:(+m[2]<=10?{3:.914,4:1.219,5:1.524,6:1.829}[+m[2]]:+m[2]/1000);if(!(t>0&&w>.3))return null;return kg/(t*w*7850);}
+function renderList(){
+  const tot=COILS.reduce((s,g)=>s+((META[g.c]||{}).w||0),0),amt=COILS.reduce((s,g)=>s+((META[g.c]||{}).amt||0),0);
+  $('list').innerHTML='<div class="h"><span>'+esc(DAY)+' 작업 코일 '+COILS.length+'개 · '+fmt(tot/1000,1)+'t'+(MONEY&&amt?' · '+man(amt):'')+'</span></div>'+
+    (COILS.map(g=>{const m=META[g.c]||{};const r=IS2?(m.ng!=null?'<span class="'+(m.ng?'bad':'')+'">검출 '+m.ng+'</span>':''):('판 '+fmt(g.sheets)+'장');
+      return '<div class="ci" data-c="'+esc(g.c)+'"><span class="tm">'+hm(g.a)+'</span><span>'+esc(co(m.company))+' <span style="color:var(--mute);font-weight:600">'+esc(m.spec||g.c)+'</span></span><span class="r">'+r+'</span></div>';}).join('')||'<div class="ci">작업 기록 없음</div>')+
+    (Object.keys(META).filter(k=>!COILS.some(g=>g.c===k)&&(META[k].erp==='완료')).length?'<div class="ci" style="color:var(--mute);font-size:12.5px">ERP 완료인데 PLC 코일 번호로 안 찍힌 코일: '+Object.keys(META).filter(k=>!COILS.some(g=>g.c===k)&&META[k].erp==='완료').map(esc).join(', ')+'</div>':'');
+  $('list').querySelectorAll('.ci[data-c]').forEach(e=>e.addEventListener('click',()=>{const g=COILS.find(x=>x.c===e.dataset.c);if(!g)return;goReplay();T=firstRun(g);paint();}));
+}
+function midRun(g){const rr=ROWS.filter(r=>r.ts>=g.a&&r.ts<=g.b&&(IS2?r.lsv>0:r.pps>0));return rr.length?rr[Math.floor(rr.length*.6)].ts:g.a;}
+function firstRun(g){for(const r of ROWS){if(r.ts>=g.a&&(IS2?r.lsv>0:r.pps>0))return r.ts+30e3;}return g.a;}
+/* 아래 띠: 하루 흐름 */
+const SER=IS2?[['lsv','라인 속도','#38bdf8',220],['ut','언코일러 텐션','#f59e0b',110],['t1','텐션 1','#a78bfa',400]]:[['load','부하율 %','#a78bfa',60],['cpm','분당 절단 수','#38bdf8',8]];
+function drawStrip(){
+  const cv=$('sc');const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;if(cv.width!==W*2){cv.width=W*2;cv.height=H*2;}
+  const g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
+  $('sh').innerHTML=SER.map(s=>'<span><i style="background:'+s[2]+'"></i>'+s[1]+'</span>').join('')+'<span style="margin-left:auto">누르면 그 시각으로 · 회색 칸 = 코일</span>';
+  if(!ROWS.length)return;
+  const a=Date.parse(DAY+'T07:30:00Z'),b=Math.max(Date.parse(DAY+'T18:30:00Z'),ROWS[ROWS.length-1].ts+10*60e3);
+  const X=t=>(t-a)/(b-a)*W;SPAN.a=a;SPAN.b=b;
+  COILS.forEach((c,i)=>{g.fillStyle=i%2?'rgba(148,163,184,.10)':'rgba(148,163,184,.17)';g.fillRect(X(c.a),0,Math.max(1,X(c.b)-X(c.a)),H-14);});
+  g.fillStyle='#64748b';g.font='600 11px Pretendard,sans-serif';for(let h=8;h<=18;h++){const x=X(Date.parse(DAY+'T'+String(h).padStart(2,'0')+':00:00Z'));g.fillText(h+'시',x-8,H-2);}
+  for(const [k,_,col,max] of SER){g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let first=true;
+    if(k==='cpm'){const per=new Map();for(const c of CUTS){const m=Math.floor(c.ts/60e3);per.set(m,(per.get(m)||0)+1);}
+      let pm=null;for(const [m,n] of [...per.entries()].sort((p,q)=>p[0]-q[0])){const x=X(m*60e3),y=(H-16)*(1-Math.min(1,n/max));if(pm===null||m-pm>2){g.moveTo(x,(H-16));g.lineTo(x,y);}else g.lineTo(x,y);pm=m;}}
+    else if(k==='load'){const per=new Map();for(const r of ROWS){if(!(r.pps>0)||r.load==null)continue;const m=Math.floor(r.ts/60e3);const a=per.get(m)||[0,0];a[0]+=r.load;a[1]++;per.set(m,a);}let pm=null;
+      for(const [m,[sm,n]] of [...per.entries()].sort((p,q)=>p[0]-q[0])){const x=X(m*60e3),y=(H-16)*(1-Math.min(1,sm/n/max));if(pm===null||m-pm>2)g.moveTo(x,y);else g.lineTo(x,y);pm=m;}}
+    else{let last=0,pt=null;for(const r of ROWS){if(r.ts-last<20e3)continue;last=r.ts;const v=r[k];if(v==null)continue;const x=X(r.ts),y=(H-16)*(1-Math.max(0,Math.min(1,v/max)));if(pt===null||r.ts-pt>90e3)g.moveTo(x,y);else g.lineTo(x,y);pt=r.ts;}}
+    g.stroke();}
+  if(T){const x=X(T);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,H-14);g.stroke();}
+}
+const SPAN={a:0,b:0};
+$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const t=SPAN.a+(e.clientX-r.left)/r.width*(SPAN.b-SPAN.a);goReplay();T=t;paint();});
+/* 장비 상세 */
+function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').classList.add('on');$('pt').textContent=e.name;
+  const s=SNAP||snapshot(T);const cur=s.cur;
+  const rows=cur?ROWS.filter(r=>r.ts>=cur.a&&r.ts<=Math.min(cur.b,T)&&(IS2?r.lsv>0:r.pps>0)):[];
+  const stat=k=>{const a=rows.map(r=>r[k]).filter(v=>v!=null&&isFinite(v));if(!a.length)return ['-','-','-'];const mn=Math.min(...a),mx=Math.max(...a),av=a.reduce((p,q)=>p+q,0)/a.length;return [fmt(mn),fmt(av,1),fmt(mx)];};
+  $('pb').innerHTML='<div class="lead">'+esc(e.desc)+'</div><table><thead><tr><th>값</th><th class="n">지금</th><th class="n">이 코일 최소</th><th class="n">평균</th><th class="n">최대</th></tr></thead><tbody>'+
+    e.vals.map(v=>{const raw=['t34','ng','unrev','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
+      return '<tr><td>'+esc(v[0])+(v[3]?' <span class="unk">단위 미확인 · PLC 원값</span>':'')+'</td><td class="n">'+(s.fresh?fv(v[1],s.v[v[1]]):'-')+'</td><td class="n">'+st[0]+'</td><td class="n">'+st[1]+'</td><td class="n">'+st[2]+'</td></tr>';}).join('')+'</tbody></table>'+
+    '<div class="lead" style="font-size:13px;color:var(--mute)">'+(cur?'통계는 이 코일에서 라인이 움직인 기록만 ('+fmt(rows.length)+'개, '+hm(cur.a)+'부터 지금 시각까지).':'작업 중인 코일이 없어 통계 없음.')+' 출처: '+(IS2?'슬리터2 PLC(plc_data)':'레벨링 PLC(LEVELING_DATA)')+(id==='cam'?' · AI 검사 서버(vims)':'')+(id==='unc'&&!IS2?' · 텐션 화면 판독(ai_tension_readings)':'')+(id==='laser'?' · 평탄도 장비(flatness_plate), 라인 정지 중 기록 제외. 측정 기록 수는 PLC 절단 판 수('+fmt(s.v.sheets)+'장)와 1:1이 아닙니다(레이저가 못 본 판·한 판에 여러 기록).':'')+'</div>';
+}
+$('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');});
+/* ===================== 조작 ===================== */
+let liveTimer=null;
+function setMode(){const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':'▶ 다시 보기';}
+function goReplay(){if(LIVE){LIVE=false;clearInterval(liveTimer);}setMode();}
+async function goLive(){const today=dayOf(NOWK());PLAY=false;
+  if(DAY!==today){$('load').style.display='flex';$('load').textContent='오늘 기록 불러오는 중…';try{await loadDay(today);}catch(e){}$('load').style.display='none';RUNMIN=null;renderList();}
+  LIVE=true;T=NOWK();clearInterval(liveTimer);liveTimer=setInterval(async()=>{await pollLive();paint();},3000);setMode();paint();
+  if(!lastRowT||NOWK()-lastRowT>10*60e3){/* 오늘 기록이 없으면 마지막 작업일 다시 보기로 */const d=await lastWorkDay();if(d!==today){LIVE=false;clearInterval(liveTimer);await openDay(d,true);}}
+}
+async function openDay(d,auto){$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
+  try{await loadDay(d);}catch(e){$('load').innerHTML='장비 기록을 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
+  $('load').style.display='none';RUNMIN=null;renderList();LIVE=false;clearInterval(liveTimer);
+  const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
+  setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));
+  $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보 불러오기 실패: '+esc(EXTRA.metaErr):'');}
+$('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
+$('blive').addEventListener('click',()=>goLive());
+$('bplay').addEventListener('click',()=>{if(LIVE){goReplay();const c=COILS[0];T=c?firstRun(c):T;}PLAY=!PLAY;setMode();});
+$('bspd').addEventListener('click',()=>{SPD=SPD===60?300:SPD===300?10:60;$('bspd').textContent='×'+SPD;});
+/* ===================== 그리기 ===================== */
+const clock=new THREE.Clock();let acc=0;
+function tick(){const dt=Math.min(.1,clock.getDelta());controls.update();
+  if(PLAY&&!LIVE){T+=dt*1000*SPD;if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
+  const s=SNAP;
+  if(s){const v=s.v,run=s.st==='run';
+    const speed=IS2?(v.lsv||0):(run?(v.spd||15):0);
+    for(const m of lineStrips)m.material.map.offset.y-=dt*speed/60*(PLAY?Math.min(SPD,5):1)*.3;
+    if(IS2){const R=Math.max(.45,Math.min(1.75,(v.uad||400)/1000));uCoil.scale.set(R,1,R);uCoil.rotation.y+=run?dt*speed/60/R:0;
+      const r2=Math.max(.3,Math.min(1.5,(v.rad||508)/1000));for(const m of rCoils){m.scale.set(r2,1,r2);m.rotation.y+=run?dt*speed/60/r2:0;}
+      if(loop1)setLoop(loop1,Math.max(.05,Math.min(2.2,(v.l1||0)/100*2)));if(loop2)setLoop(loop2,Math.max(.05,Math.min(2.2,(v.l2||0)/100*2)));}
+    else{uCoil.rotation.y+=run?dt*.4:0;
+      if(plate){const mv=v.mov||0,cl=v.cutlen||3000;plate.scale.x=Math.max(.05,Math.min(1,mv/cl));plate.position.x=6+plate.scale.x*1.5;}
+      if(stack){const n=Math.min(40,v.bsheets||0);if(stack.children.length!==n){while(stack.children.length)stack.remove(stack.children[0]);for(let i=0;i<n;i++)box(3,.04,1.5,M.steel,12,.82+i*.045,0,stack);}}
+      if(flatBar)flatBar.material.color.set(v.flast==='확인 필요'?0xff3b3b:0x22c55e);}
+  }
+  renderer.render(scene,camera);place();requestAnimationFrame(tick);}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);drawStrip();});
+async function main(){$('load').textContent='장비 기록 불러오는 중…';setMode();tick();
+  const qd=Q.get('date');if(qd&&/^\d{4}-\d{2}-\d{2}$/.test(qd)&&qd!==dayOf(NOWK()))await openDay(qd);else await goLive();
+  if($('load').style.display!=='none'&&!/못했/.test($('load').textContent))$('load').style.display='none';}
+if(window.STAFF)main();else window.addEventListener('staff-ready',main,{once:true});
+</script>
+</body>
+</html>
