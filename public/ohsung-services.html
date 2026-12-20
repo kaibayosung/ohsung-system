@@ -87,7 +87,8 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 <div id="quick"><div class="lb">바로 보기 (시연 화면)</div>
   <div class="qg"><a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a><div class="qs"><a href="/slitter2-diorama.html">슬리터 2만</a><a href="/leveling-diorama.html">레벨링만</a></div></div>
   <div class="qg"><a href="/factory-quality.html">🔍 품질 관제<small>AI 외관 검사 + 판 1장마다 평탄도</small></a><div class="qs"><a href="/slitter2-quality-room.html">슬리터 2만</a><a href="/leveling-quality-room.html">레벨링만</a></div></div>
-  <div class="qg"><a href="/factory-stock-diorama.html">🏗️ 공장 전체 재고 · 작업 3D<small>날짜를 고르면 그날 창고·라인·출고 대기</small></a><div class="qs"><a href="/stock-unshipped.html">재고·미불출</a><a href="/inout-flow.html">입고·출고</a></div></div>
+  <div class="qg"><a href="/factory-vision.html">🌅 오성철강의 끝 그림 · 필요한 것</a></div>
+  <div class="qg"><a href="/factory-stock-diorama.html">🏗️ 공장 전체 재고 · 작업 3D (날짜별)</a><div class="qs"><a href="/stock-unshipped.html">재고·미불출</a><a href="/inout-flow.html">입고·출고</a></div></div>
   <div class="qg"><a href="/flatness-showcase.html">📐 평탄도 쇼케이스<small>수집 데이터로 오성이 해낸 것</small></a><div class="qs"><a href="/flatness-field.html">태블릿</a><a href="/flatness-diorama.html">3D 사무실</a><a href="/flatness-insights.html">발견</a></div></div>
 </div>
 <div id="flow"></div>
@@ -132,6 +133,7 @@ const SV=[
  ['stock','📦','고객사 코일 재고 · 미불출 (큰 화면)','고객사별 보관 코일, 재고 일수(적정 기준은 가정), 가공 끝나고 아직 안 나간 코일과 기다린 날수.',2,'omcd','/stock-unshipped.html',1],
  ['stock','🔁','코일 입고 · 출고 흐름 (큰 화면)','날마다 입고·출고 무게, 고객사별 늘고 줄음, 들어와서 나가기까지 걸린 날, 코일별 내역.',2,'omcd','/inout-flow.html',1],
  ['stock','🏗️','공장 전체 재고 · 작업 디오라마 (3D)','원자재 창고 코일, 슬리터1·슬리터2·레벨링 그날 작업과 대기, 출고 대기 코일, 입고·출고를 3D로. 날짜를 고르면 그날 상태(되돌려 계산).',2,'omcd','/factory-stock-diorama.html',1],
+ ['data','🌅','오성철강의 끝 그림 (3D, 제안)','우리가 가려는 공장의 모습과 구역마다 필요한 것(장비·데이터·시스템·사람·결정)을 지금 → 다음 단계 → 끝 그림으로.',3,'omcd','/factory-vision.html',1],
  ['stock','🧊','코일창고 3D · 출고 관리','거래처별 보관 코일을 3D 창고 그림으로 보고 출고까지 처리합니다.',1,'ofdm','/warehouse-3d.html'],
  ['stock','🔎','원자재 코일 검색','발주서의 거래처·두께로 맞는 재고 코일을 바로 찾습니다.',2,'of','/coil-inventory-search.html'],
  ['stock','🛰️','입출고 · 재고 흐름 관제','입고 → 재고 → 가공 → 출고 흐름과 30일 추이를 한 장에.',2,'cm','/ohsung-flow-hud.html'],
