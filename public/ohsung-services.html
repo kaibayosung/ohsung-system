@@ -87,6 +87,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 <div id="quick"><div class="lb">바로 보기 (시연 화면)</div>
   <div class="qg"><a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a><div class="qs"><a href="/slitter2-diorama.html">슬리터 2만</a><a href="/leveling-diorama.html">레벨링만</a></div></div>
   <div class="qg"><a href="/factory-quality.html">🔍 품질 관제<small>AI 외관 검사 + 판 1장마다 평탄도</small></a><div class="qs"><a href="/slitter2-quality-room.html">슬리터 2만</a><a href="/leveling-quality-room.html">레벨링만</a></div></div>
+  <div class="qg"><a href="/stock-unshipped.html">📦 고객사 재고 · 미불출 코일</a></div>
   <div class="qg"><a href="/flatness-showcase.html">📐 평탄도 쇼케이스<small>수집 데이터로 오성이 해낸 것</small></a><div class="qs"><a href="/flatness-field.html">태블릿</a><a href="/flatness-diorama.html">3D 사무실</a><a href="/flatness-insights.html">발견</a></div></div>
 </div>
 <div id="flow"></div>
@@ -128,6 +129,7 @@ const SV=[
  ['order','💬','카카오톡 주문 접수','카카오톡 채널로 들어온 주문을 자동 접수합니다.',3,'ok',L('kakao'),1],
  ['order','🔀','주문 통합 흐름','접수 → 배차 → 코일 확정까지 한 화면에서 이어 봅니다.',3,'od',L('order-flow-v2'),1],
  ['order','🚜','현장 코일 확정','지게차 기사가 태블릿에서 꺼낼 코일을 확정합니다.',3,'f',L('field-confirm'),1],
+ ['stock','📦','고객사 코일 재고 · 미불출 (큰 화면)','고객사별 보관 코일, 재고 일수(적정 기준은 가정), 가공 끝나고 아직 안 나간 코일과 기다린 날수.',2,'omcd','/stock-unshipped.html',1],
  ['stock','🧊','코일창고 3D · 출고 관리','거래처별 보관 코일을 3D 창고 그림으로 보고 출고까지 처리합니다.',1,'ofdm','/warehouse-3d.html'],
  ['stock','🔎','원자재 코일 검색','발주서의 거래처·두께로 맞는 재고 코일을 바로 찾습니다.',2,'of','/coil-inventory-search.html'],
  ['stock','🛰️','입출고 · 재고 흐름 관제','입고 → 재고 → 가공 → 출고 흐름과 30일 추이를 한 장에.',2,'cm','/ohsung-flow-hud.html'],
