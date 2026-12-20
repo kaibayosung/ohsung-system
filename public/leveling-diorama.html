@@ -32,6 +32,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#e5e7eb;
 .hh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.hh b{font-size:17px}
 .ls{font-size:13px;font-weight:800}.ls.run{color:#4ade80}.ls.stop{color:#fbbf24}.ls.off{color:#94a3b8}.ls.demo{color:#93c5fd}
 .hv{display:flex;align-items:baseline;gap:6px;margin:2px 0 4px}.hv b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.hv span{font-size:12px;color:#94a3b8;margin-right:10px}
+.hs.hm{font-size:15px;color:#fde68a;margin-top:3px}.hs.hm b{font-size:18px}
 .hv .g-ok{color:#4ade80}.hv .g-warn{color:#fbbf24}.hv .g-bad{color:#f87171}
 .hv b[class*="g-"]{white-space:nowrap;font-size:24px}.hv span{font-size:14px!important;color:#b6c2d4!important}
 .hs{font-size:13px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -644,6 +645,10 @@ const wall=t=>t?Date.parse(String(t).replace(' ','T').replace(/Z?$/,'Z')):NaN; /
 async function J(u,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
 const SQL=q=>J(FN+'/leveler-explore?sql='+encodeURIComponent(q));
 const NAMES=new URLSearchParams(location.search).get('names')==='1',COM={};const co=n=>{if(NAMES||!n)return n||'';if(!COM[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;COM[n]='고객사 '+String.fromCharCode(65+h%26);}return COM[n];};
+const SHOWMONEY=new URLSearchParams(location.search).get('money')!=='0';
+const man=v=>v>=1e8?fmtN(v/1e8,2)+'억원':fmtN(v/1e4,0)+'만원';
+const s2amt=()=>{const rows=D.s2.rows||[],vm=D.s2.vims||[];return rows.filter(r=>r.status==='완료').reduce((a,r)=>a+(+((vm.find(v=>v.coil===r.product_name)||{}).amount)||0),0);};
+const lvamt=()=>(D.lv.done||[]).reduce((a,c)=>a+(+c.amount||0),0);
 const fmtN=(v,d=0)=>v==null||v===''||isNaN(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
 async function pollPlc(){
   try{const r=(await SQL('SELECT * FROM plc_data ORDER BY ID DESC LIMIT 1')).rows[0];D.ok.plc=1;
@@ -709,11 +714,11 @@ function paintHud(){const h=document.getElementById('hud');if(!h)return;
   h.innerHTML=`<div class="hc" data-line="s2"><div class="hh"><b>슬리터 2</b><span class="ls ${a}">● ${at}</span></div>
    <div class="hv"><b>${D.s2.plc?fmtN(p.LINE_SPEED_VALUE):'-'}</b><span>m/min</span><b>${D.s2.plc?fmtN(p.LENGTH):'-'}</b><span>m</span></div>
    <div class="hs">${s2c?esc(co(s2c.company_name)+' · '+s2c.specification+' · '+s2c.product_name):'진행 중 코일 없음'}</div>
-   <div class="hs">완료 ${fmtN(D.s2.doneN)}코일 · ${fmtN(D.s2.ton,1)}t · AI 전수 검사 ${fmtN(D.s2.vims&&D.s2.vims.length)}코일</div></div>
+   <div class="hs">완료 ${fmtN(D.s2.doneN)}코일 · ${fmtN(D.s2.ton,1)}t · AI 전수 검사 ${fmtN(D.s2.vims&&D.s2.vims.length)}코일</div>${SHOWMONEY?`<div class="hs hm">가공 금액 <b>${man(s2amt())}</b></div>`:''}</div>
   <div class="hc" data-line="lv"><div class="hh"><b>레벨링</b><span class="ls ${b}">● ${bt}</span></div>
    <div class="hv"><b>${PL.n!=null?'#'+PL.n:'-'}</b><span>${D.lv.running&&D.lvDay===kstDay(0)?'방금 자른 판':'마지막 판 ('+(D.lvDay||'').slice(5).replace('-','/')+')'}</span><b class="g-${PL.st||''}">${PL.st?GN[PL.st]:'-'}</b></div>
    <div class="hs">${lvc?esc([co(lvc.company),lvc.spec,lvc.coil].filter(Boolean).join(' · ')):'진행 중 코일 없음'}</div>
-   <div class="hs">완료 ${fmtN(D.lv.done&&D.lv.done.length)}코일 · ${fmtN(D.lv.ton,1)}t · 판 ${fmtN((D.lv.done||[]).reduce((a,c)=>a+(+c.sheets||0),0))}장 전수 측정</div></div>`;
+   <div class="hs">완료 ${fmtN(D.lv.done&&D.lv.done.length)}코일 · ${fmtN(D.lv.ton,1)}t · 판 ${fmtN((D.lv.done||[]).reduce((a,c)=>a+(+c.sheets||0),0))}장 전수 측정</div>${SHOWMONEY?`<div class="hs hm">가공 금액 <b>${man(lvamt())}</b></div>`:''}</div>`;
   const sr=document.getElementById('src');sr.textContent=liveMode()?`● 실데이터 연결 · 작업일 ${D.day||'-'}${D.lvDay&&D.lvDay!==D.day?' / 레벨링 '+D.lvDay:''}`:'○ 시연용 예시 데이터 (실데이터 연결 안 됨)';
   sr.className=liveMode()?'on':'';}
 /* ----- 실적 · 품질 보드 ----- */
@@ -724,9 +729,9 @@ function renderBoard(){const el=document.getElementById('bbody');if(!el||!boardT
   const hm=t=>t?esc(String(t).slice(11,16)):'';
   let h='';
   if(boardTab==='perf'){
-    h+=`<h3>슬리터 2 <small>${esc(D.day||'')}</small></h3>`;
+    h+=`<h3>슬리터 2 <small>${esc(D.day||'')}${SHOWMONEY?' · 가공 금액 '+man(s2amt()):''}</small></h3>`;
     if(D.s2.rows){h+='<table><tr><th>코일</th><th>고객사 · 규격</th><th>중량</th><th>시간</th><th></th></tr>'+D.s2.rows.map(r=>`<tr class="${r.status==='진행중'?'cur':''}"><td>${esc(r.product_name)}</td><td>${esc(co(r.company_name))}<br><small>${esc(r.specification)} · ${esc(String(r.process_rule||'').slice(0,14))}</small></td><td>${fmtN((+r.original_weight||0)/1000,1)}t</td><td>${hm(r.started_at)}${r.status==='완료'&&r.update_time?'~'+hm(r.update_time):''}</td><td>${pill(r.status)}</td></tr>`).join('')+'</table>';}else h+='<p class="muted">불러오는 중이거나 연결되지 않았습니다.</p>';
-    h+=`<h3>레벨링 <small>${esc(D.lvDay||'')}</small></h3>`;
+    h+=`<h3>레벨링 <small>${esc(D.lvDay||'')}${SHOWMONEY?' · 가공 금액 '+man(lvamt()):''}</small></h3>`;
     if(D.lv.list){const L=D.lv.list;const rows=[...(L.running?[Object.assign({status:'진행중'},L.running)]:[]),...(L.done||[]),...(L.waiting||[])];
       h+='<table><tr><th>코일</th><th>고객사 · 규격</th><th>판</th><th>시간</th><th></th></tr>'+rows.map(r=>`<tr class="${r.status==='진행중'?'cur':''}"><td>${esc(r.coil)}</td><td>${esc(co(r.company))}<br><small>${esc(r.spec||'')}${r.cut?' · '+esc(r.cut)+'mm':''}</small></td><td>${r.sheets!=null?fmtN(r.sheets)+'장':'-'}</td><td>${esc(r.start||'')}${r.end?'~'+esc(r.end):''}</td><td>${pill(r.status)}</td></tr>`).join('')+'</table>';}else h+='<p class="muted">불러오는 중이거나 연결되지 않았습니다.</p>';
   }else{
@@ -750,7 +755,7 @@ pollPlc();pollLists();pollDefect();setInterval(pollPlc,5000);setInterval(pollLis
 
 
 /* ===================== 장비별 상세 (오늘 실적 · 속도 · 불량) ===================== */
-const SHOWMONEY=Q0.get('money')==='1';
+
 const thkOf=spec=>parseFloat(String(spec||'').split(/x/i)[0])||null;
 const widthOf=spec=>{const p=String(spec||'').toUpperCase().split('X');const w=p[1];if(!w)return 1.219;if(w==='4')return 1.219;if(w==='5')return 1.524;const n=parseFloat(w);return n>100?n/1000:1.219;};
 const estLen=(kg,spec)=>{const t=thkOf(spec),w=widthOf(spec);return t&&kg?kg/(7.85*t*w):null;}; // m

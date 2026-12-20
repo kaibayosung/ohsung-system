@@ -129,6 +129,8 @@ const LOCK=window.LOCK_LINE||Q.get('line');
 if(LOCK==='s2'||LOCK==='lv'){document.body.classList.add('lock');document.querySelector(LOCK==='s2'?'.col.lv':'.col.s2').classList.add('hide-lock');
   const nm=LOCK==='s2'?'슬리터 2':'레벨링';document.title=`오성철강 ${nm} 품질 관제`;
   document.querySelector('header h1').innerHTML=`오성철강 ${nm} 품질 관제 <small>${LOCK==='s2'?'AI 카메라가 코일 전체 길이를 검사하고 의심 위치를 기록합니다':'잘린 판 1장마다 레이저 평탄도와 표면 카메라로 검사합니다'}</small>`;}
+const SHOWMONEY=Q.get('money')!=='0';const man=v=>v>=1e8?fmt(v/1e8,2)+'억원':fmt(v/1e4,0)+'만원';
+if(SHOWMONEY)document.head.insertAdjacentHTML('beforeend','<style>.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.kpi.m b{color:#fde68a}</style>');
 const S={pick:null,s2day:null,lvday:null,s2:[],s2coil:null,s2defs:[],s2i:0,lv:[],lvq:{},lvcoil:null,lvimgs:[],lvi:0,auto:true,err:false};
 const worked=c=>(+c.cams>0)||!!c.work_start;
 const lvList=x=>x&&x.ok?[...(x.running?[Object.assign({status:'진행중'},x.running)]:[]),...(x.done||[]).slice().reverse()]:[];
@@ -153,18 +155,20 @@ async function load(pick){S.pick=pick;$('day').value=pick;S.err=false;
 function lvStats(){let n=0,f=0;S.lv.forEach(c=>{const r=S.lvq[c.coil+'|'+S.lvday];if(r){n+=r.n;f+=Object.keys(r.flag).length;}else n+=+c.sheets||0;});return{n,f};}
 function kpis(){if(S.err){$('kpis').innerHTML=['검사한 코일','검사한 철판 무게','슬리터 2 AI 의심 위치','레벨링 확인 필요 판'].map(s=>`<div class="kpi"><b>-</b><span>${s}</span><em>연결 안 됨</em></div>`).join('');return;}
   const s2=S.s2,lv=S.lv,ng=s2.reduce((x,c)=>x+(+c.ng||0),0),st=lvStats();
-  const card=([b,s,e])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span><em>${esc(e)}</em></div>`;
+  const card=([b,s,e,c])=>`<div class="kpi ${c||''}"><b>${esc(b)}</b><span>${esc(s)}</span><em>${esc(e)}</em></div>`;
+  const a2=s2.reduce((x,c)=>x+(+c.amount||0),0),al=lv.reduce((x,c)=>x+(+c.amount||0),0);
+  const mk=(v,e)=>SHOWMONEY?[[man(v),'가공 금액',e,'m']]:[];
   if(LOCK==='s2'){const t=s2.reduce((x,c)=>x+(+c.uweight||+c.oweight||0),0)/1000,cams=Math.max(0,...s2.map(c=>+c.cams||0));
-    $('kpis').innerHTML=[[fmt(s2.length),'전수 검사한 코일',`작업일 ${md(S.s2day)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(ng)+'곳','AI 의심 위치','사람 확인 전 · 불량 확정 아님'],[fmt(cams)+'대','검사 카메라','슬리팅 이전 · 이후']].map(card).join('');return;}
+    $('kpis').innerHTML=[[fmt(s2.length),'전수 검사한 코일',`작업일 ${md(S.s2day)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(ng)+'곳','AI 의심 위치','사람 확인 전 · 불량 확정 아님'],[fmt(cams)+'대','검사 카메라','슬리팅 이전 · 이후'],...mk(a2,`작업일 ${md(S.s2day)} · 그린ERP 기준`)].map(card).join('');return;}
   if(LOCK==='lv'){const t=lv.reduce((x,c)=>x+(+c.weight||0),0)/1000;
-    $('kpis').innerHTML=[[fmt(lv.length),'전수 검사한 코일',`작업일 ${md(S.lvday)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(st.n)+'장','판 전수 측정','판마다 레이저 평탄도 + 표면 카메라'],[fmt(st.f)+'장','확인 필요 판',`전체의 ${st.n?Math.round(st.f/st.n*100):0}% · 불량 확정 아님`]].map(card).join('');return;}
+    $('kpis').innerHTML=[[fmt(lv.length),'전수 검사한 코일',`작업일 ${md(S.lvday)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(st.n)+'장','판 전수 측정','판마다 레이저 평탄도 + 표면 카메라'],[fmt(st.f)+'장','확인 필요 판',`전체의 ${st.n?Math.round(st.f/st.n*100):0}% · 불량 확정 아님`],...mk(al,`작업일 ${md(S.lvday)} · 그린ERP 기준`)].map(card).join('');return;}
   const t2=s2.reduce((x,c)=>x+(+c.uweight||+c.oweight||0),0)/1000,tl=lv.reduce((x,c)=>x+(+c.weight||0),0)/1000;
   const dd=S.s2day===S.lvday?md(S.s2day):`슬리터 ${md(S.s2day)} · 레벨링 ${md(S.lvday)}`;
   $('kpis').innerHTML=[[fmt(s2.length+lv.length),'전수 검사한 코일',`슬리터 2 ${fmt(s2.length)} · 레벨링 ${fmt(lv.length)} (${dd})`],
    [fmt(t2+tl,1)+'t','검사한 철판 무게',`슬리터 2 ${fmt(t2,1)}t · 레벨링 ${fmt(tl,1)}t`],
    [fmt(ng)+'곳','슬리터 2 AI 의심 위치','사람 확인 전 · 불량 확정 아님'],
-   [`${fmt(st.f)} / ${fmt(st.n)}장`,'레벨링 확인 필요 판 / 전체','판마다 레이저 평탄도 + 표면 카메라']]
-   .map(([b,s,e])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span><em>${esc(e)}</em></div>`).join('');}
+   [`${fmt(st.f)} / ${fmt(st.n)}장`,'레벨링 확인 필요 판 / 전체','판마다 레이저 평탄도 + 표면 카메라'],...mk(a2+al,`슬리터 2 ${man(a2)} · 레벨링 ${man(al)}`)]
+   .map(card).join('');}
 function tables(){const mx=Math.max(1,...S.s2.map(c=>+c.ng||0));
   $('s2tbl').innerHTML=S.s2.map(c=>`<tr data-c="${esc(c.coil)}" class="${c.coil===S.s2coil?'sel':''}"><td>${esc(c.coil)}</td><td>${esc(co(c.company))} · <span class="note">${esc(c.spec)}</span></td><td>${esc(c.work_start||'')}~${esc(c.work_end||'')}</td><td class="n">${fmt(c.ng)}<div class="bar"><i style="width:${(+c.ng||0)/mx*100}%;background:var(--s2)"></i></div></td></tr>`).join('')||'<tr><td colspan="4" class="note">작업 없음</td></tr>';
   $('lvtbl').innerHTML=S.lv.map(c=>{const r=S.lvq[c.coil+'|'+S.lvday];return `<tr data-c="${esc(c.coil)}" class="${c.coil===S.lvcoil?'sel':''}"><td>${esc(c.coil)}${c.status==='진행중'?' <span class="note" style="color:var(--ok)">● 진행 중</span>':''}</td><td>${esc(co(c.company))} · <span class="note">${esc(c.spec)}</span></td><td>${esc(c.start||'')}~${esc(c.end||'')}</td><td class="n">${fmt(r?r.n:c.sheets)}</td><td class="n">${r?fmt(Object.keys(r.flag).length):'-'}</td></tr>`;}).join('')||'<tr><td colspan="5" class="note">작업 없음</td></tr>';
