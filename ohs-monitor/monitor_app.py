@@ -1186,6 +1186,55 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
     return Response(content=raw, status_code=status, media_type="application/json", headers=h)
 
 
+def _scan_trust(o):
+    """측정한 곳만 높이로 보여 주기(2026-12-20, 판 60 확인 후).
+    levcut 은 레이저 단면이 없는 앞뒤 끝(filled=2)을 가장 가까운 단면으로 채움 → 단면 7개뿐인 판에서
+    앞 875mm 가 통째로 +2.1px 로 보이는 일이 생김. 여기서는 그 줄을 '측정 없음'(None)으로 바꾸고,
+    가장 큰 곳·구역을 측정한 줄 안에서 다시 고르고, 단면이 적으면 '측정 부족'으로 표시."""
+    rows, fl, hv = o.get("rows"), o.get("filled") or [], o.get("have") or []
+    if not isinstance(rows, list):
+        return
+    nb, N, L = len(rows), o.get("N") or 64, o.get("cut") or 2438
+    for k in range(nb):
+        if k < len(fl) and fl[k] == 2:
+            rows[k] = None
+    best = None
+    for k, r in enumerate(rows):
+        if not r:
+            continue
+        for j, v in enumerate(r):
+            if v is not None and (best is None or abs(v) > abs(best[0])):
+                best = (v, k, j)
+    sides = o.get("sides") or ["작업자 쪽", "카메라 쪽"]
+    lv = (o.get("levels") or [0.6, 1.0, 1.5, 2.5])
+    if best:
+        v, k, j = best
+        zone = 0 if j < N * 0.25 else 2 if j > N * 0.75 else 1
+        lvl = sum(1 for t in lv if abs(v) >= t)
+        names = o.get("levelNames") or []
+        nprof = sum(1 for q in range(max(0, k - 1), min(len(hv), k + 2)) if hv[q])
+        o["max"] = {"v": round(v, 2), "li": k, "wi": j, "fromFront": round((k + 0.5) / nb * L), "level": lvl,
+                    "levelName": names[lvl] if lvl < len(names) else None, "zone": zone,
+                    "where": [sides[0] + " 가장자리", "가운데", sides[1] + " 가장자리"][zone], "nProf": nprof}
+    else:
+        o["max"] = {"v": None}
+    keep = []
+    for r in o.get("regions") or []:
+        k0 = max(r.get("k0", 0), next((k for k in range(nb) if rows[k]), nb))
+        k1 = min(r.get("k1", nb - 1), max((k for k in range(nb) if rows[k]), default=-1))
+        if k1 < k0:
+            continue
+        r["k0"], r["k1"] = k0, k1
+        r["f0"], r["f1"] = round(k0 / nb * L), round((k1 + 1) / nb * L)
+        r["nProf"] = sum(1 for q in range(k0, min(len(hv), k1 + 1)) if hv[q])
+        keep.append(r)
+    o["regions"] = keep
+    meas = [k for k in range(nb) if rows[k]]
+    o["measured"] = [round(meas[0] / nb * L), round((meas[-1] + 1) / nb * L)] if meas else None
+    n, cov = o.get("n") or 0, o.get("cov") or 0
+    o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 else "ok")
+
+
 @app.get("/api/scan/now")
 def api_scan_now(request: Request):
     o, st = _scan_call("/api/cut/now")
@@ -1206,13 +1255,14 @@ def api_scan_coils(request: Request, date: str | None = None):
 @app.get("/api/scan/sheets")
 def api_scan_sheets(request: Request, coil: str, date: str | None = None, live: int = 0):
     o, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
-    o["sheets"] = [{k: s.get(k) for k in ("i", "box", "cut", "partial", "hmax", "t")} for s in o.get("sheets") or []]
+    o["sheets"] = [{k: s.get(k) for k in ("i", "box", "cut", "partial", "hmax", "t", "n", "cov")} for s in o.get("sheets") or []]
     return _scan_send(request, o, st, day=date, live=live)
 
 
 @app.get("/api/scan/surface")
 def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None = None, live: int = 0):
     o, st = _scan_call("/api/cut/surface", coil=coil, sheet=sheet, date=date, live=live, raw=0)
+    _scan_trust(o)
     rows = o.pop("rows", None)
     if rows is not None:
         N = o.get("N") or (len(next((r for r in rows if r), [])) or 64)
