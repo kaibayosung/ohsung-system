@@ -75,7 +75,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(
     <div class="stage">
       <canvas id="cv" role="img" aria-label="판 1장이 레이저를 지나가며 측정된 높이를 입체 등고선으로 그린 그림"></canvas>
       <div class="legend">높이 <span class="b" id="lgBar"></span><em id="lgTxt">평평 → 2.5px 이상</em></div>
-      <div class="note" id="note">높이는 잘 보이게 과장 · 단면 사이는 앞뒤 레이저 단면으로 매끄럽게 이음</div>
+      <div class="note" id="note">높이는 잘 보이게 과장 · 단면 사이는 매끄럽게 이음 · 빗금 = 예측(측정 없음)</div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
@@ -137,7 +137,7 @@ async function loadSheet(i){
   S.i=i;$('sheetNo').textContent='판 '+i;strip();
   try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${S.live?'&live=1':''}`,(S.day<kstToday()&&!S.live)||(S.live&&i<S.lastLive));
     if(d.levels&&d.levels.length===4)LV=d.levels;if(d.levelNames)LVN=d.levelNames;
-    if(!d.rows||!d.rows.some(r=>r)){show(null,'이 판은 레이저 단면이 없습니다 (단면 수집 전이거나 판정 불가 구간)');side(d);return;}
+    if(!d.rows||!d.rows.some(r=>r)){const nb=d.nb||60,N=d.N||64;d.nb=nb;d.N=N;d.rows=Array.from({length:nb},()=>new Array(N).fill(0));d.filled=new Array(nb).fill(2);d.measured=null;d.trust='none';}   // 단면 0개: 평평한 예측판 + 원인
     S.d=prep(d);$('msg').style.display='none';side(d);start();
   }catch(e){show(null,'판 표면을 못 읽었습니다: '+esc(e.message));}
 }
@@ -148,7 +148,10 @@ function prep(d){
   const db=d.db||0,N=d.N,nb=d.nb,L=d.cut||2438,W=(d.wd&&d.wd>300?d.wd:1219);
   const H=d.rows.map(r=>r?r.map(v=>Math.abs(v)<db?0:v):null);
   // 매끄러운 곡면: 길이 50mm·폭 64칸 격자를 두 배로 촘촘히 이어(이중선형) 3×3로 한 번 부드럽게. 단면 없는 줄은 앞뒤 줄로 이음
-  const kA=H.findIndex(r=>r),kB=nb-1-[...H].reverse().findIndex(r=>r);   // 측정한 줄의 처음·끝(그 밖은 '측정 없음')
+  const F=d.filled||[],isM=k=>!!H[k]&&F[k]!==2;
+  let kA=-1,kB=-1;for(let k=0;k<nb;k++)if(isM(k)){if(kA<0)kA=k;kB=k;}      // 측정한 줄의 처음·끝(그 밖은 '예측')
+  // 예측: 측정 밖은 가장 가까운 측정 줄 모양이 멀어질수록(약 250mm) 평평해지게 — 한 단면 값을 끝까지 복사하지 않음
+  if(kA>=0)for(let k=0;k<nb;k++)if(k<kA||k>kB){const src=H[k<kA?kA:kB],dist=Math.abs(k-(k<kA?kA:kB))*L/nb,f=Math.exp(-dist/250);H[k]=src.map(v=>v*f);}
   const rows=H.slice();for(let k=0;k<nb;k++)if(!rows[k]){let a=k-1,b=k+1;while(a>=0&&!H[a])a--;while(b<nb&&!H[b])b++;
     rows[k]=(a>=0&&b<nb)?H[a].map((v,j)=>v+(H[b][j]-v)*(k-a)/(b-a)):(a>=0?H[a]:(b<nb?H[b]:new Array(N).fill(0)));}
   const M=Math.min(180,nb*2),Q=Math.min(64,N),g=new Float32Array(M*Q);
@@ -168,12 +171,13 @@ function side(d){
   $('lgTxt').textContent=`평평 → ${LV[3]}px 이상`;
   $('vW').textContent=low?'측정 부족':m.v!=null?(LVN[lv]||'')+(m.v?` ${m.v>0?'+':''}${m.v.toFixed(2)}px`:''):'측정 없음';$('vW').style.color=low?'#c3ccd6':lv>=3?'#ff7a7e':lv>=2?'var(--warn)':'var(--ok)';
   if(low)$('vCard').style.borderColor='#6b7684';
-  $('vS').innerHTML=(low?`<b style="color:var(--warn)">레이저 단면 ${fmt(d.n)}개 · 판 면적 실측 ${Math.round((d.cov||0)*100)}%뿐 — 이 판의 숫자는 믿기 어렵습니다</b><br>`:'')+(m.v!=null?`${low?'참고 · ':''}가장 큰 곳: 앞 끝에서 <b>${fmt(m.fromFront)} mm</b> · ${esc(m.where||'')}<br>박스 ${esc(d.box??'—')} · ${esc((d.t||'').slice(11,19))} · 길이 ${fmt(d.cut)} mm${d.partial?' · <b style="color:var(--warn)">자르는 중</b>':''}`:'');
+  const cz=d.cause;
+  $('vS').innerHTML=(low?`<b style="color:var(--warn)">레이저 단면 ${fmt(d.n)}개 · 판 면적 실측 ${Math.round((d.cov||0)*100)}%뿐 — 나머지는 예측</b><br>`:'')+(cz&&cz.label?`<span style="display:inline-block;margin:4px 0;padding:2px 10px;border-radius:12px;font-weight:900;background:${cz.k==='glare'?'#f5b83d':cz.k==='idle'?'#78aaff':'#d2dae4'};color:#141a21">${esc(cz.label)}</span> <span style="color:var(--ink2)">${esc(cz.text||'')}</span><br>`:'')+(m.v!=null?`${low?'참고 · ':''}가장 큰 곳: 앞 끝에서 <b>${fmt(m.fromFront)} mm</b> · ${esc(m.where||'')}<br>박스 ${esc(d.box??'—')} · ${esc((d.t||'').slice(11,19))} · 길이 ${fmt(d.cut)} mm${d.partial?' · <b style="color:var(--warn)">자르는 중</b>':''}`:'');
   const rg=(d.regions||[]).filter(r=>r.lv>=1).slice(0,4);
-  $('rgs').innerHTML=rg.length?rg.map((r,k)=>`<div class="rg" data-k="${k}"><b class="n">${k+1}</b><div><div class="t">${esc(r.kind)} ${r.v>0?'+':''}${r.v.toFixed(2)}px · ${low?'참고':esc(LVN[r.lv]||'')}</div><div class="s">앞 끝에서 ${fmt(r.f0)}~${fmt(r.f1)} mm · ${esc(r.where)}${r.nProf!=null&&r.nProf<2?' · <b style="color:var(--warn)">단면 1개에서만 보임</b>':''}</div></div></div>`).join(''):'<div>기준을 넘는 곳이 없습니다</div>';
+  $('rgs').innerHTML=rg.length?rg.map((r,k)=>`<div class="rg" data-k="${k}"><b class="n">${k+1}</b><div><div class="t">${esc(r.kind)} ${r.v>0?'+':''}${r.v.toFixed(2)}px · ${low?'참고':esc(LVN[r.lv]||'')}</div><div class="s">앞 끝에서 ${fmt(r.f0)}~${fmt(r.f1)} mm · ${esc(r.where)}${r.nProf!=null&&r.nProf<2?' · <b style="color:var(--warn)">단면 1개에서만 보임</b>':''}</div></div></div>`).join(''):(d.trust==='none'?'<div>레이저 측정이 없어 판단할 수 없습니다</div>':'<div>기준을 넘는 곳이 없습니다</div>');
   const fl=d.filled||[],meas=fl.filter((f,k)=>f===0&&d.rows[k]).length,mt=S.meta||{};
   const accs=(mt.accuracy||[]).map(a=>`<div class="${a.ok?'ok':'no'}">${a.ok?'✓':'!'} ${esc(a.text)}</div>`).join('');
-  $('acc').innerHTML=`<div>레이저 단면 <b>${fmt(d.n)}개</b>${d.nStop?` (+ 절단 멈춤 중 ${fmt(d.nStop)}개)`:''} · 판 면적 실측 <b>${Math.round((d.cov||0)*100)}%</b> (어두운 곳 = 레이저 단면 없음)</div>
+  $('acc').innerHTML=`<div>레이저 단면 <b>${fmt(d.n)}개</b>${d.nStop?` (+ 절단 멈춤 중 ${fmt(d.nStop)}개)`:''} · 판 면적 실측 <b>${Math.round((d.cov||0)*100)}%</b> (빗금 = 레이저 단면이 없어 예측한 곳)</div>
   <div>길이 위치 <b>±${fmt(mt.posErr??150)} mm</b> · 폭 위치 <b>±30 mm</b> · 높이 잡음 <b>${d.noise??'—'} px</b></div>
   <div>높이 단위 px = 카메라 그림 기준(mm 환산 전) · 화면 '평평' = 잡음 ${d.db??'—'}px 이하</div>${accs}
   <div style="color:var(--ink3)">폭 방향 이름(${esc((d.sides||[])[0]||'')} / ${esc((d.sides||[])[1]||'')})은 개발 PC 설정값 — 현장 확인 전</div>`;
@@ -220,24 +224,30 @@ function draw(p){
   const yq=q=>(Q-1-q)/(Q-1)*W,fm=m=>m/(M-1)*L;  // q 0(sides[0]) = 가까운 쪽(화면 아래), m 0 = 앞 끝
   for(let q=Q-1;q>0;q--){
     for(let m=M-1;m>0;m--){
-      const f0=fm(m-1),f1=fm(m),un=d.U[m]||d.U[m-1],scan=f1<=off&&!un;
+      const f0=fm(m-1),f1=fm(m),un=d.U[m]||d.U[m-1],scan=f1<=off;
       const h00=scan?gv(m-1,q):0,h10=scan?gv(m,q):0,h11=scan?gv(m,q-1):0,h01=scan?gv(m-1,q-1):0;
       const A=P(off-f0,yq(q),h00),B=P(off-f1,yq(q),h10),C2=P(off-f1,yq(q-1),h11),D=P(off-f0,yq(q-1),h01);
       c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(C2[0],C2[1]);c.lineTo(D[0],D[1]);c.closePath();
       let r,gg,b;
-      if(f1<=off&&un){r=46;gg=52;b=60;}                                        // 레이저 단면 없음
-      else if(!scan){r=74;gg=82;b=92;}
+      if(!(f1<=off)){r=74;gg=82;b=92;}
       else{const sx=(h00-h10+h01-h11)*0.5,sy=(h01-h00+h11-h10)*0.5;          // 길이·폭 방향 기울기(px/칸)
         const lit=Math.max(.55,Math.min(1.35,1+sx*0.9+sy*1.4)),sheen=1+0.07*Math.cos(q/(Q-1)*Math.PI*2.2)+0.04*Math.sin(m/(M-1)*Math.PI*1.3);
-        const v=(h00+h10+h11+h01)/4,lv=lvOf(v),t=TA[lv],cc=RGB[lv];
-        r=(176*(1-t)+cc[0]*t)*lit*sheen;gg=(184*(1-t)+cc[1]*t)*lit*sheen;b=(194*(1-t)+cc[2]*t)*lit*sheen;}
+        const v=(h00+h10+h11+h01)/4,lv=un?0:lvOf(v),t=un?0:TA[lv],cc=RGB[lv];   // 예측 칸은 색을 입히지 않음
+        r=(176*(1-t)+cc[0]*t)*lit*sheen;gg=(184*(1-t)+cc[1]*t)*lit*sheen;b=(194*(1-t)+cc[2]*t)*lit*sheen;
+        if(un){r*=.62;gg*=.66;b*=.74;}}
       c.fillStyle=`rgb(${Math.min(255,r)|0},${Math.min(255,gg)|0},${Math.min(255,b)|0})`;c.fill();
       c.strokeStyle=c.fillStyle;c.lineWidth=.6;c.stroke();                     // 이음매 없애기
     }}
-  // '측정 없음' 구간 표시
-  if(d.measured){const segs=[[0,d.measured[0]],[d.measured[1],L]].filter(([a,b])=>b-a>L*0.04);
-    c.save();c.font='800 14px Pretendard,sans-serif';c.textAlign='center';c.fillStyle='rgba(200,210,222,.75)';
-    segs.forEach(([a,b])=>{const xm=Math.min(off,(a+b)/2);if(off<a)return;const q=P(off-xm,W*0.5,0);c.fillText('레이저 단면 없음',q[0],q[1]);});c.restore();}
+  // 예측 구간: 빗금 + 원인 이름표(현장에서 조치하도록)
+  {const segs=(d.measured?[[0,d.measured[0]],[d.measured[1],L]]:[[0,L]]).filter(([a,b])=>b-a>L*0.03),cz=d.cause||{};
+    segs.forEach(([a,b])=>{if(off<a)return;const b2=Math.min(b,off),q=[P(off-a,0,0),P(off-b2,0,0),P(off-b2,W,0),P(off-a,W,0)];
+      c.save();c.beginPath();q.forEach((p0,z)=>z?c.lineTo(p0[0],p0[1]):c.moveTo(p0[0],p0[1]));c.closePath();c.clip();
+      c.strokeStyle='rgba(20,26,34,.35)';c.lineWidth=2;const x0=Math.min(...q.map(p0=>p0[0])),x1=Math.max(...q.map(p0=>p0[0])),y0=Math.min(...q.map(p0=>p0[1])),y1=Math.max(...q.map(p0=>p0[1]));
+      c.beginPath();for(let x=x0-(y1-y0);x<x1;x+=14){c.moveTo(x,y1);c.lineTo(x+(y1-y0),y0);}c.stroke();c.restore();
+      const cen=P(off-(a+b2)/2,W*0.5,0),lab=cz.label?('예측 · '+cz.label):'예측 (레이저 단면 없음)';
+      c.font='900 15px Pretendard,sans-serif';const tw=c.measureText(lab).width+24;
+      c.fillStyle=cz.k==='glare'?'rgba(245,184,61,.95)':cz.k==='idle'?'rgba(120,170,255,.95)':'rgba(210,218,228,.92)';
+      c.beginPath();c.roundRect(cen[0]-tw/2,cen[1]-15,tw,30,15);c.fill();c.fillStyle='#141a21';c.textAlign='center';c.fillText(lab,cen[0],cen[1]+5);});}
   // 판 테두리
   {const o=[P(off,0,0),P(off-L,0,0),P(off-L,W,0),P(off,W,0)];c.strokeStyle='rgba(230,236,242,.55)';c.lineWidth=1.2;c.beginPath();o.forEach((a,z)=>z?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]));c.closePath();c.stroke();}
   // 가까운 쪽 두께

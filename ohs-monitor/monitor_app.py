@@ -1195,12 +1195,10 @@ def _scan_trust(o):
     if not isinstance(rows, list):
         return
     nb, N, L = len(rows), o.get("N") or 64, o.get("cut") or 2438
-    for k in range(nb):
-        if k < len(fl) and fl[k] == 2:
-            rows[k] = None
+    mrow = [bool(rows[k]) and not (k < len(fl) and fl[k] == 2) for k in range(nb)]   # 측정(또는 단면 사이 이음) 줄
     best = None
     for k, r in enumerate(rows):
-        if not r:
+        if not mrow[k]:
             continue
         for j, v in enumerate(r):
             if v is not None and (best is None or abs(v) > abs(best[0])):
@@ -1220,8 +1218,8 @@ def _scan_trust(o):
         o["max"] = {"v": None}
     keep = []
     for r in o.get("regions") or []:
-        k0 = max(r.get("k0", 0), next((k for k in range(nb) if rows[k]), nb))
-        k1 = min(r.get("k1", nb - 1), max((k for k in range(nb) if rows[k]), default=-1))
+        k0 = max(r.get("k0", 0), next((k for k in range(nb) if mrow[k]), nb))
+        k1 = min(r.get("k1", nb - 1), max((k for k in range(nb) if mrow[k]), default=-1))
         if k1 < k0:
             continue
         r["k0"], r["k1"] = k0, k1
@@ -1229,10 +1227,69 @@ def _scan_trust(o):
         r["nProf"] = sum(1 for q in range(k0, min(len(hv), k1 + 1)) if hv[q])
         keep.append(r)
     o["regions"] = keep
-    meas = [k for k in range(nb) if rows[k]]
+    meas = [k for k in range(nb) if mrow[k]]
     o["measured"] = [round(meas[0] / nb * L), round((meas[-1] + 1) / nb * L)] if meas else None
     n, cov = o.get("n") or 0, o.get("cov") or 0
     o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 else "ok")
+
+
+_CAUSE = {}
+
+
+def _scan_cause(o, coil, date, sheet, live):
+    """측정이 빈 까닭을 현장에서 조치할 수 있게 구분(2026-12-20 사용자 요청).
+    판이 레이저 아래를 지난 시간(앞 판 절단 − 8초 ~ 이 판 절단)에서
+    ① 레이저 선을 못 찾은 그림(data/miss, 3일 보관) 또는 한줌 '가림 의심' 기록 → 반사·가림
+    ② 한줌 녹화가 유휴(IDLE) → 한줌 검사 꺼짐(PAD 박스 시작 확인)
+    ③ 그 밖 → 카메라 그림을 못 받음"""
+    if o.get("trust") == "ok":
+        return
+    key = (coil, date, sheet)
+    if key in _CAUSE:
+        o["cause"] = _CAUSE[key]
+        return
+    try:
+        sh, _ = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
+        S = sh.get("sheets") or []
+        idx = next((q for q, x in enumerate(S) if x.get("i") == sheet), None)
+        if idx is None or not S[idx].get("t"):
+            return
+        t1 = parse(S[idx]["t"])
+        t0 = parse(S[idx - 1]["t"]) if idx > 0 and S[idx - 1].get("t") else t1 - dt.timedelta(seconds=15)
+        t0 -= dt.timedelta(seconds=8)
+        miss = 0
+        try:
+            d = BASE / "data" / "miss" / t0.strftime("%Y-%m-%d")
+            a, b = t0.strftime("%H%M%S"), t1.strftime("%H%M%S")
+            if d.is_dir():
+                miss = sum(1 for f in os.listdir(d) if a <= f[:6] <= b)
+        except Exception:  # noqa: BLE001
+            pass
+        mid = t0 + (t1 - t0) / 2
+        # (Supabase 경유 조회일 때 방화벽이 'OR … IS NULL' 같은 문장을 막아서 단순하게 묻고 여기서 고름)
+        seg = db.q("SELECT kind,started_at,ended_at FROM recording_segment WHERE started_at BETWEEN " +
+                   lit(fmt(mid - dt.timedelta(hours=12))) + " AND " + lit(fmt(mid)))
+        kind = None
+        for r in sorted(seg or [], key=lambda r: str(r.get("started_at"))):
+            e = r.get("ended_at")
+            if e is None or parse(str(e)) >= mid:
+                kind = r.get("kind")
+        ob = db.q("SELECT SUM(final_judge='OBSTRUCTION') ob, COUNT(*) n FROM flatness_plate WHERE captured_at BETWEEN " +
+                  lit(fmt(t0)) + " AND " + lit(fmt(t1 + dt.timedelta(seconds=40))))
+        obn = int((ob[0].get("ob") or 0)) if ob else 0
+        if miss > 0 or obn > 0:
+            why = ", ".join(x for x in ((f"선 못 찾은 그림 {miss}장" if miss else ""), (f"한줌 가림 의심 {obn}건" if obn else "")) if x)
+            c = {"k": "glare", "label": "반사·가림 확인", "text": f"레이저 선이 끊겨 보였습니다({why}) — 조명 반사·이물질·레이저 창 오염 확인"}
+        elif kind == "IDLE":
+            c = {"k": "idle", "label": "한줌 검사 꺼짐", "text": "한줌 장비가 '작업 아님(유휴)'이라 평탄도 검사가 멈춰 있었습니다 — PAD 박스 시작 확인"}
+        else:
+            c = {"k": "noframe", "label": "카메라 그림 없음", "text": "카메라 그림을 받지 못했습니다 — 개발 PC·한줌 AI 서버 연결 확인"}
+        c["miss"], c["obstruct"], c["seg"] = miss, obn, kind
+        o["cause"] = c
+        if not live:
+            _CAUSE[key] = c
+    except Exception as e:  # noqa: BLE001
+        o["cause"] = {"k": "unknown", "label": "원인 확인 중", "text": str(e)[:80]}
 
 
 @app.get("/api/scan/now")
@@ -1263,6 +1320,7 @@ def api_scan_sheets(request: Request, coil: str, date: str | None = None, live: 
 def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None = None, live: int = 0):
     o, st = _scan_call("/api/cut/surface", coil=coil, sheet=sheet, date=date, live=live, raw=0)
     _scan_trust(o)
+    _scan_cause(o, coil, date, sheet, live)
     rows = o.pop("rows", None)
     if rows is not None:
         N = o.get("N") or (len(next((r for r in rows if r), [])) or 64)
