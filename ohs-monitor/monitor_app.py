@@ -1390,3 +1390,70 @@ def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None =
         if isinstance(o.get(k), list):
             o[k] = "".join(str(int(x or 0))[:1] for x in o[k])
     return _scan_send(request, o, st, day=date, live=live)
+
+
+# 코일 전체 한눈에(2026-12-20 사용자: '적재 더미 옆모습' + '코일 한 장 지도')
+# 판마다 길이 24칸 × 폭 8칸으로 줄인 높이(측정한 줄만, 이물질·반사 걸러낸 뒤) — 판 1장 192바이트.
+# 500장 코일 전체 약 100KB → gzip 약 40KB, 지난 날짜는 브라우저 캐시 7일. 실시간은 새 판 1장만(a=b=판 번호).
+_MAP = {}
+_MAP_NL, _MAP_NW, _MAP_Q = 24, 8, 0.05
+_MAP_LV = [None]
+
+
+def _scan_mini(o):
+    rows, fl = o.get("rows"), o.get("filled") or []
+    if not isinstance(rows, list) or not rows:
+        return None
+    nb, N = len(rows), o.get("N") or 64
+    out = bytearray()
+    for a in range(_MAP_NL):
+        k0, k1 = a * nb // _MAP_NL, max(a * nb // _MAP_NL + 1, (a + 1) * nb // _MAP_NL)
+        rs = [rows[k] for k in range(k0, min(nb, k1)) if rows[k] and not (k < len(fl) and fl[k] == 2)]
+        for b in range(_MAP_NW):
+            c0, c1 = b * N // _MAP_NW, max(b * N // _MAP_NW + 1, (b + 1) * N // _MAP_NW)
+            vals = [r[x] for r in rs for x in range(c0, min(N, c1)) if r[x] is not None]
+            if not vals:
+                out.append(0x80)
+                continue
+            v = max(vals, key=abs)
+            out.append(max(-127, min(127, int(round(v / _MAP_Q)))) & 0xFF)
+    return bytes(out)
+
+
+@app.get("/api/scan/coilmap")
+def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live: int = 0, a: int = 1, b: int = 9999):
+    sh, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
+    if sh.get("error"):
+        return _scan_send(request, sh, st)
+    past = bool(date) and not live and date < now_kst().strftime("%Y-%m-%d")
+    plates, buf = [], bytearray()
+    for s in sh.get("sheets") or []:
+        i = s.get("i")
+        if s.get("partial") or i is None or i < a or i > b:
+            continue
+        key = (coil, date, i)
+        hit = _MAP.get(key)
+        if not hit or (not past and time.time() - hit[0] > 600):
+            o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=live, raw=0)
+            if o.get("error"):
+                continue
+            _scan_trust(o)
+            m = o.get("max") or {}
+            _MAP_LV[0] = o.get("levels") or _MAP_LV[0]
+            g = _scan_mini(o) or b"\x80" * (_MAP_NL * _MAP_NW)
+            meas = o.get("measured")
+            row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
+                   {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
+                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0]
+            hit = (time.time(), row, g)
+            _MAP[key] = hit
+            if len(_MAP) > 20000:
+                for k in list(_MAP)[:5000]:
+                    _MAP.pop(k, None)
+        plates.append(hit[1])
+        buf.extend(hit[2])
+    out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n"],
+           "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
+           "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
+    return _scan_send(request, out, st, day=date, live=live)
