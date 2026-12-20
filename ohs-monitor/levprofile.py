@@ -293,6 +293,12 @@ class Sampler:
                     time.sleep(2)
                     continue
                 body, inf = self.ll.frame("flat", hq=True)
+                # 2026-12-20: 한줌이 작업 구간을 닫고 '유휴'로 두면(PAD 박스 시작 전·워치독 종료) 판정 그림이 안 나옴 →
+                # 라인이 돌아도 단면 0개(12/14 H3D2670647212 272판 전부, 12/17 13:53~15:14 233판). 그때는 카메라 원본으로 읽음.
+                src = "flat"
+                if not body:
+                    body, inf = self.ll.frame("flatraw", hq=True)
+                    src = "raw"
                 fa = inf.get("frameAt")
                 hsh = hashlib.md5(body).digest() if body else None
                 if body and fa and fa != self._last_frame_at and hsh != self._last_hash:   # 같은 그림을 두 번 받으면 건너뜀
@@ -305,8 +311,12 @@ class Sampler:
                         self.store.add(ts, p)
                         self.last = dict(p, ts=ts)
                         self.stat["ok"] += 1
+                        if src == "raw":
+                            self.stat["raw"] = self.stat.get("raw", 0) + 1
                     else:
                         self.stat["miss"] += 1
+                        if src == "raw":
+                            self.stat["rawMiss"] = self.stat.get("rawMiss", 0) + 1
                         self.store.keep_miss(fa + 9 * 3600, body)   # 레이저 선 못 찾은 원본 그림도 버리지 않고 보관(1초 1장)
                 time.sleep(max(0.05, 1.0 / FPS - (time.time() - now)))
             except Exception as e:  # noqa: BLE001
