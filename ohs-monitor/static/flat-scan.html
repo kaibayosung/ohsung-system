@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레벨러 평탄도 — 판 입체 등고선 (레이저 실측)</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+/* 판 1장이 왼쪽(레벨러)에서 오른쪽(적재)으로 레이저를 지나가며 측정되는 모습을 입체 등고선으로 다시 그림.
+   데이터 = /api/cut/surface (levcut: PLC 절단 1장마다 레이저 실측 단면 → 길이 50mm × 폭 64칸). 읽기만 함. 2026-12-20 */
+:root{--bg:#0b1016;--bg2:#101821;--card:#141d27;--card2:#1a2532;--line:#22303f;--line2:#2e3f52;--ink:#eef3f8;--ink2:#a9b6c4;--ink3:#7f8c9b;--acc:#4cc3ff;--ok:#34c47c;--warn:#f5b83d;--ng:#ff5a5f}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.4 Pretendard,'Noto Sans KR',system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{width:38px;height:38px;border-radius:10px;background:#1d6fb8;display:grid;place-items:center;font-weight:900;font-size:19px}
+.ttl{font-weight:850;font-size:19px;line-height:1.15}.ttl small{display:block;font-size:13px;color:var(--ink3);font-weight:600}
+.sp{flex:1}
+.ctl{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:4px 6px}
+.ctl label{font-size:13px;color:var(--ink3);font-weight:700;padding:0 4px}
+.ctl input,.ctl select{background:transparent;border:0;font-weight:800;font-size:17px;min-height:40px;padding:0 4px;color-scheme:dark}
+.ctl select{max-width:230px}
+.btn{background:var(--card2);border:1px solid var(--line2);border-radius:12px;min-height:48px;min-width:48px;padding:0 14px;font-weight:800;font-size:17px;cursor:pointer}
+.btn.on{border-color:var(--acc);color:var(--acc)}
+.live{display:none;align-items:center;gap:8px;font-weight:800;color:var(--ok);border:1px solid var(--ok);border-radius:999px;padding:6px 12px}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:bl 1.2s infinite}@keyframes bl{50%{opacity:.25}}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;padding:12px 16px;min-height:0}
+.stage{position:relative;background:var(--bg2);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.legend{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:8px;background:rgba(238,243,248,.95);color:#141a21;border-radius:9px;padding:5px 11px;font-size:13.5px;font-weight:800}
+.legend span.b{display:flex;height:11px;border-radius:3px;overflow:hidden}.legend span.b i{width:20px}
+.legend em{font-style:normal;font-weight:600;color:#3a4552}
+.note{position:absolute;right:12px;bottom:8px;font-size:12.5px;color:var(--ink3);text-align:right}
+.msg{position:absolute;inset:0;display:none;place-items:center;font-size:20px;color:var(--ink2);text-align:center;padding:30px}
+aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h3{font-size:14px;color:var(--ink3);font-weight:800;margin-bottom:6px}
+.verdict{border-width:3px}
+.vw{font-size:40px;font-weight:900;line-height:1.05}
+.vs{font-size:16px;color:var(--ink2);margin-top:4px}
+.rg{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);cursor:pointer}
+.rg:first-of-type{border-top:0}
+.rg b.n{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--warn);color:var(--warn);display:grid;place-items:center;font-size:14px;font-weight:900}
+.rg .t{font-weight:800;font-size:16px}.rg .s{font-size:13.5px;color:var(--ink2)}
+.acc{font-size:13.5px;color:var(--ink2);line-height:1.5}
+.acc b{color:var(--ink)}
+.acc .ok{color:var(--ok)}.acc .no{color:var(--warn)}
+footer{padding:6px 16px 10px;border-top:1px solid var(--line)}
+footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(--ink2);font-weight:700;margin-bottom:5px}
+#strip{display:flex;gap:3px;height:46px;overflow-x:auto;scrollbar-width:thin}
+#strip button{flex:0 0 auto;min-width:34px;height:42px;border-radius:7px;border:0;font-weight:900;font-size:13px;cursor:pointer;color:#0b1016}
+#strip button.cur{outline:3px solid #fff;outline-offset:1px}
+#strip button.pt{background:repeating-linear-gradient(45deg,#3a4452 0 4px,#2a323d 4px 8px)!important;color:var(--ink2)}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside{display:none}}
+@media (prefers-reduced-motion:reduce){.live i{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="logo">평</div>
+    <div class="ttl">판 입체 등고선<small>레이저 실측 · 레벨러 → 적재</small></div>
+    <div class="sp"></div>
+    <span class="live" id="live"><i></i>실시간</span>
+    <div class="ctl"><label for="day">날짜</label><input type="date" id="day"></div>
+    <div class="ctl"><label for="coil">코일</label><select id="coil"><option>불러오는 중…</option></select></div>
+    <button class="btn" id="prev" aria-label="앞 판">◀</button>
+    <div class="ctl" style="padding:4px 12px"><b id="sheetNo" style="font-size:18px">판 —</b></div>
+    <button class="btn" id="next" aria-label="다음 판">▶</button>
+    <button class="btn" id="play" aria-label="다시 측정">↻</button>
+    <button class="btn" id="auto">연속</button>
+  </div>
+  <main>
+    <div class="stage">
+      <canvas id="cv" role="img" aria-label="판 1장이 레이저를 지나가며 측정된 높이를 입체 등고선으로 그린 그림"></canvas>
+      <div class="legend">높이 <span class="b" id="lgBar"></span><em id="lgTxt">평평 → 2.5px 이상</em></div>
+      <div class="note" id="note">높이는 잘 보이게 과장 · 빗금 = 레이저 단면이 없는 칸(앞뒤 단면으로 이은 예측)</div>
+      <div class="msg" id="msg"></div>
+    </div>
+    <aside>
+      <div class="card verdict" id="vCard"><h3>이 판</h3><div class="vw" id="vW">—</div><div class="vs" id="vS"></div></div>
+      <div class="card"><h3>어디가 굽었나 (큰 순서)</h3><div id="rgs" class="acc">—</div></div>
+      <div class="card"><h3>얼마나 정확한가</h3><div class="acc" id="acc">—</div></div>
+    </aside>
+  </main>
+  <footer>
+    <div class="lab"><span>이 코일의 판 (PLC 절단 순서 · 색 = 가장 큰 높이 · 누르면 그 판)</span><span id="coilSum"></span></div>
+    <div id="strip"></div>
+  </footer>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j&&j.error)throw new Error(j.error);return j;}
+const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const HC=['#b8c0cc','#f2d16b','#f0a040','#e8743a','#d94a3a'];
+let LV=[0.6,1.0,1.5,2.5],LVN=['평평','조금','주의','많이','불량'];
+const lvOf=v=>{const a=Math.abs(v||0);let k=0;while(k<4&&a>=LV[k])k++;return k;};
+const fmt=n=>n==null?'—':Math.round(n).toLocaleString('ko-KR');
+const S={day:null,coil:null,sheets:[],meta:null,i:null,d:null,t0:0,dur:5200,auto:false,live:false,lastLive:null,nextAt:0};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+
+// ── 데이터 ──
+async function loadCoils(day,want){
+  S.day=day;$('day').value=day;$('coil').innerHTML='<option>불러오는 중…</option>';
+  try{const j=await api(`api/cut/coils?date=${enc(day)}`);const cs=j.coils||[];
+    if(!cs.length){$('coil').innerHTML='<option value="">이 날 작업 없음</option>';S.coil=null;S.sheets=[];strip();show(null,'이 날은 레벨링 PLC 기록이 없습니다 (장비 전원 꺼짐).<br>다른 날짜를 골라 주세요.');return;}
+    $('coil').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}">${esc(c.coil)} · ${esc(c.from)}~${esc(c.to)}</option>`).join('');
+    const c=(want&&cs.find(x=>x.coil===want))?want:cs[cs.length-1].coil;$('coil').value=c;await loadCoil(c);
+  }catch(e){show(null,'개발 PC에서 작업 목록을 못 읽었습니다: '+esc(e.message));}
+}
+async function loadCoil(c,keepI){
+  S.coil=c;show(null,'판 목록을 계산하는 중… (처음 여는 코일은 10초쯤 걸립니다)');
+  try{const j=await api(`api/cut/sheets?coil=${enc(c)}&date=${enc(S.day)}${S.live?'&live=1':''}`);S.meta=j.meta;S.sheets=(j.sheets||[]);
+    const done=S.sheets.filter(s=>!s.partial);
+    $('coilSum').textContent=`${done.length}장 절단 · ${S.meta&&S.meta.spec?S.meta.spec:''}`;
+    const want=keepI??(qs.get('sheet')?+qs.get('sheet'):null);
+    const pick=want!=null&&S.sheets.find(s=>s.i===want)?want:worstOrLast(done);
+    strip();if(pick!=null)await loadSheet(pick);else show(null,'아직 잘린 판이 없습니다');
+  }catch(e){show(null,'판 목록을 못 읽었습니다: '+esc(e.message));}
+}
+function worstOrLast(done){if(!done.length)return null;if(S.live)return done[done.length-1].i;let b=done[0];for(const s of done)if(Math.abs(s.hmax||0)>Math.abs(b.hmax||0))b=s;return b.i;}
+async function loadSheet(i){
+  S.i=i;$('sheetNo').textContent='판 '+i;strip();
+  try{const d=await api(`api/cut/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${S.live?'&live=1':''}`);
+    if(d.levels&&d.levels.length===4)LV=d.levels;if(d.levelNames)LVN=d.levelNames;
+    if(!d.rows||!d.rows.some(r=>r)){show(null,'이 판은 레이저 단면이 없습니다 (단면 수집 전이거나 판정 불가 구간)');side(d);return;}
+    S.d=prep(d);$('msg').style.display='none';side(d);start();
+  }catch(e){show(null,'판 표면을 못 읽었습니다: '+esc(e.message));}
+}
+function show(d,m){S.d=d;$('msg').innerHTML=m||'';$('msg').style.display=m?'grid':'none';draw(1);}
+
+// 그리기용으로 정리: 데드밴드(잡음 바닥) 안은 평평하게, 폭은 작업자 쪽(sides[0], 칸 0)이 화면 아래(가까운 쪽)
+function prep(d){
+  const db=d.db||0,N=d.N,nb=d.nb,L=d.cut||2438,W=(d.wd&&d.wd>300?d.wd:1219);
+  const H=d.rows.map(r=>r?r.map(v=>Math.abs(v)<db?0:v):null);
+  return Object.assign({},d,{H,L,W,N,nb});
+}
+
+// ── 화면 오른쪽 ──
+function side(d){
+  const m=d.max||{},lv=m.level??lvOf(m.v),col=HC[lv];
+  $('vCard').style.borderColor=lv>=3?'var(--ng)':lv>=2?'var(--warn)':'var(--ok)';
+  $('lgTxt').textContent=`평평 → ${LV[3]}px 이상`;
+  $('vW').textContent=m.v!=null?(LVN[lv]||'')+(m.v?` ${m.v>0?'+':''}${m.v.toFixed(2)}px`:''):'측정 없음';$('vW').style.color=lv>=3?'#ff7a7e':lv>=2?'var(--warn)':'var(--ok)';
+  $('vS').innerHTML=m.v!=null?`가장 큰 곳: 앞 끝에서 <b>${fmt(m.fromFront)} mm</b> · ${esc(m.where||'')}<br>박스 ${esc(d.box??'—')} · ${esc((d.t||'').slice(11,19))} · 길이 ${fmt(d.cut)} mm${d.partial?' · <b style="color:var(--warn)">자르는 중</b>':''}`:'';
+  const rg=(d.regions||[]).filter(r=>r.lv>=1).slice(0,4);
+  $('rgs').innerHTML=rg.length?rg.map((r,k)=>`<div class="rg" data-k="${k}"><b class="n">${k+1}</b><div><div class="t">${esc(r.kind)} ${r.v>0?'+':''}${r.v.toFixed(2)}px · ${esc(LVN[r.lv]||'')}</div><div class="s">앞 끝에서 ${fmt(r.f0)}~${fmt(r.f1)} mm · ${esc(r.where)}</div></div></div>`).join(''):'<div>기준을 넘는 곳이 없습니다</div>';
+  const fl=d.filled||[],meas=fl.filter((f,k)=>f===0&&d.rows[k]).length,mt=S.meta||{};
+  const accs=(mt.accuracy||[]).map(a=>`<div class="${a.ok?'ok':'no'}">${a.ok?'✓':'!'} ${esc(a.text)}</div>`).join('');
+  $('acc').innerHTML=`<div>레이저 단면 <b>${fmt(d.n)}개</b>${d.nStop?` (+ 절단 멈춤 중 ${fmt(d.nStop)}개)`:''} · 실측 칸 <b>${d.nb?Math.round(meas/d.nb*100):0}%</b> (나머지 빗금 = 예측)</div>
+  <div>길이 위치 <b>±${fmt(mt.posErr??150)} mm</b> · 폭 위치 <b>±30 mm</b> · 높이 잡음 <b>${d.noise??'—'} px</b></div>
+  <div>높이 단위 px = 카메라 그림 기준(mm 환산 전) · 화면 '평평' = 잡음 ${d.db??'—'}px 이하</div>${accs}
+  <div style="color:var(--ink3)">폭 방향 이름(${esc((d.sides||[])[0]||'')} / ${esc((d.sides||[])[1]||'')})은 개발 PC 설정값 — 현장 확인 전</div>`;
+}
+$('rgs').addEventListener('click',e=>{const r=e.target.closest('.rg');if(!r||!S.d)return;S.hl=+r.dataset.k;draw(1);});
+
+function strip(){
+  $('strip').innerHTML=S.sheets.map(s=>{const lv=s.lv??lvOf(s.hmax);return `<button class="${s.i===S.i?'cur':''}${s.partial?' pt':''}" style="background:${HC[lv]}" data-i="${s.i}" title="판 ${s.i} · ${esc(LVN[lv])} ${s.hmax!=null?s.hmax.toFixed(2)+'px':''}">${s.i}</button>`;}).join('');
+  const c=$('strip').querySelector('.cur');if(c)c.scrollIntoView({block:'nearest',inline:'center'});
+}
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){S.auto=false;$('auto').classList.remove('on');loadSheet(+b.dataset.i);}});
+
+// ── 입체 그림 ──
+const cv=$('cv');
+function start(){S.t0=performance.now();S.hl=null;}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!S.d){return;}
+  const p=reduce.matches?1:Math.min(1,(now-S.t0)/S.dur);
+  draw(p);
+  if(p>=1&&S.auto&&!S.live&&now-S.t0>S.dur+2600){const k=S.sheets.findIndex(s=>s.i===S.i);const nx=S.sheets.slice(k+1).find(s=>!s.partial);if(nx){S.t0=now+1e9;loadSheet(nx.i);}else{S.auto=false;$('auto').classList.remove('on');}}
+}
+function draw(p){
+  const dpr=devicePixelRatio||1,Wc=cv.clientWidth,Hc=cv.clientHeight;if(!Wc||!Hc)return;
+  if(cv.width!==Math.round(Wc*dpr)||cv.height!==Math.round(Hc*dpr)){cv.width=Math.round(Wc*dpr);cv.height=Math.round(Hc*dpr);}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,Wc,Hc);
+  const d=S.d;if(!d)return;
+  const {H,L,W,N,nb}=d,fl=d.filled||[];
+  const k=Math.min(1,p/0.78),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  const off=-0.04*L+e*1.2*L;                       // 판 앞 끝 위치(레이저 = 0, 오른쪽이 +)
+  const S0=Math.min((Wc-150)/(1.45*L+0.42*W),(Hc-140)/(0.36*L+0.88*W));
+  const lx=Wc*0.25,ly=Hc*0.40,hz=Hc*0.07;          // 1px 높이 → 화면 hz 픽셀(과장)
+  const P=(wx,y,h)=>[lx+wx*S0*0.95-y*S0*0.42, ly-wx*S0*0.30+y*S0*0.88-h*hz];
+  const yOf=j=>(N-1-j)/(N-1)*W;                    // 칸 0(sides[0]) = 가까운 쪽(화면 아래)
+  const hAt=(kk,j)=>{const r=H[Math.max(0,Math.min(nb-1,kk))];return r?r[Math.max(0,Math.min(N-1,j))]:0;};
+  // 그림자
+  c.fillStyle='rgba(0,0,0,.35)';c.beginPath();[[off-L,W+100],[off+60,W+100],[off+60,-60],[off-L,-60]].forEach(([x,y],q)=>{const a=P(x,y,0);q?c.lineTo(a[0]+10,a[1]+14):c.moveTo(a[0]+10,a[1]+14);});c.fill();
+  // 면: 먼 쪽(칸 N-1) → 가까운 쪽(칸 0), 길이는 뒤 끝 → 앞 끝
+  const sj=N>48?2:1;                               // 폭 64칸 → 32칸으로 묶어 그림(빠르게)
+  for(let j=N-1;j>0;j-=sj){const j2=Math.max(0,j-sj);
+    for(let kk=nb-1;kk>=0;kk--){
+      const f0=kk*L/nb,f1=(kk+1)*L/nb,scan=f1<=off,row=H[kk];
+      const h=(a,b)=>scan&&row?hAt(a,b):0;
+      const A=P(off-f0,yOf(j),h(kk,j)),B=P(off-f1,yOf(j),h(kk+1,j)),C2=P(off-f1,yOf(j2),h(kk+1,j2)),D=P(off-f0,yOf(j2),h(kk,j2));
+      c.beginPath();c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1]);c.lineTo(C2[0],C2[1]);c.lineTo(D[0],D[1]);c.closePath();
+      if(!scan||!row){c.fillStyle='#4a5563';c.fill();}
+      else{const v=(hAt(kk,j)+hAt(kk,j2))/2;c.fillStyle=HC[lvOf(v)];c.fill();
+        if(fl[kk]){c.fillStyle='rgba(20,28,38,.16)';c.fill();}}
+      if(kk%5===0||j%8===0){c.strokeStyle=scan?'rgba(60,70,85,.5)':'rgba(30,36,44,.55)';c.lineWidth=.7;c.stroke();}
+    }}
+  // 가까운 쪽 두께
+  const n0=P(off-L,W,0),n1=P(off,W,0);c.fillStyle='#2b333d';c.beginPath();c.moveTo(n0[0],n0[1]);c.lineTo(n1[0],n1[1]);c.lineTo(n1[0],n1[1]+6);c.lineTo(n0[0],n0[1]+6);c.fill();
+  // 레이저 (고정)
+  const g0=P(0,-120,0),g1=P(0,W+120,0);c.save();c.shadowColor='#3cff8a';c.shadowBlur=16;c.strokeStyle='#3ee07f';c.lineWidth=4;c.beginPath();c.moveTo(g0[0],g0[1]);c.lineTo(g1[0],g1[1]);c.stroke();c.restore();
+  c.font='800 15px Pretendard,"Noto Sans KR",sans-serif';c.textAlign='center';c.fillStyle='#3ee07f';c.fillText('평탄도 레이저',g1[0],g1[1]+40);
+  // 글자
+  const sd=d.sides||['작업자 쪽','카메라 쪽'];
+  c.font='800 15px Pretendard,"Noto Sans KR",sans-serif';c.textAlign='right';
+  const fe=P(off-L,0,0),ne=P(off-L,W,0);c.fillStyle='#eef3f8';c.fillText(sd[1]+' 가장자리',fe[0]-8,fe[1]+4);c.fillStyle='#f5b83d';c.fillText('▼ '+sd[0]+' 가장자리',ne[0]-8,ne[1]+4);
+  const fr=P(off,0,0);c.textAlign='left';c.fillStyle='#eef3f8';c.fillText('판 앞 끝 →',fr[0]+10,fr[1]-4);c.font='600 12.5px Pretendard,sans-serif';c.fillStyle='#a9b6c4';c.fillText('(먼저 나간 쪽)',fr[0]+10,fr[1]+12);
+  c.font='600 12.5px Pretendard,sans-serif';c.fillStyle='#a9b6c4';c.textAlign='center';
+  const stepMm=L>2600?500:400;for(let mm=0;mm<=L+1;mm+=stepMm){const q=P(off-mm,W,0);c.fillText(fmt(mm),q[0]-4,q[1]+24);}
+  const qe=P(off-L,W,0);c.fillText(fmt(L)+' mm',qe[0]-4,qe[1]+40);
+  c.textAlign='left';c.font='800 16px Pretendard,sans-serif';c.fillStyle='#eef3f8';
+  c.fillText(off<L?`측정 중 · 앞 끝에서 ${fmt(Math.max(0,Math.min(off,L)))} / ${fmt(L)} mm`:`측정 끝 · 판 ${d.i}`,14,Hc-14);
+  // 결과: 판이 다 지나간 뒤 구역 상자 + 가장 큰 곳
+  if(off>=L*0.98){const al=Math.min(1,(off-L*0.98)/(L*0.18));c.globalAlpha=al;
+    const rg=(d.regions||[]).filter(r=>r.lv>=1).slice(0,4);
+    rg.forEach((r,q)=>{const hi=S.hl==null||S.hl===q;c.globalAlpha=al*(hi?1:.35);
+      const bx=[[r.f0,yOf(r.j0)],[r.f1,yOf(r.j0)],[r.f1,yOf(r.j1)],[r.f0,yOf(r.j1)]].map(([f,y])=>P(off-f,y,0));
+      c.setLineDash([6,5]);c.strokeStyle='#f5d36b';c.lineWidth=2;c.beginPath();bx.forEach((a,z)=>z?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]));c.closePath();c.stroke();c.setLineDash([]);
+      const a=bx[3];c.fillStyle='#141a21';c.strokeStyle='#f5d36b';c.beginPath();c.arc(a[0],a[1]+2,12,0,7);c.fill();c.stroke();c.fillStyle='#f5d36b';c.font='900 13px Pretendard,sans-serif';c.textAlign='center';c.fillText(String(q+1),a[0],a[1]+7);});
+    c.globalAlpha=al;const m=d.max;
+    if(m&&m.v!=null&&Math.abs(m.v)>=LV[0]){
+      const pk=P(off-m.fromFront,yOf(m.wi),hAt(m.li,m.wi)),tx=Math.max(12,Math.min(Wc-330,pk[0]-360)),ty=Math.max(52,pk[1]-130);
+      c.strokeStyle='#eef3f8';c.lineWidth=1.5;c.beginPath();c.moveTo(pk[0],pk[1]);c.lineTo(tx+300,ty+56);c.stroke();
+      c.fillStyle='#fff';c.beginPath();c.arc(pk[0],pk[1],6,0,7);c.fill();
+      c.fillStyle='rgba(16,24,34,.96)';c.strokeStyle='#eef3f8';c.lineWidth=1.2;c.beginPath();c.roundRect(tx,ty,318,56,9);c.fill();c.stroke();
+      c.textAlign='left';c.fillStyle='#f5d36b';c.font='900 19px Pretendard,sans-serif';c.fillText(`${m.v>0?'+':''}${m.v.toFixed(2)} px ${m.v>0?'솟음':'꺼짐'} · ${LVN[m.level??lvOf(m.v)]}`,tx+12,ty+24);
+      c.fillStyle='#c3ccd6';c.font='600 13.5px Pretendard,sans-serif';c.fillText(`앞 끝에서 ${fmt(m.fromFront)} mm · ${m.where||''}`,tx+12,ty+44);}
+    c.globalAlpha=1;}
+}
+addEventListener('resize',()=>draw(1));
+
+// ── 조작 ──
+$('day').addEventListener('change',e=>{S.live=false;loadCoils(e.target.value);});
+$('coil').addEventListener('change',e=>{S.live=false;loadCoil(e.target.value);});
+$('prev').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);if(k>0)loadSheet(S.sheets[k-1].i);};
+$('next').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);if(k>=0&&k<S.sheets.length-1)loadSheet(S.sheets[k+1].i);};
+$('play').onclick=()=>start();
+$('auto').onclick=()=>{S.auto=!S.auto;$('auto').classList.toggle('on',S.auto);if(S.auto)start();};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click();});
+
+// 실시간: 오늘 작업 중이면 새 판이 잘릴 때마다 자동으로 그 판을 측정 그림으로
+async function poll(){
+  try{const n=await api('api/cut/now');const on=!!(n.active&&n.coil);$('live').style.display=on&&S.live?'inline-flex':'none';
+    if(!on||!S.live)return;
+    if(n.coil!==S.coil||n.day!==S.day){S.day=n.day;$('day').value=n.day;await loadCoils(n.day,n.coil);return;}
+    if(n.last!=null&&n.last!==S.lastLive){S.lastLive=n.last;await loadCoil(S.coil,n.last);}
+  }catch(e){}
+}
+(async()=>{
+  requestAnimationFrame(frame);
+  let day=qs.get('date'),coil=qs.get('coil');
+  if(!day){try{const n=await api('api/cut/now');if(n.coil){day=n.day;coil=coil||n.coil;S.live=!!n.active;S.lastLive=n.last;}}catch(e){}}
+  await loadCoils(day||kstToday(),coil);
+  $('lgBar').innerHTML=HC.map(h=>`<i style="background:${h}"></i>`).join('');
+  $('lgTxt').textContent=`평평 → ${LV[3]}px 이상`;
+  setInterval(poll,5000);
+})();
+</script>
+</body>
+</html>
