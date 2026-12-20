@@ -1146,12 +1146,3 @@ LD.register(app, {"fmt": fmt, "now_kst": now_kst, "cached": cached, "env": _env,
 def page_defect_monitor():
     """레벨링 불량 모니터링 — 큰 글자 2탭(판 상태 / 불량 원본 영상) (2026-12-14)."""
     return FileResponse(str(STATIC / "defect-monitor.html"), media_type="text/html", headers=NOCACHE)
-
-
-# ───────────────────────── 판 입체 등고선(2026-12-20) ─────────────────────────
-# 판 1장이 왼쪽(레벨러)→오른쪽(적재)으로 레이저를 지나며 측정되는 모습을 입체 등고선으로. 날짜·코일·판 선택.
-# 데이터는 기존 /api/cut/coils·sheets·surface·now(levcut)를 읽기만 함. 화면 파일만 추가.
-@app.get("/flat-scan")
-def page_flat_scan():
-    """판 입체 등고선 — 레이저 실측 판을 왼쪽→오른쪽 측정 애니메이션으로 (2026-12-20)."""
-    return FileResponse(str(STATIC / "flat-scan.html"), media_type="text/html", headers=NOCACHE)
