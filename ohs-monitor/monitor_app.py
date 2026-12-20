@@ -1457,3 +1457,108 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
+
+
+# 현장 태블릿(2026-12-20 사용자: 입체 판 + 지금 코일 정보 + 센서 켜짐 + 지난 작업 찾기) — /flat-now (기존 /flat-tablet 판 모양 화면과 별개)
+# 한 번 묻는 값을 작게: 코일·장수·속도·센서 상태 약 0.5KB. 작업 중 3초, 쉴 때 30초, 화면 가려지면 멈춤(화면 쪽).
+_SEG = {"at": 0, "v": None}
+_SENS_PREV = {"ok": None, "miss": None, "at": 0, "rate": None}
+
+
+def _hanjum_seg():
+    if time.time() - _SEG["at"] < 15:
+        return _SEG["v"]
+    try:
+        n = now_kst()
+        r = db.q("SELECT kind,DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s') a FROM recording_segment WHERE started_at>=" +
+                 lit(fmt(n - dt.timedelta(hours=12))) + " ORDER BY started_at DESC LIMIT 1")
+        _SEG["v"] = r[0] if r else None
+    except Exception as e:  # noqa: BLE001
+        _SEG["v"] = {"error": str(e)[:60]}
+    _SEG["at"] = time.time()
+    return _SEG["v"]
+
+
+def _sensors(line):
+    """센서·수집 상태 5가지. st: ok(초록) · idle(회색, 라인 쉼) · warn(주황) · err(빨강)."""
+    moving, plc_on = bool(line.get("moving")), bool(line.get("plcOn"))
+    out = []
+    # ① 레벨러 PLC
+    if plc_on:
+        ld = line.get("load")
+        out.append({"k": "plc", "name": "레벨러 PLC", "st": "ok", "txt": ("운전 중" if moving else "켜짐 · 정지") + (f" · 부하 {ld:.0f}%" if ld is not None else "")})
+    else:
+        out.append({"k": "plc", "name": "레벨러 PLC", "st": "idle", "txt": "기록 없음 — 장비 꺼짐"})
+    # ② 한줌 검사(작업 구간)
+    sg = _hanjum_seg() or {}
+    kind = (sg.get("kind") or "").upper()
+    if sg.get("error"):
+        out.append({"k": "job", "name": "한줌 검사", "st": "err", "txt": "DB 확인 못 함"})
+    elif kind == "JOB":
+        out.append({"k": "job", "name": "한줌 검사", "st": "ok", "txt": "검사 중"})
+    elif moving:
+        out.append({"k": "job", "name": "한줌 검사", "st": "warn", "txt": "꺼짐(유휴) — PAD 박스 시작 확인"})
+    else:
+        out.append({"k": "job", "name": "한줌 검사", "st": "idle", "txt": "대기" if kind else "기록 없음"})
+    # ③ 평탄도 카메라(판정 그림 / 원본)
+    fa = LL.frames["flat"].at if hasattr(LL, "frames") else 0
+    ra = LL.frames["flatraw"].at if hasattr(LL, "frames") else 0
+    age = min([time.time() - a for a in (fa, ra) if a] or [None]) if (fa or ra) else None
+    if age is not None and age < 10:
+        out.append({"k": "cam", "name": "평탄도 카메라", "st": "ok", "txt": "그림 들어옴" + (" (원본)" if not fa or (ra and ra > fa) else "")})
+    elif moving:
+        er = LL.frames["flat"].err if hasattr(LL, "frames") else None
+        out.append({"k": "cam", "name": "평탄도 카메라", "st": "err", "txt": "그림 안 들어옴" + (f" · {er[:30]}" if er else "")})
+    else:
+        out.append({"k": "cam", "name": "평탄도 카메라", "st": "idle", "txt": "대기"})
+    # ④ 레이저 단면 수집(levprofile) — 최근 저장 시각 + 선 찾은 비율
+    sp = _PROF.get("sampler")
+    if not sp:
+        out.append({"k": "laser", "name": "레이저 단면", "st": "err", "txt": "수집기 안 돎"})
+    else:
+        s = sp.stat
+        now = time.time()
+        if _SENS_PREV["ok"] is not None and now - _SENS_PREV["at"] >= 20:
+            dok, dmiss = s["ok"] - _SENS_PREV["ok"], s["miss"] - _SENS_PREV["miss"]
+            _SENS_PREV["rate"] = round(dok / (dok + dmiss) * 100) if dok + dmiss > 0 else None
+            _SENS_PREV.update(ok=s["ok"], miss=s["miss"], at=now)
+        elif _SENS_PREV["ok"] is None:
+            _SENS_PREV.update(ok=s["ok"], miss=s["miss"], at=now)
+        ago = (now + 9 * 3600 - sp.last["ts"]) if sp.last else None
+        rate = _SENS_PREV["rate"]
+        if ago is not None and ago < 10:
+            st = "warn" if rate is not None and rate < 50 else "ok"
+            out.append({"k": "laser", "name": "레이저 단면", "st": st, "txt": "들어옴" + (f" · 선 찾음 {rate}%" if rate is not None else "") + (" — 반사·가림 확인" if st == "warn" else "")})
+        elif moving:
+            out.append({"k": "laser", "name": "레이저 단면", "st": "err", "txt": "안 들어옴" + (f" · {int(ago)}초 전 마지막" if ago is not None and ago < 3600 else "")})
+        else:
+            out.append({"k": "laser", "name": "레이저 단면", "st": "idle", "txt": "대기"})
+    # ⑤ DB(한줌 서버)
+    if db.err:
+        out.append({"k": "db", "name": "한줌 DB", "st": "err", "txt": "연결 오류"})
+    else:
+        out.append({"k": "db", "name": "한줌 DB", "st": "ok", "txt": "연결됨"})
+    return out
+
+
+@app.get("/flat-now")
+def page_flat_now():
+    return FileResponse(str(STATIC / "flat-now.html"), media_type="text/html", headers=NOCACHE)
+
+
+@app.get("/api/scan/tnow")
+def api_scan_tnow(request: Request):
+    o, st = _scan_call("/api/cut/now")
+    m = o.get("meta") or {}
+    line = o.get("line") or {}
+    keep = {k: o.get(k) for k in ("coil", "active", "day", "last", "lastAt", "error")}
+    keep["partial"] = o.get("partial")
+    keep["info"] = {"company": m.get("company"), "spec": m.get("spec"), "rule": m.get("rule"), "done": m.get("done"),
+                    "est": m.get("estSheets"), "plan": m.get("planTotal"), "countText": (m.get("count") or {}).get("text"),
+                    "box": len(m.get("boxes") or []), "speed": m.get("speed"), "from": m.get("from")} if m else None
+    keep["line"] = {"moving": line.get("moving"), "plcOn": line.get("plcOn"), "load": line.get("load")}
+    try:
+        keep["sensors"] = _sensors(line)
+    except Exception as e:  # noqa: BLE001
+        keep["sensors"] = [{"k": "x", "name": "상태", "st": "err", "txt": str(e)[:60]}]
+    return _scan_send(request, keep, st)
