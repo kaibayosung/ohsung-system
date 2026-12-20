@@ -1304,8 +1304,7 @@ def api_scan_now(request: Request):
 @app.get("/api/scan/coils")
 def api_scan_coils(request: Request, date: str | None = None):
     o, st = _scan_call("/api/cut/coils", date=date)
-    for c in o.get("coils") or []:
-        c.pop("company", None)
+    # 고객사 이름은 보여 줌(12/20 사용자: 작업은 거래처·규격으로 고름). 개발 PC 화면은 접속 코드 뒤에 있음
     return _scan_send(request, o, st, day=o.get("day") or date)
 
 

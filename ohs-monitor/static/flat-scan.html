@@ -20,7 +20,7 @@ button,select,input{font:inherit;color:inherit}
 .ctl{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:4px 6px}
 .ctl label{font-size:13px;color:var(--ink3);font-weight:700;padding:0 4px}
 .ctl input,.ctl select{background:transparent;border:0;font-weight:800;font-size:17px;min-height:40px;padding:0 4px;color-scheme:dark}
-.ctl select{max-width:230px}
+.ctl select{max-width:440px}
 .btn{background:var(--card2);border:1px solid var(--line2);border-radius:12px;min-height:48px;min-width:48px;padding:0 14px;font-weight:800;font-size:17px;cursor:pointer}
 .btn.on{border-color:var(--acc);color:var(--acc)}
 .live{display:none;align-items:center;gap:8px;font-weight:800;color:var(--ok);border:1px solid var(--ok);border-radius:999px;padding:6px 12px}
@@ -64,7 +64,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(
     <div class="sp"></div>
     <span class="live" id="live"><i></i>실시간</span>
     <div class="ctl"><label for="day">날짜</label><input type="date" id="day"></div>
-    <div class="ctl"><label for="coil">코일</label><select id="coil"><option>불러오는 중…</option></select></div>
+    <div class="ctl"><label for="coil">작업</label><select id="coil"><option>불러오는 중…</option></select></div>
     <button class="btn" id="prev" aria-label="앞 판">◀</button>
     <div class="ctl" style="padding:4px 12px"><b id="sheetNo" style="font-size:18px">판 —</b></div>
     <button class="btn" id="next" aria-label="다음 판">▶</button>
@@ -118,7 +118,7 @@ async function loadCoils(day,want){
   S.day=day;$('day').value=day;$('coil').innerHTML='<option>불러오는 중…</option>';
   try{const j=await api(`api/scan/coils?date=${enc(day)}`,day<kstToday());const cs=j.coils||[];
     if(!cs.length){$('coil').innerHTML='<option value="">이 날 작업 없음</option>';S.coil=null;S.sheets=[];strip();show(null,'이 날은 레벨링 PLC 기록이 없습니다 (장비 전원 꺼짐).<br>다른 날짜를 골라 주세요.');return;}
-    $('coil').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}">${esc(c.coil)} · ${esc(c.from)}~${esc(c.to)}</option>`).join('');
+    $('coil').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}">${esc(c.company||'거래처 미상')} · ${esc(c.spec||'규격 미상')} · ${esc(c.from)}~${esc(c.to)}${c.plan?` · 지시 ${esc(c.plan)}장`:''} (코일 ${esc(c.coil)})</option>`).join('');
     const c=(want&&cs.find(x=>x.coil===want))?want:cs[cs.length-1].coil;$('coil').value=c;await loadCoil(c);
   }catch(e){show(null,'개발 PC에서 작업 목록을 못 읽었습니다: '+esc(e.message));}
 }
@@ -126,7 +126,7 @@ async function loadCoil(c,keepI){
   S.coil=c;show(null,'판 목록을 계산하는 중… (처음 여는 코일은 10초쯤 걸립니다)');
   try{const j=await api(`api/scan/sheets?coil=${enc(c)}&date=${enc(S.day)}${S.live?'&live=1':''}`,(S.day<kstToday()&&!S.live));S.meta=j.meta;S.sheets=(j.sheets||[]);
     const done=S.sheets.filter(s=>!s.partial);
-    $('coilSum').textContent=`${done.length}장 절단 · ${S.meta&&S.meta.spec?S.meta.spec:''}`;
+    $('coilSum').textContent=`${S.meta&&S.meta.company?S.meta.company+' · ':''}${S.meta&&S.meta.spec?S.meta.spec+' · ':''}${done.length}장 절단`;
     const want=keepI??(qs.get('sheet')?+qs.get('sheet'):null);
     const pick=want!=null&&S.sheets.find(s=>s.i===want)?want:worstOrLast(done);
     strip();if(pick!=null)await loadSheet(pick);else show(null,'아직 잘린 판이 없습니다');
@@ -304,7 +304,7 @@ async function poll(){
       if(prev==null||n.last-prev!==1||!S.sheets.length){await loadCoil(S.coil,n.last);return;}
       await loadSheet(n.last);const d=S.d;
       if(!S.sheets.find(x=>x.i===n.last)){S.sheets=S.sheets.filter(x=>!x.partial);S.sheets.push({i:n.last,box:d&&d.box,cut:d&&d.cut,hmax:d&&d.max?d.max.v:null,partial:false});}
-      $('coilSum').textContent=`${S.sheets.filter(x=>!x.partial).length}장 절단 · ${S.meta&&S.meta.spec?S.meta.spec:''}`;strip();}
+      $('coilSum').textContent=`${S.meta&&S.meta.company?S.meta.company+' · ':''}${S.meta&&S.meta.spec?S.meta.spec+' · ':''}${S.sheets.filter(x=>!x.partial).length}장 절단`;strip();}
   }catch(e){}
 }
 (async()=>{
