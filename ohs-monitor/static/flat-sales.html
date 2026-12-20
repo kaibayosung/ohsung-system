@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영업 요약 — 평탄도</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--ink:#16202b;--ink2:#4b5866;--ink3:#6b7785;--acc:#2f6fd0;--ng:#d93a2b;--warn:#c27a00;--ok:#1d7a45;--low:#7d8996}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.hd .brand{font-size:12.5px;font-weight:800;color:var(--ink2);background:#eef2f6;border-radius:6px;padding:4px 8px}
+.hd h1{font-size:21px;font-weight:900}
+.hd nav{display:flex;gap:4px}.hd nav a{padding:6px 10px;border-radius:8px;color:var(--ink2);font-weight:800;text-decoration:none}.hd nav a.on{background:#16202b;color:#fff}
+.sp{flex:1}
+.dnav{display:flex;align-items:center;gap:6px}
+.dnav button,.dnav input,.sel{border:1px solid #d5dce5;background:#fff;border-radius:8px;padding:7px 11px;font-weight:800;min-height:38px}
+.chip{display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:800}
+.c-ng{background:#ffe2dc;color:#b3261e}.c-warn{background:#fff1d6;color:#8a5200}.c-ok{background:#e3f6ea;color:#1d7a45}.c-low{background:#e8ebef;color:#4b5866}
+.c-v{background:#e5edff;color:#1f4fa8}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font-size:15.5px;font-weight:900;margin-bottom:8px}
+.muted{color:var(--ink3);font-weight:600;font-size:12.5px}
+.empty{padding:24px;text-align:center;color:var(--ink3);font-weight:700}
+table{border-collapse:collapse;width:100%}th{font-size:12px;color:var(--ink3);text-align:left;font-weight:800;padding:6px 8px;white-space:nowrap}td{padding:8px;border-top:1px solid #eef1f5;vertical-align:top}
+.err{color:var(--ng);font-weight:800}
+@media print{.hd nav,.dnav,.noprint{display:none!important}body{background:#fff}}
+
+/* 2026-12-20 영업이사용: 거래처별 평탄도 결과(사람이 확인한 불량만 '불량'), 코일 찾기 → 고객용 검사 기록. 데이터: coils·coilsum(코일당 약 0.3KB). */
+.pg{padding:16px 20px;display:flex;flex-direction:column;gap:14px;max-width:1400px;margin:0 auto}
+.rng{display:flex;gap:6px}.rng button{border:1px solid #d5dce5;background:#fff;border-radius:999px;padding:6px 12px;font-weight:800}.rng button.on{background:#16202b;color:#fff;border-color:#16202b}
+#q{flex:1;border:2px solid var(--acc);border-radius:12px;padding:11px 16px;font-size:16px;font-weight:700;min-width:240px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.co h3{font-size:20px;font-weight:900}.co .n{display:flex;gap:18px;margin:8px 0;font-size:12.5px;color:var(--ink3);font-weight:800}.co .n b{display:block;font-size:22px;color:var(--ink)}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eef1f5}.bar i{display:block}
+a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="hd">
+  <span class="brand">오성철강 · 평탄도</span><h1>영업 요약</h1>
+  <nav><a href="flat-ops">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales" class="on">영업 요약</a></nav>
+  <span class="sp"></span>
+  <span class="rng" id="rng"><button data-d="1">어제·오늘</button><button data-d="7" class="on">최근 7일</button><button data-d="30">최근 30일</button></span>
+</div>
+<div class="pg">
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="q" placeholder="코일 번호나 거래처로 찾기 — 고객 문의 때" aria-label="코일 번호나 거래처"><span class="muted" style="max-width:340px">'불량'은 사람이 확인한 것만 셉니다. 1.5px 넘게 휜 판 중 아직 확인 안 한 판은 '확인 중'입니다.</span></div>
+  <div class="muted" id="prog"></div>
+  <div class="cards" id="cards"></div>
+  <div class="card"><h2>코일 목록</h2><div id="tbl"></div></div>
+  <div class="muted"><span style="color:#3aa76d">■</span> 기준 안 · <span style="color:#f0a830">■</span> 확인 중(많이 휨, 사람 확인 전) · <span style="color:#e5483a">■</span> 확인된 불량 · <span style="color:#b8c2cc">■</span> 측정 부족(판정 안 함)</div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'—':Math.round(n).toLocaleString('ko-KR');
+const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().slice(0,10);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+// ── 받기(작게, 지난 날짜는 캐시) ──
+const MEM=new Map();
+async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+  const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
+  if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
+function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
+  for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
+  const ar=v=>typeof v==='string'?[...v].map(Number):v;return Object.assign(d,{rows,filled:ar(d.filled),have:ar(d.have),q:undefined});}
+const T0=performance.now();
+function net(){const e=performance.getEntriesByType('resource').filter(x=>x.name.includes('/api/scan/'));const kb=e.reduce((a,x)=>a+(x.transferSize||x.encodedBodySize||0),0)/1024,h=(performance.now()-T0)/3600e3;
+  if($('net'))$('net').textContent=`받은 데이터 ${kb<1024?kb.toFixed(0)+' KB':(kb/1024).toFixed(1)+' MB'}${h>0.05?` · 시간당 약 ${(kb/1024/h).toFixed(1)} MB`:''}`;}
+// ── 판정 말 ──
+let LV=[0.6,1.0,1.5,2.5];
+const lvOf=v=>{const a=Math.abs(v||0);let k=0;while(k<4&&a>=LV[k])k++;return k;};
+function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'low',w:'측정 없음'};
+  const l=d.max.level??lvOf(d.max.v);if(d.trust==='low')return {k:'low',w:'측정 부족',l};
+  return l>=3?{k:'ng',w:'많이 휨',l}:l===2?{k:'warn',w:'주의',l}:{k:'ok',w:'괜찮음',l};}
+function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
+const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'};
+// ── 높이 색(오목 파랑 · 평평 은회색 · 솟음 노랑→빨강) ──
+const BOUNDS=[-2.5,-1.5,-1.0,-0.6,-0.3,0.3,0.6,1.0,1.5,2.5];
+const BCOL=[[107,47,160],[61,95,214],[90,160,232],[156,195,234],[188,203,219],[207,214,222],[230,219,168],[242,198,90],[240,151,58],[232,100,58],[212,58,50]];
+function band(v){let k=0;while(k<BOUNDS.length&&v>=BOUNDS[k])k++;return BCOL[k];}
+function prep(d){   // 판 격자 → 그리기용 촘촘한 격자(측정한 줄만 높이, 단면 사이 이음, 3×3 부드럽게)
+  const nb=d.nb||(d.rows||[]).length,N=d.N||64,L=d.cut||2438,W=(typeof S!=="undefined"&&S.meta&&S.meta.wd>300?S.meta.wd:(d.wd>300?d.wd:1219)),F=d.filled||[];
+  const ok=k=>d.rows&&d.rows[k]&&F[k]!==2;
+  const H=[];for(let k=0;k<nb;k++)H.push(ok(k)?d.rows[k]:null);
+  const idx=[];H.forEach((r,k)=>{if(r)idx.push(k);});
+  const R=[];for(let k=0;k<nb;k++){if(H[k]){R.push(H[k]);continue;}
+    let a=-1,b=-1;for(const q of idx){if(q<k)a=q;if(q>k&&b<0)b=q;}
+    if(a>=0&&b>=0)R.push(H[a].map((v,j)=>v+(H[b][j]-v)*(k-a)/(b-a)));else if(a>=0||b>=0){const s=H[a>=0?a:b],dist=Math.abs(k-(a>=0?a:b))*L/nb,f=Math.exp(-dist/250);R.push(s.map(v=>v*f));}else R.push(new Array(N).fill(0));}
+  const M=Math.min(120,nb*2),Q=40,g=new Float32Array(M*Q),meas=new Uint8Array(M);
+  for(let m=0;m<M;m++){const fk=m/(M-1)*(nb-1),k0=Math.floor(fk),k1=Math.min(nb-1,k0+1),t=fk-k0;meas[m]=(H[Math.round(fk)]?1:0);
+    for(let q=0;q<Q;q++){const fj=q/(Q-1)*(N-1),j0=Math.floor(fj),j1=Math.min(N-1,j0+1),u=fj-j0;
+      const a=R[k0][j0]*(1-u)+R[k0][j1]*u,b=R[k1][j0]*(1-u)+R[k1][j1]*u;g[m*Q+q]=a*(1-t)+b*t;}}
+  const G=new Float32Array(M*Q);
+  for(let m=0;m<M;m++)for(let q=0;q<Q;q++){let s=0,w=0;for(let dm=-1;dm<=1;dm++)for(let dq=-1;dq<=1;dq++){const mm=m+dm,qq=q+dq;if(mm<0||mm>=M||qq<0||qq>=Q)continue;const ww=(dm||dq)?((dm&&dq)?1:2):4;s+=g[mm*Q+qq]*ww;w+=ww;}G[m*Q+q]=s/w;}
+  return {G,M,Q,L,W,meas,nb,N};
+}
+// 화면 좌표: x = 뒤 끝→앞 끝(오른쪽), y = 작업자 쪽(앞)→카메라 쪽(뒤), z = 높이 × ZS
+const ZS=75;   // 높이 1px = 75mm 로 과장
+function proj(az,el){const a=az*Math.PI/180,e=el*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
+  return (x,y,z)=>{const xr=x*ca-y*sa,yr=x*sa+y*ca;return [xr,-(yr*se+z*ce),yr*ce-z*se];};}
+function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그 뒤는 아직 안 온 부분) , az, el, zoom, pad}
+  const {G,M,Q,L,W,meas}=P,pj=proj(o.az,o.el),pad=o.pad||[40,40,40,40];
+  const cs=[[0,0],[L,0],[L,W],[0,W]].map(([x,y])=>pj(x-L/2,y-W/2,0));
+  const minx=Math.min(...cs.map(p=>p[0])),maxx=Math.max(...cs.map(p=>p[0])),miny=Math.min(...cs.map(p=>p[1]))-2.5*ZS,maxy=Math.max(...cs.map(p=>p[1]))+0.6*ZS;
+  const sc=Math.min((Wc-pad[1]-pad[3])/(maxx-minx),(Hc-pad[0]-pad[2])/(maxy-miny))*(o.zoom||1);
+  const ox=pad[3]+(Wc-pad[1]-pad[3])/2-(minx+maxx)/2*sc,oy=pad[0]+(Hc-pad[0]-pad[2])/2-(miny+maxy)/2*sc;
+  const cut=o.cutAt==null?Infinity:o.cutAt,rise=o.rise==null?1:o.rise;
+  const V=new Float32Array(M*Q*3),Z=new Float32Array(M*Q),done=new Uint8Array(M);
+  for(let m=0;m<M;m++){const ff=(m/(M-1))*L;done[m]=ff<=cut?1:0;const x=L-ff;
+    for(let q=0;q<Q;q++){const y=q/(Q-1)*W,h=done[m]?G[m*Q+q]*rise:0;Z[m*Q+q]=h;const p=pj(x-L/2,y-W/2,h*ZS);V[(m*Q+q)*3]=ox+p[0]*sc;V[(m*Q+q)*3+1]=oy+p[1]*sc;V[(m*Q+q)*3+2]=p[2];}}
+  const quads=[];
+  for(let m=0;m<M-1;m++)for(let q=0;q<Q-1;q++){const i0=m*Q+q,i1=i0+1,i2=i0+Q+1,i3=i0+Q;quads.push([(V[i0*3+2]+V[i2*3+2])/2,i0,i1,i2,i3,m,q]);}
+  quads.sort((a,b)=>b[0]-a[0]);
+  const lx=-0.45,ly=0.55,lz=0.7,ln=Math.hypot(lx,ly,lz);
+  for(const [_,i0,i1,i2,i3,m,q] of quads){
+    const h=(Z[i0]+Z[i1]+Z[i2]+Z[i3])/4,dn=done[m]&&done[m+1];
+    // 기울기로 음영
+    const dx=((Z[i3]+Z[i2])-(Z[i0]+Z[i1]))/2*ZS/(L/(M-1)),dy=((Z[i1]+Z[i2])-(Z[i0]+Z[i3]))/2*ZS/(W/(Q-1));
+    const nx=dx,ny=-dy,nz=1,nn=Math.hypot(nx,ny,nz),sh=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nn*ln));
+    let col;
+    if(!dn)col=[59,69,81];else{col=band(h);if(!(meas[m]||meas[m+1]))col=col.map(v=>v*0.5+30);}
+    const f=dn?(0.62+0.5*sh):0.95;
+    c.fillStyle=`rgb(${Math.min(255,col[0]*f)|0},${Math.min(255,col[1]*f)|0},${Math.min(255,col[2]*f)|0})`;
+    c.beginPath();c.moveTo(V[i0*3],V[i0*3+1]);c.lineTo(V[i1*3],V[i1*3+1]);c.lineTo(V[i2*3],V[i2*3+1]);c.lineTo(V[i3*3],V[i3*3+1]);c.closePath();c.fill();
+    c.strokeStyle=c.fillStyle;c.lineWidth=0.6;c.stroke();
+  }
+  // 판 두께(가까운 두 변)
+  const P2=(x,y,z)=>{const p=pj(x-L/2,y-W/2,z);return [ox+p[0]*sc,oy+p[1]*sc];};
+  c.fillStyle='#5b6672';c.beginPath();let a=P2(0,0,0);c.moveTo(a[0],a[1]);for(const [x,y] of [[L,0]]){const b=P2(x,y,0);c.lineTo(b[0],b[1]);}
+  const t=Math.max(3,sc*14);let b=P2(L,0,0);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
+  c.fillStyle='#46505c';c.beginPath();a=P2(L,0,0);b=P2(L,W,0);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
+  return {P2,sc,ZS,L,W,Z,M,Q};
+}
+function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
+  const c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return [c,W,H];}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+  const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
+  const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
+function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
+  return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,n:p[ix('n')]||0,g:any?g:null};});}
+
+const S={days:7,rows:[],run:0};
+const dayList=n=>{const t=kst(),o=[];for(let k=0;k<n+(n===1?1:0);k++)o.push(new Date(t-k*864e5).toISOString().slice(0,10));return o;};
+async function load(){const run=++S.run;S.rows=[];render();const days=dayList(S.days);let done=0,todo=0;
+  for(const d of days){$('prog').textContent=`작업 목록 읽는 중… ${d}`;let cs=[];try{cs=(await api(`api/scan/coils?date=${enc(d)}`,d<kstToday())).coils||[];}catch(e){}
+    if(run!==S.run)return;cs.forEach(c=>S.rows.push({day:d,c,s:null}));todo+=cs.length;render();}
+  for(const r of S.rows){if(run!==S.run)return;$('prog').textContent=`코일 결과 계산 중 ${++done}/${todo} (처음 여는 코일은 오래 걸립니다)`;
+    try{r.s=await api(`api/scan/coilsum?coil=${enc(r.c.coil)}&date=${enc(r.day)}`);}catch(e){r.err=e.message;}render();}
+  $('prog').textContent=`${days[days.length-1]} ~ ${days[0]} · 코일 ${todo}개`;}
+function agg(rows){const g=new Map();for(const r of rows){const k=r.c.company||'거래처 미상';if(!g.has(k))g.set(k,{name:k,specs:new Set(),coils:0,total:0,ok:0,bad:0,ng:0,low:0,pend:0});
+  const a=g.get(k);a.coils++;if(r.c.spec)a.specs.add(r.c.spec);const s=r.s;if(!s){a.pend++;continue;}const n=s.counts,v=s.verified||{};
+  a.total+=n.total;a.low+=n.low+n.none;a.ng+=v.ng||0;a.bad+=s.pendNg||0;a.ok+=Math.max(0,n.total-n.low-n.none-(s.pendNg||0)-(v.ng||0));}
+  return [...g.values()].sort((a,b)=>b.total-a.total);}
+function render(){const q=$('q').value.trim().toLowerCase();const rows=S.rows.filter(r=>!q||r.c.coil.toLowerCase().includes(q)||(r.c.company||'').toLowerCase().includes(q));
+  const G=agg(rows),pct=(v,t)=>t?(v/t*100).toFixed(2)+'%':'0%';
+  $('cards').innerHTML=G.length?G.map(a=>`<div class="card co"><h3>${esc(a.name)}</h3><div class="muted">${esc([...a.specs].slice(0,3).join(' · '))}${a.specs.size>3?' 외':''}</div>
+    <div class="n"><div>코일<b>${a.coils}</b></div><div>판<b>${fmt(a.total)}</b></div><div>확인된 불량<b style="color:#b3261e">${a.ng}</b></div><div>확인 중<b style="color:#8a5200">${a.bad}</b></div><div>측정 부족<b style="color:#4b5866">${fmt(a.low)}</b></div></div>
+    <div class="bar"><i style="width:${pct(a.ok,a.total)};background:#3aa76d"></i><i style="width:${pct(a.bad,a.total)};background:#f0a830"></i><i style="width:${pct(a.ng,a.total)};background:#e5483a"></i><i style="width:${pct(a.low,a.total)};background:#b8c2cc"></i></div>
+    ${a.pend?`<div class="muted" style="margin-top:6px">계산 중 ${a.pend}코일</div>`:''}</div>`).join(''):`<div class="empty">${S.rows.length?'찾는 코일이 없습니다':'작업을 읽는 중…'}</div>`;
+  $('tbl').innerHTML=rows.length?`<table><tr><th>날짜</th><th>거래처</th><th>규격</th><th>코일</th><th>판</th><th>확인된 불량</th><th>확인 중</th><th>측정 부족</th><th></th></tr>${rows.map(r=>{const s=r.s,n=s&&s.counts,v=(s&&s.verified)||{};
+    return `<tr><td style="white-space:nowrap">${esc(r.day.slice(5))}</td><td style="font-weight:900">${esc(r.c.company||'미상')}</td><td>${esc(r.c.spec||'')}</td><td class="muted">${esc(r.c.coil)}</td>
+    <td>${n?fmt(n.total):(r.err?'<span class="err">못 읽음</span>':'…')}</td><td style="color:#b3261e;font-weight:900">${s?v.ng||0:''}</td><td style="color:#8a5200;font-weight:900">${s?s.pendNg||0:''}</td><td>${n?n.low+n.none:''}</td>
+    <td><a class="lk" href="flat-report?date=${enc(r.day)}&coil=${enc(r.c.coil)}">고객용 검사 기록</a> · <a class="lk" href="flat-quality?date=${enc(r.day)}&coil=${enc(r.c.coil)}">영상·사진</a></td></tr>`;}).join('')}</table>`:'';}
+$('q').addEventListener('input',render);
+$('rng').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.days=+b.dataset.d;[...$('rng').children].forEach(x=>x.classList.toggle('on',x===b));load();});
+load();
+</script>
+</body>
+</html>

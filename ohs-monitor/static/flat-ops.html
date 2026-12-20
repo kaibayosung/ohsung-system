@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>운영 일지 — 평탄도</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--ink:#16202b;--ink2:#4b5866;--ink3:#6b7785;--acc:#2f6fd0;--ng:#d93a2b;--warn:#c27a00;--ok:#1d7a45;--low:#7d8996}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.hd .brand{font-size:12.5px;font-weight:800;color:var(--ink2);background:#eef2f6;border-radius:6px;padding:4px 8px}
+.hd h1{font-size:21px;font-weight:900}
+.hd nav{display:flex;gap:4px}.hd nav a{padding:6px 10px;border-radius:8px;color:var(--ink2);font-weight:800;text-decoration:none}.hd nav a.on{background:#16202b;color:#fff}
+.sp{flex:1}
+.dnav{display:flex;align-items:center;gap:6px}
+.dnav button,.dnav input,.sel{border:1px solid #d5dce5;background:#fff;border-radius:8px;padding:7px 11px;font-weight:800;min-height:38px}
+.chip{display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;padding:2px 9px;font-size:12.5px;font-weight:800}
+.c-ng{background:#ffe2dc;color:#b3261e}.c-warn{background:#fff1d6;color:#8a5200}.c-ok{background:#e3f6ea;color:#1d7a45}.c-low{background:#e8ebef;color:#4b5866}
+.c-v{background:#e5edff;color:#1f4fa8}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font-size:15.5px;font-weight:900;margin-bottom:8px}
+.muted{color:var(--ink3);font-weight:600;font-size:12.5px}
+.empty{padding:24px;text-align:center;color:var(--ink3);font-weight:700}
+table{border-collapse:collapse;width:100%}th{font-size:12px;color:var(--ink3);text-align:left;font-weight:800;padding:6px 8px;white-space:nowrap}td{padding:8px;border-top:1px solid #eef1f5;vertical-align:top}
+.err{color:var(--ng);font-weight:800}
+@media print{.hd nav,.dnav,.noprint{display:none!important}body{background:#fff}}
+
+/* 2026-12-20 현장 운영자용 하루 일지: 무엇을 몇 장, 언제 멈췄고, 측정이 언제 안 됐는지. 데이터: /api/scan/day(약 3KB)·coils·coilsum. */
+.pg{padding:14px 20px;display:flex;flex-direction:column;gap:14px;max-width:1500px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.kpi .t{font-size:12.5px;color:var(--ink3);font-weight:800}.kpi .v{font-size:28px;font-weight:900}.kpi .s{font-size:12.5px;color:var(--ink3);font-weight:600}
+.tl{position:relative}.tl .ax{position:relative;height:18px;margin-left:120px}.tl .ax span{position:absolute;transform:translateX(-50%);font-size:12px;color:var(--ink3);font-weight:700}
+.ln{display:flex;align-items:center;height:36px}.ln>b{width:120px;font-size:13.5px}.ln .bar{flex:1;position:relative;height:28px;background:#f0f3f7;border-radius:7px;overflow:hidden}
+.ln .bar i{position:absolute;top:3px;bottom:3px;border-radius:5px}.ln .bar canvas{position:absolute;inset:0;width:100%;height:100%}
+.ln .bar i[data-u]{cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1.2fr;gap:14px}
+.key{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--ink2);font-weight:700}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="hd">
+  <span class="brand">오성철강 · 평탄도</span><h1>운영 일지</h1>
+  <nav><a href="flat-ops" class="on">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales">영업 요약</a></nav>
+  <span class="sp"></span>
+  <span class="dnav"><button id="dp" aria-label="하루 전">◀</button><input type="date" id="dIn" aria-label="날짜"><button id="dn" aria-label="하루 뒤">▶</button></span>
+</div>
+<div class="pg">
+  <div class="kpis" id="kpis"></div>
+  <div class="card">
+    <h2>하루 시간 줄 <span class="muted">띠를 누르면 그 작업의 품질 분석으로 갑니다</span></h2>
+    <div class="tl" id="tl"><div class="empty">읽는 중…</div></div>
+    <div class="key"><span><i style="background:#3aa76d"></i>판이 움직임(PLC)</span><span><i style="background:#c6d0da"></i>장비 켜짐·정지</span><span><i style="background:#3a7bd5"></i>한줌 검사 중(JOB)</span><span><i style="background:#f0a830"></i>라인은 도는데 한줌 유휴</span><span><i style="background:#7c5cd6"></i>레이저 단면(분당 수)</span></div>
+  </div>
+  <div class="two">
+    <div class="card"><h2>끊김 · 이상</h2><div id="iss"><div class="empty">읽는 중…</div></div></div>
+    <div class="card"><h2>작업별</h2><div id="jobs"><div class="empty">읽는 중…</div></div></div>
+  </div>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'—':Math.round(n).toLocaleString('ko-KR');
+const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().slice(0,10);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+// ── 받기(작게, 지난 날짜는 캐시) ──
+const MEM=new Map();
+async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+  const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
+  if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
+function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
+  for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
+  const ar=v=>typeof v==='string'?[...v].map(Number):v;return Object.assign(d,{rows,filled:ar(d.filled),have:ar(d.have),q:undefined});}
+const T0=performance.now();
+function net(){const e=performance.getEntriesByType('resource').filter(x=>x.name.includes('/api/scan/'));const kb=e.reduce((a,x)=>a+(x.transferSize||x.encodedBodySize||0),0)/1024,h=(performance.now()-T0)/3600e3;
+  if($('net'))$('net').textContent=`받은 데이터 ${kb<1024?kb.toFixed(0)+' KB':(kb/1024).toFixed(1)+' MB'}${h>0.05?` · 시간당 약 ${(kb/1024/h).toFixed(1)} MB`:''}`;}
+// ── 판정 말 ──
+let LV=[0.6,1.0,1.5,2.5];
+const lvOf=v=>{const a=Math.abs(v||0);let k=0;while(k<4&&a>=LV[k])k++;return k;};
+function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'low',w:'측정 없음'};
+  const l=d.max.level??lvOf(d.max.v);if(d.trust==='low')return {k:'low',w:'측정 부족',l};
+  return l>=3?{k:'ng',w:'많이 휨',l}:l===2?{k:'warn',w:'주의',l}:{k:'ok',w:'괜찮음',l};}
+function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
+const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'};
+// ── 높이 색(오목 파랑 · 평평 은회색 · 솟음 노랑→빨강) ──
+const BOUNDS=[-2.5,-1.5,-1.0,-0.6,-0.3,0.3,0.6,1.0,1.5,2.5];
+const BCOL=[[107,47,160],[61,95,214],[90,160,232],[156,195,234],[188,203,219],[207,214,222],[230,219,168],[242,198,90],[240,151,58],[232,100,58],[212,58,50]];
+function band(v){let k=0;while(k<BOUNDS.length&&v>=BOUNDS[k])k++;return BCOL[k];}
+function prep(d){   // 판 격자 → 그리기용 촘촘한 격자(측정한 줄만 높이, 단면 사이 이음, 3×3 부드럽게)
+  const nb=d.nb||(d.rows||[]).length,N=d.N||64,L=d.cut||2438,W=(typeof S!=="undefined"&&S.meta&&S.meta.wd>300?S.meta.wd:(d.wd>300?d.wd:1219)),F=d.filled||[];
+  const ok=k=>d.rows&&d.rows[k]&&F[k]!==2;
+  const H=[];for(let k=0;k<nb;k++)H.push(ok(k)?d.rows[k]:null);
+  const idx=[];H.forEach((r,k)=>{if(r)idx.push(k);});
+  const R=[];for(let k=0;k<nb;k++){if(H[k]){R.push(H[k]);continue;}
+    let a=-1,b=-1;for(const q of idx){if(q<k)a=q;if(q>k&&b<0)b=q;}
+    if(a>=0&&b>=0)R.push(H[a].map((v,j)=>v+(H[b][j]-v)*(k-a)/(b-a)));else if(a>=0||b>=0){const s=H[a>=0?a:b],dist=Math.abs(k-(a>=0?a:b))*L/nb,f=Math.exp(-dist/250);R.push(s.map(v=>v*f));}else R.push(new Array(N).fill(0));}
+  const M=Math.min(120,nb*2),Q=40,g=new Float32Array(M*Q),meas=new Uint8Array(M);
+  for(let m=0;m<M;m++){const fk=m/(M-1)*(nb-1),k0=Math.floor(fk),k1=Math.min(nb-1,k0+1),t=fk-k0;meas[m]=(H[Math.round(fk)]?1:0);
+    for(let q=0;q<Q;q++){const fj=q/(Q-1)*(N-1),j0=Math.floor(fj),j1=Math.min(N-1,j0+1),u=fj-j0;
+      const a=R[k0][j0]*(1-u)+R[k0][j1]*u,b=R[k1][j0]*(1-u)+R[k1][j1]*u;g[m*Q+q]=a*(1-t)+b*t;}}
+  const G=new Float32Array(M*Q);
+  for(let m=0;m<M;m++)for(let q=0;q<Q;q++){let s=0,w=0;for(let dm=-1;dm<=1;dm++)for(let dq=-1;dq<=1;dq++){const mm=m+dm,qq=q+dq;if(mm<0||mm>=M||qq<0||qq>=Q)continue;const ww=(dm||dq)?((dm&&dq)?1:2):4;s+=g[mm*Q+qq]*ww;w+=ww;}G[m*Q+q]=s/w;}
+  return {G,M,Q,L,W,meas,nb,N};
+}
+// 화면 좌표: x = 뒤 끝→앞 끝(오른쪽), y = 작업자 쪽(앞)→카메라 쪽(뒤), z = 높이 × ZS
+const ZS=75;   // 높이 1px = 75mm 로 과장
+function proj(az,el){const a=az*Math.PI/180,e=el*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
+  return (x,y,z)=>{const xr=x*ca-y*sa,yr=x*sa+y*ca;return [xr,-(yr*se+z*ce),yr*ce-z*se];};}
+function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그 뒤는 아직 안 온 부분) , az, el, zoom, pad}
+  const {G,M,Q,L,W,meas}=P,pj=proj(o.az,o.el),pad=o.pad||[40,40,40,40];
+  const cs=[[0,0],[L,0],[L,W],[0,W]].map(([x,y])=>pj(x-L/2,y-W/2,0));
+  const minx=Math.min(...cs.map(p=>p[0])),maxx=Math.max(...cs.map(p=>p[0])),miny=Math.min(...cs.map(p=>p[1]))-2.5*ZS,maxy=Math.max(...cs.map(p=>p[1]))+0.6*ZS;
+  const sc=Math.min((Wc-pad[1]-pad[3])/(maxx-minx),(Hc-pad[0]-pad[2])/(maxy-miny))*(o.zoom||1);
+  const ox=pad[3]+(Wc-pad[1]-pad[3])/2-(minx+maxx)/2*sc,oy=pad[0]+(Hc-pad[0]-pad[2])/2-(miny+maxy)/2*sc;
+  const cut=o.cutAt==null?Infinity:o.cutAt,rise=o.rise==null?1:o.rise;
+  const V=new Float32Array(M*Q*3),Z=new Float32Array(M*Q),done=new Uint8Array(M);
+  for(let m=0;m<M;m++){const ff=(m/(M-1))*L;done[m]=ff<=cut?1:0;const x=L-ff;
+    for(let q=0;q<Q;q++){const y=q/(Q-1)*W,h=done[m]?G[m*Q+q]*rise:0;Z[m*Q+q]=h;const p=pj(x-L/2,y-W/2,h*ZS);V[(m*Q+q)*3]=ox+p[0]*sc;V[(m*Q+q)*3+1]=oy+p[1]*sc;V[(m*Q+q)*3+2]=p[2];}}
+  const quads=[];
+  for(let m=0;m<M-1;m++)for(let q=0;q<Q-1;q++){const i0=m*Q+q,i1=i0+1,i2=i0+Q+1,i3=i0+Q;quads.push([(V[i0*3+2]+V[i2*3+2])/2,i0,i1,i2,i3,m,q]);}
+  quads.sort((a,b)=>b[0]-a[0]);
+  const lx=-0.45,ly=0.55,lz=0.7,ln=Math.hypot(lx,ly,lz);
+  for(const [_,i0,i1,i2,i3,m,q] of quads){
+    const h=(Z[i0]+Z[i1]+Z[i2]+Z[i3])/4,dn=done[m]&&done[m+1];
+    // 기울기로 음영
+    const dx=((Z[i3]+Z[i2])-(Z[i0]+Z[i1]))/2*ZS/(L/(M-1)),dy=((Z[i1]+Z[i2])-(Z[i0]+Z[i3]))/2*ZS/(W/(Q-1));
+    const nx=dx,ny=-dy,nz=1,nn=Math.hypot(nx,ny,nz),sh=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nn*ln));
+    let col;
+    if(!dn)col=[59,69,81];else{col=band(h);if(!(meas[m]||meas[m+1]))col=col.map(v=>v*0.5+30);}
+    const f=dn?(0.62+0.5*sh):0.95;
+    c.fillStyle=`rgb(${Math.min(255,col[0]*f)|0},${Math.min(255,col[1]*f)|0},${Math.min(255,col[2]*f)|0})`;
+    c.beginPath();c.moveTo(V[i0*3],V[i0*3+1]);c.lineTo(V[i1*3],V[i1*3+1]);c.lineTo(V[i2*3],V[i2*3+1]);c.lineTo(V[i3*3],V[i3*3+1]);c.closePath();c.fill();
+    c.strokeStyle=c.fillStyle;c.lineWidth=0.6;c.stroke();
+  }
+  // 판 두께(가까운 두 변)
+  const P2=(x,y,z)=>{const p=pj(x-L/2,y-W/2,z);return [ox+p[0]*sc,oy+p[1]*sc];};
+  c.fillStyle='#5b6672';c.beginPath();let a=P2(0,0,0);c.moveTo(a[0],a[1]);for(const [x,y] of [[L,0]]){const b=P2(x,y,0);c.lineTo(b[0],b[1]);}
+  const t=Math.max(3,sc*14);let b=P2(L,0,0);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
+  c.fillStyle='#46505c';c.beginPath();a=P2(L,0,0);b=P2(L,W,0);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
+  return {P2,sc,ZS,L,W,Z,M,Q};
+}
+function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
+  const c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return [c,W,H];}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+  const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
+  const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
+function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
+  return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,n:p[ix('n')]||0,g:any?g:null};});}
+
+const S={day:null,dayd:null,coils:[],sums:{}};
+const past=d=>d<kstToday();
+const hm=m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const toMin=t=>{const [h,m]=String(t||'').split(':').map(Number);return isFinite(h)?h*60+(m||0):null;};
+function runs(str,ch){const out=[];let a=-1;for(let k=0;k<=str.length;k++){const on=k<str.length&&str[k]===ch;if(on&&a<0)a=k;if(!on&&a>=0){out.push([a,k]);a=-1;}}return out;}
+function merge(rs,gap){const o=[];for(const r of rs){const l=o[o.length-1];if(l&&r[0]-l[1]<=gap)l[1]=r[1];else o.push([r[0],r[1]]);}return o;}
+const dur=m=>m>=60?`${Math.floor(m/60)}시간 ${m%60}분`:`${m}분`;
+async function load(day){S.day=day;$('dIn').value=day;const u=new URL(location.href);u.searchParams.set('date',day);history.replaceState(null,'',u);
+  $('tl').innerHTML='<div class="empty">읽는 중…</div>';$('iss').innerHTML='';$('jobs').innerHTML='';$('kpis').innerHTML='';
+  let D=null,C=[];
+  try{D=await api(`api/scan/day?date=${enc(day)}`,past(day));}catch(e){$('tl').innerHTML=`<div class="empty err">시간 줄을 못 읽었습니다: ${esc(e.message)}</div>`;}
+  try{C=(await api(`api/scan/coils?date=${enc(day)}`,past(day))).coils||[];}catch(e){}
+  S.dayd=D;S.coils=C;draw();
+  for(const c of C){try{S.sums[c.coil+'|'+day]=await api(`api/scan/coilsum?coil=${enc(c.coil)}&date=${enc(day)}`);}catch(e){}if(S.day!==day)return;draw();}}
+function draw(){const D=S.dayd,C=S.coils;
+  // 보일 시간 범위: 장비 켜진 시간 앞뒤 30분(없으면 07~19시)
+  let lo=7*60,hi=19*60;if(D&&D.on.includes('1')){lo=Math.max(0,Math.floor((D.on.indexOf('1')-30)/60)*60);hi=Math.min(1440,Math.ceil((D.on.lastIndexOf('1')+31)/60)*60);}
+  const X=m=>((m-lo)/(hi-lo)*100).toFixed(3)+'%',Wd=(a,b)=>((b-a)/(hi-lo)*100).toFixed(3)+'%';
+  const bar=(segs)=>segs.map(([a,b,c,t,u])=>`<i style="left:${X(Math.max(lo,a))};width:${Wd(Math.max(lo,a),Math.min(hi,b))};background:${c}" title="${esc(t)}"${u?` data-u="${esc(u)}"`:''}></i>`).join('');
+  let ax='';for(let h=Math.ceil(lo/60);h<hi/60;h++)ax+=`<span style="left:${X(h*60)}">${String(h).padStart(2,'0')}시</span>`;
+  const mv=D?merge(runs(D.mv,'1'),2):[],on=D?merge(runs(D.on,'1'),2):[];
+  const jobs=D?D.seg.filter(s=>s.k==='JOB').map(s=>[s.a,s.b]):[];
+  const inJob=m=>jobs.some(([a,b])=>m>=a&&m<b);
+  const idleRun=D?merge(runs([...D.mv].map((c,k)=>c==='1'&&!inJob(k)?'x':'.').join(''),'x'),3).filter(([a,b])=>b-a>=3):[];
+  const coilSegs=C.map((c,k)=>{const a=toMin(c.from),b=toMin(c.to);return a==null?null:[a,Math.max(a+1,b||a+1),['#c9a227','#d9822b','#b5651d','#9c7a2b'][k%4],`${c.company||''} ${c.spec||''} ${c.coil} ${c.from}~${c.to}`,`flat-quality?date=${S.day}&coil=${c.coil}`];}).filter(Boolean);
+  $('tl').innerHTML=`<div class="ax">${ax}</div>
+   <div class="ln"><b>레벨러 PLC</b><div class="bar">${bar(on.map(([a,b])=>[a,b,'#c6d0da',`켜짐 ${hm(a)}~${hm(b)}`]))}${bar(mv.map(([a,b])=>[a,b,'#3aa76d',`판 움직임 ${hm(a)}~${hm(b)}`]))}</div></div>
+   <div class="ln"><b>한줌 검사</b><div class="bar">${bar(jobs.map(([a,b])=>[a,b,'#3a7bd5',`검사 중 ${hm(a)}~${hm(b)}`]))}${bar(idleRun.map(([a,b])=>[a,b,'#f0a830',`라인은 도는데 한줌 유휴 ${hm(a)}~${hm(b)}`]))}</div></div>
+   <div class="ln"><b>레이저 단면</b><div class="bar"><canvas id="lz"></canvas></div></div>
+   <div class="ln"><b>작업 코일</b><div class="bar">${bar(coilSegs)}</div></div>`;
+  if(D){const cn=$('lz'),[c,W,H]=cvSize(cn),mx=Math.max(30,...D.laser);c.fillStyle='#7c5cd6';for(let m=lo;m<hi;m++){const v=D.laser[m]||0;if(!v)continue;const h=Math.max(2,v/mx*(H-6));c.fillRect((m-lo)/(hi-lo)*W,H-3-h,Math.max(1,W/(hi-lo)),h);}}
+  // 숫자
+  const mvMin=D?[...D.mv].filter(c=>c==='1').length:0,onMin=D?[...D.on].filter(c=>c==='1').length:0;
+  const sums=C.map(c=>S.sums[c.coil+'|'+S.day]).filter(Boolean),tot=sums.reduce((a,s)=>a+s.counts.total,0),un=sums.reduce((a,s)=>a+s.counts.low+s.counts.none,0);
+  const bad=sums.reduce((a,s)=>a+(s.bad||[]).length,0),chk=sums.reduce((a,s)=>a+(s.checkedBad||0),0);
+  const k=(t,v,s)=>`<div class="card kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  $('kpis').innerHTML=k('작업',`${C.length}코일`,esc(C.map(c=>c.company||c.coil).join(' · ')||'작업 없음'))+k('잘린 판 (PLC)',sums.length?`${fmt(tot)}장`:'—',sums.length<C.length?`계산 중 ${sums.length}/${C.length}`:esc(sums.map(s=>s.counts.total).join(' + ')))
+    +k('판이 움직인 시간',D?dur(mvMin):'—',D?`장비 켜짐 ${dur(onMin)}`:'')+k('측정 안 된 판',sums.length?`${fmt(un)}장`:'—',tot?`${Math.round(un/tot*100)}% · 아래 이유 참고`:'')
+    +k('현장 확인',sums.length?`${chk} / ${bad}`:'—','다시 볼 판 중 사람이 확인한 수');
+  // 끊김·이상
+  const iss=[];
+  if(D){const stops=[];for(let i=1;i<mv.length;i++){const a=mv[i-1][1],b=mv[i][0];if(b-a>=10)stops.push([a,b]);}
+    stops.forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-low',`라인 정지 ${dur(b-a)}`,'판이 움직이지 않음(코일 교체·점심·셋팅 등)']));
+    idleRun.filter(([a,b])=>b-a>=5).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-warn',`한줌 유휴 ${dur(b-a)}`,'라인은 도는데 한줌 검사가 꺼짐 → 그 사이 판은 레이저 단면 없음(측정 안 됨). PAD 박스 시작 확인']));
+    const noLz=merge(runs([...D.mv].map((c,m)=>c==='1'&&!(D.laser[m]>0)?'x':'.').join(''),'x'),3).filter(([a,b])=>b-a>=10);
+    noLz.filter(([a,b])=>!idleRun.some(([x,y])=>x<=a+2&&y>=b-2)).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-ng',`레이저 단면 없음 ${dur(b-a)}`,'판은 움직이는데 개발 PC가 레이저 선을 못 받음(한줌 유휴·조명 반사·카메라 끊김)']));}
+  iss.sort((a,b)=>a[0]-b[0]);
+  $('iss').innerHTML=iss.length?`<table><tr><th>시간</th><th>무엇</th><th>설명</th></tr>${iss.map(r=>`<tr><td style="font-weight:800;white-space:nowrap">${r[1]}</td><td><span class="chip ${r[2]}">${esc(r[3])}</span></td><td class="muted" style="font-size:13px">${esc(r[4])}</td></tr>`).join('')}</table>`:`<div class="empty">${D?'끊김이 없습니다':'—'}</div>`;
+  $('jobs').innerHTML=C.length?`<table><tr><th>발주처</th><th>규격</th><th>코일</th><th>시간</th><th>장수</th><th>많이 휨</th><th>주의</th><th>측정 부족</th><th>확인</th><th></th></tr>${C.map(c=>{const s=S.sums[c.coil+'|'+S.day],n=s&&s.counts;
+    return `<tr><td style="font-weight:900;white-space:nowrap">${esc(c.company||'미상')}</td><td>${esc(c.spec||'')}</td><td class="muted">${esc(c.coil)}</td><td style="white-space:nowrap">${esc(c.from)}~${esc(c.to)}</td>
+    <td style="font-weight:800;white-space:nowrap">${n?fmt(n.total):'…'}${c.plan?' / '+fmt(c.plan):''}</td><td style="color:var(--ng);font-weight:900">${n?n.ng:''}</td><td style="color:var(--warn);font-weight:900">${n?n.warn:''}</td><td style="font-weight:800;color:var(--ink2)">${n?n.low+n.none:''}</td><td>${s?`${s.checkedBad}/${(s.bad||[]).length}`:''}</td>
+    <td><a class="lk" href="flat-quality?date=${enc(S.day)}&coil=${enc(c.coil)}">품질 분석 ▶</a></td></tr>`;}).join('')}</table>`:'<div class="empty">이날 레벨링 작업이 없습니다</div>';}
+$('tl').addEventListener('click',e=>{const i=e.target.closest('i[data-u]');if(i)location.href=i.dataset.u;});
+$('dIn').onchange=()=>{if($('dIn').value)load($('dIn').value);};
+const shift=k=>{const d=new Date(S.day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+k);load(d.toISOString().slice(0,10));};
+$('dp').onclick=()=>shift(-1);$('dn').onclick=()=>shift(1);addEventListener('resize',draw);
+load(qs.get('date')||kstToday());
+</script>
+</body>
+</html>

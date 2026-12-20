@@ -1562,3 +1562,159 @@ def api_scan_tnow(request: Request):
     except Exception as e:  # noqa: BLE001
         keep["sensors"] = [{"k": "x", "name": "상태", "st": "err", "txt": str(e)[:60]}]
     return _scan_send(request, keep, st)
+
+
+# ───────── 평탄도 사무실 화면 (2026-12-20 사용자: "현장 태블릿 단순하게 + 전체 서비스 모두 상용 적용") ─────────
+# /flat-ops 운영 일지(현장 운영자) · /flat-quality 품질 분석(영상·판정 사진) · /flat-sales 영업 요약 · /flat-report 고객용 검사 기록(인쇄/PDF)
+# 읽기만(한줌 DB·PLC·개발 PC 단면). 쓰는 것은 확인 기록(verify)뿐. 영상은 재생 누를 때만 Vercel 재생기(leveling-video.html)가 받음.
+VERDICTS.setdefault("dirt", "이물질")
+VERDICTS.setdefault("glare", "조명 반사")
+
+
+def _office_page(fname):
+    def h():
+        return FileResponse(str(STATIC / fname), media_type="text/html", headers=NOCACHE)
+    return h
+
+
+for _p, _f in (("/flat-ops", "flat-ops.html"), ("/flat-quality", "flat-quality.html"),
+               ("/flat-sales", "flat-sales.html"), ("/flat-report", "flat-report.html")):
+    app.get(_p)(_office_page(_f))
+
+
+def _verified(coil):
+    """코일의 판마다 마지막 사람 확인(verdict)."""
+    with _verify_lock:
+        rows = _vdb().execute("SELECT sheet,verdict,src,at,note FROM verify WHERE coil=? AND sheet IS NOT NULL ORDER BY id", (coil[:40],)).fetchall()
+    out = {}
+    for sh, v, src, at, note in rows:
+        if v == "skip":
+            continue
+        out[int(sh)] = {"v": v, "src": src, "at": at, "note": note}
+    return out
+
+
+def _coil_rows(coil, date):
+    """coilmap과 같은 계산·같은 캐시(_MAP). 판마다 [i, box, cut, t, max, lv, trust, filtered, measPct, n]."""
+    sh, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=0)
+    if sh.get("error"):
+        return None, sh
+    past = bool(date) and date < now_kst().strftime("%Y-%m-%d")
+    rows = []
+    for s in sh.get("sheets") or []:
+        i = s.get("i")
+        if s.get("partial") or i is None:
+            continue
+        key = (coil, date, i)
+        hit = _MAP.get(key)
+        if not hit or (not past and time.time() - hit[0] > 600):
+            o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=0, raw=0)
+            if o.get("error"):
+                continue
+            _scan_trust(o)
+            m = o.get("max") or {}
+            _MAP_LV[0] = o.get("levels") or _MAP_LV[0]
+            g = _scan_mini(o) or b"\x80" * (_MAP_NL * _MAP_NW)
+            meas = o.get("measured")
+            row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
+                   {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
+                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0]
+            hit = (time.time(), row, g)
+            _MAP[key] = hit
+        rows.append(hit[1])
+    return rows, sh
+
+
+_SUM = {}
+
+
+@app.get("/api/scan/coilsum")
+def api_scan_coilsum(request: Request, coil: str, date: str):
+    """코일 1개 요약(약 0.3KB): 판 수, 괜찮음·주의·많이 휨·측정 부족, 사람 확인 결과. 지난 날짜는 10분 캐시."""
+    key = (coil, date)
+    hit = _SUM.get(key)
+    if hit and time.time() - hit[0] < 600:
+        o = dict(hit[1])
+    else:
+        rows, sh = _coil_rows(coil, date)
+        if rows is None:
+            return _scan_send(request, sh, 503)
+        c = {"total": len(rows), "ok": 0, "warn": 0, "ng": 0, "low": 0, "none": 0, "filtered": 0}
+        bad, ngl = [], []
+        for r in rows:
+            c["filtered"] += 1 if r[7] else 0
+            if r[6] == 0:
+                c["none"] += 1
+            elif r[6] == 1:
+                c["low"] += 1
+            elif r[5] >= 3:
+                c["ng"] += 1
+                bad.append(r[0])
+                ngl.append(r[0])
+            elif r[5] >= 2:
+                c["warn"] += 1
+                bad.append(r[0])
+            else:
+                c["ok"] += 1
+        meta = sh.get("meta") or {}
+        o = {"coil": coil, "day": date, "counts": c, "bad": bad, "ngList": ngl,
+             "info": {k: meta.get(k) for k in ("company", "spec", "rule", "from", "to", "planTotal", "boxes")},
+             "levels": _MAP_LV[0]}
+        _SUM[key] = (time.time(), dict(o))
+        if len(_SUM) > 3000:
+            for k in list(_SUM)[:1000]:
+                _SUM.pop(k, None)
+    vf = _verified(coil)
+    o["verified"] = {k: sum(1 for x in vf.values() if x["v"] == k) for k in VERDICTS if k != "skip"}
+    o["checkedBad"] = sum(1 for i in o.get("bad") or [] if i in vf)
+    o["pendNg"] = sum(1 for i in o.get("ngList") or [] if i not in vf)
+    return _scan_send(request, o, 200, day=date)
+
+
+@app.get("/api/scan/verified")
+def api_scan_verified(coil: str):
+    return _j({"coil": coil, "rows": {str(k): v for k, v in _verified(coil).items()}, "names": VERDICTS})
+
+
+@app.get("/api/scan/day")
+def api_scan_day(request: Request, date: str | None = None):
+    """운영 일지 하루 시간 줄: 분 단위 PLC 이송·한줌 녹화 구간(JOB/IDLE)·레이저 단면 수. 약 3KB."""
+    day = _day(date)
+
+    def f():
+        d0, d1 = day + " 00:00:00", _next_day(day) + " 00:00:00"
+        plc = db.q("SELECT DATE_FORMAT(TIMESTAMP,'%H:%i') m, MAX(MOVELENSV>0) mv, MAX(COIL_ID) c FROM LEVELING_DATA "
+                   f"WHERE TIMESTAMP>={lit(d0)} AND TIMESTAMP<{lit(d1)} GROUP BY m ORDER BY m")
+        segs = db.q("SELECT segment_id s, kind k, DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s') a, DATE_FORMAT(ended_at,'%Y-%m-%d %H:%i:%s') b "
+                    f"FROM recording_segment WHERE started_at<{lit(d1)} AND (ended_at IS NULL OR ended_at>={lit(d0)}) ORDER BY started_at")
+        t0 = esec(parse(d0))
+        laser = {}
+        try:
+            st = _store()
+            with st.lock:
+                c = st._c()
+                for m, n in c.execute("SELECT CAST((ts-?)/60 AS INT) m, COUNT(*) FROM prof WHERE ts>=? AND ts<? GROUP BY m",
+                                      (t0, t0, t0 + 86400)).fetchall():
+                    laser[int(m)] = n
+                c.close()
+        except Exception:  # noqa: BLE001
+            laser = {}
+        on, mv = [0] * 1440, [0] * 1440
+        for r in plc:
+            hh, mm = str(r["m"]).split(":")
+            k = int(hh) * 60 + int(mm)
+            on[k] = 1
+            mv[k] = 1 if r.get("mv") else 0
+        seg = []
+        for r in segs:
+            a = max(0, int((esec(parse(r["a"])) - t0) // 60))
+            b = min(1440, int((esec(parse(r["b"])) - t0) // 60) + 1) if r.get("b") else min(1440, int((esec(now_kst()) - t0) // 60) + 1)
+            seg.append({"s": r["s"], "k": (r.get("k") or "").upper(), "a": a, "b": b})
+        return {"day": day, "on": "".join(map(str, on)), "mv": "".join(map(str, mv)),
+                "laser": [laser.get(k, 0) for k in range(1440)], "seg": seg}
+
+    past = day < now_kst().strftime("%Y-%m-%d")
+    try:
+        return _scan_send(request, cached(f"scan:day:{day}", 3600 if past else 60, f), 200, day=day)
+    except Exception as e:  # noqa: BLE001
+        return _j({"error": str(e)[:160]}, 503)

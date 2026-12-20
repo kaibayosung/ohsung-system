@@ -15,7 +15,7 @@
 html,body{height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.4 Pretendard,'Noto Sans KR',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.app{height:100%;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto}
+.app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
 /* 위 띠 */
 .top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:3px solid var(--line2);background:#121b25;transition:background .3s,border-color .3s}
 .top.s-pass{background:#13283a;border-color:var(--acc)}.top.s-ok{background:#11261b;border-color:var(--ok)}.top.s-warn{background:#33250e;border-color:var(--warn)}
@@ -38,7 +38,7 @@ button{cursor:pointer}
 .info .f b.big{font-size:21px}
 .past{display:none;align-items:center;gap:12px;padding:8px 18px;background:#3a3010;color:#ffe08a;font-weight:800;border-bottom:1px solid #6b5a20}
 .past button{min-height:44px;padding:0 16px;border-radius:10px;border:0;background:#ffe08a;color:#2a2000;font-weight:900}
-.sens{display:flex;gap:8px;padding:8px 18px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.sens{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.info .sp{flex:1}.sens .chip{cursor:pointer}
 .chip{flex:none;display:flex;align-items:center;gap:8px;border-radius:12px;padding:6px 12px;background:var(--card);border:1px solid var(--line2);font-size:14px;line-height:1.25}
 .chip i{width:12px;height:12px;border-radius:50%;flex:none}
 .chip b{font-weight:850}.chip span{color:var(--ink2);font-weight:600}
@@ -70,12 +70,13 @@ aside{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-left:
 .vb:disabled{background:transparent;border:2px dashed #3a4655;color:#7f8c9b;font-size:17px}
 .done{font-size:15px;color:var(--ok);font-weight:800;text-align:center;min-height:20px}
 /* 아래 줄 */
+body:not(.pastmode) footer{display:none}
 footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px;display:flex;flex-direction:column;gap:6px}
 .fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fh b{font-size:17px;font-weight:900}.fh span{font-size:13.5px;color:var(--ink3)}
 .seg{display:flex;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:3px;gap:3px}
 .seg button{border:0;background:transparent;border-radius:8px;min-height:38px;padding:0 12px;font-weight:800;font-size:14px;color:var(--ink2)}
 .seg button.on{background:var(--acc);color:#06121c}
-#strip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+#strip{position:relative;display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
 .pc{flex:none;width:176px;padding:4px;border-radius:12px;border:3px solid transparent;background:var(--card);text-align:left}
 .pc.cur{border-color:var(--acc)}
 .pc canvas{width:166px;height:62px;display:block;border-radius:8px;background:#141d27}
@@ -115,24 +116,24 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
     <div class="past" id="pastBar"><span id="pastTxt"></span><span class="sp"></span><button id="backLive">지금 작업으로 돌아가기</button></div>
     <div class="info" id="info"></div>
   </div>
-  <div class="sens" id="sens" aria-label="센서 상태"></div>
+  
   <main>
     <div class="stage" id="stage">
       <canvas id="cv" role="img" aria-label="판 입체 높이 그림"></canvas>
       <div class="ring" id="ring"></div>
       <div class="tag" id="tag"></div>
       <div class="lab" id="lbLaser" style="background:var(--laser);color:#05210f;border-radius:8px;padding:4px 10px;font-weight:900;color:#05210f">평탄도 레이저</div>
-      <div class="lab" id="lbBack">← 레벨러 쪽 · 뒤 끝</div>
+      <div class="lab" id="lbBack" hidden></div>
       <div class="lab" id="lbFront">앞 끝 · 적재 쪽 →</div>
       <div class="lab op" id="lbOp">▼ 작업자 쪽 (내가 선 쪽)</div>
-      <div class="lab" id="lbCam">카메라 쪽 (먼 쪽)</div>
+      <div class="lab" id="lbCam" hidden></div>
       <div class="lab" id="lbGhost" style="color:#c3ccd6">아직 안 온 부분</div>
-      <div class="leg"><span>오목</span><span class="b" id="lgb"></span><span>솟음</span><span id="lgt" style="color:var(--ink3)">높이는 크게 과장 · 손가락으로 돌리기·확대</span><button id="reset">↺ 처음 각도</button></div>
+      <div class="leg"><span>오목</span><span class="b" id="lgb"></span><span>솟음</span><span id="lgt"></span><button id="reset">↺ 처음 각도</button></div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
       <div class="card"><h3 id="wh">어디를 볼까</h3><div class="where" id="where">—</div><div class="sub" id="whereSub"></div></div>
-      <div class="card"><h3>얼마나 정확한가</h3><div class="acc" id="acc">—</div></div>
+      <div id="acc" hidden></div>
       <div class="vbtns" id="vbtns" style="display:none">
         <div class="done" id="vdone"></div>
         <button class="vb ng" id="vng">불량 맞음</button>
@@ -142,8 +143,8 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
   </main>
   <footer>
     <div class="fh"><b id="fTitle">이 코일 불량·주의</b><span id="fSub"></span><span class="sp"></span>
-      <div class="seg" id="flt"><button data-f="bad" class="on">불량·주의</button><button data-f="all">전체</button></div>
-      <span class="net" id="net"></span></div>
+      <div class="seg" id="flt" style="display:none"><button data-f="bad" class="on">불량·주의</button><button data-f="all">전체</button></div>
+      <span class="net" id="net" hidden></span></div>
     <div id="strip"></div>
   </footer>
 </div>
@@ -259,8 +260,8 @@ function render(now){
   const {P2,L,W}=VIEW;
   // 이름표
   const b0=P2(0,0,0),b1=P2(L,0,0),b2=P2(L,W,0),b3=P2(0,W,0);
-  place('lbBack',Math.max(6,b0[0]-10),b0[1]+26);place('lbFront',b1[0]+14,b1[1]-12);
-  place('lbOp',(b0[0]+b1[0])/2-90,(b0[1]+b1[1])/2+34);place('lbCam',Math.min(Wc-150,(b2[0]+b3[0])/2+20),(b2[1]+b3[1])/2-34);
+  place('lbFront',b1[0]+14,b1[1]-12);
+  place('lbOp',(b0[0]+b1[0])/2-90,(b0[1]+b1[1])/2+34);
   if(cutAt!=null){const xl=L-cutAt,p0=P2(xl,0,40),p1=P2(xl,W,40);
     c.strokeStyle='rgba(52,224,138,.25)';c.lineWidth=14;c.lineCap='round';c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);c.stroke();
     c.strokeStyle='#34e08a';c.lineWidth=4;c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);c.stroke();
@@ -295,11 +296,14 @@ function info(){const m=S.meta||{},inf=(S.mode==='live'&&S.now&&S.now.info)||{};
   const nb=S.map?S.map.plates.filter(p=>pv(p).k==='ng').length:null,nw=S.map?S.map.plates.filter(p=>pv(p).k==='warn').length:null;
   $('info').innerHTML=S.coil?`<span class="f"><em>발주처</em><b class="big">${esc(company||'미상')}</b></span><span class="f"><em>규격</em><b>${esc(spec||'—')}</b>${rule?`<em>${esc(rule)}</em>`:''}</span>
    <span class="f"><em>코일 ID</em><b>${esc(S.coil)}</b></span><span class="f"><em>장수</em><b class="big">${fmt(done)}장</b><em>${plan?'지시 '+fmt(plan)+'장':est?'예상 약 '+fmt(est)+'장':''}</em></span>
-   ${nb!=null?`<span class="f"><em>불량·주의</em><b style="color:#ff7a5c">${nb}</b><b style="color:#ffc35c">${nw}</b></span>`:''}
-   ${speed!=null?`<span class="f"><em>속도</em><b>${Number(speed).toFixed(0)} m/분</b></span>`:''}`:'<span class="f"><b>작업 없음</b><em>레벨링 PLC 기록이 없습니다</em></span>';}
+<span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>`:'<span class="f"><b>작업 없음</b><em>레벨링 PLC 기록이 없습니다</em></span><span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>';sensors();}
 function sensors(){const s=(S.now&&S.now.sensors)||[];
-  if(S.mode==='past'){$('sens').style.display='none';return;}$('sens').style.display='';
-  $('sens').innerHTML=s.map(x=>`<span class="chip ${esc(x.st)}" title="${esc(x.txt)}"><i></i><b>${esc(x.name)}</b><span>${esc(x.txt)}</span></span>`).join('')||'<span class="chip idle"><i></i><b>센서</b><span>확인 중</span></span>';}
+  const el=$('sens');if(!el)return;if(S.mode==='past'){el.style.display='none';return;}el.style.display='';
+  const bad=s.filter(x=>x.st==='warn'||x.st==='err'),all=s.length&&s.every(x=>x.st==='ok'),open=S.sensOpen;
+  const one=x=>`<span class="chip ${esc(x.st)}" title="${esc(x.txt)}"><i></i><b>${esc(x.name)}</b><span>${esc(x.txt)}</span></span>`;
+  el.innerHTML=!s.length?'<span class="chip idle"><i></i><b>센서</b><span>확인 중</span></span>':open?s.map(one).join(''):bad.length?bad.map(one).join(''):
+    all?`<span class="chip ok"><i></i><b>센서 ${s.length}개 모두 켜짐</b></span>`:`<span class="chip idle"><i></i><b>라인 쉼</b><span>센서 대기</span></span>`;
+  el.onclick=()=>{S.sensOpen=!S.sensOpen;sensors();};}
 
 // ── 오른쪽 칸 ──
 function side(){const d=S.pass||S.d;if(!d){$('vbtns').style.display='none';$('where').textContent='—';$('whereSub').textContent='';$('acc').textContent='—';return;}
@@ -327,13 +331,13 @@ function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b45
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
 function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='all'||['ng','warn'].includes(pv(p).k)||(pv(p).k==='low'&&p.lv>=2));
   const list=S.filter==='all'?ps:ps.slice().sort((a,b)=>b.i-a.i);
-  $('fTitle').textContent=S.filter==='all'?'이 코일 모든 판':'이 코일 불량·주의 (측정 부족 포함)';
+  $('fTitle').textContent='이 코일에서 다시 볼 판';
   $('fSub').textContent=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
   if(!list.length){$('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?'불량·주의 판이 없습니다':'—'}</div>`;return;}
   const shown=list.slice(0,S.filter==='all'?400:120);
   $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">판 ${p.i} <span style="color:${KC[v.k]}">${esc(v.k==='low'&&p.lv>=2?'측정 부족':v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
   const cs=$('strip').querySelectorAll('.pc canvas');shown.forEach((p,k)=>mini(cs[k],p,S.map.nl,S.map.nw));
-  const c=$('strip').querySelector('.pc.cur');if(c)c.scrollIntoView({block:'nearest',inline:'nearest'});}
+  const c=$('strip').querySelector('.pc.cur');if(c){const st=$('strip');st.scrollLeft=Math.max(0,c.offsetLeft-st.clientWidth/2+c.clientWidth/2);}}
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)showSheet(+b.dataset.i,false);});
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
@@ -408,10 +412,10 @@ $('dPrev').onclick=()=>{const d=new Date(new Date($('dIn').value+'T00:00:00Z')-8
 $('dNext').onclick=()=>{const d=new Date(+new Date($('dIn').value+'T00:00:00Z')+864e5).toISOString().slice(0,10);if(d>kstToday())return;$('dIn').value=d;quick();loadJobs(d);};
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;$('dIn').value=b.dataset.d;quick();loadJobs(b.dataset.d);});
 $('jobs').addEventListener('click',e=>{const b=e.target.closest('.job');if(!b)return;$('sheet').style.display='none';goPast($('dIn').value,b.dataset.c);});
-function goPast(day,coil,pick){S.mode='past';clearTimeout(tm);S.pass=null;$('pbar').style.display='none';
-  $('pastBar').style.display='flex';$('pastTxt').textContent=`지난 작업 보는 중 · ${day.slice(5).replace('-','/')} · 코일 ${coil} · 센서 상태는 지금 작업에서 보입니다`;$('live').className='pill off';$('liveTxt').textContent='지난 작업';
+function goPast(day,coil,pick){S.mode='past';document.body.classList.add('pastmode');clearTimeout(tm);S.pass=null;$('pbar').style.display='none';
+  $('pastBar').style.display='flex';$('pastTxt').textContent=`지난 작업 보는 중 · ${day.slice(5).replace('-','/')} · 코일 ${coil}`;$('live').className='pill off';$('liveTxt').textContent='지난 작업';
   S.filter='bad';[...$('flt').children].forEach(x=>x.classList.toggle('on',x.dataset.f==='bad'));sensors();openCoil(coil,day,pick);}
-$('backLive').onclick=()=>{S.mode='live';$('pastBar').style.display='none';S.coil=null;S.lastLive=null;navs();tick().then(sched);};
+$('backLive').onclick=()=>{S.mode='live';document.body.classList.remove('pastmode');$('pastBar').style.display='none';S.coil=null;S.lastLive=null;navs();tick().then(sched);};
 addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').style.display='none';});
 
 // ── 시작 ──
