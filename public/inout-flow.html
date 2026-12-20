@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>코일 입고 · 출고 흐름 — 오성철강</title>
+<script src="/minister-auth.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#0a0f1a;--card:#121a2a;--card2:#0f1626;--line:#1f2a3f;--ink:#eef2f8;--mute:#a3afc2;--dim:#6f7d93;--in:#38bdf8;--out:#f59e0b;--up:#fca5a5;--down:#86efac}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+body{min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:18px;padding:16px 28px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0f1729,#0a0f1a)}
+.back{font-size:16px;font-weight:700;color:#93c5fd;text-decoration:none;border:1px solid #2a3a58;border-radius:999px;padding:7px 14px;white-space:nowrap}
+header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}
+header h1 small{display:block;font-size:16px;font-weight:600;color:var(--mute);margin-top:3px}
+.sp{flex:1}
+.seg{display:flex;gap:6px}
+.seg button{all:unset;cursor:pointer;font-size:16px;font-weight:800;padding:8px 16px;border-radius:999px;border:1px solid #2a3a58;color:var(--mute)}
+.seg button.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.sync{font-size:15px;font-weight:700;color:var(--mute);text-align:right;line-height:1.5}
+.sync b{color:var(--ink)}
+.link{font-size:15px;font-weight:700;color:#93c5fd;text-decoration:none;white-space:nowrap}
+main{flex:1;padding:20px 28px 28px;display:flex;flex-direction:column;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.kpi .l{font-size:16px;font-weight:700;color:var(--mute)}
+.kpi .v{font-size:40px;font-weight:800;letter-spacing:-1px;margin-top:6px;line-height:1.1}
+.kpi .v u{text-decoration:none;font-size:20px;color:var(--mute);margin-left:4px;font-weight:700}
+.kpi .s{font-size:14px;font-weight:600;color:var(--dim);margin-top:6px;line-height:1.4}
+.kpi.in{border-top:4px solid var(--in)}.kpi.out{border-top:4px solid var(--out)}.kpi.net{border-top:4px solid #64748b}.kpi.lt{border-top:4px solid #a78bfa}.kpi.last{border-top:4px solid #22c55e}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card h2{margin:0;padding:14px 18px;font-size:20px;font-weight:800;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card h2 small{font-size:14px;font-weight:600;color:var(--mute)}
+.legend{display:flex;gap:14px;font-size:14px;font-weight:700;color:var(--mute);margin-left:auto}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#chart{padding:10px 14px 6px;position:relative}
+#chart svg{display:block;width:100%;height:250px}
+#tip{position:absolute;pointer-events:none;background:#0b1222;border:1px solid #2a3a58;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;line-height:1.5;display:none;white-space:nowrap;z-index:3}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+.tw{max-height:calc(100vh - 640px);min-height:320px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th{position:sticky;top:0;background:#141d30;color:var(--mute);font-weight:700;font-size:14px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+td{padding:9px 12px;border-bottom:1px solid #182236;font-weight:600;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.c{cursor:pointer}tr.c:hover td{background:#17223a}tr.c.on td{background:#1b2a48}
+.nm{font-weight:800;font-size:17px}
+.pm{font-weight:800}.pm.up{color:var(--up)}.pm.dn{color:var(--down)}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:800}
+.tag.i{background:#0c2f45;color:#7dd3fc}.tag.o{background:#3d2a05;color:#fcd34d}
+.det{padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.det .hd{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.det .hd b{font-size:24px;font-weight:800}
+.det .hd span{font-size:15px;color:var(--mute);font-weight:700}
+.empty{padding:40px 18px;text-align:center;color:var(--mute);font-size:18px;font-weight:700;line-height:1.6}
+.note{font-size:14px;color:var(--dim);font-weight:600;line-height:1.6;padding:0 4px}
+.note b{color:var(--mute)}
+.load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--mute);background:var(--bg);z-index:5}
+@media (max-width:1200px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.tw{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/ohsung-services.html">← 서비스 지도</a>
+  <h1>코일 입고 · 출고 흐름<small>고객사 코일이 언제 들어오고 언제 나가는지, 날마다·고객사마다</small></h1>
+  <div class="sp"></div>
+  <div class="seg" id="seg"><button data-d="7">7일</button><button data-d="30">30일</button><button data-d="90">90일</button></div>
+  <a class="link" href="/stock-unshipped.html">📦 재고·미불출 →</a>
+  <div class="sync" id="sync">그린ERP 불러오는 중…</div>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+  <div class="card"><h2 id="chT">날마다 입고 · 출고 <small></small><span class="legend"><span><i style="background:var(--in)"></i>입고 (위)</span><span><i style="background:var(--out)"></i>출고 (아래)</span></span></h2><div id="chart"><svg id="svg"></svg><div id="tip"></div></div></div>
+  <section class="grid">
+    <div class="card">
+      <h2>고객사별 입고 · 출고 <small>기간 안 · 움직인 무게 큰 순 · 줄을 누르면 오른쪽에 내역</small></h2>
+      <div class="tw"><table><thead><tr><th>고객사</th><th class="n">입고 t</th><th class="n">출고 t</th><th class="n">늘고 줄은 t</th><th class="n">마지막 입고</th><th class="n">마지막 출고</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+    <div class="card" id="detail"><div class="empty">왼쪽에서 고객사를 고르세요</div></div>
+  </section>
+  <div class="note" id="note"></div>
+</main>
+<div class="load" id="load">직원 로그인 확인 중…</div>
+<script>
+(function(){
+const URL_='https://mnlnbwcbgfgftdgawanh.supabase.co';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo';
+const SK='sb-mnlnbwcbgfgftdgawanh-auth-token';
+const Q=new URLSearchParams(location.search);
+const NAMES=Q.get('names')!=='0';
+let DAYS=[7,30,90].includes(+Q.get('days'))?+Q.get('days'):30;
+const LOCALTEST=/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&Q.get('auth')==='skip';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kst=ms=>new Date(ms+9*3600e3).toISOString();
+const TODAY=kst(Date.now()).slice(0,10);
+const dayMs=d=>Date.parse(d+'T00:00:00Z');
+const addDays=(d,n)=>new Date(dayMs(d)+n*864e5).toISOString().slice(0,10);
+const diff=(a,b)=>Math.round((dayMs(a)-dayMs(b))/864e5);
+const t1=kg=>(kg/1000).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const t0=kg=>Math.round(kg/1000).toLocaleString('ko-KR');
+const md=d=>d?(+d.slice(5,7))+'/'+(+d.slice(8,10)):'—';
+const WD='일월화수목금토';
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
+function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);const m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+function token(){try{return JSON.parse(localStorage.getItem(SK)||'null').access_token;}catch(e){return null;}}
+async function rest(table,qs){
+  if(LOCALTEST){const r=await fetch('/fixture/'+table+'.json');if(!r.ok)throw new Error(table+' '+r.status);return r.json();}
+  const out=[];const step=1000;
+  for(let from=0;from<30000;from+=step){
+    const r=await fetch(URL_+'/rest/v1/'+table+'?'+qs,{headers:{apikey:KEY,Authorization:'Bearer '+token(),Range:from+'-'+(from+step-1),'Range-Unit':'items'}});
+    if(!r.ok)throw new Error(table+' '+r.status);
+    const a=await r.json();out.push(...a);if(a.length<step)break;
+  }
+  return out;
+}
+function widths(desc){if(!desc)return '';return esc(String(desc).replace(/=/g,' = ').replace(/\./g,' · '));}
+
+let IN=[],OUT=[],INALL=new Map(),C=[],SEL=null,SYNC=null;
+async function main(){
+  $('load').textContent='그린ERP 입고·출고 자료 불러오는 중…';
+  const since90=addDays(TODAY,-90), since400=addDays(TODAY,-400);
+  let inb,outb;
+  try{
+    [inb,outb]=await Promise.all([
+      rest('greenp_inbound','select=company_code,company_name,product_name,spec,weight,inbound_date,synced_at&inbound_date=gte.'+since400+'&order=inbound_date.desc'),
+      rest('greenp_outbound','select=company_code,company_name,product_name,spec,weight,description,outbound_date,work_date,synced_at&outbound_date=gte.'+since90+'&order=outbound_date.desc')
+    ]);
+  }catch(e){
+    $('load').innerHTML='<div style="text-align:center;line-height:1.7">그린ERP 자료를 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+' · 잠시 뒤 새로고침 해 주세요</small></div>';return;
+  }
+  $('load').remove();
+  /* 코일 번호 → 입고일 목록(입고→출고 걸린 날 계산용) */
+  for(const r of inb){if(!r.product_name)continue;if(!INALL.has(r.product_name))INALL.set(r.product_name,[]);INALL.get(r.product_name).push(r.inbound_date);}
+  IN=inb.filter(r=>r.inbound_date>=since90);OUT=outb;
+  SYNC=[...inb,...outb].map(r=>r.synced_at).filter(Boolean).sort().pop();
+  $('sync').innerHTML=SYNC?('그린ERP 기준 · 마지막 동기화<br><b>'+esc(kst(Date.parse(SYNC)).slice(5,16).replace('T',' '))+'</b> (평일 10분마다)'):'그린ERP 기준';
+  document.querySelectorAll('#seg button').forEach(b=>b.addEventListener('click',()=>{DAYS=+b.dataset.d;render();}));
+  $('rows').addEventListener('click',e=>{const tr=e.target.closest('tr.c');if(tr)show(+tr.dataset.i);});
+  render();
+}
+function leadDays(o){const a=INALL.get(o.product_name);if(!a)return null;let best=null;for(const d of a){if(d<=o.outbound_date&&(best==null||d>best))best=d;}return best?diff(o.outbound_date,best):null;}
+function render(){
+  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===DAYS));
+  const from=addDays(TODAY,-(DAYS-1));
+  const ins=IN.filter(r=>r.inbound_date>=from&&r.inbound_date<=TODAY), outs=OUT.filter(r=>r.outbound_date>=from&&r.outbound_date<=TODAY);
+  const sw=a=>a.reduce((s,r)=>s+(+r.weight||0),0);
+  const wi=sw(ins), wo=sw(outs);
+  const leads=outs.map(leadDays).filter(v=>v!=null&&v>=0), lead=median(leads);
+  const w2o=outs.filter(o=>o.work_date&&o.work_date<=o.outbound_date).map(o=>diff(o.outbound_date,o.work_date)), w2oM=median(w2o);
+  const lastIn=ins.map(r=>r.inbound_date).sort().pop(), lastOut=outs.map(r=>r.outbound_date).sort().pop();
+  const li=ins.filter(r=>r.inbound_date===lastIn), lo=outs.filter(r=>r.outbound_date===lastOut);
+  const net=wi-wo;
+  $('kpis').innerHTML=
+    '<div class="kpi in"><div class="l">입고 (최근 '+DAYS+'일)</div><div class="v">'+t0(wi)+'<u>t</u></div><div class="s">'+ins.length.toLocaleString()+'개 코일 · 하루 평균 '+t1(wi/DAYS)+'t</div></div>'+
+    '<div class="kpi out"><div class="l">출고 (최근 '+DAYS+'일)</div><div class="v">'+t0(wo)+'<u>t</u></div><div class="s">'+outs.length.toLocaleString()+'건 · 하루 평균 '+t1(wo/DAYS)+'t</div></div>'+
+    '<div class="kpi net"><div class="l">보관 코일 늘고 줄음</div><div class="v"><span class="pm '+(net>0?'up':'dn')+'">'+(net>0?'+':'')+t0(net)+'</span><u>t</u></div><div class="s">입고 − 출고 · '+(net>0?'들어온 게 더 많음':'나간 게 더 많음')+'</div></div>'+
+    '<div class="kpi lt"><div class="l">들어와서 나가기까지</div><div class="v">'+(lead==null?'—':Math.round(lead))+'<u>일</u></div><div class="s">입고 → 출고 중간값 ('+leads.length+'/'+outs.length+'건 맞춤)'+(w2oM==null?'':' · 가공 → 출고 '+Math.round(w2oM)+'일')+'</div></div>'+
+    '<div class="kpi last"><div class="l">가장 최근 날</div><div class="v" style="font-size:30px;margin-top:10px">입고 '+md(lastIn)+' · 출고 '+md(lastOut)+'</div><div class="s">입고 '+t1(sw(li))+'t '+li.length+'개 · 출고 '+t1(sw(lo))+'t '+lo.length+'건</div></div>';
+  chart(from,ins,outs);
+  /* 고객사별 (회사 코드로 묶음: 이름이 비슷해도 ERP에서 다른 거래처면 따로) */
+  const M=new Map();const get=(c,n)=>{const k=c||n;if(!M.has(k))M.set(k,{k,name:n,wi:0,ni:0,wo:0,no:0,li:null,lo:null,rows:[]});return M.get(k);};
+  for(const r of ins){const g=get(r.company_code,r.company_name);g.wi+=+r.weight||0;g.ni++;if(!g.li||r.inbound_date>g.li)g.li=r.inbound_date;g.rows.push({t:'i',d:r.inbound_date,r});}
+  for(const r of outs){const g=get(r.company_code,r.company_name);g.wo+=+r.weight||0;g.no++;if(!g.lo||r.outbound_date>g.lo)g.lo=r.outbound_date;g.rows.push({t:'o',d:r.outbound_date,r});}
+  const prev=SEL!=null&&C[SEL]?C[SEL].k:null;
+  C=[...M.values()].sort((a,b)=>(b.wi+b.wo)-(a.wi+a.wo));
+  $('rows').innerHTML=C.map((g,i)=>{const n=g.wi-g.wo;return '<tr class="c" data-i="'+i+'"><td class="nm">'+esc(co(g.name))+'</td>'+
+    '<td class="n">'+(g.ni?t1(g.wi)+' <span style="color:var(--dim)">('+g.ni+')</span>':'—')+'</td>'+
+    '<td class="n">'+(g.no?t1(g.wo)+' <span style="color:var(--dim)">('+g.no+')</span>':'—')+'</td>'+
+    '<td class="n"><span class="pm '+(n>0?'up':n<0?'dn':'')+'">'+(n>0?'+':'')+t1(n)+'</span></td>'+
+    '<td class="n">'+md(g.li)+'</td><td class="n">'+md(g.lo)+'</td></tr>';}).join('')||'<tr><td colspan="6" class="empty">이 기간에 입고·출고 없음</td></tr>';
+  const pi=C.findIndex(g=>g.k===prev);show(pi>=0?pi:0);
+  $('note').innerHTML='<b>읽는 법</b> · 그린ERP 입고·출고 전표 기준(같은 날 ERP에 늦게 넣은 전표는 다음 동기화 때 반영). 입고 = 고객사가 맡긴 원자재 코일, 출고 = 가공해서 내보낸 제품(코일 1개가 여러 건으로 나갈 수 있음). '+
+    '<b>들어와서 나가기까지</b> = 출고된 코일 번호를 입고 전표에서 찾아 그 날짜부터 출고일까지 날수의 중간값(400일 안 입고만 찾음). <b>늘고 줄음</b>은 가공 손실·스크랩 무게를 빼지 않은 단순 차이입니다. 고객사는 ERP 거래처 코드로 묶어 이름이 비슷한 거래처가 따로 보일 수 있습니다.'+(NAMES?'':' 고객사 이름은 가림.');
+}
+function chart(from,ins,outs){
+  const days=[];for(let d=from;d<=TODAY;d=addDays(d,1))days.push(d);
+  const bi=new Map(),bo=new Map();
+  for(const r of ins)bi.set(r.inbound_date,(bi.get(r.inbound_date)||0)+(+r.weight||0));
+  for(const r of outs)bo.set(r.outbound_date,(bo.get(r.outbound_date)||0)+(+r.weight||0));
+  const svg=$('svg');const W=svg.clientWidth||1800,H=250,L=56,R=10,T=14,B=30,mid=T+(H-T-B)/2;
+  const mx=Math.max(1,...days.map(d=>Math.max(bi.get(d)||0,bo.get(d)||0)));
+  const sc=v=>v/mx*((H-T-B)/2-4);
+  const bw=(W-L-R)/days.length;
+  const nice=Math.max(10,Math.ceil(mx/1000/4/10)*10);
+  let g='';
+  for(let k=-4;k<=4;k++){const v=k*nice*1000;if(Math.abs(v)>mx)continue;const y=mid-Math.sign(v)*sc(Math.abs(v));g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="'+(k?'#1a2438':'#3b4a66')+'"/><text x="'+(L-8)+'" y="'+(y+4)+'" fill="#6f7d93" font-size="12" font-weight="700" text-anchor="end">'+Math.abs(k*nice)+'t</text>';}
+  days.forEach((d,i)=>{const x=L+i*bw,w=Math.max(1,bw*.72),xo=x+(bw-w)/2;const a=bi.get(d)||0,b=bo.get(d)||0;const we=new Date(dayMs(d)).getUTCDay();
+    if(a)g+='<rect x="'+xo+'" y="'+(mid-sc(a))+'" width="'+w+'" height="'+sc(a)+'" rx="2" fill="#38bdf8"/>';
+    if(b)g+='<rect x="'+xo+'" y="'+mid+'" width="'+w+'" height="'+sc(b)+'" rx="2" fill="#f59e0b"/>';
+    g+='<rect class="hit" data-d="'+d+'" x="'+x+'" y="'+T+'" width="'+bw+'" height="'+(H-T-B)+'" fill="transparent"/>';
+    const step=days.length>40?7:days.length>10?2:1;
+    if(i%step===0||i===days.length-1)g+='<text x="'+(x+bw/2)+'" y="'+(H-10)+'" fill="'+(we===0?'#fca5a5':'#a3afc2')+'" font-size="12.5" font-weight="700" text-anchor="middle">'+md(d)+'</text>';});
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=g;
+  $('chT').querySelector('small').textContent='최근 '+DAYS+'일 · 막대에 손을 대면 그날 숫자';
+  const tip=$('tip');
+  svg.onmousemove=e=>{const h=e.target.closest('.hit');if(!h){tip.style.display='none';return;}const d=h.dataset.d;
+    const ni=ins.filter(r=>r.inbound_date===d).length,no=outs.filter(r=>r.outbound_date===d).length;
+    tip.innerHTML=esc(d)+' ('+WD[new Date(dayMs(d)).getUTCDay()]+')<br><span style="color:#7dd3fc">입고 '+t1(bi.get(d)||0)+'t · '+ni+'개</span><br><span style="color:#fcd34d">출고 '+t1(bo.get(d)||0)+'t · '+no+'건</span>';
+    tip.style.display='block';const r=$('chart').getBoundingClientRect();let x=e.clientX-r.left+14;if(x>r.width-200)x-=230;tip.style.left=x+'px';tip.style.top=(e.clientY-r.top-20)+'px';};
+  svg.onmouseleave=()=>tip.style.display='none';
+}
+function show(i){
+  SEL=i;const g=C[i];
+  document.querySelectorAll('tr.c').forEach(tr=>tr.classList.toggle('on',+tr.dataset.i===i));
+  if(!g){$('detail').innerHTML='<div class="empty">이 기간에 입고·출고 없음</div>';return;}
+  const rows=[...g.rows].sort((a,b)=>b.d.localeCompare(a.d)||(a.t<b.t?-1:1)).slice(0,200);
+  const leads=g.rows.filter(x=>x.t==='o').map(x=>leadDays(x.r)).filter(v=>v!=null&&v>=0);const lm=median(leads);
+  let h='<div class="det"><div class="hd"><b>'+esc(co(g.name))+'</b><span>입고 '+t1(g.wi)+'t · '+g.ni+'개 / 출고 '+t1(g.wo)+'t · '+g.no+'건'+(lm==null?'':' · 들어와서 나가기까지 '+Math.round(lm)+'일')+'</span></div>';
+  h+='<div style="max-height:calc(100vh - 560px);min-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px"><table><thead><tr><th>날짜</th><th>구분</th><th>코일 번호</th><th>규격</th><th>내용</th><th class="n">무게 t</th></tr></thead><tbody>'+
+    rows.map(x=>{const r=x.r;const ld=x.t==='o'?leadDays(r):null;
+      return '<tr><td>'+md(x.d)+'</td><td><span class="tag '+x.t+'">'+(x.t==='i'?'입고':'출고')+'</span></td><td>'+esc(r.product_name)+'</td><td>'+esc(r.spec)+'</td>'+
+      '<td style="font-size:13.5px;color:var(--mute)">'+(x.t==='o'?(widths(r.description)+(ld!=null&&ld>=0?' <span style="color:#c4b5fd">· 입고 뒤 '+ld+'일</span>':'')):'')+'</td><td class="n">'+t1(+r.weight||0)+'</td></tr>';}).join('')+
+    '</tbody></table></div>'+(g.rows.length>200?'<div class="note">최근 200건만 보여 줌</div>':'')+'</div>';
+  $('detail').innerHTML=h;
+}
+if(window.STAFF)main();else window.addEventListener('staff-ready',main,{once:true});
+})();
+</script>
+</body>
+</html>
