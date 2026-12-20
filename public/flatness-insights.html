@@ -46,6 +46,7 @@ canvas{width:100%;display:block}
 </div>
 <div class="tip" id="tip"></div>
 <script src="/flatness-snapshot.js"></script>
+<script src="/flatness-status-snapshot.js"></script>
 <script src="/flatness-core.js"></script>
 <script>
 const F=FLAT,$=id=>document.getElementById(id),tip=$('tip');
@@ -91,13 +92,14 @@ function render(){
     act:`<b>그래서</b> 12/16부터 레이저 선을 못 찾은 원본 그림도 버리지 않고 모두 저장합니다(1초 1장, 3일 보관). 날짜·두께·속도별 근거를 들고 개발사와 원인을 함께 찾는 중입니다.`,
     tag:['확인됨 · 원인은 확인 중','warn'],src:'flatness_plate.final_judge = OBSTRUCTION, 하루 30판 이상인 날',draw:id=>hbars(id,dd.map(d=>({label:d.slice(5).replace('-','/')+(d==='2026-12-16'?' (수정일)':''),val:byDay[d].ob/byDay[d].n,sub:`판정 불가 ${byDay[d].ob} / ${byDay[d].n}장`,color:d>='2026-12-14'?'#f5b83d':'#8d98a8'})),{l:110,rowH:24})});
 
-  // 발견 3: 판 수 불일치
-  const cov=coils.filter(c=>F.st.coils[c].sheets>=20).map(c=>({c,m:F.st.coils[c]})).map(o=>({label:o.c,val:Math.min(1.5,o.m.sum.n/o.m.sheets),text:`${F.pct(o.m.sum.n,o.m.sheets)}%${o.m.sum.n>o.m.sheets*1.5?' ▶':''}`,sub:`장비 기록 ${o.m.sum.n}장 / PLC 절단 ${o.m.sheets}장`,color:o.m.sum.n>o.m.sheets*1.1?'#f5b83d':o.m.sum.n<o.m.sheets*.9?'#4cc3ff':'#34c47c'}));
-  const under=cov.filter(o=>o.val<.9).length,over=cov.filter(o=>o.val>1.1).length;
-  L.push({id:'f3',no:'발견 3 · 판 수 맞추기',h:`장비가 남긴 판 수와 PLC가 센 절단 장수가 <em>${cov.length}개 코일 중 ${under+over}개</em>에서 10% 넘게 다릅니다.`,
-    so:`PLC 절단 기록(${cov.length}개 코일에 있음)과 장비 판 기록을 코일별로 맞춰 봤습니다. 적은 쪽(${under}개)은 판이 지나갈 때 기록이 빠진 것이고, 많은 쪽(${over}개)은 코일번호가 늦게 바뀌어 다음 작업 판까지 앞 코일로 기록되거나, 멈춘 동안에도 기록한 경우로 보입니다. 두 시스템을 이어 붙여야만 보이는 차이입니다.`,
-    act:`<b>그래서</b> 코일별로 "장비 기록 / PLC 절단"을 사무실 화면에 보여주고, 코일번호 전환 시점과 누락 원인을 개발사와 함께 맞추고 있습니다.`,
-    tag:['확인됨 · 원인은 확인 중','ok'],src:'flatness_plate 판 수 ÷ PLC(LEVELING_DATA) 박스별 절단 수',draw:id=>hbars(id,cov,{l:130,ref:1/1.5,refLabel:'100% = 딱 맞음',scale:1.5})});
+  // 발견 3: 라인이 멈춘 동안에도 남은 장비 기록 (레드팀 3차, PLC 롤 속도와 분 단위로 맞춤)
+  const sc=coils.filter(c=>F.st.plc[F.st.coils[c].date]&&F.st.plc[F.st.coils[c].date].last).map(c=>{const k=F.st.plates[c].length,d=(F.st.stopped[c]||[]).length;return {c,k,d,t:k+d,sh:F.st.coils[c].sheets};}).filter(o=>o.t>=20);
+  const sd=sc.reduce((a,o)=>a+o.d,0),stt=sc.reduce((a,o)=>a+o.t,0);
+  const off=sc.filter(o=>o.sh>=20&&(o.k/o.sh<.9||o.k/o.sh>1.1)).length,withSh=sc.filter(o=>o.sh>=20).length;
+  L.push({id:'f3',no:'발견 3 · 장비 기록 = 판 1장?',h:`장비 기록 ${F.fmt(stt)}건 중 <em>${F.pct(sd,stt)}%</em>가 라인이 멈춘 동안 남은 기록이었습니다.`,
+    so:`PLC 롤 속도(2초마다)와 장비 기록 시각을 분 단위로 맞춰 봤습니다. 12/09 점심(11:44~13:08) PLC가 84분 멈춰 있는 동안에도 장비는 분당 1~2건씩 '새 판'을 남겼습니다. 레이저 밑에 서 있는 판을 다시 잰 것으로 보입니다. 멈춤 중 기록을 빼도 ${withSh}개 코일 중 ${off}개는 PLC 절단 장수와 10% 넘게 달라, 장비 기록 1건이 판 1장과 1:1이 아닙니다. 두 시스템을 이어 붙여야만 보이는 사실입니다.`,
+    act:`<b>그래서</b> 모든 평탄도 화면에서 멈춤 중 기록은 판 수·판정에서 빼고 따로 셉니다. 판 수(생산)는 PLC 절단 수로만 말하고, 장비 기록은 "측정 기록"으로 부릅니다. 판 1장마다 기록하도록 절단 신호 연결을 개발사와 맞추는 중입니다.`,
+    tag:['확인됨 · 원인은 확인 중','warn'],src:'flatness_plate.captured_at ↔ LEVELING_DATA.SPEEDPPS (앞뒤 1분), PLC 박스별 절단 수',draw:id=>hbars(id,sc.map(o=>({label:o.c,val:o.d/o.t,text:`${F.pct(o.d,o.t)}%`,sub:`멈춤 중 ${o.d} / 전체 ${o.t}건 · PLC 절단 ${o.sh??'—'}장`,color:o.d/o.t>=.3?'#f5b83d':'#8d98a8'})),{l:130})});
 
   // 발견 4: 첫 박스 경보
   const bx=[];coils.forEach(c=>{const b=(F.st.coils[c].boxes||[]).filter(b=>b.sheets>=10);if(b.length>=2)bx.push({c,b});});

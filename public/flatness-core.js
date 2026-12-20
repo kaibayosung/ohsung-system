@@ -65,7 +65,40 @@
     return { n, ok, ng, ob };
   }
 
-  const st = { live: false, at: null, coils: {}, plates: {}, err: null };
+  const st = { live: false, at: null, coils: {}, plates: {}, stopped: {}, plc: {}, err: null };
+
+  // PLC 분 단위 가동 기록(LEVELING_DATA, SPEEDPPS>0). 'Z'가 붙어도 한국 시각. 연결이 안 되면 저장본(LSNAP)
+  async function plcMinutes(d) {
+    if (st.plc[d]) return st.plc[d];
+    const n = new Date(d + 'T00:00:00Z'); n.setUTCDate(n.getUTCDate() + 1); const d2 = n.toISOString().slice(0, 10);
+    try {
+      const r = await SQL(`SELECT DATE_FORMAT(TIMESTAMP,'%H:%i') m, MAX(SPEEDPPS>0) mv FROM LEVELING_DATA WHERE TIMESTAMP>='${d}' AND TIMESTAMP<'${d2}' GROUP BY m ORDER BY m`);
+      const mv = {}; r.forEach(x => { if (+x.mv) mv[x.m] = 1; });
+      st.plc[d] = { mv, first: r[0] ? r[0].m : null, last: r.length ? r[r.length - 1].m : null };
+    } catch (e) { const s = g.LSNAP && g.LSNAP.plc && g.LSNAP.plc[d]; if (s) st.plc[d] = Object.assign({ _snap: 1 }, s); else return null; }
+    return st.plc[d];
+  }
+  const mm = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+  const key = k => String(Math.floor(k / 60)).padStart(2, '0') + ':' + String(k % 60).padStart(2, '0');
+  // 이 시각(앞뒤 1분)에 롤이 돌았나. PLC 기록이 없는 날·시각이면 null(모름)
+  function moving(ts) {
+    const P = st.plc[ts.slice(0, 10)]; if (!P || !P.last) return null;
+    const t = mm(ts.slice(11, 16)); if (t < mm(P.first) - 1 || t > mm(P.last) + 1) return null;
+    return !!(P.mv[key(t - 1)] || P.mv[key(t)] || P.mv[key(t + 1)]);
+  }
+  // 레드팀 3차: 장비는 라인이 멈춰 있어도 레이저 밑에 서 있는 판을 25초마다 다시 재서 '새 판'으로 남깁니다
+  // (12/09 점심 11:44~13:08 PLC 정지 중에도 분당 2~3장). 멈춤 중 기록은 판 수·판정에서 빼고 따로 셉니다. ?raw=1 이면 뺌 없이.
+  async function dropStopped() {
+    if (Q.get('raw') === '1') return;
+    const days = new Set(); for (const c of Object.keys(st.plates)) for (const r of st.plates[c]) days.add(r[6].slice(0, 10));
+    await Promise.all([...days].map(plcMinutes));
+    for (const c of Object.keys(st.plates)) {
+      const keep = [], drop = [];
+      for (const r of st.plates[c]) (moving(r[6]) === false ? drop : keep).push(r);
+      if (drop.length) { st.stopped[c] = drop; st.plates[c] = keep; }
+    }
+    for (const c of Object.keys(st.plates)) if (!st.plates[c].length) delete st.plates[c];
+  }
 
   async function loadAll(sinceDay) {
     const since = sinceDay || '2026-12-07';
@@ -85,8 +118,12 @@
       st.err = String(e); st.live = false;
       if (g.SNAP) { st.plates = g.SNAP.plates; st.coils = g.SNAP.coils; st.at = g.SNAP.at; }
     }
+    // 저장본 행은 여러 화면이 같이 쓰므로 복사해서 자름
+    for (const c of Object.keys(st.plates)) st.plates[c] = st.plates[c].map(r => r.slice());
+    await dropStopped();
     for (const c of Object.keys(st.plates)) {
       const m = st.coils[c] = st.coils[c] || {};
+      m.stopN = (st.stopped[c] || []).length; m.stopNg = (st.stopped[c] || []).filter(r => r[2] === 1).length;
       const ps = numberRows(st.plates[c]); m.first = ps[0][6]; m.last = ps[ps.length - 1][6];
       if (!m.date) m.date = mainDay(ps);
       Object.assign(m, { sum: summarize(ps), test: m.company === 'HANZOOM' || c === '0000000000', noErp: !m.company });
@@ -126,5 +163,5 @@
     el.title = st.live ? '비전서버 flatness_plate · 그린ERP · PLC 를 지금 읽었습니다' : '연결이 안 되어 2026-12-20 아침 저장본을 보여줍니다';
   }
 
-  g.FLAT = { numberRows, pno, normCo, mainDay, FN, SQL, J, st, loadAll, coilMeta, today, prodCoils, allRows, summarize, zone, wpct, isEdge, FEAT, JL, JC, maskName, widthMM, fmt, pct, esc, kstDay, kstNow, sourceBadge, Q };
+  g.FLAT = { plcMinutes, moving, numberRows, pno, normCo, mainDay, FN, SQL, J, st, loadAll, coilMeta, today, prodCoils, allRows, summarize, zone, wpct, isEdge, FEAT, JL, JC, maskName, widthMM, fmt, pct, esc, kstDay, kstNow, sourceBadge, Q };
 })(window);

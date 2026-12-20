@@ -215,6 +215,7 @@ table.cmp2 tr:last-child td{border-bottom:0}
   <p class="foot" style="margin-top:26px">데이터: 판정 = 비전서버 flatness_plate(장비 개발사 레이저 방식, 시범 운영), 코일·고객사·규격 = 그린ERP, 절단 장수·속도·부하 = PLC(LEVELING_DATA), 평탄 경보 = detection_alert. 장비 개발사 시험 코일은 숫자에서 뺐습니다. 고객사 이름은 일부 가렸습니다.</p>
 </section>
 <script src="/flatness-snapshot.js"></script>
+<script src="/flatness-status-snapshot.js"></script>
 <script src="/flatness-core.js"></script>
 <script>
 const F=FLAT,$=id=>document.getElementById(id);
@@ -260,13 +261,13 @@ function ladder(S,nC){
 function finds(coils,rows){
   const byDay={};rows.forEach(r=>{const d=r[7].slice(0,10);const o=byDay[d]=byDay[d]||{n:0,ob:0};o.n++;if(r[3]===2)o.ob++;});
   const per=(a,b)=>{let n=0,o=0;Object.keys(byDay).filter(d=>byDay[d].n>=30&&d>=a&&d<b).forEach(d=>{n+=byDay[d].n;o+=byDay[d].ob;});return n?Math.round(o/n*100):0;};
-  const cov=coils.filter(c=>F.st.coils[c].sheets>=20);const off=cov.filter(c=>{const v=F.st.coils[c].sum.n/F.st.coils[c].sheets;return v<.9||v>1.1;}).length;
+  let sd=0,stt=0;coils.forEach(c=>{const P=F.st.plc[F.st.coils[c].date];if(!P||!P.last)return;const d=(F.st.stopped[c]||[]).length,t=d+F.st.plates[c].length;if(t<20)return;sd+=d;stt+=t;});
   const rate=bs=>bs.reduce((a,b)=>a+b.flatDef,0)/bs.reduce((a,b)=>a+b.sheets,0);
   let nb=0,hi=0;coils.forEach(c=>{const b=(F.st.coils[c].boxes||[]).filter(b=>b.sheets>=10);if(b.length<2)return;nb++;if(rate([b[0]])>=2*rate(b.slice(1)))hi++;});
   const ng=rows.filter(r=>r[3]===1);const bins=new Array(10).fill(0);ng.forEach(r=>bins[Math.min(9,Math.floor(F.wpct(r[4])/10))]++);const t3=bins.slice().sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
   const it=[
     [`${per('0000','2026-12-14')}% → ${Math.min(per('2026-12-14','2026-12-16'),per('2026-12-16','9999'))}~${Math.max(per('2026-12-14','2026-12-16'),per('2026-12-16','9999'))}%`,'12/14부터 늘어난 판정 불가','날짜별로 모아야 보이는 흐름. 원본 그림을 모두 저장해 개발사와 원인을 함께 찾는 중입니다.','#f2'],
-    [`${cov.length}개 중 ${off}개`,'판 수가 PLC 절단 수와 다른 코일','두 시스템을 이어 붙여 처음 드러난 차이. 코일번호 전환·누락 원인을 개발사와 맞추는 중입니다.','#f3'],
+    [`${F.pct(sd,stt)}%`,'라인이 멈춘 동안 남은 장비 기록','PLC와 분 단위로 이어 붙여야 보이는 사실. 멈춤 중 기록은 판 수·판정에서 빼고, 판 1장마다 기록하도록 개발사와 맞추는 중입니다.','#f3'],
     [`${nb}개 중 ${hi}개`,'첫 박스에 평탄 경보가 2배 넘게 몰린 코일','셋팅 구간인지 코일 앞머리인지 현장에서 가립니다. 셋팅 추천 기능의 근거가 됩니다.','#f4'],
     [`${F.pct(t3,ng.length)}%`,'확인 필요 판이 화면 10칸 중 3칸에 몰림','같은 자리 반복이면 롤·셋팅 문제일 수 있어, 현장 화면이 반복을 따로 알립니다.','#f5'],
   ];

@@ -7,7 +7,9 @@
 <link rel="stylesheet" href="/flatness-ui.css">
 <style>
 html,body{height:100%;overflow:hidden}
-body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh}
+body{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;height:100vh}
+#st4{padding:6px 18px 0;gap:6px}#st4 .st4{padding:5px 10px}#st4 .st4 b{font-size:19px;margin:0}#st4 .st4 small.m{display:none}#st4 .st4 small{-webkit-line-clamp:1}
+#replayBand{padding:4px 18px!important}#replayBand button{min-height:40px!important}
 .bar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line)}
 .bar .coil{font-size:26px;font-weight:850;letter-spacing:-.3px}
 .bar .meta{font-size:19px;color:var(--ink2);font-weight:600}
@@ -63,6 +65,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:17px;color:var(
   #strip{height:40px}#strip .s{font-size:14px}.bar .coil{font-size:20px}.bar .meta{font-size:15px}
   .prog{font-size:15px}.prog b{font-size:20px}main{gap:10px;padding:10px 12px}.panel h3{font-size:16px}
   footer .lab .legend{display:none}
+  #st4 .st4 small{display:none}#st4 .st4 b{font-size:17px}
 }
 </style>
 </head>
@@ -74,6 +77,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:17px;color:var(
   <span id="src" class="src">연결 중</span>
   <div class="clock tnum" id="clock"></div>
 </div>
+<div id="st4" class="st4row"></div>
 <div id="replayBand"><span id="replayTxt"></span><span class="spacer"></span><button id="replayStop">멈춤</button></div>
 <main>
   <section class="left">
@@ -94,7 +98,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:17px;color:var(
       <div class="cnt ng"><b class="tnum" id="cNg">0</b><span>! 확인 필요</span></div>
       <div class="cnt ob"><b class="tnum" id="cOb">0</b><span>? 판정 불가</span></div>
     </div>
-    <div class="prog"><span>장비가 본 판</span><b class="tnum" id="pTxt">—</b><span id="pPlc"></span></div>
+    <div class="prog"><span>장비 측정 기록</span><b class="tnum" id="pTxt">—</b><span id="pPlc"></span></div>
     <div class="panel" id="mapPanel"><h3>이 코일 지도 <span class="note" style="font-size:15px">가로 = 판 순서 · 세로 = 화면 위치</span></h3><canvas id="cmap"></canvas></div>
   </section>
 </main>
@@ -105,6 +109,8 @@ footer .lab{display:flex;justify-content:space-between;font-size:17px;color:var(
 <div class="tip" id="tip"></div>
 <script src="/flatness-snapshot.js"></script>
 <script src="/flatness-core.js"></script>
+<script src="/flatness-status-snapshot.js"></script>
+<script src="/flatness-status.js"></script>
 <script>
 const F=FLAT, $=id=>document.getElementById(id);
 // 카메라 화면 왼쪽이 작업자 쪽인지는 아직 현장 확인 전 → 버튼으로 바꿀 수 있게 둡니다(기기마다 저장)
@@ -179,12 +185,16 @@ function render(){
   drawPlate(cur);
   const a=advise(rows);$('todo').className='todo '+a.cls;$('todoMsg').textContent=a.msg;$('todoMsg2').textContent=a.msg2;
   const s=F.summarize(rows);$('cOk').textContent=F.fmt(s.ok);$('cNg').textContent=F.fmt(s.ng);$('cOb').textContent=F.fmt(s.ob);
-  $('pTxt').textContent=S.replay?`${F.fmt(rows.length)} / ${F.fmt(S.rows.length)}장`:F.fmt(rows.length)+'장';
+  $('pTxt').textContent=S.replay?`${F.fmt(rows.length)} / ${F.fmt(S.rows.length)}건`:F.fmt(rows.length)+'건';
   $('pPlc').textContent=S.replay?'다시 보기 진행':(S.meta.sheets?`PLC 절단 ${F.fmt(S.meta.sheets)}장`:'');
   const last=rows.slice(-36),curSeq=cur?.[9];
   $('strip').innerHTML=last.map(r=>`<div class="s ${F.JC[r[2]]}${r[9]===curSeq?' cur':''}" data-s="${r[9]}">${['✓','!','?'][r[2]]}</div>`).join('')+'<div class="s empty"></div>'.repeat(Math.max(0,36-last.length));
   drawMap(rows,cur);
+  status4(rows,cur);
 }
+let stKey='',stBusy=false;
+async function status4(rows,cur){const now=F.kstNow().slice(0,16),recent=cur&&(new Date(now.replace(' ','T'))-new Date(cur[6].slice(0,16).replace(' ','T')))<15*60000;const live=!S.replay&&(recent||!cur);const at=live?now:cur[6].slice(0,16);if(!at||!S.coil)return;const k=S.coil+'|'+at+'|'+rows.length;if(k===stKey||stBusy)return;stKey=k;stBusy=true;
+  try{const st=await F.status.compute(S.coil,rows,at,live);F.status.render($('st4'),st);}catch(e){console.warn(e);}finally{stBusy=false;}}
 $('strip').addEventListener('click',e=>{const s=e.target.closest('.s[data-s]');if(!s)return;const n=+s.dataset.s;S.pick=(S.pick===n?null:n);render();clearTimeout(S.pt);if(S.pick!=null)S.pt=setTimeout(()=>{S.pick=null;render();},20000);});
 function sideLabel(){$('sideBtn').textContent='작업자 쪽 가정: 카메라 '+(camLeftOp?'왼쪽':'오른쪽')+' (바꾸기)';}
 $('sideBtn').onclick=()=>{camLeftOp=!camLeftOp;localStorage.setItem('flatCamLeftOp',camLeftOp?'1':'0');sideLabel();render();};sideLabel();
@@ -199,7 +209,9 @@ async function poll(){
   try{
     const rows=await F.SQL(`select id,captured_at t,plate_seq s,coil_id c,box_idx b,segment_id g,video_start_ms v,final_judge j,rule_score sc,worst_feature wf,worst_x wx from flatness_plate where id>${S.lastId} order by id limit 400`);
     F.st.live=true;F.sourceBadge($('src'));
+    if(rows.length){const d=F.kstNow().slice(0,10);delete F.st.plc[d];await F.plcMinutes(d);}
     for(const x of rows){S.lastId=Math.max(S.lastId,x.id);if(isTest(x.c)&&!F.Q.has('all'))continue;
+      if(F.moving(String(x.t).slice(0,19).replace('T',' '))===false&&!F.Q.has('raw'))continue; // 라인 멈춤 중 다시 잰 기록은 뺌
       if(x.c!==S.coil){S.coil=x.c;S.rows=[];if(!F.st.coils[x.c]){try{F.st.coils[x.c]=await F.coilMeta(x.c,String(x.t).slice(0,10));}catch(e){}}setHeader(x.c);if(S.replay)stopReplay();}
       S.rows.push([x.s,x.b,{OK:0,NG:1}[x.j]??2,x.wx,x.wf,Math.round((x.sc||0)*100)/100,String(x.t).slice(0,19).replace('T',' '),x.g,x.v,S.rows.length+1]);}
   }catch(e){F.st.live=false;F.sourceBadge($('src'));}
@@ -217,14 +229,14 @@ function startReplay(){
   if(!S.rows.length)return render();
   S.replay=true;S.start=F.Q.has('from')?+F.Q.get('from'):bestStart(S.rows);S.ri=S.start;
   $('replayBand').style.display='flex';
-  $('replayTxt').textContent=`▶ 다시 보기 · 지금 작업 없음 · ${S.rows[0][6].slice(5,10).replace('-','/')} ${S.coil} 실제 기록 (2초에 1장)`;
+  $('replayTxt').textContent=`▶ 다시 보기 · 지금 작업 없음 · ${S.rows[0][6].slice(5,10).replace('-','/')} ${S.coil} 실제 기록 (2초에 1건)`;
   clearInterval(S.timer);S.timer=setInterval(tick,2000);render();
 }
 function stopReplay(){clearInterval(S.timer);S.timer=null;S.replay=false;$('replayBand').style.display='none';render();}
 $('replayStop').onclick=()=>{if(S.timer){clearInterval(S.timer);S.timer=null;$('replayStop').textContent='계속';}else{S.timer=setInterval(tick,2000);$('replayStop').textContent='멈춤';}};
 
 (async()=>{
-  await F.loadAll(F.kstDay(-14));F.sourceBadge($('src'));
+  await F.loadAll(F.kstDay(-30));F.sourceBadge($('src'));
   const want=F.Q.get('coil');const list=F.prodCoils().filter(c=>!isTest(c));
   const good=list.find(c=>c==='JC4830H')||list.find(c=>{const s=F.st.coils[c].sum;return s.n>=60&&s.ob/s.n<.3&&s.ng/s.n<.2;})||list[0];
   const c=want&&F.st.plates[want]?want:good;

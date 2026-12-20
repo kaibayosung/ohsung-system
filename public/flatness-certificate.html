@@ -49,6 +49,7 @@ table.l th{background:#f6f7f8}
 </div>
 <div class="paper" id="paper">불러오는 중…</div>
 <script src="/flatness-snapshot.js"></script>
+<script src="/flatness-status-snapshot.js"></script>
 <script src="/flatness-core.js"></script>
 <script>
 const F=FLAT,$=id=>document.getElementById(id);
@@ -65,7 +66,7 @@ function render(c){
   <tr><th>설정</th><td>절단 ${m.setup?.cut??'—'}mm · 속도 ${m.setup?.speedset??'—'}</td><th>검사 방식</th><td>레이저 선 평탄도 장비, 판 1장마다 자동 판정</td></tr></table>
   <div class="sum"><div class="ok"><span>양호</span><b>${F.fmt(s.ok)}장</b></div><div class="ng"><span>확인 필요</span><b>${F.fmt(s.ng)}장</b></div><div class="ob"><span>판정 불가</span><b>${F.fmt(s.ob)}장</b></div><div><span>판정 가능한 판 중 양호</span><b>${ver}%</b></div></div>
   <p class="fine">장비가 판정한 판 ${F.fmt(s.n)}장${m.sheets?` / PLC 절단 ${F.fmt(m.sheets)}장 (장비 기록 비율 ${F.pct(s.n,m.sheets)}%)`:''}. 장비 기록 수가 절단 장수와 다르면 판별 결과는 참고로만 봅니다.</p>
-  <h3>판별 판정 (왼쪽 위 = 첫 판, 한 칸 = 판 1장, 장비 기록 순서)</h3>
+  <h3>판별 판정 (왼쪽 위 = 첫 판, 한 칸 = 측정 1건, 장비 기록 순서 · 라인 멈춤 중 기록은 뺌)</h3>
   <div class="map">${ps.map(r=>`<i class="${r[2]===0?'ok':r[2]===2?'ob':'ng'}" title="판 ${F.pno(r)}"></i>`).join('')}</div>
   <div class="lg"><span><i style="background:#2fa866"></i>양호</span><span><i style="background:#d63c3c"></i>확인 필요</span><span><i style="background:repeating-linear-gradient(45deg,#aaa 0 2px,#ddd 2px 4px)"></i>판정 불가</span></div>
   <h3>확인이 필요한 판 (${center.length}장)</h3>${c==='ACG2610020008'?'<p class="fine">※ 왼쪽 끝 넘겨 잡음 개선 전 코일: 화면 왼쪽 선 끊김은 오검출일 수 있습니다.</p>':''}
