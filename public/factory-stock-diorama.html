@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="공장 전체 재고·작업 3D 디오라마: 원자재 창고 코일(고객사 색), 슬리터1·슬리터2·레벨링 그날 작업과 대기, 가공 끝·출고 대기, 입고·출고 트럭. 날짜를 고르면 그날로 되돌려 계산.">
+<title>공장 전체 재고 · 작업 현황 디오라마 — 오성철강</title>
+<script src="/minister-auth.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/OrbitControls":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js","three/RoomEnvironment":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js"}}
+</script>
+<style>
+:root{--raw:#38bdf8;--s1:#34d399;--s2:#60a5fa;--lv:#a78bfa;--fin:#f59e0b;--in:#22d3ee;--out:#fbbf24;--mute:#a3afc2;--line:#24314a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;color:#eef2f8;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#c{position:fixed;inset:0;display:block}
+#top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;padding:14px 22px;background:linear-gradient(180deg,rgba(8,13,25,.95),rgba(8,13,25,0));z-index:6;pointer-events:none}
+#top>*{pointer-events:auto}
+.back{font-size:15px;font-weight:700;color:#93c5fd;text-decoration:none;border:1px solid #2a3a58;border-radius:999px;padding:7px 14px;white-space:nowrap;background:rgba(10,15,26,.7)}
+h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.5px;text-shadow:0 2px 10px #000}
+h1 small{display:block;font-size:15px;font-weight:600;color:var(--mute);margin-top:2px}
+.sp{flex:1}
+#datebar{display:flex;align-items:center;gap:8px;background:rgba(15,22,38,.9);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+#datebar button{all:unset;cursor:pointer;font-size:17px;font-weight:800;padding:8px 13px;border-radius:10px;background:#1b2740;color:#dbe4f3}
+#datebar button:hover{background:#243354}
+#datebar button.on{background:#1d4ed8;color:#fff}
+#datebar input{font:inherit;font-size:19px;font-weight:800;background:#0b1222;color:#fff;border:1px solid #2a3a58;border-radius:10px;padding:6px 10px;color-scheme:dark}
+#mode{font-size:14px;font-weight:800;padding:6px 12px;border-radius:999px;white-space:nowrap}
+#mode.real{background:#0f3a24;color:#86efac}#mode.est{background:#3d2e05;color:#fcd34d}
+#side{position:fixed;left:18px;top:96px;width:290px;display:flex;flex-direction:column;gap:10px;z-index:5}
+.kc{background:rgba(13,19,33,.9);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:14px;padding:11px 14px;cursor:pointer}
+.kc:hover{background:rgba(22,32,54,.95)}
+.kc .l{font-size:14.5px;font-weight:800;color:var(--mute);display:flex;justify-content:space-between;gap:6px}
+.kc .l em{font-style:normal;color:var(--c)}
+.kc .v{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-top:2px;line-height:1.15}
+.kc .v u{text-decoration:none;font-size:16px;color:var(--mute);margin-left:3px}
+.kc .s{font-size:13.5px;font-weight:600;color:#8592a8;margin-top:3px;line-height:1.4}
+.pin{position:fixed;z-index:4;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;text-align:center;white-space:nowrap}
+.pin .b{background:rgba(10,16,30,.88);border:1.5px solid var(--c);border-radius:12px;padding:6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.pin .t{font-size:16px;font-weight:800;color:var(--c)}
+.pin .n{font-size:15px;font-weight:700;color:#eef2f8}
+.pin .n small{color:var(--mute);font-weight:600}
+.pin:after{content:'';display:block;width:2px;height:16px;margin:0 auto;background:var(--c)}
+.pin.dim{opacity:.55}
+.tag3{position:fixed;z-index:3;transform:translate(-50%,-50%);font-size:13px;font-weight:800;color:#fff;background:rgba(0,0,0,.55);border-left:4px solid var(--c);padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#panel{position:fixed;right:18px;top:96px;bottom:84px;width:min(520px,40vw);background:rgba(11,17,30,.95);border:1px solid var(--line);border-radius:16px;z-index:6;display:none;flex-direction:column;overflow:hidden}
+#panel.on{display:flex}
+#panel .hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+#panel .hd h2{margin:0;font-size:22px;font-weight:800;flex:1}
+#panel .hd button{all:unset;cursor:pointer;font-size:20px;color:var(--mute);padding:2px 8px}
+#pb{overflow:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
+#pb .lead{font-size:15px;color:#cbd5e1;font-weight:600;line-height:1.55}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{position:sticky;top:0;background:#141d30;color:var(--mute);font-weight:700;font-size:13px;text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 9px;border-bottom:1px solid #182236;font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sub{font-size:15.5px;font-weight:800;margin-top:4px}
+.sub small{color:var(--mute);font-weight:600;font-size:13px}
+#foot{position:fixed;left:0;right:0;bottom:0;padding:10px 22px 12px;font-size:13.5px;font-weight:600;color:#8592a8;background:linear-gradient(0deg,rgba(8,13,25,.95),rgba(8,13,25,0));z-index:5;line-height:1.55}
+#foot b{color:#cbd5e1}
+#legend{position:fixed;right:18px;top:96px;z-index:4;display:flex;flex-direction:column;gap:5px;background:rgba(11,17,30,.85);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-width:260px}
+#legend .h{font-size:13px;font-weight:800;color:var(--mute)}
+#legend div.i{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b1220;z-index:20;font-size:22px;font-weight:800;color:var(--mute);text-align:center;line-height:1.7}
+@media (max-height:900px){#side .kc .v{font-size:24px}#side .kc{padding:8px 12px}#side .kc .s{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top">
+  <a class="back" href="/ohsung-services.html">← 서비스 지도</a>
+  <h1>공장 전체 재고 · 작업 현황<small>원자재 창고 → 슬리터 1 · 슬리터 2 · 레벨링 → 완제품 대기 → 출고, 고른 날 그대로</small></h1>
+  <div class="sp"></div>
+  <div id="datebar">
+    <button id="prev" title="전 작업일">◀</button>
+    <input type="date" id="dt">
+    <button id="next" title="다음 작업일">▶</button>
+    <button id="latest">최근</button>
+    <button id="play" title="최근 10 작업일을 차례로">▶ 10일 돌려 보기</button>
+    <span id="mode"></span>
+  </div>
+</div>
+<div id="side"></div>
+<div id="legend"></div>
+<div id="panel"><div class="hd"><h2 id="pt"></h2><button id="px" aria-label="닫기">✕</button></div><div id="pb"></div></div>
+<div id="foot"></div>
+<div id="load">직원 로그인 확인 중…</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/OrbitControls';
+import {RoomEnvironment} from 'three/RoomEnvironment';
+
+const URL_='https://mnlnbwcbgfgftdgawanh.supabase.co';
+const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo';
+const SK='sb-mnlnbwcbgfgftdgawanh-auth-token';
+const Q=new URLSearchParams(location.search);
+const NAMES=Q.get('names')!=='0', MONEY=Q.get('money')!=='0';
+const LOCALTEST=/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&Q.get('auth')==='skip';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kst=ms=>new Date(ms+9*3600e3).toISOString();
+const TODAY=kst(Date.now()).slice(0,10);
+const dayMs=d=>Date.parse(d+'T00:00:00Z');
+const addDays=(d,n)=>new Date(dayMs(d)+n*864e5).toISOString().slice(0,10);
+const WD='일월화수목금토';
+const wd=d=>WD[new Date(dayMs(d)).getUTCDay()];
+const t1=kg=>(kg/1000).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const t0=kg=>Math.round(kg/1000).toLocaleString('ko-KR');
+const man=w=>Math.round(w/10000).toLocaleString('ko-KR')+'만원';
+const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
+function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+const RANGE=90; const MIN_D=addDays(TODAY,-RANGE);
+
+/* ===================== 데이터 ===================== */
+function token(){try{return JSON.parse(localStorage.getItem(SK)||'null').access_token;}catch(e){return null;}}
+async function rest(table,qs){
+  if(LOCALTEST){const r=await fetch('/fixture/'+table+'.json');if(!r.ok)throw new Error(table+' '+r.status);return r.json();}
+  const out=[];const step=1000;
+  for(let from=0;from<40000;from+=step){
+    const r=await fetch(URL_+'/rest/v1/'+table+'?'+qs,{headers:{apikey:KEY,Authorization:'Bearer '+token(),Range:from+'-'+(from+step-1),'Range-Unit':'items'}});
+    if(!r.ok)throw new Error(table+' '+r.status);
+    const a=await r.json();out.push(...a);if(a.length<step)break;
+  }
+  return out;
+}
+const LINES=[
+ {k:'SLITING',id:'s1',name:'슬리터 1',c:'#34d399',z:-9},
+ {k:'SLITING2',id:'s2',name:'슬리터 2',c:'#60a5fa',z:0},
+ {k:'LEVELLING',id:'lv',name:'레벨링',c:'#a78bfa',z:9},
+];
+let D={},SYNC=null,WORKDAYS=[];
+async function load(){
+  $('load').textContent='그린ERP 재고 · 작업 · 입출고 자료 불러오는 중…';
+  const s100=addDays(TODAY,-(RANGE+10)), s130=addDays(TODAY,-(RANGE+40));
+  const [inv,uns,inb,outb,jo,jd]=await Promise.all([
+    rest('greenp_inventory','select=customer_name,company_code,product_name,spec,remaining_weight,received_date,created_at&remaining_weight=gt.0'),
+    rest('greenp_unshipped','select=company_name,company_code,product_name,spec,original_weight,production_date,synced_at'),
+    rest('greenp_inbound','select=company_name,company_code,product_name,spec,weight,inbound_date&inbound_date=gte.'+s100),
+    rest('greenp_outbound','select=company_name,company_code,product_name,spec,weight,outbound_date&outbound_date=gte.'+s100),
+    rest('greenp_joborders','select=joborder_no,joborder_date,company_name,company_code,status,work_type,prod_date,memo&joborder_date=gte.'+s130),
+    rest('greenp_joborder_detail','select=joborder_no,joborder_date,work_type,company_name,product_name,spec,original_weight,amount&joborder_date=gte.'+s130),
+  ]);
+  SYNC=[...inv.map(r=>r.created_at),...uns.map(r=>r.synced_at)].filter(Boolean).sort().pop();
+  /* 작업 지시 + 코일 상세 묶기 */
+  const JK=r=>r.joborder_date+'|'+r.joborder_no+'|'+r.work_type;
+  const jobs=new Map();for(const j of jo)jobs.set(JK(j),Object.assign({coils:[]},j));
+  for(const d of jd){const j=jobs.get(JK(d));if(j)j.coils.push(d);}
+  const JOBS=[...jobs.values()];
+  /* 코일 하나 = 행 하나 (상세가 없으면 지시만이라도 1개로) */
+  const work=[];
+  for(const j of JOBS){const cs=j.coils.length?j.coils:[{product_name:'(상세 없음)',spec:'',original_weight:0,amount:0}];
+    for(const c of cs)work.push({wt:j.work_type,code:j.company_code||j.company_name,name:j.company_name,jd:j.joborder_date,pd:j.prod_date,status:j.status,memo:j.memo,coil:c.product_name,spec:c.spec,w:+c.original_weight||0,amt:+c.amount||0});}
+  /* 고객사 이름 */
+  const NAME=new Map();const nm=(code,name)=>{const k=code||name;if(name&&!NAME.has(k))NAME.set(k,name);return k;};
+  inv.forEach(r=>r.k=nm(r.company_code,r.customer_name));uns.forEach(r=>r.k=nm(r.company_code,r.company_name));
+  inb.forEach(r=>r.k=nm(r.company_code,r.company_name));outb.forEach(r=>r.k=nm(r.company_code,r.company_name));
+  work.forEach(r=>r.k=nm(r.code,r.name));
+  const unsSet=new Set(uns.map(u=>u.product_name));
+  const rawNow=inv.filter(r=>!unsSet.has(r.product_name));
+  /* 출고된 코일 번호 → 첫 출고일 */
+  const firstOut=new Map();for(const o of outb){const p=o.product_name;if(!p)continue;if(!firstOut.has(p)||o.outbound_date<firstOut.get(p))firstOut.set(p,o.outbound_date);}
+  /* 작업한 날 목록 */
+  WORKDAYS=[...new Set(work.filter(w=>w.pd&&w.pd>=MIN_D&&w.pd<=TODAY).map(w=>w.pd))].sort();
+  D={inv,uns,inb,outb,work,NAME,rawNow,firstOut};
+}
+const groupSum=(rows,wf)=>{const m=new Map();for(const r of rows){const g=m.get(r.k)||{k:r.k,w:0,n:0};g.w+=wf(r);g.n++;m.set(r.k,g);}return m;};
+/* 날짜 d가 끝날 때의 상태 */
+function stateAt(d){
+  const {inb,outb,work,rawNow,uns,firstOut}=D;
+  const latest=d>=TODAY||!WORKDAYS.some(x=>x>d)&&!inb.some(r=>r.inbound_date>d)&&!outb.some(r=>r.outbound_date>d);
+  /* 원자재 재고: 지금 재고에서 d 뒤 입고를 빼고, d 뒤 가공한 원자재를 되돌림 */
+  const raw=new Map();const addR=(k,w,n)=>{const g=raw.get(k)||{k,w:0,n:0};g.w+=w;g.n+=n;raw.set(k,g);};
+  for(const r of rawNow){if(r.received_date&&r.received_date>d)continue;addR(r.k,+r.remaining_weight||0,1);}
+  const inbAfter=inb.filter(r=>r.inbound_date>d);
+  const nowSet=new Set(rawNow.map(r=>r.product_name));
+  const procAfter=work.filter(w=>w.pd&&w.pd>d&&w.pd<=TODAY);
+  const inbAfterSet=new Set(inbAfter.map(r=>r.product_name));
+  /* d 뒤에 가공해 창고에서 빠진 코일을 되돌림. 단 d 뒤에 들어온 코일(그땐 없었음)과 아직 재고에 남은 코일(이미 셈)은 빼고 */
+  const back=new Set();
+  for(const w of procAfter){if(inbAfterSet.has(w.coil)||nowSet.has(w.coil)||back.has(w.coil))continue;back.add(w.coil);addR(w.k,w.w,1);}
+  let neg=0;for(const g of raw.values()){if(g.w<0||g.n<0){neg+=g.w;g.w=Math.max(0,g.w);g.n=Math.max(0,g.n);}}
+  /* 가공 끝 · 미출고: 지금 미불출에서 d 뒤 생산분을 빼고, d 전에 가공해 d 뒤에 나간 코일을 되돌림 */
+  const fin=new Map();const fins=[];const addF=(k,w,row)=>{const g=fin.get(k)||{k,w:0,n:0};g.w+=w;g.n++;fin.set(k,g);fins.push(row);};
+  for(const u of uns){if(u.production_date&&u.production_date>d)continue;addF(u.k,+u.original_weight||0,{k:u.k,coil:u.product_name,spec:u.spec,w:+u.original_weight||0,pd:u.production_date});}
+  const unsSet=new Set(uns.map(u=>u.product_name));const seen=new Set();
+  for(const w of work){if(!w.pd||w.pd>d||w.pd<addDays(d,-60))continue;const fo=firstOut.get(w.coil);if(!fo||fo<=d||unsSet.has(w.coil)||seen.has(w.coil))continue;seen.add(w.coil);addF(w.k,w.w,{k:w.k,coil:w.coil,spec:w.spec,w:w.w,pd:w.pd});}
+  /* 라인별 그날 작업과 대기 */
+  const lines={};
+  for(const L of LINES){
+    const done=work.filter(w=>w.wt===L.k&&w.pd===d);
+    const queue=work.filter(w=>w.wt===L.k&&w.jd<=d&&w.jd>=addDays(d,-30)&&(!w.pd||w.pd>d));
+    lines[L.id]={done,queue,w:done.reduce((s,r)=>s+r.w,0),amt:done.reduce((s,r)=>s+r.amt,0),qw:queue.reduce((s,r)=>s+r.w,0)};
+  }
+  const ins=inb.filter(r=>r.inbound_date===d), outs=outb.filter(r=>r.outbound_date===d);
+  return {d,latest,raw,neg,fin,fins,lines,ins,outs};
+}
+
+/* ===================== 장면 ===================== */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x121826);scene.fog=new THREE.Fog(0x1a2130,110,200);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=.8;
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,500);
+const HOME={p:new THREE.Vector3(-9,62,52),t:new THREE.Vector3(-9,0,6)};
+camera.position.copy(HOME.p);
+const controls=new OrbitControls(camera,canvas);controls.target.copy(HOME.t);controls.enableDamping=true;controls.dampingFactor=.08;
+controls.maxPolarAngle=Math.PI*.46;controls.minDistance=8;controls.maxDistance=120;
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x3a3328,.55));
+const sun=new THREE.DirectionalLight(0xfff4e0,2.1);sun.position.set(14,40,22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-50,right:50,top:30,bottom:-30,near:1,far:120});sun.shadow.bias=-.0004;scene.add(sun);
+{const f=new THREE.DirectionalLight(0xcfe0ff,.6);f.position.set(-30,18,-20);scene.add(f);}
+
+function cnv(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+const concrete=new THREE.CanvasTexture(cnv(512,512,(g,w,h)=>{g.fillStyle='#6f7277';g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){const v=rnd(90,140)|0;g.fillStyle=`rgba(${v},${v},${v+4},${rnd(.05,.25)})`;g.fillRect(rnd(0,w),rnd(0,h),rnd(1,4),rnd(1,4));}
+  g.strokeStyle='rgba(30,30,30,.35)';g.lineWidth=2;g.strokeRect(0,0,w,h);}));
+concrete.wrapS=concrete.wrapT=THREE.RepeatWrapping;concrete.repeat.set(12,7);concrete.colorSpace=THREE.SRGBColorSpace;
+function brushed(base=170){const t=new THREE.CanvasTexture(cnv(128,512,(g,w,h)=>{g.fillStyle=`rgb(${base},${base+3},${base+8})`;g.fillRect(0,0,w,h);
+  for(let i=0;i<900;i++){const v=base+rnd(-28,30)|0;g.fillStyle=`rgba(${v},${v},${v+6},.35)`;g.fillRect(rnd(0,w),0,rnd(.5,1.6),h);}
+  for(let i=0;i<10;i++){g.fillStyle=`rgba(255,255,255,${rnd(.03,.09)})`;g.fillRect(0,rnd(0,h),w,rnd(8,40));}}));
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const ringTex=new THREE.CanvasTexture(cnv(256,256,(g,w,h)=>{const c=w/2;g.fillStyle='#8f959c';g.fillRect(0,0,w,h);
+  for(let r=c;r>c*.42;r-=1.2){const v=rnd(120,190)|0;g.strokeStyle=`rgb(${v},${v+2},${v+6})`;g.lineWidth=1.2;g.beginPath();g.arc(c,c,r,0,7);g.stroke();}
+  g.fillStyle='#16181b';g.beginPath();g.arc(c,c,c*.38,0,7);g.fill();}));ringTex.colorSpace=THREE.SRGBColorSpace;
+const M={
+ steel:new THREE.MeshStandardMaterial({color:0xc9ced4,metalness:.92,roughness:.28,map:brushed()}),
+ dark:new THREE.MeshStandardMaterial({color:0x2a2e34,metalness:.5,roughness:.55}),
+ paintG:new THREE.MeshStandardMaterial({color:0x4f7262,metalness:.35,roughness:.45}),
+ paintB:new THREE.MeshStandardMaterial({color:0x4b6886,metalness:.35,roughness:.45}),
+ paintP:new THREE.MeshStandardMaterial({color:0x6a5a8c,metalness:.35,roughness:.45}),
+ gray:new THREE.MeshStandardMaterial({color:0xb7bcc2,metalness:.2,roughness:.6}),
+ yellow:new THREE.MeshStandardMaterial({color:0xf2c230,metalness:.2,roughness:.5}),
+ rubber:new THREE.MeshStandardMaterial({color:0x1b1c1e,metalness:0,roughness:.9}),
+ wrap:new THREE.MeshStandardMaterial({color:0x5b6b80,metalness:.3,roughness:.6}),
+ wood:new THREE.MeshStandardMaterial({color:0x8a6a45,roughness:.85}),
+ truck:new THREE.MeshStandardMaterial({color:0x2f6fb0,metalness:.4,roughness:.4}),
+ glass:new THREE.MeshStandardMaterial({color:0x1d2a3a,metalness:.6,roughness:.1}),
+};
+const coilSide=new THREE.MeshStandardMaterial({color:0xd3d7dc,metalness:.9,roughness:.25,map:brushed(178)});coilSide.map.repeat.set(6,1);
+const coilCap=new THREE.MeshStandardMaterial({map:ringTex,metalness:.8,roughness:.35});
+function add(m,p=scene){m.castShadow=true;m.receiveShadow=true;p.add(m);return m;}
+function box(w,h,d,mat,x,y,z,p){const m=add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat),p);m.position.set(x,y,z);return m;}
+function cylZ(r,len,mat,x,y,z,p){const m=add(new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,40),mat),p);m.rotation.x=Math.PI/2;m.position.set(x,y,z);return m;}
+function coil(R,W,x,y,z,p){const m=add(new THREE.Mesh(new THREE.CylinderGeometry(R,R,W,48),[coilSide,coilCap,coilCap]),p);m.rotation.x=Math.PI/2;m.position.set(x,y,z);return m;}
+function floorRect(x1,x2,z1,z2,col,op=.22){const m=new THREE.Mesh(new THREE.PlaneGeometry(x2-x1,z2-z1),new THREE.MeshStandardMaterial({color:col,transparent:true,opacity:op,roughness:.9}));
+  m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,.015,(z1+z2)/2);m.receiveShadow=true;scene.add(m);return m;}
+function floorFrame(x1,x2,z1,z2,col){const w=.14,mat=new THREE.MeshStandardMaterial({color:col,roughness:.8});
+  [[x1,x2,z1,z1],[x1,x2,z2,z2],[x1,x1,z1,z2],[x2,x2,z1,z2]].forEach(([a,b,c,d])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(b-a)||w,Math.abs(d-c)||w),mat);m.rotation.x=-Math.PI/2;m.position.set((a+b)/2,.02,(c+d)/2);scene.add(m);});}
+/* 바닥 · 건물 */
+{const f=new THREE.Mesh(new THREE.PlaneGeometry(130,80),new THREE.MeshStandardMaterial({map:concrete,color:0xa9adb2,roughness:.85,metalness:.05}));f.rotation.x=-Math.PI/2;f.position.z=8;f.receiveShadow=true;scene.add(f);
+ const wallM=new THREE.MeshStandardMaterial({color:0x8d96a3,metalness:.5,roughness:.5,map:brushed(150)});
+ box(96,7,.3,wallM,0,3.5,-24);box(.3,7,48,wallM,-48,3.5,0);
+ for(let x=-46;x<=46;x+=8)box(.5,7.2,.5,M.paintB,x,3.6,-23.7);
+}
+/* 구역 바닥 */
+const ZW={x1:-44,x2:-17,z1:-16,z2:16}, ZF={x1:21,x2:30,z1:-16,z2:16};
+floorRect(ZW.x1,ZW.x2,ZW.z1,ZW.z2,0x38bdf8,.08);floorFrame(ZW.x1,ZW.x2,ZW.z1,ZW.z2,0x38bdf8);
+floorRect(ZF.x1,ZF.x2,ZF.z1,ZF.z2,0xf59e0b,.08);floorFrame(ZF.x1,ZF.x2,ZF.z1,ZF.z2,0xf59e0b);
+/* 크레인 레일 */
+box(90,.35,.35,M.yellow,-2,8,-17.5);
+
+
+/* ----- 라인 (단순화한 실제 배치: 언코일러 → 본체 → 리코일러/적재) ----- */
+const strips=[];
+function ribbonStrip(x1,x2,z,y,width,mat){const m=box(x2-x1,.03,width,mat,(x1+x2)/2,y,z);return m;}
+const LV={};
+for(const L of LINES){
+  const z=L.z, g=new THREE.Group();scene.add(g);
+  const paint=L.id==='s1'?M.paintG:L.id==='s2'?M.paintB:M.paintP;
+  floorRect(-14,18,z-3.2,z+3.2,new THREE.Color(L.c).getHex(),.07);
+  box(31,.25,4.6,M.dark,2,.12,z,g); /* 받침 */
+  /* 언코일러 */
+  box(2.2,2.2,.5,paint,-10,1.1,z-1.6,g);cylZ(.18,3.6,M.steel,-10,2.1,z,g);
+  const inCoil=coil(1.25,1.6,-10,2.1,z,g);
+  /* 본체 */
+  box(3.2,2.6,3.4,paint,-4,1.3,z,g);box(3.6,.3,3.8,M.dark,-4,2.75,z,g);
+  box(2.4,2.1,3,paint,1.5,1.05,z,g);
+  for(const x of [-5,-3,1,2])cylZ(.28,3.1,M.steel,x,1.9,z,g);
+  /* 제어반 */
+  box(1.2,2,.6,M.gray,-4,1,z+2.6,g);
+  const strip=new THREE.MeshStandardMaterial({color:0xdfe3e8,metalness:.9,roughness:.22,map:brushed(182)});strip.map.repeat.set(1,8);
+  const st=ribbonStrip(-8.8,L.id==='lv'?8:11.5,z,1.92,1.5,strip);strips.push(strip);
+  const out=new THREE.Group();g.add(out);
+  if(L.id==='lv'){ /* 레벨러: 절단기 + 판 적재대 */
+    box(1.6,2.4,3,paint,8.6,1.2,z,g);box(5.2,.6,2.6,M.wood,13,.3,z,g);
+  }else{ /* 슬리터: 리코일러 */
+    box(1.2,2.6,.5,paint,13.5,1.3,z-1.7,g);cylZ(.18,3.6,M.steel,13.5,2.1,z,g);
+  }
+  /* 대기 코일 자리 */
+  floorFrame(-17,-12,z-2.6,z+2.6,new THREE.Color(L.c).getHex());
+  const queue=new THREE.Group();g.add(queue);
+  LV[L.id]={g,inCoil,st,strip,out,queue,z,paint};
+}
+/* 트럭 */
+function truck(x,z,rot){const g=new THREE.Group();box(3,2.6,2.6,M.truck,4.3,1.6,0,g);box(1.2,1.1,2.4,M.glass,5.2,2.2,0,g);
+  box(7.5,.4,2.6,M.dark,0,.9,0,g);for(const [dx,dz] of [[-2.5,-1.2],[-2.5,1.2],[2,-1.2],[2,1.2],[4.5,-1.2],[4.5,1.2]])cylZ(.5,.4,M.rubber,dx,.5,dz,g);
+  const load=new THREE.Group();g.add(load);g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);return {g,load};}
+const TIN=truck(-24,20.5,Math.PI), TOUT=truck(28,20.5,0);
+
+/* ----- 창고·완제품 코일 (인스턴스) ----- */
+const COILGEO=new THREE.CylinderGeometry(.6,.6,.9,28);COILGEO.rotateX(Math.PI/2);
+function iMesh(n,mats){const m=new THREE.InstancedMesh(COILGEO,mats,n);m.castShadow=m.receiveShadow=true;m.count=0;scene.add(m);return m;}
+const RAWI=iMesh(900,[coilSide,coilCap,coilCap]);
+const FINI=iMesh(500,[M.wrap,coilCap,coilCap]);
+const PALETTE=['#38bdf8','#f472b6','#facc15','#34d399','#fb923c','#a78bfa','#f87171','#22d3ee','#a3e635','#e879f9'];
+let COLOR=new Map();
+const tiles=[];
+function clearTiles(){for(const t of tiles){scene.remove(t);t.geometry.dispose();}tiles.length=0;}
+/* 고객사 블록마다 코일을 열로 쌓음(2단). 코일 1개 = 실제 코일 1개, 넘치면 축소 비율 표시 */
+function layout(inst,area,groups,colFn,tagList){
+  const pitchX=1.35,pitchZ=1.3;const cols=Math.floor((area.x2-area.x1-1)/pitchX),rows=Math.floor((area.z2-area.z1-1)/pitchZ);
+  const cap=cols*rows*2;const total=groups.reduce((s,g)=>s+g.n,0);
+  const scale=total>cap?Math.ceil(total/cap):1;
+  const m=new THREE.Matrix4();let slot=0;let idx=0;
+  for(const g of groups){const n=Math.round(g.n/scale);if(n<=0)continue;
+    const startCol=Math.floor(slot/(rows*2));
+    const startSlot=slot;
+    for(let i=0;i<n&&idx<inst.instanceMatrix.count;i++){const s=slot++;const col=Math.floor(s/(rows*2)),r=(s%(rows*2));const tier=r%2,row=r>>1;
+      const x=area.x1+.9+col*pitchX+(tier?pitchX/2:0),z=area.z1+.9+row*pitchZ,y=.6+tier*1.02;
+      if(col>=cols)break;
+      m.makeTranslation(x,y,z);inst.setMatrixAt(idx++,m);}
+    /* 블록 바닥 색 */
+    const endCol=Math.floor((slot-1)/(rows*2));
+    for(let c=startCol;c<=endCol;c++){const a=c===startCol?(startSlot%(rows*2))>>1:0,b=c===endCol?(((slot-1)%(rows*2))>>1):rows-1;
+      const t=new THREE.Mesh(new THREE.PlaneGeometry(pitchX*.95,(b-a+1)*pitchZ),new THREE.MeshStandardMaterial({color:colFn(g.k),transparent:true,opacity:.55,roughness:.9}));
+      t.rotation.x=-Math.PI/2;t.position.set(area.x1+.9+c*pitchX+pitchX/4,.03,area.z1+.9+(a+b)/2*pitchZ);scene.add(t);tiles.push(t);}
+    const cc=(startCol+endCol)/2;
+    tagList.push({k:g.k,pos:new THREE.Vector3(area.x1+.9+cc*pitchX,2.6,area.z1+.9+((startSlot%(rows*2))>>1)*pitchZ-.2)});
+    /* 블록 시작 경계 */
+  }
+  inst.count=idx;inst.instanceMatrix.needsUpdate=true;
+  return scale;
+}
+function smallCoils(group,n,x0,z0,dx,dz,perRow,mat,R=.6,W=.9){while(group.children.length)group.remove(group.children[0]);
+  for(let i=0;i<n;i++){const r=Math.floor(i/perRow),c=i%perRow;const m=add(new THREE.Mesh(COILGEO,mat),group);m.scale.set(R/.6,R/.6,W/.9);m.position.set(x0+c*dx,R,z0+r*dz);}}
+
+/* ===================== 화면(DOM) ===================== */
+const pins=[];let tags=[];
+function pin(id,c,pos,click){const el=document.createElement('div');el.className='pin';el.style.setProperty('--c',c);el.innerHTML='<div class="b"><div class="t"></div><div class="n"></div></div>';document.body.appendChild(el);el.addEventListener('click',click);const p={id,el,pos};pins.push(p);return p;}
+const P={
+  raw:pin('raw','#38bdf8',new THREE.Vector3(-30,5.2,-15),()=>open('raw')),
+  fin:pin('fin','#f59e0b',new THREE.Vector3(25.5,4.6,-15),()=>open('fin')),
+  in:pin('in','#22d3ee',new THREE.Vector3(-24,4.5,20.5),()=>open('in')),
+  out:pin('out','#fbbf24',new THREE.Vector3(28,4.5,20.5),()=>open('out')),
+};
+for(const L of LINES)P[L.id]=pin(L.id,L.c,new THREE.Vector3(-4,3.4,L.z),()=>open(L.id));
+let tagEls=[];
+function setTags(list){tagEls.forEach(e=>e.remove());tagEls=list.map(t=>{const e=document.createElement('div');e.className='tag3';e.style.setProperty('--c',COLOR.get(t.k)||'#94a3b8');e.textContent=co(D.NAME.get(t.k)||t.k);document.body.appendChild(e);return {e,pos:t.pos};});}
+const v3=new THREE.Vector3();
+function place(){
+  const W=innerWidth,H=innerHeight;
+  for(const p of pins){v3.copy(p.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>0&&x<W&&y>90&&y<H-40;p.el.style.display=vis?'block':'none';p.el.style.left=x+'px';p.el.style.top=y+'px';}
+  for(const t of tagEls){v3.copy(t.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>340&&x<W-20&&y>100&&y<H-50;t.e.style.display=vis?'block':'none';t.e.style.left=x+'px';t.e.style.top=y+'px';}
+}
+
+let S=null,CUR=null;
+const sumW=m=>[...m.values()].reduce((s,g)=>s+g.w,0), sumN=m=>[...m.values()].reduce((s,g)=>s+g.n,0);
+function render(d){
+  CUR=d;S=stateAt(d);
+  $('dt').value=d;
+  const mode=$('mode');
+  if(S.latest){mode.className='real';mode.textContent='그린ERP 지금 상태';}else{mode.className='est';mode.textContent='그날로 되돌려 계산 (추정)';}
+  /* 색: 재고 큰 고객사 순 */
+  const rawG=[...S.raw.values()].filter(g=>g.n>0).sort((a,b)=>b.w-a.w);
+  const finG=[...S.fin.values()].filter(g=>g.n>0).sort((a,b)=>b.w-a.w);
+  const top=[...new Set([...rawG.slice(0,9).map(g=>g.k),...finG.slice(0,4).map(g=>g.k)])].slice(0,9);
+  COLOR=new Map(top.map((k,i)=>[k,PALETTE[i]]));
+  const colFn=k=>COLOR.get(k)||'#64748b';
+  /* 작은 고객사는 '기타'로 묶어서 배치 */
+  const merge=(gs)=>{const big=gs.filter(g=>COLOR.has(g.k)),rest=gs.filter(g=>!COLOR.has(g.k));const o=[...big];if(rest.length)o.push({k:'__etc',w:rest.reduce((s,g)=>s+g.w,0),n:rest.reduce((s,g)=>s+g.n,0),cnt:rest.length});return o;};
+  clearTiles();const tl=[];
+  const rs=layout(RAWI,ZW,merge(rawG),colFn,tl);
+  const fs=layout(FINI,ZF,merge(finG),colFn,tl);
+  D.NAME.set('__etc','그 밖의 고객사');
+  setTags(tl);
+  /* 라인 */
+  for(const L of LINES){const v=LV[L.id],x=S.lines[L.id];const on=x.done.length>0;
+    v.inCoil.visible=on;v.st.visible=on;
+    if(L.id==='lv'){while(v.out.children.length)v.out.remove(v.out.children[0]);
+      const plates=Math.min(14,x.done.length*3);for(let i=0;i<plates;i++)box(4.4,.06,2.2,M.steel,13,.66+i*.07,L.z,v.out);}
+    else smallCoils(v.out,Math.min(12,x.done.length),15.5,L.z-2,1.05,1.3,4,coilSide,.55,.45);
+    smallCoils(v.queue,Math.min(8,x.queue.length),-16.3,L.z-1.8,1.35,1.25,4,coilSide,.55,.9);
+    v.on=on;
+  }
+  /* 트럭 */
+  smallCoils(TIN.load,Math.min(6,S.ins.length),-2.5,-.6,1.3,1.2,4,coilSide,.55,.9);TIN.load.position.y=1.1;
+  smallCoils(TOUT.load,Math.min(6,S.outs.length),-2.5,-.6,1.3,1.2,4,M.wrap,.55,.9);TOUT.load.position.y=1.1;
+  /* 핀 숫자 */
+  const rw=sumW(S.raw),rn=sumN(S.raw),fw=sumW(S.fin),fn=sumN(S.fin);
+  const pinTxt=(p,t,n)=>{p.el.querySelector('.t').textContent=t;p.el.querySelector('.n').innerHTML=n;};
+  pinTxt(P.raw,'원자재 창고',t0(rw)+'t <small>· '+rn+'개'+(rs>1?' · 그림 1개='+rs+'개':'')+'</small>');
+  pinTxt(P.fin,'가공 끝 · 출고 대기',t0(fw)+'t <small>· '+fn+'개'+(fs>1?' · 그림 1개='+fs+'개':'')+'</small>');
+  pinTxt(P.in,'입고',t1(S.ins.reduce((s,r)=>s+(+r.weight||0),0))+'t <small>· '+S.ins.length+'개</small>');
+  pinTxt(P.out,'출고',t1(S.outs.reduce((s,r)=>s+(+r.weight||0),0))+'t <small>· '+S.outs.length+'건</small>');
+  P.in.el.classList.toggle('dim',!S.ins.length);P.out.el.classList.toggle('dim',!S.outs.length);
+  for(const L of LINES){const x=S.lines[L.id];const lw=D.work.filter(w=>w.wt===L.k&&w.pd&&w.pd<d).map(w=>w.pd).sort().pop();pinTxt(P[L.id],L.name+(x.done.length?' · 작업함':' · 이날 작업 없음'),x.done.length?t1(x.w)+'t <small>· '+x.done.length+'코일'+(MONEY&&x.amt?' · '+man(x.amt):'')+'</small>':'<small>대기 '+x.queue.length+'코일'+(lw?' · 마지막 작업 '+lw.slice(5).replace('-','/'):'')+'</small>');P[L.id].el.classList.toggle('dim',!x.done.length);}
+  /* 왼쪽 카드 */
+  const allW=LINES.reduce((s,L)=>s+S.lines[L.id].w,0),allN=LINES.reduce((s,L)=>s+S.lines[L.id].done.length,0),allA=LINES.reduce((s,L)=>s+S.lines[L.id].amt,0);
+  const card=(id,c,l,em,v,s)=>'<div class="kc" data-o="'+id+'" style="--c:'+c+'"><div class="l"><span>'+l+'</span><em>'+em+'</em></div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';
+  $('side').innerHTML=
+    card('raw','#38bdf8','원자재 창고 (가공 전)',S.latest?'지금':'추정',t0(rw)+'<u>t</u>',rn+'개 코일 · '+rawG.length+'개 고객사'+(S.neg<0?' · 일부 고객사 0으로 맞춤':''))+
+    card('lines','#e2e8f0','그날 작업 (3개 라인)',d.slice(5).replace('-','/')+' '+wd(d),t1(allW)+'<u>t</u>',(allN?'':'이날 작업 없음 · 마지막 작업일 '+((WORKDAYS.filter(x=>x<d).pop()||'—').slice(5).replace('-','/'))+' · ')+allN+'코일'+(MONEY&&allA?' · 가공 금액 '+man(allA):'')+' · '+LINES.map(L=>L.name.replace(' ','')+' '+S.lines[L.id].done.length).join(' · '))+
+    card('fin','#f59e0b','가공 끝 · 출고 대기',S.latest?'지금':'추정',t0(fw)+'<u>t</u>',fn+'개 코일 · '+finG.length+'개 고객사')+
+    card('io','#22d3ee','그날 입고 · 출고','',t1(S.ins.reduce((s,r)=>s+(+r.weight||0),0))+'<u>t 입고</u> '+t1(S.outs.reduce((s,r)=>s+(+r.weight||0),0))+'<u>t 출고</u>',S.ins.length+'개 들어옴 · '+S.outs.length+'건 나감');
+  $('side').querySelectorAll('.kc').forEach(e=>e.addEventListener('click',()=>{const o=e.dataset.o;open(o==='lines'?'s2':o==='io'?'out':o);}));
+  /* 범례 */
+  const lg=[...COLOR.entries()].map(([k,c])=>'<div class="i"><span class="sw" style="background:'+c+'"></span>'+esc(co(D.NAME.get(k)||k))+'</div>').join('')+'<div class="i"><span class="sw" style="background:#64748b"></span>그 밖의 고객사</div>';
+  $('legend').innerHTML='<div class="h">바닥 색 = 고객사</div>'+lg;
+  $('foot').innerHTML='<b>읽는 법</b> · 코일 그림 1개 = 실제 코일 1개(많으면 비율 표시). 바닥 색이 고객사. 회색 포장 코일 = 가공 끝·출고 대기. '+
+    (S.latest?'지금 상태는 그린ERP 재고·미불출 그대로':'<b>지난 날은 지금 재고에서 그 뒤 입고·가공·출고를 거꾸로 되돌려 계산한 추정</b>(ERP는 날짜별 재고를 따로 저장하지 않음)')+
+    '. 라인 작업 = 그 날짜에 생산 처리한 작업 지시(그린ERP). 라인 위 띠의 움직임은 연출. 마지막 동기화 '+(SYNC?esc(kst(Date.parse(SYNC)).slice(5,16).replace('T',' ')):'—')+(NAMES?'':' · 고객사 이름 가림')+'.';
+  if(OPEN)open(OPEN);
+}
+/* ----- 오른쪽 상세 ----- */
+let OPEN=null;
+function open(id){OPEN=id;const pb=$('pb');$('panel').classList.add('on');$('legend').style.display='none';
+  const nmk=k=>esc(co(D.NAME.get(k)||k));
+  const custTable=(m,tot)=>'<table><thead><tr><th>고객사</th><th class="n">코일</th><th class="n">무게 t</th><th class="n">비율</th></tr></thead><tbody>'+[...m.values()].filter(g=>g.n>0).sort((a,b)=>b.w-a.w).map(g=>'<tr><td><span class="sw" style="background:'+(COLOR.get(g.k)||'#64748b')+'"></span>'+nmk(g.k)+'</td><td class="n">'+g.n+'</td><td class="n">'+t1(g.w)+'</td><td class="n">'+(tot?Math.round(g.w/tot*100):0)+'%</td></tr>').join('')+'</tbody></table>';
+  const dd=CUR.slice(5).replace('-','/')+' ('+wd(CUR)+')';
+  if(id==='raw'){$('pt').textContent='원자재 창고 · '+dd;const tot=sumW(S.raw);
+    pb.innerHTML='<div class="lead">고객사가 맡긴 가공 전 코일 '+t1(tot)+'t, '+sumN(S.raw)+'개. '+(S.latest?'그린ERP 재고 그대로입니다.':'지금 재고에서 '+esc(CUR)+' 뒤에 들어온 코일을 빼고, 그 뒤에 가공한 코일을 되돌려 놓은 추정입니다.')+'</div>'+custTable(S.raw,tot);}
+  else if(id==='fin'){$('pt').textContent='가공 끝 · 출고 대기 · '+dd;const tot=sumW(S.fin);
+    const rows=[...S.fins].sort((a,b)=>(a.pd||'').localeCompare(b.pd||''));
+    pb.innerHTML='<div class="lead">가공은 끝났지만 아직 나가지 않은 코일 '+t1(tot)+'t, '+sumN(S.fin)+'개.'+(S.latest?' 그린ERP 미불출 목록 그대로입니다.':' 지금 미불출 목록에서 그 뒤 생산분을 빼고, 그날까지 가공해 그 뒤에 나간 코일을 더한 추정입니다.')+' <a href="/stock-unshipped.html" style="color:#93c5fd">재고·미불출 화면 →</a></div>'+custTable(S.fin,tot)+
+      '<div class="sub">코일 목록 <small>오래된 순</small></div><table><thead><tr><th>생산일</th><th>고객사</th><th>코일</th><th>규격</th><th class="n">t</th></tr></thead><tbody>'+rows.slice(0,300).map(r=>'<tr><td>'+esc(r.pd||'—')+'</td><td>'+nmk(r.k)+'</td><td>'+esc(r.coil)+'</td><td>'+esc(r.spec)+'</td><td class="n">'+t1(r.w)+'</td></tr>').join('')+'</tbody></table>';}
+  else if(id==='in'||id==='out'){const isIn=id==='in';const rows=isIn?S.ins:S.outs;$('pt').textContent=(isIn?'입고':'출고')+' · '+dd;
+    pb.innerHTML='<div class="lead">'+(isIn?'그날 들어온 원자재 코일':'그날 나간 제품')+' '+t1(rows.reduce((s,r)=>s+(+r.weight||0),0))+'t, '+rows.length+(isIn?'개':'건')+'. <a href="/inout-flow.html" style="color:#93c5fd">입고·출고 흐름 화면 →</a></div>'+
+      (rows.length?'<table><thead><tr><th>고객사</th><th>코일</th><th>규격</th><th class="n">t</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+nmk(r.k)+'</td><td>'+esc(r.product_name)+'</td><td>'+esc(r.spec)+'</td><td class="n">'+t1(+r.weight||0)+'</td></tr>').join('')+'</tbody></table>':'<div class="lead">없음</div>');}
+  else{const L=LINES.find(l=>l.id===id);const x=S.lines[id];$('pt').textContent=L.name+' · '+dd;
+    const tr=r=>'<tr><td>'+nmk(r.k)+'</td><td>'+esc(r.coil)+'</td><td>'+esc(r.spec)+'</td><td class="n">'+t1(r.w)+'</td>'+(MONEY?'<td class="n">'+(r.amt?man(r.amt):'—')+'</td>':'')+'</tr>';
+    const th='<thead><tr><th>고객사</th><th>코일</th><th>규격</th><th class="n">t</th>'+(MONEY?'<th class="n">금액</th>':'')+'</tr></thead>';
+    const live=id==='s2'?'/slitter2-diorama.html':id==='lv'?'/leveling-diorama.html':null;
+    pb.innerHTML='<div class="lead">그날 생산 처리한 작업 '+x.done.length+'코일, '+t1(x.w)+'t'+(MONEY&&x.amt?', 가공 금액 '+man(x.amt):'')+'. 그날 끝에 남은 작업 대기 '+x.queue.length+'코일 ('+t1(x.qw)+'t).'+(live?' <a href="'+live+'" style="color:#93c5fd">이 장비 실시간 디오라마 →</a>':' 슬리터 1은 장비 데이터 연결 전이라 그린ERP 작업 기록만 보입니다.')+'</div>'+
+      '<div class="sub">그날 작업한 코일</div>'+(x.done.length?'<table>'+th+'<tbody>'+x.done.map(tr).join('')+'</tbody></table>':'<div class="lead">없음</div>')+
+      '<div class="sub">작업 대기 <small>지시는 났고 아직 생산 처리 전 (최근 30일 지시)</small></div>'+(x.queue.length?'<table>'+th+'<tbody>'+x.queue.map(tr).join('')+'</tbody></table>':'<div class="lead">없음</div>');}
+}
+$('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');$('legend').style.display='';});
+
+/* ----- 날짜 조작 ----- */
+const nearestWork=d=>{const a=WORKDAYS.filter(x=>x<=d);return a.length?a[a.length-1]:d;};
+let playT=null;
+function stopPlay(){if(playT){clearInterval(playT);playT=null;$('play').classList.remove('on');$('play').textContent='▶ 10일 돌려 보기';}}
+function bindUI(){
+  const dt=$('dt');dt.min=MIN_D;dt.max=TODAY;
+  dt.addEventListener('change',()=>{stopPlay();if(dt.value)render(dt.value<MIN_D?MIN_D:dt.value>TODAY?TODAY:dt.value);});
+  $('prev').addEventListener('click',()=>{stopPlay();const a=WORKDAYS.filter(x=>x<CUR);render(a.length?a[a.length-1]:addDays(CUR,-1)<MIN_D?MIN_D:addDays(CUR,-1));});
+  $('next').addEventListener('click',()=>{stopPlay();const a=WORKDAYS.filter(x=>x>CUR);render(a.length?a[0]:(addDays(CUR,1)>TODAY?TODAY:addDays(CUR,1)));});
+  $('latest').addEventListener('click',()=>{stopPlay();render(TODAY);});
+  $('play').addEventListener('click',()=>{if(playT){stopPlay();return;}const days=WORKDAYS.slice(-10);if(!days.length)return;let i=0;render(days[0]);
+    $('play').classList.add('on');$('play').textContent='■ 멈춤';playT=setInterval(()=>{i++;if(i>=days.length){stopPlay();return;}render(days[i]);},3500);});
+}
+
+/* ----- 그리기 ----- */
+const clock=new THREE.Clock();
+function tick(){const dt=clock.getDelta();controls.update();
+  for(const L of LINES){const v=LV[L.id];if(v.on){v.strip.map.offset.y-=dt*.8;v.inCoil.rotation.y+=dt*.6;}}
+  renderer.render(scene,camera);place();requestAnimationFrame(tick);}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+async function main(){
+  try{await load();}catch(e){$('load').innerHTML='그린ERP 자료를 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+' · 잠시 뒤 새로고침 해 주세요</small>';return;}
+  $('load').remove();bindUI();
+  const qd=Q.get('date');
+  render(qd&&qd>=MIN_D&&qd<=TODAY?qd:TODAY);
+  tick();
+}
+if(window.STAFF)main();else window.addEventListener('staff-ready',main,{once:true});
+</script>
+</body>
+</html>
