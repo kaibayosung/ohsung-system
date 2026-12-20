@@ -47,11 +47,11 @@
     const issues = []; let lvl = 'ok', big = '가동 중', sub = '';
     const workedToday = rows.some(r => r[6].slice(0, 10) === d) || (F.st.stopped[coil] || []).some(r => r[6].slice(0, 10) === d);
     if ((!P || !P.last) && !workedToday) { lvl = 'na'; big = '작업 없음'; sub = '그날 라인 기록이 없습니다'; }
-    else if (!P || !P.last) { lvl = 'bad'; big = 'PLC 기록 없음'; sub = '판 측정은 있는데 그날 PLC 기록이 비어 있습니다 · 수집 확인 필요'; }
+    else if (!P || !P.last) { lvl = 'na'; big = '라인 꺼짐'; sub = '그날 PLC 기록 없음 = 장비 전원 꺼짐 · 이때 측정 기록은 시험으로 봄'; }
     else {
       let stop = 0; for (let k = t; k > t - 240; k--) { const key = String(Math.floor(k / 60)).padStart(2, '0') + ':' + String(k % 60).padStart(2, '0'); if (P.mv[key]) break; stop++; }
       const plcEnd = hm(P.last);
-      if (t > plcEnd + 3 && rows.length && hm(rows[rows.length - 1][6].slice(11, 16)) > plcEnd + 3) { lvl = 'bad'; big = 'PLC 기록 끊김'; sub = `${P.last} 뒤로 PLC 기록 없음 · 수집 확인 필요`; }
+      if (t > plcEnd + 3 && rows.length && hm(rows[rows.length - 1][6].slice(11, 16)) > plcEnd + 3) { lvl = 'na'; big = '라인 꺼짐'; sub = `${P.last}부터 PLC 기록 없음 = 장비 전원 꺼짐`; }
       else if (stop >= 2) { big = `멈춤 ${stop >= 240 ? '4시간+' : stop + '분'}`; lvl = stop >= 10 ? 'warn' : 'ok'; sub = '롤 속도 0 (PLC)'; }
       else sub = '롤이 돌고 있음 (PLC)';
       // 평탄도 기록 끊김: 최근 5분 중 3분 넘게 돌았는데 판 기록 0
