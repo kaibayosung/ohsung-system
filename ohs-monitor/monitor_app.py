@@ -1186,6 +1186,57 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
     return Response(content=raw, status_code=status, media_type="application/json", headers=h)
 
 
+def _scan_filter(o, rows, mrow, hv, N, nb, L):
+    """가짜 값 거르기(2026-12-20 사용자 요청: 이물질·반사).
+    ① 단면 1개에서만 보이는 튐: 주변(±3칸) 실제 단면 중 같은 쪽으로 60% 넘게 나온 단면이 2개 미만
+    ② 판 끝 튐: 바깥 3칸이 바로 안쪽보다 1.0px 넘게 튐(판 끝 넘겨 잡음·반사)
+    ③ 말이 안 되는 크기: 4px 넘음
+    걸러낸 칸은 같은 줄의 가까운 정상 칸 값으로 바꾸고 목록(o['filtered'])에 남김."""
+    lv1 = (o.get("levels") or [0.6, 1.0])[1]
+    sides = o.get("sides") or ["작업자 쪽", "카메라 쪽"]
+    fake = {}
+    for k in range(nb):
+        if not mrow[k]:
+            continue
+        r = rows[k]
+        for j, v in enumerate(r):
+            if v is None or abs(v) < lv1:
+                continue
+            why = None
+            if abs(v) > 4.0:
+                why = "말이 안 되는 크기"
+            elif (j <= 2 and abs(v - r[3]) > 1.0) or (j >= N - 3 and abs(v - r[N - 4]) > 1.0):
+                why = "판 끝 튐"
+            else:
+                sup = sum(1 for q in range(max(0, k - 3), min(nb, k + 4))
+                          if q < len(hv) and hv[q] and rows[q] and rows[q][j] is not None and rows[q][j] * v > 0 and abs(rows[q][j]) >= 0.6 * abs(v))
+                if sup < 2:
+                    why = "단면 1개에서만"
+            if why:
+                fake[(k, j)] = (v, why)
+    for (k, j) in fake:
+        r = rows[k]
+        good = [q for q in range(N) if (k, q) not in fake and r[q] is not None]
+        if good:
+            q = min(good, key=lambda q: abs(q - j))
+            r[j] = r[q]
+    spots = {}
+    for (k, j), (v, why) in fake.items():
+        zone = 0 if j < N * 0.25 else 2 if j > N * 0.75 else 1
+        key = (zone, why)
+        sp = spots.setdefault(key, {"k0": k, "k1": k, "v": v, "why": why, "where": [sides[0] + " 가장자리", "가운데", sides[1] + " 가장자리"][zone], "cells": 0})
+        sp["k0"], sp["k1"], sp["cells"] = min(sp["k0"], k), max(sp["k1"], k), sp["cells"] + 1
+        if abs(v) > abs(sp["v"]):
+            sp["v"] = v
+    out = []
+    for sp in sorted(spots.values(), key=lambda x: -abs(x["v"])):
+        out.append({"f0": round(sp["k0"] / nb * L), "f1": round((sp["k1"] + 1) / nb * L), "v": round(sp["v"], 2),
+                    "why": sp["why"], "where": sp["where"], "cells": sp["cells"]})
+    o["filtered"] = out[:6]
+    # 걸러낸 칸이 봉우리였던 구역은 뺌
+    o["regions"] = [r for r in (o.get("regions") or []) if (r.get("k"), r.get("j")) not in fake]
+
+
 def _scan_trust(o):
     """측정한 곳만 높이로 보여 주기(2026-12-20, 판 60 확인 후).
     levcut 은 레이저 단면이 없는 앞뒤 끝(filled=2)을 가장 가까운 단면으로 채움 → 단면 7개뿐인 판에서
@@ -1196,6 +1247,7 @@ def _scan_trust(o):
         return
     nb, N, L = len(rows), o.get("N") or 64, o.get("cut") or 2438
     mrow = [bool(rows[k]) and not (k < len(fl) and fl[k] == 2) for k in range(nb)]   # 측정(또는 단면 사이 이음) 줄
+    _scan_filter(o, rows, mrow, hv, N, nb, L)
     best = None
     for k, r in enumerate(rows):
         if not mrow[k]:
