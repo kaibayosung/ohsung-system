@@ -7,7 +7,8 @@
 (function (g) {
   const Q = new URLSearchParams(location.search);
   const FN = Q.get('fn') || 'https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1';
-  const SHOW_NAMES = Q.get('names') === '1';
+  // 고객사 이름: 직원 로그인(minister-auth.js → window.STAFF) 후 기본 표시, ?names=0 이면 가림, ?names=1 이면 항상 표시
+  const showNames = () => Q.get('names') === '1' || (!!g.STAFF && Q.get('names') !== '0');
   const NOW_OVERRIDE = Q.get('now'); // 시험용
 
   async function J(u, ms) {
@@ -48,7 +49,7 @@
   const normCo = s => String(s || '').replace(/\(주\)|㈜|주식회사|\(유\)/g, '').trim();
   function maskName(s) {
     if (!s) return '—';
-    if (SHOW_NAMES) return s;
+    if (showNames()) return s;
     const core = normCo(s);
     if (core.toUpperCase() === 'HANZOOM') return '장비 개발사(시험)';
     return core.slice(0, 2) + '○○';
@@ -101,6 +102,7 @@
   }
 
   async function loadAll(sinceDay) {
+    if (g.STAFF_READY) await g.STAFF_READY; // 직원 로그인 뒤에 데이터를 그림
     const since = sinceDay || '2026-12-07';
     try {
       const rows = await SQL(`select id,captured_at t,plate_seq s,coil_id c,box_idx b,segment_id g,video_start_ms v,final_judge j,rule_score sc,worst_feature wf,worst_x wx from flatness_plate where captured_at>='${since}' order by id`);
