@@ -1155,3 +1155,79 @@ def page_defect_monitor():
 def page_flat_scan():
     """판 입체 등고선 — 레이저 실측 판을 왼쪽→오른쪽 측정 애니메이션으로 (2026-12-20)."""
     return FileResponse(str(STATIC / "flat-scan.html"), media_type="text/html", headers=NOCACHE)
+
+
+# 트래픽 줄인 판 입체 API(2026-12-20) — /flat-scan 전용. levcut 계산을 그대로 읽어서 작게 줄여 보냄(levcut 수정 없음).
+# · 높이 격자: 소수 JSON(판 1장 약 25KB) → 0.02px 단위 1바이트 정수 base64 + gzip(약 3KB)
+# · 지난 날짜는 바뀌지 않으므로 브라우저 캐시 7일(다시 열어도 트래픽 0), 오늘·진행 중은 캐시 안 함
+# · now 는 꼭 필요한 값만(코일·작업 중·마지막 판 번호)
+import base64 as _b64  # noqa: E402
+import gzip as _gz  # noqa: E402
+
+_SCAN_Q = 0.02  # 높이 1단위 = 0.02px (±2.54px까지, 그 위는 2.54로 — 색은 2.5px 이상 같은 색)
+
+
+def _scan_call(path, **kw):
+    for r in app.routes:
+        if getattr(r, "path", None) == path:
+            resp = r.endpoint(**kw)
+            return json.loads(resp.body), resp.status_code
+    return {"error": "no route"}, 500
+
+
+def _scan_send(request: Request, obj, status=200, day=None, live=0):
+    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    past = bool(day) and not live and status == 200 and not obj.get("error") and day < now_kst().strftime("%Y-%m-%d")
+    h = {"Cache-Control": "private, max-age=604800, immutable" if past else "no-store", "Vary": "Accept-Encoding",
+         "X-Raw-Bytes": str(len(raw))}
+    if "gzip" in (request.headers.get("accept-encoding") or "") and len(raw) > 600:
+        raw = _gz.compress(raw, 6)
+        h["Content-Encoding"] = "gzip"
+    return Response(content=raw, status_code=status, media_type="application/json", headers=h)
+
+
+@app.get("/api/scan/now")
+def api_scan_now(request: Request):
+    o, st = _scan_call("/api/cut/now")
+    keep = {k: o.get(k) for k in ("coil", "active", "day", "last", "lastAt", "error")}
+    p = o.get("partial")
+    keep["fed"] = p.get("fed") if p else None
+    return _scan_send(request, keep, st)
+
+
+@app.get("/api/scan/coils")
+def api_scan_coils(request: Request, date: str | None = None):
+    o, st = _scan_call("/api/cut/coils", date=date)
+    for c in o.get("coils") or []:
+        c.pop("company", None)
+    return _scan_send(request, o, st, day=o.get("day") or date)
+
+
+@app.get("/api/scan/sheets")
+def api_scan_sheets(request: Request, coil: str, date: str | None = None, live: int = 0):
+    o, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
+    o["sheets"] = [{k: s.get(k) for k in ("i", "box", "cut", "partial", "hmax", "t")} for s in o.get("sheets") or []]
+    return _scan_send(request, o, st, day=date, live=live)
+
+
+@app.get("/api/scan/surface")
+def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None = None, live: int = 0):
+    o, st = _scan_call("/api/cut/surface", coil=coil, sheet=sheet, date=date, live=live, raw=0)
+    rows = o.pop("rows", None)
+    if rows is not None:
+        N = o.get("N") or (len(next((r for r in rows if r), [])) or 64)
+        buf = bytearray()
+        for r in rows:
+            if not r:
+                buf.extend(b"\x80" * N)  # -128 = 단면 없는 줄
+                continue
+            for v in r:
+                q = 0 if v is None else int(round(v / _SCAN_Q))
+                buf.append(max(-127, min(127, q)) & 0xFF)
+        o["q"] = _b64.b64encode(bytes(buf)).decode("ascii")
+        o["qs"] = _SCAN_Q
+        o["qN"] = N
+    for k in ("filled", "have"):
+        if isinstance(o.get(k), list):
+            o[k] = "".join(str(int(x or 0))[:1] for x in o[k])
+    return _scan_send(request, o, st, day=date, live=live)

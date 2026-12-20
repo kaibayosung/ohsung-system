@@ -7,7 +7,7 @@
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
 <style>
 /* 판 1장이 왼쪽(레벨러)에서 오른쪽(적재)으로 레이저를 지나가며 측정되는 모습을 입체 등고선으로 다시 그림.
-   데이터 = /api/cut/surface (levcut: PLC 절단 1장마다 레이저 실측 단면 → 길이 50mm × 폭 64칸). 읽기만 함. 2026-12-20 */
+   데이터 = /api/scan/surface (levcut: PLC 절단 1장마다 레이저 실측 단면 → 길이 50mm × 폭 64칸). 읽기만 함. 2026-12-20 */
 :root{--bg:#0b1016;--bg2:#101821;--card:#141d27;--card2:#1a2532;--line:#22303f;--line2:#2e3f52;--ink:#eef3f8;--ink2:#a9b6c4;--ink3:#7f8c9b;--acc:#4cc3ff;--ok:#34c47c;--warn:#f5b83d;--ng:#ff5a5f}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 html,body{height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.4 Pretendard,'Noto Sans KR',system-ui,sans-serif;overflow:hidden}
@@ -85,7 +85,7 @@ footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(
     </aside>
   </main>
   <footer>
-    <div class="lab"><span>이 코일의 판 (PLC 절단 순서 · 색 = 가장 큰 높이 · 누르면 그 판)</span><span id="coilSum"></span></div>
+    <div class="lab"><span>이 코일의 판 (PLC 절단 순서 · 색 = 가장 큰 높이 · 누르면 그 판)</span><span><span id="coilSum"></span> · <span id="net" title="이 화면이 개발 PC에서 받은 양(압축 후)"></span></span></div>
     <div id="strip"></div>
   </footer>
 </div>
@@ -93,7 +93,18 @@ footer .lab{display:flex;justify-content:space-between;font-size:14px;color:var(
 'use strict';
 const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);const j=await r.json();if(j&&j.error)throw new Error(j.error);return j;}
+// 트래픽 줄이기: 작게 줄인 /api/scan/* 사용, 지난 날짜는 브라우저 캐시 + 화면 안 메모리(같은 판 다시 보면 0바이트)
+const MEM=new Map();
+async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+  const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error(r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
+  if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>400)MEM.delete(MEM.keys().next().value);}netShow();return j;}
+function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
+  for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
+  const ar=v=>typeof v==='string'?[...v].map(Number):v;return Object.assign(d,{rows,filled:ar(d.filled),have:ar(d.have),q:undefined});}
+const T0=performance.now();
+function netShow(){const e=performance.getEntriesByType('resource').filter(x=>x.name.includes('/api/scan/'));
+  const kb=e.reduce((a,x)=>a+(x.transferSize||x.encodedBodySize||0),0)/1024,h=(performance.now()-T0)/3600e3;
+  $('net').textContent=`받은 데이터 ${kb<1024?kb.toFixed(0)+' KB':(kb/1024).toFixed(1)+' MB'}`+(h>0.05?` · 시간당 약 ${(kb/1024/h).toFixed(1)} MB`:'');}
 const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 const HC=['#b8c0cc','#f2d16b','#f0a040','#e8743a','#d94a3a'];
 let LV=[0.6,1.0,1.5,2.5],LVN=['평평','조금','주의','많이','불량'];
@@ -105,7 +116,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 데이터 ──
 async function loadCoils(day,want){
   S.day=day;$('day').value=day;$('coil').innerHTML='<option>불러오는 중…</option>';
-  try{const j=await api(`api/cut/coils?date=${enc(day)}`);const cs=j.coils||[];
+  try{const j=await api(`api/scan/coils?date=${enc(day)}`,day<kstToday());const cs=j.coils||[];
     if(!cs.length){$('coil').innerHTML='<option value="">이 날 작업 없음</option>';S.coil=null;S.sheets=[];strip();show(null,'이 날은 레벨링 PLC 기록이 없습니다 (장비 전원 꺼짐).<br>다른 날짜를 골라 주세요.');return;}
     $('coil').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}">${esc(c.coil)} · ${esc(c.from)}~${esc(c.to)}</option>`).join('');
     const c=(want&&cs.find(x=>x.coil===want))?want:cs[cs.length-1].coil;$('coil').value=c;await loadCoil(c);
@@ -113,7 +124,7 @@ async function loadCoils(day,want){
 }
 async function loadCoil(c,keepI){
   S.coil=c;show(null,'판 목록을 계산하는 중… (처음 여는 코일은 10초쯤 걸립니다)');
-  try{const j=await api(`api/cut/sheets?coil=${enc(c)}&date=${enc(S.day)}${S.live?'&live=1':''}`);S.meta=j.meta;S.sheets=(j.sheets||[]);
+  try{const j=await api(`api/scan/sheets?coil=${enc(c)}&date=${enc(S.day)}${S.live?'&live=1':''}`,(S.day<kstToday()&&!S.live));S.meta=j.meta;S.sheets=(j.sheets||[]);
     const done=S.sheets.filter(s=>!s.partial);
     $('coilSum').textContent=`${done.length}장 절단 · ${S.meta&&S.meta.spec?S.meta.spec:''}`;
     const want=keepI??(qs.get('sheet')?+qs.get('sheet'):null);
@@ -124,7 +135,7 @@ async function loadCoil(c,keepI){
 function worstOrLast(done){if(!done.length)return null;if(S.live)return done[done.length-1].i;let b=done[0];for(const s of done)if(Math.abs(s.hmax||0)>Math.abs(b.hmax||0))b=s;return b.i;}
 async function loadSheet(i){
   S.i=i;$('sheetNo').textContent='판 '+i;strip();
-  try{const d=await api(`api/cut/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${S.live?'&live=1':''}`);
+  try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${S.live?'&live=1':''}`,(S.day<kstToday()&&!S.live)||(S.live&&i<S.lastLive));
     if(d.levels&&d.levels.length===4)LV=d.levels;if(d.levelNames)LVN=d.levelNames;
     if(!d.rows||!d.rows.some(r=>r)){show(null,'이 판은 레이저 단면이 없습니다 (단면 수집 전이거나 판정 불가 구간)');side(d);return;}
     S.d=prep(d);$('msg').style.display='none';side(d);start();
@@ -246,20 +257,27 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 
 // 실시간: 오늘 작업 중이면 새 판이 잘릴 때마다 자동으로 그 판을 측정 그림으로
 async function poll(){
-  try{const n=await api('api/cut/now');const on=!!(n.active&&n.coil);$('live').style.display=on&&S.live?'inline-flex':'none';
+  try{const n=await api('api/scan/now');const on=!!(n.active&&n.coil);$('live').style.display=on&&S.live?'inline-flex':'none';
     if(!on||!S.live)return;
     if(n.coil!==S.coil||n.day!==S.day){S.day=n.day;$('day').value=n.day;await loadCoils(n.day,n.coil);return;}
-    if(n.last!=null&&n.last!==S.lastLive){S.lastLive=n.last;await loadCoil(S.coil,n.last);}
+    if(n.last!=null&&n.last!==S.lastLive){const prev=S.lastLive;S.lastLive=n.last;
+      // 새 판 1장만 받음(판 목록 전체를 다시 받지 않음). 여러 장을 놓쳤으면 그때만 목록을 다시 받음
+      if(prev==null||n.last-prev!==1||!S.sheets.length){await loadCoil(S.coil,n.last);return;}
+      await loadSheet(n.last);const d=S.d;
+      if(!S.sheets.find(x=>x.i===n.last)){S.sheets=S.sheets.filter(x=>!x.partial);S.sheets.push({i:n.last,box:d&&d.box,cut:d&&d.cut,hmax:d&&d.max?d.max.v:null,partial:false});}
+      $('coilSum').textContent=`${S.sheets.filter(x=>!x.partial).length}장 절단 · ${S.meta&&S.meta.spec?S.meta.spec:''}`;strip();}
   }catch(e){}
 }
 (async()=>{
   requestAnimationFrame(frame);
   let day=qs.get('date'),coil=qs.get('coil');
-  if(!day){try{const n=await api('api/cut/now');if(n.coil){day=n.day;coil=coil||n.coil;S.live=!!n.active;S.lastLive=n.last;}}catch(e){}}
+  if(!day){try{const n=await api('api/scan/now');if(n.coil){day=n.day;coil=coil||n.coil;S.live=!!n.active;S.lastLive=n.last;}}catch(e){}}
   await loadCoils(day||kstToday(),coil);
   $('lgBar').innerHTML=HC.map(h=>`<i style="background:${h}"></i>`).join('');
   $('lgTxt').textContent=`평평 → ${LV[3]}px 이상`;
-  setInterval(poll,5000);
+  // 묻는 간격: 작업 중이고 화면이 보일 때 5초, 작업 없을 때 60초, 화면이 가려지면(다른 탭·꺼짐) 멈춤
+  let tm=null;const sched=()=>{clearTimeout(tm);if(document.hidden)return;tm=setTimeout(async()=>{await poll();sched();},S.live?5000:60000);};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();sched();});sched();
 })();
 </script>
 </body>
