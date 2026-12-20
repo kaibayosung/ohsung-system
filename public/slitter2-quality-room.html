@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>오성철강 슬리터 2 품질 관제</title>
+<script src="/minister-auth.js"></script>
+
 <meta name="claude:search" content="A large-screen quality control room for a steel slitting and leveling plant. Real AI inspection photos rotate in large frames, a wall of cut sheets is coloured by AI judgement, and coil tables show inspections per coil. Like a factory quality dashboard or inspection command centre.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -97,7 +99,7 @@ body.lock .hide-lock{display:none!important}
     <div class="thumbs" id="s2thumbs"></div>
     <div class="sub" id="s2mapT">코일 길이 지도</div>
     <div><div class="map" id="s2map"></div><div class="legend" id="s2leg"></div></div>
-    <div id="s2day" class="dayn"></div><div class="tw"><table><thead><tr><th>코일</th><th>고객사 · 규격</th><th>시간</th><th style="text-align:right">AI 의심 위치</th></tr></thead><tbody id="s2tbl"></tbody></table></div>
+    <div id="s2day" class="dayn"></div><div class="tw"><table><thead><tr><th>코일</th><th>고객사 · 규격</th><th>시간</th><th style="text-align:right">AI 검출 위치</th></tr></thead><tbody id="s2tbl"></tbody></table></div>
   </section>
   <section class="col lv">
     <h2><span class="tag">레벨링</span>판 1장마다 평탄도·표면 <small>레이저 평탄도 · 표면 카메라</small></h2>
@@ -105,17 +107,17 @@ body.lock .hide-lock{display:none!important}
     <div class="thumbs" id="lvthumbs"></div>
     <div class="sub" id="lvwallT">판 지도</div>
     <div class="wall" id="lvwall"></div>
-    <div class="legend"><span><i style="background:var(--ok)"></i>AI 판정 이상 없음</span><span><i style="background:var(--warn)"></i>AI가 사람 확인을 요청한 판 (불량 확정 아님)</span></div>
-    <div id="lvday" class="dayn"></div><div class="tw"><table><thead><tr><th>코일</th><th>고객사 · 규격</th><th>시간</th><th style="text-align:right">판</th><th style="text-align:right">확인 필요 판</th></tr></thead><tbody id="lvtbl"></tbody></table></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>AI 판정 이상 없음</span><span><i style="background:var(--warn)"></i>AI가 불량으로 판정한 판 (사람 확인 전)</span></div>
+    <div id="lvday" class="dayn"></div><div class="tw"><table><thead><tr><th>코일</th><th>고객사 · 규격</th><th>시간</th><th style="text-align:right">판</th><th style="text-align:right">불량 판정 판</th></tr></thead><tbody id="lvtbl"></tbody></table></div>
   </section>
 </main>
-<footer id="foot">실데이터 · 그린ERP 작업 지시 + 세이지 빔스 비전 검사 + 레벨링 평탄도·표면 측정. AI 판정은 사람이 확인하기 전 기록이며 불량 확정이 아닙니다. 고객사 이름은 시연용으로 가렸습니다.</footer>
+<footer id="foot">실데이터 · 그린ERP 작업 지시 + 세이지 빔스 비전 검사 + 레벨링 평탄도·표면 측정. AI 판정은 사람이 확인하기 전 기록입니다. 고객사 이름은 시연용으로 가렸습니다.</footer>
 <script>window.LOCK_LINE='s2';</script>
 <script>
 {
 const Q=new URLSearchParams(location.search);
 const FN=Q.get('fn')||'https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1';
-const NAMES=Q.get('names')==='1';
+const NAMES=Q.get('names')!=='0';
 const $=i=>document.getElementById(i);
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=0)=>v==null||isNaN(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
@@ -125,11 +127,11 @@ const dayAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().s
 async function J(u,ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
 /* 고객사 이름 가리기 (시연 기본). ?names=1 이면 실제 이름 */
 const CO={};const co=n=>{if(NAMES||!n)return n||'';if(!CO[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;CO[n]='고객사 '+String.fromCharCode(65+h%26);}return CO[n];};
-$('foot').textContent='실데이터 · 그린ERP 작업 지시 + 세이지 빔스 비전 검사 + 레벨링 평탄도·표면 측정. AI 판정은 사람이 확인하기 전 기록이며 불량 확정이 아닙니다.'+(NAMES?'':' 고객사 이름은 가렸습니다.');
+$('foot').textContent='실데이터 · 그린ERP 작업 지시 + 세이지 빔스 비전 검사 + 레벨링 평탄도·표면 측정. AI 판정은 사람이 확인하기 전 기록입니다.'+(NAMES?'':' 고객사 이름은 가렸습니다.');
 const LOCK=window.LOCK_LINE||Q.get('line');
 if(LOCK==='s2'||LOCK==='lv'){document.body.classList.add('lock');document.querySelector(LOCK==='s2'?'.col.lv':'.col.s2').classList.add('hide-lock');
   const nm=LOCK==='s2'?'슬리터 2':'레벨링';document.title=`오성철강 ${nm} 품질 관제`;
-  document.querySelector('header h1').innerHTML=`오성철강 ${nm} 품질 관제 <small>${LOCK==='s2'?'AI 카메라가 코일 전체 길이를 검사하고 의심 위치를 기록합니다':'잘린 판 1장마다 레이저 평탄도와 표면 카메라로 검사합니다'}</small>`;}
+  document.querySelector('header h1').innerHTML=`오성철강 ${nm} 품질 관제 <small>${LOCK==='s2'?'AI 카메라가 코일 전체 길이를 검사하고 검출 위치를 기록합니다':'잘린 판 1장마다 레이저 평탄도와 표면 카메라로 검사합니다'}</small>`;}
 const SHOWMONEY=Q.get('money')!=='0';const man=v=>v>=1e8?fmt(v/1e8,2)+'억원':fmt(v/1e4,0)+'만원';
 if(SHOWMONEY)document.head.insertAdjacentHTML('beforeend','<style>.kpis{grid-template-columns:repeat(5,minmax(0,1fr))}.kpi.m b{color:#fde68a}</style>');
 const S={pick:null,s2day:null,lvday:null,s2:[],s2coil:null,s2defs:[],s2i:0,lv:[],lvq:{},lvcoil:null,lvimgs:[],lvi:0,auto:true,err:false};
@@ -154,21 +156,21 @@ async function load(pick){S.pick=pick;$('day').value=pick;S.err=false;
   const c2=S.s2.find(c=>+c.ng>0)||S.s2[0];if(c2)pickS2(c2.coil);else{$('s2stage').innerHTML='<div class="ph">최근 10일 동안 슬리터 2 작업이 없습니다</div>';$('s2thumbs').innerHTML='';$('s2map').innerHTML='';}
   const c3=S.lv[0];if(c3)pickLv(c3.coil);else{$('lvstage').innerHTML='<div class="ph">최근 10일 동안 레벨링 작업이 없습니다</div>';$('lvthumbs').innerHTML='';$('lvwall').innerHTML='';}}
 function lvStats(){let n=0,f=0;S.lv.forEach(c=>{const r=S.lvq[c.coil+'|'+S.lvday];if(r){n+=r.n;f+=Object.keys(r.flag).length;}else n+=+c.sheets||0;});return{n,f};}
-function kpis(){if(S.err){$('kpis').innerHTML=['검사한 코일','검사한 철판 무게','슬리터 2 AI 의심 위치','레벨링 확인 필요 판'].map(s=>`<div class="kpi"><b>-</b><span>${s}</span><em>연결 안 됨</em></div>`).join('');return;}
+function kpis(){if(S.err){$('kpis').innerHTML=['검사한 코일','검사한 철판 무게','슬리터 2 AI 검출 위치','레벨링 불량 판정 판'].map(s=>`<div class="kpi"><b>-</b><span>${s}</span><em>연결 안 됨</em></div>`).join('');return;}
   const s2=S.s2,lv=S.lv,ng=s2.reduce((x,c)=>x+(+c.ng||0),0),st=lvStats();
   const card=([b,s,e,c])=>`<div class="kpi ${c||''}"><b>${esc(b)}</b><span>${esc(s)}</span><em>${esc(e)}</em></div>`;
   const a2=s2.reduce((x,c)=>x+(+c.amount||0),0),al=lv.reduce((x,c)=>x+(+c.amount||0),0);
   const mk=(v,e)=>SHOWMONEY?[[man(v),'가공 금액',e,'m']]:[];
   if(LOCK==='s2'){const t=s2.reduce((x,c)=>x+(+c.uweight||+c.oweight||0),0)/1000,cams=Math.max(0,...s2.map(c=>+c.cams||0));
-    $('kpis').innerHTML=[[fmt(s2.length),'전수 검사한 코일',`작업일 ${md(S.s2day)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(ng)+'곳','AI 의심 위치','사람 확인 전 · 불량 확정 아님'],[fmt(cams)+'대','검사 카메라','슬리팅 이전 · 이후'],...mk(a2,`작업일 ${md(S.s2day)} · 그린ERP 기준`)].map(card).join('');return;}
+    $('kpis').innerHTML=[[fmt(s2.length),'전수 검사한 코일',`작업일 ${md(S.s2day)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(ng)+'곳','AI 검출 위치','사람 확인 전 AI 판정'],[fmt(cams)+'대','검사 카메라','슬리팅 이전 · 이후'],...mk(a2,`작업일 ${md(S.s2day)} · 그린ERP 기준`)].map(card).join('');return;}
   if(LOCK==='lv'){const t=lv.reduce((x,c)=>x+(+c.weight||0),0)/1000;
-    $('kpis').innerHTML=[[fmt(lv.length),'전수 검사한 코일',`작업일 ${md(S.lvday)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(st.n)+'장','판 전수 측정','판마다 레이저 평탄도 + 표면 카메라'],[fmt(st.f)+'장','확인 필요 판',`전체의 ${st.n?Math.round(st.f/st.n*100):0}% · 불량 확정 아님`],...mk(al,`작업일 ${md(S.lvday)} · 그린ERP 기준`)].map(card).join('');return;}
+    $('kpis').innerHTML=[[fmt(lv.length),'전수 검사한 코일',`작업일 ${md(S.lvday)}`],[fmt(t,1)+'t','검사한 철판 무게','작업 지시(그린ERP) 기준'],[fmt(st.n)+'장','판 전수 측정','판마다 레이저 평탄도 + 표면 카메라'],[fmt(st.f)+'장','불량 판정 판',`전체의 ${st.n?Math.round(st.f/st.n*100):0}% · 사람 확인 전`],...mk(al,`작업일 ${md(S.lvday)} · 그린ERP 기준`)].map(card).join('');return;}
   const t2=s2.reduce((x,c)=>x+(+c.uweight||+c.oweight||0),0)/1000,tl=lv.reduce((x,c)=>x+(+c.weight||0),0)/1000;
   const dd=S.s2day===S.lvday?md(S.s2day):`슬리터 ${md(S.s2day)} · 레벨링 ${md(S.lvday)}`;
   $('kpis').innerHTML=[[fmt(s2.length+lv.length),'전수 검사한 코일',`슬리터 2 ${fmt(s2.length)} · 레벨링 ${fmt(lv.length)} (${dd})`],
    [fmt(t2+tl,1)+'t','검사한 철판 무게',`슬리터 2 ${fmt(t2,1)}t · 레벨링 ${fmt(tl,1)}t`],
-   [fmt(ng)+'곳','슬리터 2 AI 의심 위치','사람 확인 전 · 불량 확정 아님'],
-   [`${fmt(st.f)} / ${fmt(st.n)}장`,'레벨링 확인 필요 판 / 전체','판마다 레이저 평탄도 + 표면 카메라'],...mk(a2+al,`슬리터 2 ${man(a2)} · 레벨링 ${man(al)}`)]
+   [fmt(ng)+'곳','슬리터 2 AI 검출 위치','사람 확인 전 AI 판정'],
+   [`${fmt(st.f)} / ${fmt(st.n)}장`,'레벨링 불량 판정 판 / 전체','판마다 레이저 평탄도 + 표면 카메라'],...mk(a2+al,`슬리터 2 ${man(a2)} · 레벨링 ${man(al)}`)]
    .map(card).join('');}
 function tables(){const mx=Math.max(1,...S.s2.map(c=>+c.ng||0));
   $('s2tbl').innerHTML=S.s2.map(c=>`<tr data-c="${esc(c.coil)}" class="${c.coil===S.s2coil?'sel':''}"><td>${esc(c.coil)}</td><td>${esc(co(c.company))} · <span class="note">${esc(c.spec)}</span></td><td>${esc(c.work_start||'')}~${esc(c.work_end||'')}</td><td class="n">${fmt(c.ng)}<div class="bar"><i style="width:${(+c.ng||0)/mx*100}%;background:var(--s2)"></i></div></td></tr>`).join('')||'<tr><td colspan="4" class="note">작업 없음</td></tr>';
@@ -179,7 +181,7 @@ $('lvtbl').addEventListener('click',e=>{const r=e.target.closest('tr[data-c]');i
 const imgS2=r=>FN+'/vims'+(r.image_url||'');
 async function pickS2(coil){S.s2coil=coil;tables();const v=await J(FN+'/vims?mode=coil&key='+encodeURIComponent(coil)+'&ng=1&date='+S.s2day).catch(()=>null);
   const all=v&&v.results||[];const defs=all.filter(r=>r.image_url);S.s2defs=defs.slice().sort((a,b)=>(+b.max_score)-(+a.max_score));S.s2i=0;
-  $('s2mapT').textContent=`코일 길이 지도 — ${coil} · AI 의심 ${fmt(all.length)}곳의 실제 위치 (사람 확인 전)`;
+  $('s2mapT').textContent=`코일 길이 지도 — ${coil} · AI 검출 ${fmt(all.length)}곳의 실제 위치 (사람 확인 전)`;
   const mxd=Math.max(1,...all.map(r=>+r.distance||0)),cls={};
   $('s2map').innerHTML=all.map(r=>{cls[r.class_name]=r.class_color;return `<i title="${esc(r.class_name)} ${fmt(+r.distance)}m" style="left:${(+r.distance||0)/mxd*99}%;background:${esc(r.class_color||'#f87171')}"></i>`;}).join('')+
    [0,.25,.5,.75,1].map(f=>`<span class="ax" style="left:${f*95}%">${fmt(mxd*f)}m</span>`).join('');
@@ -187,8 +189,8 @@ async function pickS2(coil){S.s2coil=coil;tables();const v=await J(FN+'/vims?mod
   $('s2thumbs').innerHTML=S.s2defs.slice(0,6).map((r,i)=>`<img data-i="${i}" src="${esc(imgS2(r))}" alt="" loading="lazy">`).join('');
   showS2();}
 function showS2(){const r=S.s2defs[S.s2i];const st=$('s2stage');
-  if(!r){st.innerHTML='<div class="ph">이 코일은 AI 의심 기록이 없습니다</div>';return;}
-  st.innerHTML=`<img src="${esc(imgS2(r))}" alt=""><div class="scan"></div><div class="badge">${esc(String(r.camera_name||'').replace('[실시간] ','').replace(/슬리팅/,'카메라: 슬리팅'))}</div><div class="cap"><b style="color:${esc(r.class_color||'#f87171')}">${esc(r.class_name||'')} 의심</b><span>코일 시작에서 ${fmt(+r.distance)}m 지점 · ${esc(new Date(+r.inspection_time+9*3600e3).toISOString().slice(11,16))} · 사람 확인 전</span></div>`;
+  if(!r){st.innerHTML='<div class="ph">이 코일은 AI 검출 기록이 없습니다</div>';return;}
+  st.innerHTML=`<img src="${esc(imgS2(r))}" alt=""><div class="scan"></div><div class="badge">${esc(String(r.camera_name||'').replace('[실시간] ','').replace(/슬리팅/,'카메라: 슬리팅'))}</div><div class="cap"><b style="color:${esc(r.class_color||'#f87171')}">${esc(r.class_name||'')} 검출</b><span>코일 시작에서 ${fmt(+r.distance)}m 지점 · ${esc(new Date(+r.inspection_time+9*3600e3).toISOString().slice(11,16))} · 사람 확인 전</span></div>`;
   document.querySelectorAll('#s2thumbs img').forEach(x=>x.classList.toggle('on',+x.dataset.i===S.s2i));}
 $('s2thumbs').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!=null){stopAuto();S.s2i=+i;showS2();}});
 const imgLv=x=>FN+'/leveling-quality?mode=img&id='+x.id;
@@ -199,12 +201,12 @@ async function pickLv(coil){S.lvcoil=coil;const c=S.lv.find(x=>x.coil===coil)||{
   const sf=defs.filter(x=>x.hasImg&&x.kind==='sf').filter(pickOne).slice(0,3),fl=defs.filter(x=>x.hasImg&&x.kind==='fl'&&x.warp!=null&&+x.warp<=25).filter(pickOne).slice(0,3);
   S.lvimgs=[...sf,...fl];S.lvi=0;
   const nf=Object.keys(flag).length;
-  $('lvwallT').textContent=`판 지도 — ${coil} · ${fmt(n)}장 전수 측정 · 이상 없음 ${fmt(n-nf)}장 · 확인 필요 ${fmt(nf)}장`;
-  let w='';for(let i=1;i<=n;i++)w+=`<span class="${flag[i]?'w':''}" title="판 ${i}${flag[i]?' · '+[...new Set(flag[i].map(x=>x.kind==='sf'?'표면':'평탄도'))].join(', ')+' 확인 필요':''}"></span>`;$('lvwall').innerHTML=w;
+  $('lvwallT').textContent=`판 지도 — ${coil} · ${fmt(n)}장 전수 측정 · 이상 없음 ${fmt(n-nf)}장 · 불량 판정 ${fmt(nf)}장`;
+  let w='';for(let i=1;i<=n;i++)w+=`<span class="${flag[i]?'w':''}" title="판 ${i}${flag[i]?' · '+[...new Set(flag[i].map(x=>x.kind==='sf'?'표면':'평탄도'))].join(', ')+' 불량 판정':''}"></span>`;$('lvwall').innerHTML=w;
   $('lvthumbs').innerHTML=S.lvimgs.map((x,i)=>`<img data-i="${i}" src="${esc(imgLv(x))}" alt="" loading="lazy">`).join('');showLv();}
 function showLv(){const x=S.lvimgs[S.lvi],st=$('lvstage');if(!x){st.innerHTML='<div class="ph">이 코일은 AI 확인 요청 사진이 없습니다</div>';document.querySelectorAll('#lvwall span').forEach(s=>s.classList.remove('now'));return;}
   const no=+(x.abs||x.sheet);
-  st.innerHTML=`<img class="raw" src="${esc(imgLv(x))}" alt=""><div class="badge">${x.kind==='sf'?'표면 카메라':'평탄도 레이저'} · ${fmt(no)}번째 판</div><div class="cap"><b style="color:${x.kind==='sf'?'var(--lv)':'var(--warn)'}">${x.kind==='sf'?'표면 확인 필요':'평탄도 확인 필요'}</b><span>${esc(String(x.at||'').slice(11,16))} · AI가 사람 확인을 요청 · 불량 확정 아님</span></div>`;
+  st.innerHTML=`<img class="raw" src="${esc(imgLv(x))}" alt=""><div class="badge">${x.kind==='sf'?'표면 카메라':'평탄도 레이저'} · ${fmt(no)}번째 판</div><div class="cap"><b style="color:${x.kind==='sf'?'var(--lv)':'var(--warn)'}">${x.kind==='sf'?'표면 불량 판정':'평탄도 불량 판정'}</b><span>${esc(String(x.at||'').slice(11,16))} · AI 불량 판정 · 사람 확인 전</span></div>`;
   document.querySelectorAll('#lvwall span').forEach((s,i)=>s.classList.toggle('now',i+1===no));
   document.querySelectorAll('#lvthumbs img').forEach(y=>y.classList.toggle('on',+y.dataset.i===S.lvi));}
 $('lvthumbs').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!=null){stopAuto();S.lvi=+i;showLv();}});

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>오성철강 레벨링 현장 디오라마</title>
+<script src="/minister-auth.js"></script>
+
 <meta name="claude:search" content="A 3D diorama of a steel processing plant with a slitting line and a leveling line, drawn to look like real equipment. Numbered pins on the machines open panels describing AI inspection, real-time flatness measurement and data services, with an auto tour and a data-flow view. Like a factory digital twin or showroom model.">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/OrbitControls":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js","three/RoomEnvironment":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js"}}
@@ -168,15 +170,15 @@ const Q0=new URLSearchParams(location.search);
 /* ===================== 서비스 목록 (단계·문구는 여기서 고치면 됩니다) ===================== */
 const MET={
  's2-plc':[['s2.speed','라인 속도','m/min'],['s2.uten','언코일러 텐션',''],['s2.udia','코일 지름','mm']],
- 's2-vision':[['s2.ng','AI 의심 위치 (사람 확인 전)','곳'],['s2.cams','촬영 카메라','대'],['s2.done','완료 코일','개']],
+ 's2-vision':[['s2.ng','AI 검출 위치 (사람 확인 전)','곳'],['s2.cams','촬영 카메라','대'],['s2.done','완료 코일','개']],
  's2-tablet':[['s2.coil','진행 중 코일',''],['s2.status','상태',''],['s2.len','작업 길이','m']],
  's2-analysis':[['s2.rspeed','리코일러 속도','m/min'],['s2.len','작업 길이','m'],['s2.ton','처리 (작업일)','t']],
  'lv-tension':[['lv.speed','설정 속도',''],['lv.cycle','1회 절단 시간','초'],['lv.cutlen','절단 길이','mm']],
  'lv-helper':[['lv.speed','설정 속도',''],['lv.cutlen','절단 길이','mm'],['lv.cycle','1회 절단 시간','초']],
  'lv-surface':[['lv.surf','표면 확인 요청','건'],['lv.flatd','평탄도 확인 요청','건'],['lv.done','완료 코일','개']],
  'lv-laser':[['lv.last','마지막 판','#'],['lv.lastmax','최대 휨','px'],['lv.lastg','판정','']],
- 'lv-plate':[['lv.cnt0','이상 없음','장'],['lv.cnt1','주의','장'],['lv.cnt2','확인 필요','장']],
- 'lv-tablet':[['lv.coil','코일',''],['lv.sheets','자른 판','장'],['lv.cnt2','확인 필요','장']],
+ 'lv-plate':[['lv.cnt0','이상 없음','장'],['lv.cnt1','주의','장'],['lv.cnt2','불량 판정','장']],
+ 'lv-tablet':[['lv.coil','코일',''],['lv.sheets','자른 판','장'],['lv.cnt2','불량 판정','장']],
  'cm-erp':[['erp.coils','작업 지시 (작업일)','코일'],['erp.ton','처리 (작업일)','t'],['erp.sync','마지막 동기화','']],
  'cm-server':[['srv.api','연결된 데이터','곳'],['srv.age','PLC 최신','초 전'],['srv.mode','상태','']],
 };
@@ -465,7 +467,7 @@ function plateMat(bad){return new THREE.MeshStandardMaterial({color:bad?0xf0d6d6
 // 레벨링 불량 태블릿
 const lvtab=tablet(-8,Z2+3.0,0,(g,w,h)=>{const bad=live.dfx>0;g.fillStyle='#0b1220';g.fillRect(0,0,w,h);
   g.fillStyle=bad?'#dc2626':'#1e293b';g.fillRect(0,0,w,78);g.fillStyle='#fff';g.font=`800 38px ${FONT}`;
-  g.fillText((bad?'⚠ 확인 필요  CHECK  — 판 #':'이상 없음  OK  — 판 #')+(+live.plate||'-'),24,52);
+  g.fillText((bad?'⚠ 불량 판정  DEFECT  — 판 #':'이상 없음  OK  — 판 #')+(+live.plate||'-'),24,52);
   // 판 지도
   const x0=40,y0=120,pw=720,ph=300;g.fillStyle='#cbd5e1';g.fillRect(x0,y0,pw,ph);
   for(let i=0;i<19;i++){const x=x0+18+i*(pw-36)/18;g.fillStyle='#64748b';g.fillRect(x,y0+8,2,ph-16);}
@@ -512,7 +514,7 @@ function paintHolo(get,dbz,n,st,mx,txt2){const pos=hGeo.attributes.position,col=
   secLines.forEach((l,k)=>{const u=(k+.5)/19,p=l.geometry.attributes.position;for(let j=0;j<33;j++){const w=j/32;let v=get(u,w)||0;if(Math.abs(v)<dbz)v=0;p.setXYZ(j,(u-.5)*L,v*.15+.012,(w-.5)*Wd);}p.needsUpdate=true;});
   hLabel.f=()=>{const c=hLabel.t.image,g=c.getContext('2d');g.clearRect(0,0,1024,200);g.fillStyle=st==='wait'?'rgba(51,65,85,.92)':st==='bad'?'rgba(194,110,3,.94)':st==='warn'?'rgba(180,83,9,.92)':'rgba(21,128,61,.9)';
     g.beginPath();g.roundRect(0,0,1024,200,30);g.fill();g.fillStyle='#fff';g.font=`800 64px ${FONT}`;
-    g.fillText(st==='wait'?'판 정보 대기 중':`판 #${n}  ${st==='bad'?'확인 필요':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 42px ${FONT}`;g.fillText(txt2,36,160);hLabel.t.needsUpdate=true;};hLabel.f();
+    g.fillText(st==='wait'?'판 정보 대기 중':`판 #${n}  ${st==='bad'?'불량 판정':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 42px ${FONT}`;g.fillText(txt2,36,160);hLabel.t.needsUpdate=true;};hLabel.f();
   PL.n=n;PL.st=st==='wait'?null:st;PL.mx=mx;live.plate=n;live.dfx=(st==='bad'||st==='warn')?6:0;}
 function showPlateReal(d,now){const R=d.rows,nb=d.nb,N=d.N;if(!R||!nb||!N)return;
   if(d.cutsPx)CUTS=d.cutsPx;
@@ -536,7 +538,7 @@ function showPlate(n,bad){if(D.ok.defect)return;const f=makeWave(bad);const pos=
   const st=mx>=1.5?'bad':mx>=1.0?'warn':'ok';
   hLabel.f=()=>{const c=hLabel.t.image,g=c.getContext('2d');g.clearRect(0,0,1024,200);g.fillStyle=st==='bad'?'rgba(185,28,28,.92)':st==='warn'?'rgba(180,83,9,.92)':'rgba(21,128,61,.9)';
     g.beginPath();g.roundRect(0,0,1024,200,30);g.fill();g.fillStyle='#fff';g.font=`800 64px ${FONT}`;
-    g.fillText(`시연 예시 · 판 #${n}  ${st==='bad'?'확인 필요':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 44px ${FONT}`;
+    g.fillText(`시연 예시 · 판 #${n}  ${st==='bad'?'불량 판정':st==='warn'?'주의':'이상 없음'}`,36,84);g.font=`700 44px ${FONT}`;
     g.fillText(`최대 휨 ${mx.toFixed(1)}px · 앞 끝에서 ${((1-mu)*2.438).toFixed(1)}m · 폭 ${Math.round(mw*970)}mm`,36,160);hLabel.t.needsUpdate=true;};hLabel.f();
   hist.unshift({n,st,mx});hist.length=Math.min(hist.length,12);
   live.dfx=st==='bad'?6:0;live.plate=n;live.last={st,mx,mu};
@@ -644,7 +646,7 @@ const kstDay=(off=0)=>new Date(kstNow()-off*864e5).toISOString().slice(0,10);
 const wall=t=>t?Date.parse(String(t).replace(' ','T').replace(/Z?$/,'Z')):NaN; // DB 시각은 KST 그대로 → Z 붙여 비교
 async function J(u,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
 const SQL=q=>J(FN+'/leveler-explore?sql='+encodeURIComponent(q));
-const NAMES=new URLSearchParams(location.search).get('names')==='1',COM={};const co=n=>{if(NAMES||!n)return n||'';if(!COM[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;COM[n]='고객사 '+String.fromCharCode(65+h%26);}return COM[n];};
+const NAMES=new URLSearchParams(location.search).get('names')!=='0',COM={};const co=n=>{if(NAMES||!n)return n||'';if(!COM[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;COM[n]='고객사 '+String.fromCharCode(65+h%26);}return COM[n];};
 const SHOWMONEY=new URLSearchParams(location.search).get('money')!=='0';
 const man=v=>v>=1e8?fmtN(v/1e8,2)+'억원':fmtN(v/1e4,0)+'만원';
 const s2amt=()=>{const rows=D.s2.rows||[],vm=D.s2.vims||[];return rows.filter(r=>r.status==='완료').reduce((a,r)=>a+(+((vm.find(v=>v.coil===r.product_name)||{}).amount)||0),0);};
@@ -678,7 +680,7 @@ async function pollLvq(){ // 연구실(Vercel) 판: 판 1장 장비 판정(한�
     const cnt=[0,0,0];sheets.forEach(x=>cnt[x.g]++);
     D.lv.def={coil:c.coil,company:q.company||c.company,spec:c.spec,active:!!L.running,sheets,cnt,last:n,src:'equip'};
     if(n&&n!==lastSheet){const first=lastSheet===null;lastSheet=n;const x=sheets[n-1],b=by[n];/*abs*/
-      showPlateFlat(n,['ok','warn','bad'][x.g],b?`AI 판정: ${b.fl?'평탄도 확인 필요':''}${b.fl&&b.sf?' · ':''}${b.sf?'표면 확인 필요 '+b.sf+'곳':''}`:'AI 판정: 이상 없음');
+      showPlateFlat(n,['ok','warn','bad'][x.g],b?`AI 판정: ${b.fl?'평탄도 불량 판정':''}${b.fl&&b.sf?' · ':''}${b.sf?'표면 불량 판정 '+b.sf+'곳':''}`:'AI 판정: 이상 없음');
       if(!first&&L.running)spawnPlate(false);}
   }catch(e){}}
 async function pollDefect(){if(MON===null)return pollLvq();
@@ -707,7 +709,7 @@ function paintMetrics(){document.querySelectorAll('#pbody [data-k]').forEach(b=>
   const n=document.querySelector('#pbody [data-src]');if(n)n.textContent=liveMode()?`실데이터 · 슬리터 2 작업일 ${D.day||'-'} · 레벨링 작업일 ${D.lvDay||'-'}`:'실데이터에 연결되지 않아 시연용 예시로 움직입니다.';}
 let FORCE=false;
 function lineState(k){if(FORCE||!(k==='s2'?D.ok.plc:D.ok.lvplc))return ['demo','시연 동작'];const x=D[k];return x.run?['run','가동 중']:x.on?['stop','정지']:['off','작업 없음'];}
-const GN={ok:'이상 없음',warn:'주의',bad:'확인 필요'};
+const GN={ok:'이상 없음',warn:'주의',bad:'불량 판정'};
 function paintHud(){const h=document.getElementById('hud');if(!h)return;
   const [a,at]=lineState('s2'),[b,bt]=lineState('lv'),p=D.s2.plc||{},df=D.lv.def||{};
   const s2c=D.s2.cur,lvc=D.lv.running||(df.active?{coil:df.coil,company:df.company,spec:df.spec}:null);
@@ -735,13 +737,13 @@ function renderBoard(){const el=document.getElementById('bbody');if(!el||!boardT
     if(D.lv.list){const L=D.lv.list;const rows=[...(L.running?[Object.assign({status:'진행중'},L.running)]:[]),...(L.done||[]),...(L.waiting||[])];
       h+='<table><tr><th>코일</th><th>고객사 · 규격</th><th>판</th><th>시간</th><th></th></tr>'+rows.map(r=>`<tr class="${r.status==='진행중'?'cur':''}"><td>${esc(r.coil)}</td><td>${esc(co(r.company))}<br><small>${esc(r.spec||'')}${r.cut?' · '+esc(r.cut)+'mm':''}</small></td><td>${r.sheets!=null?fmtN(r.sheets)+'장':'-'}</td><td>${esc(r.start||'')}${r.end?'~'+esc(r.end):''}</td><td>${pill(r.status)}</td></tr>`).join('')+'</table>';}else h+='<p class="muted">불러오는 중이거나 연결되지 않았습니다.</p>';
   }else{
-    h+=`<h3>슬리터 2 · AI 외관 검사 의심 기록 (사람 확인 전) <small>${esc(D.day||'')}</small></h3>`;
-    if(D.s2.vims){const mx=Math.max(1,...D.s2.vims.map(c=>+c.ng||0));h+=D.s2.vims.map(c=>`<div class="bar"><span>${esc(c.coil)}<small> ${esc(c.work_start||'')}~${esc(c.work_end||'')}</small></span><i style="width:${(+c.ng||0)/mx*100}%"></i><b>${fmtN(c.ng)}</b></div>`).join('')+'<p class="muted">AI가 찾은 의심 부위 건수 (사람 검토 전 포함)</p>';}else h+='<p class="muted">비전검사 연결 대기</p>';
+    h+=`<h3>슬리터 2 · AI 외관 검사 검출 기록 (사람 확인 전) <small>${esc(D.day||'')}</small></h3>`;
+    if(D.s2.vims){const mx=Math.max(1,...D.s2.vims.map(c=>+c.ng||0));h+=D.s2.vims.map(c=>`<div class="bar"><span>${esc(c.coil)}<small> ${esc(c.work_start||'')}~${esc(c.work_end||'')}</small></span><i style="width:${(+c.ng||0)/mx*100}%"></i><b>${fmtN(c.ng)}</b></div>`).join('')+'<p class="muted">AI가 찾은 검출 위치 건수 (사람 검토 전 포함)</p>';}else h+='<p class="muted">비전검사 연결 대기</p>';
     h+=`<h3>레벨링 · AI가 확인 요청한 판 <small>${esc(D.lvDay||'')}</small></h3>`;
     if(D.lv.done&&D.lv.done.length){const mx=Math.max(1,...D.lv.done.map(c=>Math.max(+c.surf||0,+c.flatDef||0)));
       h+=D.lv.done.map(c=>`<div class="bar two"><span>${esc(c.coil)}<small> ${fmtN(c.sheets)}장</small></span><i class="a" style="width:${(+c.surf||0)/mx*100}%"></i><i class="b" style="width:${(+c.flatDef||0)/mx*100}%"></i><b>${fmtN(c.surf)} · ${fmtN(c.flatDef)}</b></div>`).join('')+'<p class="muted"><i class="sw a"></i>표면 <i class="sw b"></i>평탄도 (사람 확인 전)</p>';}else h+='<p class="muted">레벨링 연결 대기</p>';
     const df=D.lv.def;h+=`<h3>판 1장마다 판정 <small>${df&&df.src==='equip'?'장비(비전) 판정':'레이저 실측'}</small></h3>`;
-    if(df&&df.sheets&&df.sheets.length){h+=`<p class="muted">${esc(df.coil)} · ${esc(co(df.company))} ${esc(df.spec||'')} — 이상 없음 ${fmtN(df.cnt[0])} · 확인 필요 ${fmtN((df.cnt[1]||0)+(df.cnt[2]||0))}</p><div id="plateStrip2">`+df.sheets.slice(-60).reverse().map(x=>`<span class="pl ${['ok','warn','bad'][x.g]||''}" title="${esc(x.t)} ${x.h!=null?esc(x.h)+'px':''}">${esc(x.i)}</span>`).join('')+'</div>';}
+    if(df&&df.sheets&&df.sheets.length){h+=`<p class="muted">${esc(df.coil)} · ${esc(co(df.company))} ${esc(df.spec||'')} — 이상 없음 ${fmtN(df.cnt[0])} · 불량 판정 ${fmtN((df.cnt[1]||0)+(df.cnt[2]||0))}</p><div id="plateStrip2">`+df.sheets.slice(-60).reverse().map(x=>`<span class="pl ${['ok','warn','bad'][x.g]||''}" title="${esc(x.t)} ${x.h!=null?esc(x.h)+'px':''}">${esc(x.i)}</span>`).join('')+'</div>';}
     else h+=`<div id="plateStrip2">${hist.map(x=>`<span class="pl ${x.st}">${esc(x.n)}</span>`).join('')}</div><p class="muted">${MON===null?'판 판정 데이터를 불러오는 중이거나 연결되지 않았습니다.':'연결 대기'}</p>`;
   }
   el.innerHTML=h;}
@@ -776,7 +778,7 @@ async function pollLine(){
     const mx=Math.max(1,...(sr.rows||[]).map(r=>+r.n));
     D.lv.series=(sr.rows||[]).map(r=>({b:r.b+'0',v:+r.sp,run:Math.round(+r.n/mx*100)}));
   }catch(e){}}
-  // 세이지 빔스: 의심 부위가 있는 최근 코일 3개의 실제 검출 사진·유형
+  // 세이지 빔스: 검출 위치가 있는 최근 코일 3개의 실제 검출 사진·유형
   if(D.s2.vims){try{const cs=D.s2.vims.filter(c=>+c.ng>0).sort((a,b)=>(b.t_start||0)-(a.t_start||0)).slice(0,3);
     const all=[];for(const c of cs){const v=await J(FN+'/vims?mode=coil&key='+encodeURIComponent(c.coil)+'&ng=1&date='+D.day,30000);(v.results||[]).forEach(r=>all.push(Object.assign({coil:c.coil},r)));}
     D.s2.defs=all;const cls={};all.forEach(r=>cls[r.class_name||'기타']=(cls[r.class_name||'기타']||0)+1);D.s2.cls=cls;
@@ -805,7 +807,7 @@ function renderLine(k){let h='';if(!D.tried)return '<p class="muted" style="font
       h+=`<div class="spd"><div><b>${fmtN(nowv)}</b><span>${cur&&S.run?'지금 속도':'코일 평균 속도'} (m/min)</span></div><div class="vd ${vc}">${esc(vt)}</div></div>`;}
     h+=`<h3>${D.day===kstDay(0)?'오늘':(D.day||'').slice(5).replace('-','/')} 속도 <small>10분 평균, m/min</small></h3>`+spark(S.series,ref&&((S.base||{})[ref.specification]||{}).avg,'m/min');
     h+=`<h3>AI 외관 검사 <small>세이지 빔스 · 카메라 슬리팅 이전·이후</small></h3>`;
-    if(S.vims){h+=`<p class="muted">${D.day===kstDay(0)?'오늘':(D.day||'').slice(5).replace('-','/')} ${fmtN(S.vims.length)}코일 전수 검사 · 의심 부위 ${fmtN(S.ng)}곳 자동 기록 (사람 확인 전)</p>`;
+    if(S.vims){h+=`<p class="muted">${D.day===kstDay(0)?'오늘':(D.day||'').slice(5).replace('-','/')} ${fmtN(S.vims.length)}코일 전수 검사 · 검출 위치 ${fmtN(S.ng)}곳 자동 기록 (사람 확인 전)</p>`;
       if(S.cls)h+=`<p class="muted" style="margin:4px 0 2px">유형별 (사진을 받은 최근 코일 ${fmtN(new Set((S.defs||[]).map(r=>r.coil)).size)}개 기준)</p><div class="chips">${Object.entries(S.cls).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<span>${esc(c)} <b>${fmtN(n)}</b></span>`).join('')}</div>`;
       if(S.defs&&S.defs.length){const pick=S.defs.slice().sort((a,b)=>(+b.max_score)-(+a.max_score)).slice(0,6);
         h+=`<div class="gal">${pick.map(r=>`<figure><img loading="lazy" src="${esc(FN+'/vims'+(r.image_url||''))}" alt=""><figcaption><b style="color:${esc(r.class_color||'#f87171')}">${esc(r.class_name||'')}</b> ${fmtN(+r.distance,0)}m · ${esc(String(r.camera_name||'').replace('[실시간] ',''))}</figcaption></figure>`).join('')}</div><p class="muted">AI 이상 점수가 가장 높은 6곳 (최근 코일 ${fmtN(new Set(S.defs.map(r=>r.coil)).size)}개)</p>`;}
@@ -820,9 +822,9 @@ function renderLine(k){let h='';if(!D.tried)return '<p class="muted" style="font
       const p=D.lv.plc||{};h+=`<div class="spd"><div><b>${D.lv.plc?fmtN(p.SPEEDSET,1):'-'}</b><span>설정 속도</span></div><div><b>${D.lv.plc?fmtN(p.CUTLENSET):'-'}</b><span>절단 길이 (mm)</span></div><div><b>${ref.durMin&&ref.sheets?fmtN(ref.sheets/ref.durMin,1):'-'}</b><span>분당 판 (장)</span></div></div>`;}
     h+=`<h3>${D.lvDay===kstDay(0)?'오늘':(D.lvDay||'').slice(5).replace('-','/')} 운전 <small>10분 평균 설정 속도 · 막대 높이</small></h3>`+spark(D.lv.series,null,'설정 속도');
     h+=`<h3>판 1장마다 품질 <small>평탄도 레이저 · 표면 카메라 (AI 판정, 사람 확인 전)</small></h3>`;
-    if(df&&df.sheets&&df.sheets.length){h+=`<p class="muted">${esc(df.coil)} · 판 ${fmtN(df.sheets.length)}장 전수 측정 · 이상 없음 ${fmtN(df.cnt[0])}장 · 확인 필요 ${fmtN(df.cnt[1]+df.cnt[2])}장</p><div id="plateStrip2" class="mini">`+df.sheets.map(x=>`<span class="pl ${['ok','warn','bad'][x.g]||''}" title="판 ${x.i}"></span>`).join('')+'</div>';}
+    if(df&&df.sheets&&df.sheets.length){h+=`<p class="muted">${esc(df.coil)} · 판 ${fmtN(df.sheets.length)}장 전수 측정 · 이상 없음 ${fmtN(df.cnt[0])}장 · 불량 판정 ${fmtN(df.cnt[1]+df.cnt[2])}장</p><div id="plateStrip2" class="mini">`+df.sheets.map(x=>`<span class="pl ${['ok','warn','bad'][x.g]||''}" title="판 ${x.i}"></span>`).join('')+'</div>';}
     if(q&&q.defects){const _sd={},sf=q.defects.filter(x=>x.kind==='sf'&&x.hasImg&&!_sd[x.abs||x.sheet]&&(_sd[x.abs||x.sheet]=1)).slice(-3),fl=q.defects.filter(x=>x.kind==='fl'&&x.hasImg&&x.warp!=null&&+x.warp<=25).slice(-3);
-      h+=`<div class="gal">${[...sf,...fl].map(x=>`<figure><img loading="lazy" src="${esc(FN+'/leveling-quality?mode=img&id='+x.id)}" alt=""><figcaption><b style="color:${x.kind==='sf'?'#a78bfa':'#fbbf24'}">${x.kind==='sf'?'표면 확인 필요':'평탄도 확인 필요'}</b> ${esc(x.abs||x.sheet)}번째 판 · ${esc(String(x.at||'').slice(11,16))}</figcaption></figure>`).join('')}</div>`;}
+      h+=`<div class="gal">${[...sf,...fl].map(x=>`<figure><img loading="lazy" src="${esc(FN+'/leveling-quality?mode=img&id='+x.id)}" alt=""><figcaption><b style="color:${x.kind==='sf'?'#a78bfa':'#fbbf24'}">${x.kind==='sf'?'표면 불량 판정':'평탄도 불량 판정'}</b> ${esc(x.abs||x.sheet)}번째 판 · ${esc(String(x.at||'').slice(11,16))}</figcaption></figure>`).join('')}</div>`;}
     else h+='<p class="muted">판 품질 데이터 불러오는 중</p>';
   }
   return h;}
