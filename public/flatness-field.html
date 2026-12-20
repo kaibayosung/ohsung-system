@@ -171,18 +171,18 @@ function drawMap(rows,cur){
 
 function render(){
   const rows=S.replay?S.rows.slice(0,S.ri+1):S.rows;
-  const cur=S.pick!=null?(rows.find(r=>r[0]===S.pick)||rows[rows.length-1]):rows[rows.length-1];
+  const cur=S.pick!=null?(rows.find(r=>r[9]===S.pick)||rows[rows.length-1]):rows[rows.length-1];
   const e=explain(cur),v=$('verdict');const was=v.dataset.k;
   v.className='verdict '+e.cls;$('vword').innerHTML=e.word;$('vwhy').textContent=e.why;$('vsub').textContent=e.sub;
   $('vsheet').textContent=cur?`${N(cur)} · 박스 ${cur[1]??'—'} · ${S.replay?cur[6].slice(5,10).replace('-','/')+' ':''}${cur[6].slice(11,19)}`:'';
-  const k=cur?cur[0]+'/'+cur[2]:'';if(cur&&cur[2]===1&&was!==k&&S.pick==null)v.classList.add('flash');v.dataset.k=k;
+  const k=cur?cur[9]+'/'+cur[2]:'';if(cur&&cur[2]===1&&was!==k&&S.pick==null)v.classList.add('flash');v.dataset.k=k;
   drawPlate(cur);
   const a=advise(rows);$('todo').className='todo '+a.cls;$('todoMsg').textContent=a.msg;$('todoMsg2').textContent=a.msg2;
   const s=F.summarize(rows);$('cOk').textContent=F.fmt(s.ok);$('cNg').textContent=F.fmt(s.ng);$('cOb').textContent=F.fmt(s.ob);
   $('pTxt').textContent=S.replay?`${F.fmt(rows.length)} / ${F.fmt(S.rows.length)}장`:F.fmt(rows.length)+'장';
   $('pPlc').textContent=S.replay?'다시 보기 진행':(S.meta.sheets?`PLC 절단 ${F.fmt(S.meta.sheets)}장`:'');
-  const last=rows.slice(-36),curSeq=cur?.[0];
-  $('strip').innerHTML=last.map(r=>`<div class="s ${F.JC[r[2]]}${r[0]===curSeq?' cur':''}" data-s="${r[0]}">${['✓','!','?'][r[2]]}</div>`).join('')+'<div class="s empty"></div>'.repeat(Math.max(0,36-last.length));
+  const last=rows.slice(-36),curSeq=cur?.[9];
+  $('strip').innerHTML=last.map(r=>`<div class="s ${F.JC[r[2]]}${r[9]===curSeq?' cur':''}" data-s="${r[9]}">${['✓','!','?'][r[2]]}</div>`).join('')+'<div class="s empty"></div>'.repeat(Math.max(0,36-last.length));
   drawMap(rows,cur);
 }
 $('strip').addEventListener('click',e=>{const s=e.target.closest('.s[data-s]');if(!s)return;const n=+s.dataset.s;S.pick=(S.pick===n?null:n);render();clearTimeout(S.pt);if(S.pick!=null)S.pt=setTimeout(()=>{S.pick=null;render();},20000);});
@@ -201,7 +201,7 @@ async function poll(){
     F.st.live=true;F.sourceBadge($('src'));
     for(const x of rows){S.lastId=Math.max(S.lastId,x.id);if(isTest(x.c)&&!F.Q.has('all'))continue;
       if(x.c!==S.coil){S.coil=x.c;S.rows=[];if(!F.st.coils[x.c]){try{F.st.coils[x.c]=await F.coilMeta(x.c,String(x.t).slice(0,10));}catch(e){}}setHeader(x.c);if(S.replay)stopReplay();}
-      S.rows.push([x.s,x.b,{OK:0,NG:1}[x.j]??2,x.wx,x.wf,Math.round((x.sc||0)*100)/100,String(x.t).slice(0,19).replace('T',' '),x.g,x.v]);}
+      S.rows.push([x.s,x.b,{OK:0,NG:1}[x.j]??2,x.wx,x.wf,Math.round((x.sc||0)*100)/100,String(x.t).slice(0,19).replace('T',' '),x.g,x.v,S.rows.length+1]);}
   }catch(e){F.st.live=false;F.sourceBadge($('src'));}
   decide();
 }
@@ -230,7 +230,7 @@ $('replayStop').onclick=()=>{if(S.timer){clearInterval(S.timer);S.timer=null;$('
   const c=want&&F.st.plates[want]?want:good;
   if(c){S.coil=c;S.rows=F.st.plates[c].slice();setHeader(c);}
   try{const r=await F.SQL('select max(id) m from flatness_plate');S.lastId=r[0].m;}catch(e){}
-  decide();setInterval(poll,5000);
+  decide();setInterval(async()=>{if(!S.lastId){try{const r=await F.SQL('select max(id) m from flatness_plate');S.lastId=r[0].m;}catch(e){}return;}poll();},5000);
   try{let wl=await navigator.wakeLock?.request('screen');document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible')wl=await navigator.wakeLock?.request('screen');});}catch(e){}
 })();
 </script>

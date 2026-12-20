@@ -69,7 +69,7 @@ table.cmp2 td:first-child{color:var(--ink3);font-weight:700;width:16%}
 table.cmp2 td:nth-child(2){color:var(--ink2);width:30%}
 table.cmp2 td:nth-child(3){color:var(--ink);font-weight:600}
 table.cmp2 tr:last-child td{border-bottom:0}
-.go{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+.go{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:24px}
 .go a{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:16px 18px;color:var(--ink);font-weight:800;font-size:17px}
 .go a span{display:block;color:var(--ink2);font-weight:500;font-size:13.5px;margin-top:4px}
 .go a:hover{border-color:var(--acc)}
@@ -97,7 +97,7 @@ table.cmp2 tr:last-child td{border-bottom:0}
 <body>
 <div class="topbar">
   <a href="/ohsung-services.html" class="back">← 서비스 지도</a><div class="brand"><div class="logo">평</div><div>평탄도, 수집 그 너머<small>오성철강 × Claude</small></div></div>
-  <nav class="navlinks"><a class="on" href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">현장 화면</a><a href="/flatness-office.html">사무실 현황</a><a href="/flatness-insights.html">품질 발견</a><a href="/flatness-certificate.html">검사 기록</a></nav>
+  <nav class="navlinks"><a class="on" href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">작업자 태블릿</a><a href="/flatness-diorama.html">사무실 디오라마</a><a href="/flatness-office.html">사무실 현황</a><a href="/flatness-insights.html">품질 발견</a><a href="/flatness-certificate.html">검사 기록</a></nav>
   <div class="spacer"></div><span id="src" class="src">연결 중</span>
 </div>
 
@@ -152,7 +152,7 @@ table.cmp2 tr:last-child td{border-bottom:0}
     <div class="dev"><h3>현장 작업자 태블릿</h3><p>판정 · 확인할 위치 · 지금 할 일 · 최근 판 줄. 작업이 없을 때는 지난 작업을 다시 보여줍니다.</p>
       <div class="frame" id="fField" style="aspect-ratio:1280/800"><iframe src="/flatness-field.html?coil=JC4830H" width="1280" height="800" title="현장 화면" loading="lazy"></iframe></div><a class="open" href="/flatness-field.html?coil=JC4830H">현장 화면 열기 →</a></div>
     <div class="dev"><h3>사무실 진행 현황</h3><p>코일별 양호율 · 확인할 판과 영상 위치 · 시간대별 흐름 · 박스별 설비 상태.</p>
-      <div class="frame mon" id="fOffice" style="aspect-ratio:1600/1000"><iframe src="/flatness-office.html?coil=JC4830H" width="1600" height="1000" title="사무실 화면" loading="lazy"></iframe></div><div class="stand"></div><a class="open" href="/flatness-office.html?coil=JC4830H">사무실 화면 열기 →</a></div>
+      <div class="frame mon" id="fOffice" style="aspect-ratio:1600/1000"><iframe src="/flatness-office.html?coil=JC4830H" width="1600" height="1000" title="사무실 화면" loading="lazy"></iframe></div><div class="stand"></div><a class="open" href="/flatness-office.html?coil=JC4830H">사무실 화면 열기 →</a> <a class="open" href="/flatness-diorama.html" style="background:var(--acc2)">사무실 3D 디오라마 →</a></div>
   </div>
 </section>
 
@@ -207,7 +207,7 @@ table.cmp2 tr:last-child td{border-bottom:0}
     <tr><td>고객</td><td>클레임이 오면 작업일지와 영상을 사람이 찾아봄</td><td>코일번호 하나로 판별 판정·확인할 판·녹화 영상 위치까지 바로 (시범, 고객 제공 전 검증)</td></tr>
   </table>
   <div class="go">
-    <a href="/flatness-field.html">현장 작업자 화면<span>태블릿 · 큰 글씨 · 지금 할 일</span></a>
+    <a href="/flatness-field.html">작업자 태블릿<span>큰 글씨 · 지금 할 일</span></a><a href="/flatness-diorama.html">사무실 3D 디오라마<span>판마다 판정 색으로 쌓임</span></a>
     <a href="/flatness-office.html">사무실 진행 현황<span>코일별 진행 · 코일 지도</span></a>
     <a href="/flatness-insights.html">품질 발견 · 장비 검증<span>데이터에서 찾은 5가지</span></a>
     <a href="/flatness-certificate.html">코일별 검사 기록<span>시범 · 내부 참고용 인쇄</span></a>
@@ -223,7 +223,7 @@ addEventListener('resize',fit);
 
 function rawRow(c,r,m){
   const J=['OK','NG','OBSTRUCTION'][r[2]];
-  const L=[['plate_seq',r[0],'판 순서 (0부터)'],['coil_id',`"${c}"`,'코일'],['box_idx',r[1],'박스'],['captured_at',`"${r[6]}"`,'시각'],['final_judge',`"${J}"`,'판정',1],['rule_score',r[5],'점수',1],['worst_feature',`"${r[4]}"`,'가장 나쁜 항목',1],['worst_x',r[3],'카메라 화면 가로 픽셀',1],['segment_id',`"${r[7]||''}"`,'녹화 구간'],['video_start_ms',r[8],'영상 시작 후 ms']];
+  const L=[['plate_seq',r[0],'녹화 구간 안 순서 (구간마다 0부터)'],['coil_id',`"${c}"`,'코일'],['box_idx',r[1],'박스'],['captured_at',`"${r[6]}"`,'시각'],['final_judge',`"${J}"`,'판정',1],['rule_score',r[5],'점수',1],['worst_feature',`"${r[4]}"`,'가장 나쁜 항목',1],['worst_x',r[3],'카메라 화면 가로 픽셀',1],['segment_id',`"${r[7]||''}"`,'녹화 구간'],['video_start_ms',r[8],'영상 시작 후 ms']];
   return `<div class="cap">장비 개발사가 남기는 기록 (flatness_plate 1행, 실제 값 · 회색 주석은 우리가 붙임)</div>{<br>${L.map(([k,v,cm,h])=>`&nbsp;&nbsp;<span class="k">"${k}"</span>: <span class="${h?'hl':'v'}">${F.esc(v)}</span>,&nbsp;&nbsp;<span class="k">// ${cm}</span>`).join('<br>')}<br>&nbsp;&nbsp;<span class="k">… 항목별 값 6개, 기준값</span><br>}`;
 }
 function oursRow(c,r,m){

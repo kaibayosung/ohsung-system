@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨링 평탄도 — 사무실 3D 디오라마</title>
+<link rel="stylesheet" href="/flatness-ui.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
+<style>
+html,body{height:100%;overflow:hidden}
+body{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
+#view{position:relative;min-width:0;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:16px;top:14px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.mode{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:7px 14px;border-radius:999px;background:rgba(11,16,22,.8);border:1px solid var(--line2);pointer-events:auto}
+.mode.live{border-color:var(--ok);color:var(--ok)} .mode.replay{border-color:var(--warn);color:var(--warn)}
+.cams{position:absolute;left:16px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap}
+.cams button{background:rgba(21,30,41,.88);border:1px solid var(--line2);border-radius:10px;padding:8px 13px;font-weight:700;font-size:14px}
+.cams button.on{border-color:var(--acc);color:var(--acc)}
+.lab3d{position:absolute;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap;font-size:16px;font-weight:800;color:#eef3f8;background:rgba(11,16,22,.78);border:1px solid var(--line2);border-radius:8px;padding:4px 9px}
+.lab3d small{display:block;font-weight:600;color:var(--ink2);font-size:13px}
+.lab3d.ng{background:rgba(120,20,24,.92);border-color:var(--ng)}
+#pop{position:absolute;display:none;min-width:240px;background:#0d141c;border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.55;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:5}
+#pop b{font-size:16px}
+#pop .x{position:absolute;right:8px;top:6px;background:none;border:0;color:var(--ink3);font-size:18px}
+aside{border-left:1px solid var(--line);background:var(--bg2);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.coilH{font-size:24px;font-weight:850}
+.coilM{color:var(--ink2);font-size:14px}
+.big{border-radius:14px;padding:12px 14px;border:2px solid var(--line2)}
+.big.ok{border-color:var(--ok);background:var(--ok-bg)} .big.ng{border-color:var(--ng);background:var(--ng-bg)} .big.ob{border-color:var(--ob);border-style:dashed;background:var(--ob-bg)}
+.big .w{font-size:30px;font-weight:900}
+.big.ok .w{color:var(--ok)} .big.ng .w{color:#ff7a7e}
+.big .s{font-size:14px;color:var(--ink2)}
+.cnt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cnt3 div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.cnt3 b{display:block;font-size:26px;font-weight:900}
+.cnt3 span{font-size:12.5px;color:var(--ink2);font-weight:600}
+.strip{display:flex;gap:2px;height:22px}
+.strip i{flex:1;border-radius:3px}
+.strip .ok{background:var(--ok)} .strip .ng{background:var(--ng)} .strip .ob{background:repeating-linear-gradient(45deg,#8d98a8 0 3px,#5b6574 3px 6px)}
+.sec h4{margin:0 0 6px;font-size:14px;color:var(--ink3)}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.boxes div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--ink2)}
+.boxes b{color:var(--ink);font-size:15px}
+.chk{font-size:13.5px}
+.chk div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap}
+.ctrl button,.ctrl select{background:var(--card2);border:1px solid var(--line2);border-radius:9px;padding:7px 11px;font-weight:700;font-size:13.5px;color:var(--ink)}
+@media (max-width:1500px){#stage{grid-template-columns:minmax(0,1fr) 330px}aside{padding:12px;gap:9px}.big .w{font-size:24px}}
+@media (max-width:1100px){#stage{grid-template-columns:1fr}aside{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a href="/ohsung-services.html" class="back">← 서비스 지도</a>
+  <div class="brand"><div class="logo">평</div><div>레벨링 평탄도<small>사무실 3D 디오라마</small></div></div>
+  <nav class="navlinks"><a href="/flatness-showcase.html">한눈에 보기</a><a href="/flatness-field.html">작업자 태블릿</a><a class="on" href="/flatness-diorama.html">사무실 디오라마</a><a href="/flatness-office.html">사무실 현황</a><a href="/flatness-insights.html">품질 발견</a><a href="/flatness-certificate.html">검사 기록</a></nav>
+  <div class="spacer"></div><span id="src" class="src">연결 중</span><span class="clock tnum" id="clock" style="font-weight:800"></span>
+</div>
+<div id="stage">
+  <div id="view">
+    <div class="hud"><span class="mode" id="mode">불러오는 중</span></div>
+    <div id="labels"></div>
+    <div id="pop"><button class="x" id="popX">×</button><div id="popB"></div></div>
+    <div class="cams" id="cams">
+      <button data-v="all" class="on">전체 라인</button><button data-v="laser">평탄도 레이저</button><button data-v="stack">적재 · 판 더미</button><button data-v="top">위에서</button><button id="spin">자동 회전 끄기</button>
+    </div>
+  </div>
+  <aside>
+    <div><div class="coilH" id="coil">—</div><div class="coilM" id="meta"></div></div>
+    <div class="big" id="big"><div class="w" id="bigW">대기</div><div class="s" id="bigS"></div></div>
+    <div class="cnt3"><div><b class="tnum" id="cOk" style="color:var(--ok)">0</b><span>✓ 양호</span></div><div><b class="tnum" id="cNg" style="color:#ff7a7e">0</b><span>! 확인 필요</span></div><div><b class="tnum" id="cOb">0</b><span>? 판정 불가</span></div></div>
+    <div class="sec"><h4>최근 40장 (오른쪽이 최근)</h4><div class="strip" id="strip"></div></div>
+    <div class="sec"><h4>박스별 판 더미 (장비 레이저 기록 기준 · PLC 장수와 다를 수 있음)</h4><div class="boxes" id="boxes"></div></div>
+    <div class="sec"><h4>확인할 판 (최근 순 · 누르면 3D에서 보기)</h4><div class="chk" id="chk"></div></div>
+    <div class="sec"><h4>다시 보기 · 지난 작업</h4><div class="ctrl"><select id="coilSel"></select><button id="spd">속도 ×1</button><button id="pause">멈춤</button></div></div>
+    <p class="note">판정 = 레벨러 평탄도 장비(개발사 레이저 방식, 시범 운영)가 판마다 남긴 기록(flatness_plate)을 5초마다 읽습니다. 고객사·규격 = 그린ERP, 박스·절단 = PLC. 「확인 필요」는 불량 확정이 아니라 사람이 확인할 판입니다. 위치는 카메라 화면 기준입니다. 3D 판 두께는 잘 보이게 과장했습니다.</p>
+  </aside>
+</div>
+<script src="/flatness-snapshot.js"></script>
+<script src="/flatness-core.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/three/OrbitControls.js';
+import { RoomEnvironment } from '/vendor/three/RoomEnvironment.js';
+const F=window.FLAT,$=id=>document.getElementById(id);
+setInterval(()=>$('clock').textContent=F.kstNow().slice(11,16),1000);
+
+// ── 장면 ────────────────────────────────────────────
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1016);scene.fog=new THREE.Fog(0x0b1016,38,80);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(38,1,0.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.47;controls.minDistance=4;controls.maxDistance=45;
+controls.autoRotate=!F.Q.has('still');controls.autoRotateSpeed=0.25;
+scene.add(new THREE.HemisphereLight(0xbcd6ff,0x1a1f26,0.55));
+const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(-8,16,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:12,bottom:-12});scene.add(sun);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,metalness:.35,roughness:.55},o));
+const mFloor=M(0x1a222c,{metalness:.1,roughness:.9}),mBody=M(0x2f6fb0),mDark=M(0x2a323c),mSteel=M(0xb8c2cc,{metalness:.85,roughness:.28}),mYellow=M(0xf2b632,{roughness:.5}),mRoll=M(0xd0d6dc,{metalness:.9,roughness:.2});
+function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
+function cyl(r,len,m,x,y,z,axis='z',parent=scene){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,40),m);if(axis==='z')o.rotation.x=Math.PI/2;if(axis==='x')o.rotation.z=Math.PI/2;o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
+// 바닥·안전선
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,40),mFloor);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(80,80,0x26323f,0x1d2732);grid.position.y=0.002;scene.add(grid);
+for(const z of [-1.9,1.9]) box(34,0.01,0.08,mYellow,0,0.006,z);
+// 공장 벽·기둥·간판
+const mWall=M(0x161e27,{metalness:.2,roughness:.85});box(46,4.5,0.3,mWall,0,2.25,-9);
+for(let x=-20;x<=20;x+=8){box(0.5,4.5,0.5,M(0x3a4654),x,2.25,-8.7);}
+const sgCv=document.createElement('canvas');sgCv.width=1024;sgCv.height=128;const sg=sgCv.getContext('2d');sg.fillStyle='#0f2236';sg.fillRect(0,0,1024,128);sg.fillStyle='#4cc3ff';sg.font='bold 64px Pretendard Variable, sans-serif';sg.textAlign='center';sg.fillText('오성철강 레벨링 라인 · 평탄도 실시간',512,86);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(12,1.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sgCv),toneMapped:false}));sign.position.set(-8,3.4,-8.4);scene.add(sign);
+function signText(){sg.fillStyle='#0f2236';sg.fillRect(0,0,1024,128);sg.fillStyle=S.replay?'#f5b83d':'#4cc3ff';sg.font='bold 60px Pretendard Variable, sans-serif';sg.textAlign='center';sg.fillText(S.replay?'오성철강 레벨링 라인 · 지난 작업 다시 보기':'오성철강 레벨링 라인 · 평탄도 실시간',512,86);sign.material.map.needsUpdate=true;}
+
+// 라인 좌표 (x: 왼쪽 → 오른쪽 진행). 판 폭(z) = 1.22, 판 길이 = 3.0
+const W=1.22, LEN=3.0, PASS=1.05; // 통판 높이
+const X_UNC=-14, X_LEV=-9, X_LAS=-5.2, X_SHR=-3.2, X_STK=3.5;
+// 언코일러 + 코일
+box(1.2,1.0,2.6,mBody,X_UNC,0.5,0);box(0.5,1.6,0.5,mDark,X_UNC,1.0,-1.25);
+const coil=cyl(1.0,W,mSteel,X_UNC,1.55,0,'z');const coilCore=cyl(0.32,W+0.05,mDark,X_UNC,1.55,0,'z');
+// 코일 → 레벨러 통판
+const feed=box(X_LEV-X_UNC-0.5,0.012,W,mSteel,(X_UNC+X_LEV)/2,PASS,0);
+// 레벨러: 하우징 + 롤(위아래 엇갈림)
+box(3.2,0.6,2.4,mBody,X_LEV,0.3,0);box(3.2,0.5,2.4,mBody,X_LEV,1.9,0);
+for(const z of [-1.05,1.05]) box(3.2,1.2,0.18,mBody,X_LEV,1.2,z);
+const rolls=[];for(let i=0;i<11;i++){const up=i%2;const r=cyl(0.11,W+0.2,mRoll,X_LEV-1.35+i*0.27,PASS+(up?0.13:-0.13),0,'z');rolls.push(r);}
+// 레벨러 → 레이저 → 절단 통판
+const strip=box(X_SHR-X_LEV+1.6,0.012,W,mSteel,(X_LEV+1.6+X_SHR)/2-0.8,PASS,0);
+// 레이저 게이트(카메라 2 · 평탄도)
+const gate=new THREE.Group();scene.add(gate);gate.position.x=X_LAS;
+for(const z of [-1.0,1.0]) box(0.14,2.6,0.14,mDark,0,1.3,z,gate);
+box(0.3,0.16,2.3,mDark,0,2.6,0,gate);
+const camHead=box(0.36,0.26,0.36,M(0x111111),0,2.38,0,gate);
+const laserLine=new THREE.Mesh(new THREE.PlaneGeometry(0.03,W),new THREE.MeshBasicMaterial({color:0xff2a2a}));laserLine.rotation.x=-Math.PI/2;laserLine.position.set(0,PASS+0.009,0);gate.add(laserLine);
+const sheet=new THREE.Mesh(new THREE.PlaneGeometry(W,1.3),new THREE.MeshBasicMaterial({color:0xff3030,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));sheet.rotation.y=Math.PI/2;sheet.position.set(0,PASS+0.66,0);gate.add(sheet);
+const glow=new THREE.PointLight(0xff3333,1.2,3);glow.position.set(0,PASS+0.2,0);gate.add(glow);
+// 절단기(시어)
+box(0.9,0.7,2.4,mBody,X_SHR,0.35,0);box(0.9,0.6,2.4,mBody,X_SHR,2.1,0);for(const z of [-1.05,1.05]) box(0.9,1.2,0.16,mBody,X_SHR,1.4,z);
+const blade=box(0.08,0.4,W+0.2,mYellow,X_SHR,PASS+0.4,0);
+// 이송 컨베이어
+for(let i=0;i<12;i++) cyl(0.05,W+0.2,mRoll,X_SHR+0.8+i*0.42,PASS-0.06,0,'z');
+box(5.4,0.06,0.08,mDark,X_SHR+3.1,PASS-0.12,-0.75);box(5.4,0.06,0.08,mDark,X_SHR+3.1,PASS-0.12,0.75);
+for(const x of [X_SHR+1,X_SHR+3,X_SHR+5]) for(const z of [-0.75,0.75]) box(0.08,PASS-0.12,0.08,mDark,x,(PASS-0.12)/2,z);
+// 적재대: 박스(파레트)별 자리
+const PAL_X=b=>X_STK+1.8+(b-1)%4*3.6, PAL_Z=b=>Math.floor((b-1)/4)*-2.0;
+const pallets={};
+function pallet(b){if(pallets[b])return pallets[b];const g=new THREE.Group();g.position.set(PAL_X(b),0,PAL_Z(b));scene.add(g);
+  const m=M(0x6b4f33,{roughness:.9,metalness:0});box(LEN+0.2,0.08,W+0.2,m,0,0.04,0,g);for(const z of [-0.5,0,0.5]) box(LEN+0.2,0.12,0.12,m,0,0.14,z,g);
+  pallets[b]={g,top:0.2,lab:null};return pallets[b];}
+
+// 판 더미: InstancedMesh (판 1장 = 얇은 판, 판정 색은 가장자리·윗면 색)
+const MAXP=1200, TH=0.012;
+const plateGeo=new THREE.BoxGeometry(LEN,TH,W);
+const plateMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.55,roughness:.35});
+const stack=new THREE.InstancedMesh(plateGeo,plateMat,MAXP);stack.count=0;stack.castShadow=stack.receiveShadow=true;
+stack.instanceMatrix.setUsage(THREE.DynamicDrawUsage);stack.frustumCulled=false;scene.add(stack);
+const COL=[new THREE.Color(0x7fa995),new THREE.Color(0xff4d52),new THREE.Color(0x7d8794)];
+const stackRows=[]; // instanceId → row
+// 움직이는 판(절단 → 적재)
+const moving=new THREE.Mesh(plateGeo,new THREE.MeshStandardMaterial({color:0xc9d3dc,metalness:.8,roughness:.25}));moving.castShadow=true;moving.visible=false;scene.add(moving);
+// 확인 필요 표시 고리
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,1.05,48),new THREE.MeshBasicMaterial({color:0xff4d52,transparent:true,opacity:.0,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);
+// 레이저 아래 통판 위 판정 칠(지나간 구간)
+const heatCv=document.createElement('canvas');heatCv.width=256;heatCv.height=64;const hctx=heatCv.getContext('2d');
+const heatTex=new THREE.CanvasTexture(heatCv);heatTex.colorSpace=THREE.SRGBColorSpace;
+const heat=new THREE.Mesh(new THREE.PlaneGeometry(X_SHR-X_LAS,W),new THREE.MeshBasicMaterial({map:heatTex,transparent:true,opacity:.8,depthWrite:false}));heat.rotation.x=-Math.PI/2;heat.position.set((X_LAS+X_SHR)/2,PASS+0.008,0);scene.add(heat);
+
+// 바닥 코일 지도: 판 1장 = 칸 1개 (판정 색), 박스마다 줄 바꿈 표시
+const fmCv=document.createElement('canvas');fmCv.width=2048;fmCv.height=360;const fm=fmCv.getContext('2d');
+const fmTex=new THREE.CanvasTexture(fmCv);fmTex.colorSpace=THREE.SRGBColorSpace;fmTex.anisotropy=8;
+const floorMap=new THREE.Mesh(new THREE.PlaneGeometry(23,4.2),new THREE.MeshBasicMaterial({map:fmTex,transparent:true,toneMapped:false}));floorMap.rotation.x=-Math.PI/2;floorMap.position.set(-3,0.01,4.4);scene.add(floorMap);
+function drawFloorMap(rows,total){
+  fm.clearRect(0,0,2048,360);fm.fillStyle='rgba(15,22,30,.85)';fm.beginPath();fm.roundRect(0,0,2048,360,24);fm.fill();
+  fm.fillStyle='#eef3f8';fm.font='800 40px Pretendard Variable, sans-serif';fm.textAlign='left';fm.fillText('이 코일 판 지도  ·  한 칸 = 판 1장',40,62);
+  fm.font='600 30px Pretendard Variable, sans-serif';fm.fillStyle='#b7c3d1';fm.textAlign='right';fm.fillText(`${rows.length} / ${total}장`,2008,62);
+  const n=Math.max(total,60),cols=Math.ceil(n/4),cw=(2048-80)/cols,ch=56,x0=40,y0=96;
+  const C=['#34c47c','#ff5a5f','#6f7a88'];
+  for(let i=0;i<n;i++){const c=i%cols,rw=Math.floor(i/cols);const x=x0+c*cw,y=y0+rw*(ch+6);const r=rows[i];
+    fm.fillStyle=r?C[r[2]]:'rgba(255,255,255,.06)';fm.fillRect(x+1,y,Math.max(1,cw-2),ch);
+    if(r&&i>0&&rows[i-1]&&rows[i-1][1]!==r[1]){fm.fillStyle='#f5b83d';fm.fillRect(x-2,y-6,4,ch+12);}}
+  fmTex.needsUpdate=true;
+}
+// 3D 위 이름표 (HTML)
+const labels=[];
+function addLabel(pos,html,cls){const d=document.createElement('div');d.className='lab3d '+(cls||'');d.innerHTML=html;$('labels').appendChild(d);const o={pos,d};labels.push(o);return o;}
+addLabel(new THREE.Vector3(X_UNC,3.0,0),'언코일러<small id="lbCoil">코일</small>');
+addLabel(new THREE.Vector3(X_LEV,2.6,0),'레벨러<small>롤로 펴기</small>');
+const lbLaser=addLabel(new THREE.Vector3(X_LAS,3.7,0),'평탄도 레이저 (개발사)<small id="lbLas">판마다 판정</small>');
+addLabel(new THREE.Vector3(X_SHR,2.8,0),'절단<small id="lbCut">—</small>');
+const lbNg=addLabel(new THREE.Vector3(0,0,0),'','ng');lbNg.d.style.display='none';
+
+// 카메라 위치
+const VIEWS={all:[[-3,18,23],[-2.5,0.2,1.2]],laser:[[-3.2,3.2,4.2],[X_LAS,PASS,0]],stack:[[8,6,8],[X_STK+4,0.6,-1]],top:[[-3,30,0.01],[-3,0,1.5]]};
+function go(v){const [p,t]=VIEWS[v];camera.position.set(...p);controls.target.set(...t);controls.update();document.querySelectorAll('#cams button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+$('cams').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='spin'){controls.autoRotate=!controls.autoRotate;b.textContent=controls.autoRotate?'자동 회전 끄기':'자동 회전 켜기';return;}go(b.dataset.v);});
+go('all');window.__cam=camera;window.__ctl=controls;
+
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+// ── 데이터 ──────────────────────────────────────────
+const S={coil:null,rows:[],shown:0,lastId:0,replay:false,speed:1,paused:false,meta:{},anim:null,q:[],doneAt:0};
+const isTest=c=>c==='0000000000'||/^HZ/.test(c)||(F.st.coils[c]&&F.st.coils[c].company==='HANZOOM');
+const tmp=new THREE.Object3D();
+function resetStack(){S.anim=null;S.q=[];moving.visible=false;lbNg.d.style.display='none';$('pop').style.display='none';ring.material.opacity=0;stack.count=0;stackRows.length=0;for(const b in pallets){scene.remove(pallets[b].g);if(pallets[b].lab)pallets[b].lab.d.remove();}for(const k in pallets)delete pallets[k];labels.splice(0,labels.length,...labels.filter(l=>document.body.contains(l.d)));hctx.clearRect(0,0,256,64);heatTex.needsUpdate=true;}
+function placeOnStack(r){
+  if(stack.count>=MAXP)return;
+  const b=r[1]||1;const p=pallet(b);const y=p.top+TH/2;p.top+=TH*1.1;
+  tmp.position.set(PAL_X(b),y,PAL_Z(b));tmp.rotation.set(0,0,0);tmp.updateMatrix();
+  const i=stack.count++;stack.setMatrixAt(i,tmp.matrix);stack.setColorAt(i,COL[r[2]]);stackRows[i]=r;
+  stack.instanceMatrix.needsUpdate=true;if(stack.instanceColor)stack.instanceColor.needsUpdate=true;stack.computeBoundingSphere();
+  if(!p.lab){p.lab=addLabel(new THREE.Vector3(PAL_X(b),0,PAL_Z(b)),'');}
+  p.lab.pos.y=p.top+0.35;
+  const rs=stackRows.filter(x=>x&&(x[1]||1)===b);const s=F.summarize(rs);
+  p.lab.d.innerHTML=`박스 ${b} · 레이저 기록 ${s.n}장<small>✓${s.ok} · !${s.ng} · ?${s.ob}</small>`;
+}
+function paintHeat(r){ // 레이저 지나간 자리 칠: 판정 색 + 확인 필요 위치 줄
+  const img=hctx.getImageData(8,0,248,64);hctx.putImageData(img,0,0);hctx.clearRect(248,0,8,64);
+  hctx.fillStyle=['rgba(52,196,124,.35)','rgba(255,90,95,.45)','rgba(141,152,168,.35)'][r[2]];hctx.fillRect(248,0,8,64);
+  if(r[2]===1){const y=Math.round(F.wpct(r[3])/100*63);hctx.fillStyle='#ff2a2a';hctx.fillRect(248,Math.max(0,y-4),8,8);}
+  heatTex.needsUpdate=true;
+}
+// 판 1장 이벤트: 절단 → 이송 → 적재 (애니메이션)
+function emit(r,instant){
+  if(!instant&&S.anim){S.q.push(r);return;}
+  paintHeat(r);
+  if(instant){placeOnStack(r);return;}
+  const b=r[1]||1;pallet(b);
+  S.anim={r,t0:performance.now(),dur:1100/S.speed,from:new THREE.Vector3(X_SHR+LEN/2+0.1,PASS+0.02,0),to:new THREE.Vector3(PAL_X(b),pallets[b].top+TH/2,PAL_Z(b))};
+  moving.visible=true;moving.material.color.set(r[2]===1?0xff8a8d:0xc9d3dc);
+  if(r[2]===1){lbNg.d.style.display='block';lbNg.d.innerHTML=`! 판 ${F.pno(r)} 확인 필요<small>${(F.FEAT[r[4]]||[r[4]])[0]} · ${F.zone(r[3]).t}</small>`;}
+}
+function sidebar(){
+  const rows=S.rows.slice(0,S.shown),cur=rows[rows.length-1],m=S.meta;
+  $('coil').textContent=S.coil||'—';
+  $('meta').textContent=[F.maskName(m.company),m.spec,m.thk?m.thk+'t':null].filter(Boolean).join(' · ');
+  const big=$('big');
+  if(cur){const f=F.FEAT[cur[4]]||[cur[4],''];big.className='big '+F.JC[cur[2]];$('bigW').textContent=['✓ 양호','! 확인 필요','? 판정 불가'][cur[2]];
+    $('bigS').textContent=`판 ${F.pno(cur)} · 박스 ${cur[1]??'—'} · ${cur[6].slice(5,16).replace('-','/')}${cur[2]===1?` · ${f[0]} · ${F.zone(cur[3]).t}`:''}`;}
+  const s=F.summarize(rows);$('cOk').textContent=F.fmt(s.ok);$('cNg').textContent=F.fmt(s.ng);$('cOb').textContent=F.fmt(s.ob);
+  $('strip').innerHTML=rows.slice(-40).map(r=>`<i class="${F.JC[r[2]]}"></i>`).join('');
+  const bx={};rows.forEach(r=>{const b=r[1]||1;(bx[b]=bx[b]||[]).push(r);});
+  $('boxes').innerHTML=Object.keys(bx).map(b=>{const t=F.summarize(bx[b]);const pb=(m.boxes||[]).find(x=>x.n==b);return `<div><b>박스 ${b}</b> · ${t.n}장<br>✓${t.ok} · !${t.ng} · ?${t.ob}</div>`;}).join('')||'<div class="muted">아직 없음</div>';
+  drawFloorMap(rows,S.rows.length);
+  const ng=rows.filter(r=>r[2]===1).slice(-8).reverse();
+  $('chk').innerHTML=ng.length?ng.map(r=>`<div data-s="${r[9]}" style="cursor:pointer"><span><b>판 ${F.pno(r)}</b> · ${(F.FEAT[r[4]]||[r[4]])[0]}</span><span class="muted tnum">${r[6].slice(11,16)} · 영상 ${r[8]!=null?Math.floor(r[8]/60000)+'분':'—'}</span></div>`).join(''):'<div class="muted">확인할 판이 없어요</div>';
+  $('lbLas').textContent=cur?`판 ${F.pno(cur)}: ${['양호','확인 필요','판정 불가'][cur[2]]}`:'판마다 판정';
+  $('lbCut').textContent=cur?`${F.fmt(rows.length)}장째`:'—';
+  const lc=document.getElementById('lbCoil');if(lc)lc.textContent=S.coil||'';
+  // 코일 지름: 진행할수록 작아짐
+  const k=S.rows.length?1-rows.length/S.rows.length:1;const sc=0.4+0.6*Math.sqrt(Math.max(0,k));coil.scale.set(sc,1,sc);
+  if(!S.doneAt){const md=$('mode');md.className='mode '+(S.replay?'replay':'live');md.textContent=S.replay?`▶ 다시 보기 · ${(S.meta.first||S.rows[0]?.[6]||'').slice(5,10).replace('-','/')} ${S.coil} 실제 기록 · ×${S.speed}`:'● 실시간 · 5초마다 새 판';}
+}
+$('chk').addEventListener('click',e=>{const d=e.target.closest('[data-s]');if(!d)return;const i=stackRows.findIndex(r=>r&&r[9]==d.dataset.s);if(i>=0)showPop(i);});
+
+function loadCoil(c,replay){
+  S.coil=c;S.rows=(F.st.plates[c]||[]).slice();S.meta=F.st.coils[c]||{};S.replay=replay;resetStack();
+  S.shown=replay?0:S.rows.length;
+  if(!replay){S.rows.forEach(r=>emit(r,true));}
+  else{const pre=Math.min(S.rows.length,F.Q.has('from')?+F.Q.get('from'):40);for(let i=0;i<pre;i++)emit(S.rows[i],true);S.shown=pre;}
+  sidebar();$('coilSel').value=c;signText();
+}
+let acc=0,last=performance.now();
+function step(now){
+  // 다시 보기: 판이 하나씩 나옴
+  if(S.replay&&!S.paused&&!S.anim){acc+=(now-last)*S.speed;if(acc>1500){acc=0;if(S.shown<S.rows.length){emit(S.rows[S.shown]);S.shown++;}else{if(!S.doneAt){S.doneAt=now;const t=F.summarize(S.rows);$('mode').textContent=`■ 코일 완료 · ✓${t.ok} · !${t.ng} · ?${t.ob} · 잠시 뒤 처음부터`;}else if(now-S.doneAt>8000/Math.max(1,S.speed/2)){S.doneAt=0;loadCoil(S.coil,true);}}}}
+  last=now;
+  if(S.anim){const a=S.anim,t=Math.min(1,(now-a.t0)/a.dur);const e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    moving.position.lerpVectors(a.from,a.to,e);moving.position.y=a.from.y+(a.to.y-a.from.y)*e+Math.sin(Math.PI*e)*0.6;
+    blade.position.y=PASS+0.4-Math.sin(Math.min(1,t*4)*Math.PI)*0.35;
+    if(a.r[2]===1){ring.position.set(a.to.x,0.03,a.to.z);ring.material.opacity=.8*(1-t);ring.scale.setScalar(1+t*0.6);lbNg.pos.copy(moving.position).add(new THREE.Vector3(0,1.4,0));}
+    if(t>=1){placeOnStack(a.r);moving.visible=false;S.anim=null;if(S.replay)sidebar();setTimeout(()=>{if(!S.anim)lbNg.d.style.display='none';},2500);if(S.q.length)emit(S.q.shift());}}
+  // 롤 돌기·레이저 깜빡임
+  const run=S.replay&&!S.paused||!S.replay;rolls.forEach((r,i)=>r.rotation.y+=run?(i%2?0.06:-0.06)*S.speed:0);coil.rotation.z-=run?0.01*S.speed:0;
+  laserLine.material.color.setHSL(0,1,.5+Math.sin(now/120)*.08);
+}
+function project(){const w=view.clientWidth,h=view.clientHeight;for(const l of labels){if(!l.d.isConnected)continue;const v=l.pos.clone().project(camera);if(v.z>1){l.d.style.display='none';continue;}if(l!==lbNg||lbNg.d.innerHTML)l.d.style.display=l===lbNg&&lbNg.d.style.display==='none'?'none':'block';l.d.style.left=((v.x+1)/2*w)+'px';l.d.style.top=((1-v.y)/2*h)+'px';}}
+function loop(now){requestAnimationFrame(loop);if(!window.__freeze){step(now);controls.update();}project();renderer.render(scene,camera);}
+requestAnimationFrame(loop);
+
+// 판 더미 클릭 → 그 판 정보
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+let downAt=null;renderer.domElement.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('click',e=>{if(downAt&&Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)return;const b=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObject(stack)[0];if(hit&&hit.instanceId!=null)showPop(hit.instanceId,e.clientX-b.left,e.clientY-b.top);});
+function showPop(i,x,y){const r=stackRows[i];if(!r)return;const f=F.FEAT[r[4]]||[r[4],''];const p=$('pop');
+  $('popB').innerHTML=`<b>판 ${F.pno(r)} · ${['✓ 양호','! 확인 필요','? 판정 불가'][r[2]]}</b><br>박스 ${r[1]??'—'} · ${r[6].slice(5,19).replace('-','/')}<br>${r[2]===1?`${f[0]}: ${f[1]}<br>${F.zone(r[3]).t}<br>`:''}녹화 영상 ${F.esc(r[7]||'—')} · ${r[8]!=null?Math.floor(r[8]/60000)+'분 '+Math.floor(r[8]/1000%60)+'초':'—'}`;
+  p.style.display='block';const w=view.clientWidth;p.style.left=Math.min(w-260,(x??w/2))+'px';p.style.top=((y??120))+'px';
+  tmp.position.set(0,0,0);stack.getMatrixAt(i,tmp.matrix);const pos=new THREE.Vector3().setFromMatrixPosition(tmp.matrix);ring.position.set(pos.x,0.03,pos.z);ring.material.opacity=.9;ring.scale.setScalar(1.2);}
+$('popX').onclick=()=>{$('pop').style.display='none';ring.material.opacity=0;};
+
+$('spd').onclick=()=>{S.speed=S.speed===1?4:S.speed===4?10:1;$('spd').textContent='속도 ×'+S.speed;sidebar();};
+$('pause').onclick=()=>{S.paused=!S.paused;$('pause').textContent=S.paused?'계속':'멈춤';};
+$('coilSel').onchange=e=>loadCoil(e.target.value,true);
+
+function idle(){ // 실시간인데 새 판이 끊기면 대기 표시, 15분 지나면 다시 보기로
+  if(S.replay||!S.rows.length)return;const lastT=S.rows[S.rows.length-1][6];const age=(new Date(F.kstNow().replace(' ','T'))-new Date(lastT.replace(' ','T')))/60000;
+  const md=$('mode');if(age>15){loadCoil(S.coil,true);}else if(age>3){md.className='mode replay';md.textContent=`◌ 작업 대기 · 마지막 판 ${lastT.slice(11,16)}`;}
+}
+async function poll(){
+  try{const rows=await F.SQL(`select id,captured_at t,plate_seq s,coil_id c,box_idx b,segment_id g,video_start_ms v,final_judge j,rule_score sc,worst_feature wf,worst_x wx from flatness_plate where id>${S.lastId} order by id limit 400`);
+    F.st.live=true;F.sourceBadge($('src'));
+    for(const x of rows){S.lastId=Math.max(S.lastId,x.id);if(isTest(x.c)&&!F.Q.has('all'))continue;
+      const r=[x.s,x.b,{OK:0,NG:1}[x.j]??2,x.wx,x.wf,Math.round((x.sc||0)*100)/100,String(x.t).slice(0,19).replace('T',' '),x.g,x.v];
+      const arr=(F.st.plates[x.c]=F.st.plates[x.c]||[]);arr.push(r);r[9]=arr.length;
+      if(x.c!==S.coil||S.replay){if(!F.st.coils[x.c]){try{F.st.coils[x.c]=await F.coilMeta(x.c,String(x.t).slice(0,10));}catch(e){F.st.coils[x.c]={};}}S.coil=x.c;S.rows=F.st.plates[x.c].slice(0,-1);S.meta=F.st.coils[x.c];S.replay=false;resetStack();S.rows.forEach(q=>emit(q,true));S.shown=S.rows.length;signText();}
+      S.rows.push(r);S.shown=S.rows.length;emit(r,rows.length>3);}
+    if(rows.length)sidebar();
+  }catch(e){F.st.live=false;F.sourceBadge($('src'));}
+}
+(async()=>{
+  await F.loadAll(F.kstDay(-30));F.sourceBadge($('src'));
+  const list=F.prodCoils().filter(c=>!isTest(c));
+  $('coilSel').innerHTML=list.map(c=>`<option value="${F.esc(c)}">${F.st.coils[c].first.slice(5,10).replace('-','/')} · ${F.esc(c)}</option>`).join('');
+  try{const r=await F.SQL('select max(id) m from flatness_plate');S.lastId=r[0].m;}catch(e){}
+  // 지금 작업 중이면(마지막 판 15분 안) 실시간, 아니면 지난 작업 다시 보기
+  const all=Object.keys(F.st.plates).filter(c=>!isTest(c));const latest=all.sort((a,b)=>F.st.coils[b].last.localeCompare(F.st.coils[a].last))[0];
+  const age=latest?(new Date(F.kstNow().replace(' ','T'))-new Date(F.st.coils[latest].last.replace(' ','T')))/60000:1e9;
+  const want=F.Q.get('coil');
+  if(want&&F.st.plates[want]) loadCoil(want,true);
+  else if(age<15) loadCoil(latest,false);
+  else loadCoil(list.find(c=>c==='JC4830H')||list[0],true);
+  setInterval(async()=>{if(!S.lastId){try{const r=await F.SQL('select max(id) m from flatness_plate');S.lastId=r[0].m;}catch(e){}return;}await poll();idle();},5000);
+  window.__ready=true;
+})();
+</script>
+</body>
+</html>

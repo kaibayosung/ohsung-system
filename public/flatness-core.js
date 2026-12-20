@@ -42,7 +42,9 @@
     return { k: t, t, p: Math.round(p) };
   }
   const isEdge = () => false;
-  const pno = r => r[0] + 1; // 장비 판 번호(0부터) → 1부터
+  // 판 번호: 장비 plate_seq는 녹화 구간(segment)마다 0부터 다시 세므로 쓰지 않고, 코일 안 기록 순서(r[9], 1부터)를 씁니다
+  const pno = r => r[9] ?? (r[0] + 1);
+  const numberRows = ps => { ps.forEach((r, i) => { r[9] = i + 1; }); return ps; };
   const normCo = s => String(s || '').replace(/\(주\)|㈜|주식회사|\(유\)/g, '').trim();
   function maskName(s) {
     if (!s) return '—';
@@ -85,7 +87,7 @@
     }
     for (const c of Object.keys(st.plates)) {
       const m = st.coils[c] = st.coils[c] || {};
-      const ps = st.plates[c]; m.first = ps[0][6]; m.last = ps[ps.length - 1][6];
+      const ps = numberRows(st.plates[c]); m.first = ps[0][6]; m.last = ps[ps.length - 1][6];
       if (!m.date) m.date = mainDay(ps);
       Object.assign(m, { sum: summarize(ps), test: m.company === 'HANZOOM' || c === '0000000000', noErp: !m.company });
     }
@@ -124,5 +126,5 @@
     el.title = st.live ? '비전서버 flatness_plate · 그린ERP · PLC 를 지금 읽었습니다' : '연결이 안 되어 2026-12-20 아침 저장본을 보여줍니다';
   }
 
-  g.FLAT = { pno, normCo, mainDay, FN, SQL, J, st, loadAll, coilMeta, today, prodCoils, allRows, summarize, zone, wpct, isEdge, FEAT, JL, JC, maskName, widthMM, fmt, pct, esc, kstDay, kstNow, sourceBadge, Q };
+  g.FLAT = { numberRows, pno, normCo, mainDay, FN, SQL, J, st, loadAll, coilMeta, today, prodCoils, allRows, summarize, zone, wpct, isEdge, FEAT, JL, JC, maskName, widthMM, fmt, pct, esc, kstDay, kstNow, sourceBadge, Q };
 })(window);
