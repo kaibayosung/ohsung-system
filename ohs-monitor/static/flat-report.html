@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>평탄도 검사 기록</title>
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--ink:#16202b;--ink2:#4b5866;--ink3:#6b7785;--acc:#2f6fd0;--ng:#d93a2b;--warn:#c27a00;--ok:#1d7a45;--low:#7d8996}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard Variable,Pretendard,'Noto Sans KR',system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
@@ -36,13 +37,16 @@ table{border-collapse:collapse;width:100%}th{font-size:12px;color:var(--ink3);te
 .doc header{display:flex;align-items:flex-end;gap:16px;border-bottom:3px solid #123a63;padding-bottom:14px}
 .doc header .co{font-size:15px;font-weight:900;color:#123a63}.doc header h1{font-size:26px;font-weight:900}
 .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.meta div{background:#f6f8fb;border-radius:10px;padding:10px 12px}.meta em{display:block;font-style:normal;font-size:12px;color:var(--ink3);font-weight:800}.meta b{font-size:16px}
-.cnt{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}.cnt div{border:1px solid var(--line);border-radius:12px;padding:12px}.cnt em{display:block;font-style:normal;font-size:13px;color:var(--ink3);font-weight:800}.cnt b{font-size:30px;font-weight:900}
+.cnt{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;text-align:center}.cnt div{border:1px solid var(--line);border-radius:12px;padding:12px}.cnt em{display:block;font-style:normal;font-size:13px;color:var(--ink3);font-weight:800}.cnt b{font-size:30px;font-weight:900}.cnt small{display:block;font-size:12px;color:var(--ink3);font-weight:700}
+.warnbox{background:#fff4e0;border:1px solid #f0c16b;border-radius:12px;padding:12px 14px;color:#7a4a00;font-weight:800}
+.sign{display:flex;gap:28px;justify-content:flex-end;font-size:13px;color:var(--ink2);font-weight:700}.sign span{min-width:170px;border-bottom:1px solid #9aa5b1;padding-bottom:4px}
 .grid{display:flex;flex-wrap:wrap;gap:3px}.grid i{width:14px;height:14px;border-radius:3px;display:block}
 .defs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.defs .d{border:1px solid var(--line);border-radius:12px;overflow:hidden}.defs img{width:100%;aspect-ratio:16/7;object-fit:cover;object-position:50% 60%;display:block;background:#000}.defs .d div{padding:8px 12px}
 .foot{font-size:12.5px;color:var(--ink2);line-height:1.7;border-top:1px solid var(--line);padding-top:12px}
 .bar{max-width:960px;margin:12px auto 0;display:flex;gap:10px;align-items:center}
 .bar button{border-radius:10px;padding:10px 16px;font-weight:900;border:0;background:#123a63;color:#fff}
 @media print{.doc{border:0;margin:0;max-width:none;padding:0}.bar{display:none}@page{size:A4;margin:14mm}}
+@media screen and (max-width:640px){.doc{margin:8px;padding:16px;gap:14px}.meta{grid-template-columns:1fr 1fr}.cnt{grid-template-columns:1fr 1fr}.cnt b{font-size:24px}.meta b{word-break:break-all;font-size:15px}.bar{flex-wrap:wrap;padding:0 8px}.bar .muted{display:none}.sign{justify-content:flex-start;flex-wrap:wrap;gap:14px}.sign span{min-width:120px}}
 </style>
 </head>
 <body>
@@ -57,7 +61,7 @@ const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().sli
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 받기(작게, 지난 날짜는 캐시) ──
 const MEM=new Map();
-async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
   const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
@@ -133,7 +137,7 @@ function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그
 }
 function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
   const c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return [c,W,H];}
-function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
@@ -143,7 +147,7 @@ function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.ind
 const S={meta:null};
 const day=qs.get('date'),coil=qs.get('coil');
 $('pr').onclick=()=>print();
-(async()=>{if(!day||!coil){$('doc').innerHTML='<div class="empty">코일을 고르지 않았습니다. 영업 요약에서 「고객용 검사 기록」을 누르세요.</div>';return;}
+(async()=>{if(!day||!coil){$('doc').innerHTML='<div class="empty">코일을 고르지 않았습니다. 영업 요약에서 「검사 기록」을 누르세요.</div>';return;}
   try{const past=day<kstToday();
     const [sh,m,vf]=await Promise.all([api(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}`,past),api(`api/scan/coilmap?coil=${enc(coil)}&date=${enc(day)}`,past),api(`api/scan/verified?coil=${enc(coil)}`)]);
     const meta=sh.meta||{},ps=decodeMap(m),V=vf.rows||{};if(m.levels&&m.levels.length===4)LV=m.levels;
@@ -151,17 +155,22 @@ $('pr').onclick=()=>print();
     const c={ok:0,pend:0,ng:0,low:0};ps.forEach(p=>c[st(p)]++);
     const col={ok:'#3aa76d',pend:'#f0a830',ng:'#e5483a',low:'#c8d0d8'};
     const ngs=ps.filter(p=>st(p)==='ng');
+    const sizes=[...new Set(String(meta.rule||'').match(/\d+(?:\.\d+)?\s*[Xx×]\s*\d+(?:\.\d+)?/g)||[])].map(x=>x.replace(/\s*[Xx×]\s*/,'X')).slice(0,4);
+    const meas=ps.filter(p=>p.trust===2).length,tot=ps.length,lowPct=tot?Math.round(c.low/tot*100):0;
+    const bad=ps.filter(p=>p.lv>=3&&p.trust===2),checked=bad.filter(p=>V[p.i]).length;
     const t0=(ps[0]&&ps[0].t||'').slice(11,16),t1=(ps[ps.length-1]&&ps[ps.length-1].t||'').slice(11,16);
     document.title=`평탄도 검사 기록 ${coil}`;
     $('doc').innerHTML=`<header><div><div class="co">오성철강</div><h1>평탄도 검사 기록</h1></div><span class="sp"></span><div class="muted">발행 ${esc(kstToday())}</div></header>
-     <div class="meta"><div><em>고객사</em><b>${esc(meta.company||'—')}</b></div><div><em>코일 번호</em><b>${esc(coil)}</b></div><div><em>규격</em><b>${esc(meta.spec||'—')}</b>${meta.rule?`<div class="muted">${esc(meta.rule)}</div>`:''}</div><div><em>가공일</em><b>${esc(day)}</b><div class="muted">${esc(t0)}~${esc(t1)}</div></div></div>
-     <div class="cnt"><div><em>검사한 판</em><b>${fmt(ps.length)}</b></div><div><em>기준 안</em><b style="color:#1d7a45">${fmt(c.ok)}</b></div><div><em>확인된 불량</em><b style="color:#b3261e">${fmt(c.ng)}</b></div><div><em>측정 부족</em><b style="color:#7d8996">${fmt(c.low)}</b></div></div>
-     ${c.pend?`<div class="err noprint">확인 중인 판 ${c.pend}장 — 보내기 전에 품질 분석에서 확인해 주세요. (인쇄본에는 '확인 중'으로 나갑니다)</div>`:''}
+     <div class="meta"><div><em>고객사</em><b>${esc(meta.company||'—')}</b></div><div><em>코일 번호</em><b>${esc(coil)}</b></div><div><em>규격</em><b>${esc(meta.spec||'—')}</b>${sizes.length?`<div class="muted">가공 지시 ${esc(sizes.join(', '))}</div>`:''}</div><div><em>가공일</em><b>${esc(day)}</b><div class="muted">${esc(t0)}~${esc(t1)}</div></div></div>
+     <div class="cnt"><div><em>잘린 판</em><b>${fmt(tot)}</b><small>측정한 판 ${fmt(meas)}장 (${tot?Math.round(meas/tot*100):0}%)</small></div><div><em>기준 안</em><b style="color:#1d7a45">${fmt(c.ok)}</b><small>측정한 판 중 ${meas?Math.round(c.ok/meas*100):0}%</small></div><div><em>확인 중</em><b style="color:#a35f00">${fmt(c.pend)}</b><small>기준 넘음 · 사람 확인 전</small></div><div><em>확인된 불량</em><b style="color:#b3261e">${fmt(c.ng)}</b><small>사람이 확인함</small></div><div><em>판정 못 함</em><b style="color:#7d8996">${fmt(c.low)}</b><small>측정 자료 부족</small></div></div>
+     ${c.pend?`<div class="warnbox noprint">보내기 전에: 기준을 넘었는데 아직 사람이 확인하지 않은 판이 ${c.pend}장 있습니다. <a href="flat-quality?date=${enc(day)}&coil=${enc(coil)}">품질 분석에서 확인하기 →</a></div>`:''}
+     ${lowPct>=30?`<div class="warnbox noprint">보내기 전에: 판정 못 한 판이 ${lowPct}% (${fmt(c.low)}/${fmt(tot)}장)입니다. ${lowPct>=50?'판 대부분을 판정하지 못한 기록이라 고객에게 보내기에 알맞지 않을 수 있습니다.':'고객에게 보내기 전에 판정 못 한 까닭을 품질 분석에서 확인해 주세요.'}</div>`:''}
      <section><h2 style="font-size:16px;font-weight:900;margin-bottom:8px">판마다 결과 <span class="muted">(판 1장 = 칸 1개, 1번부터 잘린 순서)</span></h2>
       <div class="grid">${ps.map(p=>{const s=st(p);return `<i style="background:${col[s]}" title="판 ${p.i}"></i>`;}).join('')}</div>
-      <div class="muted" style="margin-top:8px"><span style="color:#3aa76d">■</span> 기준 안 &nbsp; <span style="color:#e5483a">■</span> 확인된 불량 &nbsp; ${c.pend?'<span style="color:#f0a830">■</span> 확인 중 &nbsp; ':''}<span style="color:#b8c2cc">■</span> 측정 부족(레이저 측정 자료가 적어 판정하지 않음)</div></section>
+      <div class="muted" style="margin-top:8px"><span style="color:#3aa76d">■</span> 기준 안 &nbsp; <span style="color:#e5483a">■</span> 확인된 불량 &nbsp; ${c.pend?'<span style="color:#f0a830">■</span> 확인 중 &nbsp; ':''}<span style="color:#b8c2cc">■</span> 판정 못 함(측정 자료 부족)</div></section>
      ${ngs.length?`<section><h2 style="font-size:16px;font-weight:900;margin-bottom:8px">확인된 불량 ${ngs.length}장</h2><div class="defs" id="defs">${ngs.slice(0,8).map(p=>`<div class="d" data-i="${p.i}"><img alt="판 ${p.i} 검사 사진" data-i="${p.i}"><div><b>판 ${p.i}</b> <span class="muted">${esc((p.t||'').slice(11,16))}</span><div class="muted" data-w="${p.i}">${esc(V[p.i].note||'')}</div></div></div>`).join('')}</div>${ngs.length>8?`<div class="muted">외 ${ngs.length-8}장</div>`:''}</section>`:''}
-     <div class="foot">· 레이저 평탄도 측정 장비로 판마다 측정하고, AI가 의심한 판은 오성철강 품질 담당자가 녹화 영상과 측정 사진으로 확인했습니다. 사람이 확인한 결과만 '불량'으로 적습니다.<br>· 측정 부족은 조명 반사·장비 대기 등으로 레이저 자료가 충분하지 않은 판이며, 불량이라는 뜻이 아닙니다.<br>· 문의: 오성철강 영업팀</div>`;
+     <div class="foot">· 레이저 평탄도 측정 장비로 잘린 판을 측정했습니다(측정한 판 ${fmt(meas)}/${fmt(tot)}장). 기준을 넘은 판은 오성철강 품질 담당자가 녹화 영상과 측정 사진으로 확인하며, 사람이 불량으로 확인한 판만 '불량'으로 적습니다.${bad.length?` (기준 넘은 판 ${fmt(bad.length)}장 중 확인 ${fmt(checked)}장${c.pend?`, 확인 중 ${fmt(c.pend)}장`:''})`:''}<br>· '판정 못 함'은 조명 반사·장비 대기 등으로 레이저 측정 자료가 충분하지 않아 평탄도를 판정하지 않은 판입니다(불량·정상 어느 쪽으로도 판정하지 않음).<br>${lowPct>=50?`· 이 코일은 측정 장비 상태로 잘린 판의 ${lowPct}%를 측정하지 못했습니다. 측정한 판만으로 판단해 주시기 바랍니다.<br>`:''}· 문의: 오성철강 영업팀</div>
+     <div class="sign"><span>확인자</span><span>확인일</span></div>`;
     for(const p of ngs.slice(0,8)){try{const md=await api(`api/defect/media?coil=${enc(coil)}&sheet=${p.i}&date=${enc(day)}`,past);const D=md.det||[];const im=document.querySelector(`img[data-i="${p.i}"]`);if(im&&D.length)im.src=`det/${enc(D[0].id)}`;else if(im)im.replaceWith(Object.assign(document.createElement('div'),{className:'empty',textContent:'사진 없음'}));}catch(e){}}
   }catch(e){$('doc').innerHTML=`<div class="empty err">검사 기록을 못 만들었습니다: ${esc(e.message)}</div>`;}})();
 </script>

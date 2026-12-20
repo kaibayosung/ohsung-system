@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>영업 요약 — 평탄도</title>
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--ink:#16202b;--ink2:#4b5866;--ink3:#6b7785;--acc:#2f6fd0;--ng:#d93a2b;--warn:#c27a00;--ok:#1d7a45;--low:#7d8996}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard Variable,Pretendard,'Noto Sans KR',system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
@@ -35,7 +36,10 @@ table{border-collapse:collapse;width:100%}th{font-size:12px;color:var(--ink3);te
 .rng{display:flex;gap:6px}.rng button{border:1px solid #d5dce5;background:#fff;border-radius:999px;padding:6px 12px;font-weight:800}.rng button.on{background:#16202b;color:#fff;border-color:#16202b}
 #q{flex:1;border:2px solid var(--acc);border-radius:12px;padding:11px 16px;font-size:16px;font-weight:700;min-width:240px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.co h3{font-size:20px;font-weight:900}.co .n{display:flex;gap:18px;margin:8px 0;font-size:12.5px;color:var(--ink3);font-weight:800}.co .n b{display:block;font-size:22px;color:var(--ink)}
+.co h3{font-size:20px;font-weight:900}.co .n{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:var(--ink3);font-weight:800;white-space:nowrap}.co .n b{display:block;font-size:22px;color:var(--ink)}
+.head{display:flex;gap:10px;flex-wrap:wrap}.head div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 18px;font-weight:800;color:var(--ink2)}.head b{font-size:26px;font-weight:900;margin-right:4px}
+@media (max-width:640px){.hd{padding:8px 12px}.hd h1{font-size:18px}.pg{padding:10px}.cards{grid-template-columns:1fr}#q{min-width:0;width:100%}
+  .ctab th:nth-child(3),.ctab td:nth-child(3),.ctab th:nth-child(6),.ctab td:nth-child(6),.ctab th:nth-child(9),.ctab td:nth-child(9),.ctab .dot{display:none}.hd nav{overflow-x:auto;max-width:100%}.hd nav a{white-space:nowrap}.ctab td:nth-child(4){font-size:11.5px;word-break:break-all}.head{display:grid;grid-template-columns:1fr 1fr}.head div{padding:10px 12px;font-size:12.5px}.head b{display:block;font-size:22px}.ctab td,.ctab th{padding:6px 4px;font-size:13px}.ctab td:first-child{white-space:nowrap}.ctab .lk{display:block;margin:2px 0}}
 .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eef1f5}.bar i{display:block}
 a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
 </style>
@@ -43,16 +47,17 @@ a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
 <body>
 <div class="hd">
   <span class="brand">오성철강 · 평탄도</span><h1>영업 요약</h1>
-  <nav><a href="flat-ops">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales" class="on">영업 요약</a></nav>
+  <nav><a href="flat-ops">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales" class="on">영업 요약</a><a href="flat-scan">판 입체</a><a href="flat-now">현장 태블릿</a></nav>
   <span class="sp"></span>
   <span class="rng" id="rng"><button data-d="1">어제·오늘</button><button data-d="7" class="on">최근 7일</button><button data-d="30">최근 30일</button></span>
 </div>
 <div class="pg">
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="q" placeholder="코일 번호나 거래처로 찾기 — 고객 문의 때" aria-label="코일 번호나 거래처"><span class="muted" style="max-width:340px">'불량'은 사람이 확인한 것만 셉니다. 1.5px 넘게 휜 판 중 아직 확인 안 한 판은 '확인 중'입니다.</span></div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input id="q" placeholder="코일 번호나 거래처로 찾기 — 고객 문의 때" aria-label="코일 번호나 거래처"><span class="muted" style="max-width:360px">'불량'은 사람이 확인한 것만 셉니다. 기준을 넘게 휜 판 중 아직 확인 안 한 판은 '확인 중'입니다.</span></div>
+  <div class="head" id="head"></div>
   <div class="muted" id="prog"></div>
   <div class="cards" id="cards"></div>
   <div class="card"><h2>코일 목록</h2><div id="tbl"></div></div>
-  <div class="muted"><span style="color:#3aa76d">■</span> 기준 안 · <span style="color:#f0a830">■</span> 확인 중(많이 휨, 사람 확인 전) · <span style="color:#e5483a">■</span> 확인된 불량 · <span style="color:#b8c2cc">■</span> 측정 부족(판정 안 함)</div>
+  <div class="muted"><span style="color:#3aa76d">■</span> 기준 안 · <span style="color:#f0a830">■</span> 확인 중(많이 휨, 사람 확인 전) · <span style="color:#e5483a">■</span> 확인된 불량 · <span style="color:#b8c2cc">■</span> 판정 못 함(측정 자료 부족)</div>
 </div>
 <script>
 'use strict';
@@ -63,7 +68,7 @@ const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().sli
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 받기(작게, 지난 날짜는 캐시) ──
 const MEM=new Map();
-async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
   const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
@@ -139,7 +144,7 @@ function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그
 }
 function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
   const c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return [c,W,H];}
-function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
@@ -148,26 +153,34 @@ function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.ind
 
 const S={days:7,rows:[],run:0};
 const dayList=n=>{const t=kst(),o=[];for(let k=0;k<n+(n===1?1:0);k++)o.push(new Date(t-k*864e5).toISOString().slice(0,10));return o;};
-async function load(){const run=++S.run;S.rows=[];render();const days=dayList(S.days);let done=0,todo=0;
-  for(const d of days){$('prog').textContent=`작업 목록 읽는 중… ${d}`;let cs=[];try{cs=(await api(`api/scan/coils?date=${enc(d)}`,d<kstToday())).coils||[];}catch(e){}
-    if(run!==S.run)return;cs.forEach(c=>S.rows.push({day:d,c,s:null}));todo+=cs.length;render();}
-  for(const r of S.rows){if(run!==S.run)return;$('prog').textContent=`코일 결과 계산 중 ${++done}/${todo} (처음 여는 코일은 오래 걸립니다)`;
-    try{r.s=await api(`api/scan/coilsum?coil=${enc(r.c.coil)}&date=${enc(r.day)}`);}catch(e){r.err=e.message;}render();}
-  $('prog').textContent=`${days[days.length-1]} ~ ${days[0]} · 코일 ${todo}개`;}
-function agg(rows){const g=new Map();for(const r of rows){const k=r.c.company||'거래처 미상';if(!g.has(k))g.set(k,{name:k,specs:new Set(),coils:0,total:0,ok:0,bad:0,ng:0,low:0,pend:0});
-  const a=g.get(k);a.coils++;if(r.c.spec)a.specs.add(r.c.spec);const s=r.s;if(!s){a.pend++;continue;}const n=s.counts,v=s.verified||{};
-  a.total+=n.total;a.low+=n.low+n.none;a.ng+=v.ng||0;a.bad+=s.pendNg||0;a.ok+=Math.max(0,n.total-n.low-n.none-(s.pendNg||0)-(v.ng||0));}
+// 여러 개를 함께 받기(12/20 검증: 하나씩 받으면 30일에 45초). 동시에 n개까지.
+async function pool(items,n,fn){const q=[...items];await Promise.all(Array.from({length:n},async()=>{while(q.length)await fn(q.shift());}));}
+async function load(){const run=++S.run;S.rows=[];render();const days=dayList(S.days);let done=0,got=0;
+  $('prog').textContent='작업 목록 읽는 중…';const per={};
+  await pool(days,6,async d=>{let cs=[];try{cs=(await api(`api/scan/coils?date=${enc(d)}`,d<kstToday())).coils||[];}catch(e){}per[d]=cs;got++;if(run===S.run)$('prog').textContent=`작업 목록 읽는 중… ${got}/${days.length}일`;});
+  if(run!==S.run)return;for(const d of days)(per[d]||[]).forEach(c=>S.rows.push({day:d,c,s:null}));const todo=S.rows.length;render();
+  await pool(S.rows,3,async r=>{if(run!==S.run)return;try{r.s=await api(`api/scan/coilsum?coil=${enc(r.c.coil)}&date=${enc(r.day)}`);}catch(e){r.err=e.message;}
+    if(run!==S.run)return;$('prog').textContent=`코일 결과 계산 중 ${++done}/${todo} (처음 여는 코일은 오래 걸립니다)`;render();});
+  if(run===S.run)$('prog').textContent=`${days[days.length-1]} ~ ${days[0]} · 코일 ${todo}개`;}
+// 판 1장 = 상태 1개(고객용 검사 기록과 같은 셈). 서버가 cust를 주면 그대로, 옛 서버면 비슷하게 계산.
+function cust(s){if(s.cust)return s.cust;const n=s.counts,v=s.verified||{},low=n.low+n.none,ng=v.ng||0,pend=s.pendNg||0;return {ng,pend,low,ok:Math.max(0,n.total-low-pend-ng)};}
+const coKey=n=>String(n||'거래처 미상').replace(/\(주\)|㈜|주식회사|\s/g,'');
+function agg(rows){const g=new Map();for(const r of rows){const k=coKey(r.c.company);if(!g.has(k))g.set(k,{name:r.c.company||'거래처 미상',specs:new Set(),coils:0,total:0,ok:0,bad:0,ng:0,low:0,pend:0});
+  const a=g.get(k);a.coils++;if(r.c.spec)a.specs.add(r.c.spec);const s=r.s;if(!s||!s.counts){a.pend++;continue;}const c=cust(s);
+  a.total+=s.counts.total;a.low+=c.low;a.ng+=c.ng;a.bad+=c.pend;a.ok+=c.ok;}
   return [...g.values()].sort((a,b)=>b.total-a.total);}
 function render(){const q=$('q').value.trim().toLowerCase();const rows=S.rows.filter(r=>!q||r.c.coil.toLowerCase().includes(q)||(r.c.company||'').toLowerCase().includes(q));
   const G=agg(rows),pct=(v,t)=>t?(v/t*100).toFixed(2)+'%':'0%';
+  const T=G.reduce((o,a)=>{for(const k of ['total','ok','bad','ng','low'])o[k]+=a[k];return o;},{total:0,ok:0,bad:0,ng:0,low:0}),meas=T.total-T.low;
+  $('head').innerHTML=T.total?`<div><b style="color:#b3261e">${fmt(T.ng)}</b>확인된 불량</div><div><b style="color:#8a5200">${fmt(T.bad)}</b>확인 기다리는 판</div><div><b style="color:#1d7a45">${fmt(T.ok)}</b>기준 안 (측정한 ${fmt(meas)}장 중)</div><div><b style="color:#4b5866">${fmt(T.low)}</b>판정 못 함 (전체 ${fmt(T.total)}장의 ${Math.round(T.low/T.total*100)}%)</div>`:'';
   $('cards').innerHTML=G.length?G.map(a=>`<div class="card co"><h3>${esc(a.name)}</h3><div class="muted">${esc([...a.specs].slice(0,3).join(' · '))}${a.specs.size>3?' 외':''}</div>
-    <div class="n"><div>코일<b>${a.coils}</b></div><div>판<b>${fmt(a.total)}</b></div><div>확인된 불량<b style="color:#b3261e">${a.ng}</b></div><div>확인 중<b style="color:#8a5200">${a.bad}</b></div><div>측정 부족<b style="color:#4b5866">${fmt(a.low)}</b></div></div>
+    <div class="n"><div>코일<b>${a.coils}</b></div><div>판<b>${fmt(a.total)}</b></div><div>기준 안<b style="color:#1d7a45">${fmt(a.ok)}</b></div><div>확인된 불량<b style="color:#b3261e">${a.ng}</b></div><div>확인 중<b style="color:#8a5200">${a.bad}</b></div><div>판정 못 함<b style="color:#4b5866">${fmt(a.low)}</b></div></div>
     <div class="bar"><i style="width:${pct(a.ok,a.total)};background:#3aa76d"></i><i style="width:${pct(a.bad,a.total)};background:#f0a830"></i><i style="width:${pct(a.ng,a.total)};background:#e5483a"></i><i style="width:${pct(a.low,a.total)};background:#b8c2cc"></i></div>
     ${a.pend?`<div class="muted" style="margin-top:6px">계산 중 ${a.pend}코일</div>`:''}</div>`).join(''):`<div class="empty">${S.rows.length?'찾는 코일이 없습니다':'작업을 읽는 중…'}</div>`;
-  $('tbl').innerHTML=rows.length?`<table><tr><th>날짜</th><th>거래처</th><th>규격</th><th>코일</th><th>판</th><th>확인된 불량</th><th>확인 중</th><th>측정 부족</th><th></th></tr>${rows.map(r=>{const s=r.s,n=s&&s.counts,v=(s&&s.verified)||{};
+  $('tbl').innerHTML=rows.length?`<table class="ctab"><tr><th>날짜</th><th>거래처</th><th>규격</th><th>코일</th><th>판</th><th>기준 안</th><th>확인된 불량</th><th>확인 중</th><th>판정 못 함</th><th></th></tr>${rows.map(r=>{const s=r.s,n=s&&s.counts,c=n?cust(s):null;
     return `<tr><td style="white-space:nowrap">${esc(r.day.slice(5))}</td><td style="font-weight:900">${esc(r.c.company||'미상')}</td><td>${esc(r.c.spec||'')}</td><td class="muted">${esc(r.c.coil)}</td>
-    <td>${n?fmt(n.total):(r.err?'<span class="err">못 읽음</span>':'…')}</td><td style="color:#b3261e;font-weight:900">${s?v.ng||0:''}</td><td style="color:#8a5200;font-weight:900">${s?s.pendNg||0:''}</td><td>${n?n.low+n.none:''}</td>
-    <td><a class="lk" href="flat-report?date=${enc(r.day)}&coil=${enc(r.c.coil)}">고객용 검사 기록</a> · <a class="lk" href="flat-quality?date=${enc(r.day)}&coil=${enc(r.c.coil)}">영상·사진</a></td></tr>`;}).join('')}</table>`:'';}
+    <td>${n?fmt(n.total):(r.err?'<span class="err">못 읽음</span>':'…')}</td><td style="color:#1d7a45;font-weight:800">${c?fmt(c.ok):''}</td><td style="color:#b3261e;font-weight:900">${c?c.ng:''}</td><td style="color:#8a5200;font-weight:900">${c?c.pend:''}</td><td>${c?fmt(c.low):''}</td>
+    <td><a class="lk" href="flat-report?date=${enc(r.day)}&coil=${enc(r.c.coil)}">검사 기록</a><span class="dot"> · </span><a class="lk" href="flat-quality?date=${enc(r.day)}&coil=${enc(r.c.coil)}">영상·사진</a></td></tr>`;}).join('')}</table>`:'';}
 $('q').addEventListener('input',render);
 $('rng').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.days=+b.dataset.d;[...$('rng').children].forEach(x=>x.classList.toggle('on',x===b));load();});
 load();

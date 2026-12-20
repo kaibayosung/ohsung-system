@@ -277,13 +277,14 @@ def coil_where(coil: str, since: str | None) -> str:
 
 
 def move_buckets(t0: dt.datetime, t1: dt.datetime):
-    """t0~t1 사이 PLC 이송(MOVELENSV>0)이 있던 10초 구간 시작 시각 목록(초)."""
+    """t0~t1 사이 PLC 이송(MOVELENSV가 바뀜)이 있던 10초 구간 시작 시각 목록(초)."""
     t0 = max(t0, now_kst() - dt.timedelta(hours=36))
     if t1 <= t0:
         return []
     rows = db.q("SELECT DATE_FORMAT(MIN(TIMESTAMP),'%Y-%m-%d %H:%i:%s') t FROM LEVELING_DATA "
                 f"WHERE TIMESTAMP BETWEEN {lit(fmt(t0))} AND {lit(fmt(t1))} AND MOVELENSV>0 "
-                "GROUP BY FLOOR(UNIX_TIMESTAMP(TIMESTAMP)/10)")
+                "GROUP BY FLOOR(UNIX_TIMESTAMP(TIMESTAMP)/10) HAVING MAX(MOVELENSV)-MIN(MOVELENSV)>20")
+    # 12/20 검증: 라인이 서도 MOVELENSV가 마지막 위치(>0)로 굳어 있는 날이 있음(12/15 점심 등) → 값이 바뀐 구간만 이송
     return sorted(esec(parse(r["t"])) for r in rows if r.get("t"))
 
 
@@ -1159,7 +1160,7 @@ def page_flat_scan():
 
 # 트래픽 줄인 판 입체 API(2026-12-20) — /flat-scan 전용. levcut 계산을 그대로 읽어서 작게 줄여 보냄(levcut 수정 없음).
 # · 높이 격자: 소수 JSON(판 1장 약 25KB) → 0.02px 단위 1바이트 정수 base64 + gzip(약 3KB)
-# · 지난 날짜는 바뀌지 않으므로 브라우저 캐시 7일(다시 열어도 트래픽 0), 오늘·진행 중은 캐시 안 함
+# · 지난 날짜는 브라우저 캐시 6시간(12/20 7일→6시간: 계산을 고치면 그날 안에 화면에 반영), 오늘·진행 중은 캐시 안 함
 # · now 는 꼭 필요한 값만(코일·작업 중·마지막 판 번호)
 import base64 as _b64  # noqa: E402
 import gzip as _gz  # noqa: E402
@@ -1178,7 +1179,7 @@ def _scan_call(path, **kw):
 def _scan_send(request: Request, obj, status=200, day=None, live=0):
     raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     past = bool(day) and not live and status == 200 and not obj.get("error") and day < now_kst().strftime("%Y-%m-%d")
-    h = {"Cache-Control": "private, max-age=604800, immutable" if past else "no-store", "Vary": "Accept-Encoding",
+    h = {"Cache-Control": "private, max-age=21600" if past else "no-store", "Vary": "Accept-Encoding",
          "X-Raw-Bytes": str(len(raw))}
     if "gzip" in (request.headers.get("accept-encoding") or "") and len(raw) > 600:
         raw = _gz.compress(raw, 6)
@@ -1248,13 +1249,25 @@ def _scan_trust(o):
     nb, N, L = len(rows), o.get("N") or 64, o.get("cut") or 2438
     mrow = [bool(rows[k]) and not (k < len(fl) and fl[k] == 2) for k in range(nb)]   # 측정(또는 단면 사이 이음) 줄
     _scan_filter(o, rows, mrow, hv, N, nb, L)
+    # 12/20 검증(판정 자체 점검): ① 판 양 끝 EDGE_TRIM칸은 레이저 끝·판 모서리 흔들림이라 뺌(AU01729A 주의 이상 53판 중 51판이
+    # 카메라 쪽 끝 칸) ② 단면이 실제로 있는 줄(filled=0)에서만 가장 큰 곳을 고름 — 이음·멈춤 보정 줄은 예측값(판 15: 1.56→0.75)
+    def _f(k):
+        return int(fl[k]) if k < len(fl) and str(fl[k]).isdigit() else 0
+    real = [k for k in range(nb) if mrow[k] and _f(k) == 0]
+    use = real or [k for k in range(nb) if mrow[k]]
+    a0, a1 = EDGE_TRIM, N - EDGE_TRIM
     best = None
-    for k, r in enumerate(rows):
-        if not mrow[k]:
-            continue
-        for j, v in enumerate(r):
-            if v is not None and (best is None or abs(v) > abs(best[0])):
+    for k in use:
+        for j, v in enumerate(rows[k]):
+            if a0 <= j < a1 and v is not None and (best is None or abs(v) > abs(best[0])):
                 best = (v, k, j)
+    # ③ 레이저 선 계단: 폭 방향 이웃 칸이 0.8px 넘게 뛰는 줄이 많으면 선 읽기 오류(QJ3CXA 판 2~70의 '가운데 -3px').
+    #    정상 판은 이웃 칸 차가 0.5px 안(12/20 표본 8판), 1.5mm 판이 폭 20mm 안에서 그렇게 꺾일 수 없음.
+    jumps = 0
+    for k in real:
+        v = rows[k][a0:a1]
+        if v and all(x is not None for x in v) and max(abs(v[q + 1] - v[q]) for q in range(len(v) - 1)) > 0.8:
+            jumps += 1
     sides = o.get("sides") or ["작업자 쪽", "카메라 쪽"]
     lv = (o.get("levels") or [0.6, 1.0, 1.5, 2.5])
     if best:
@@ -1282,7 +1295,13 @@ def _scan_trust(o):
     meas = [k for k in range(nb) if mrow[k]]
     o["measured"] = [round(meas[0] / nb * L), round((meas[-1] + 1) / nb * L)] if meas else None
     n, cov = o.get("n") or 0, o.get("cov") or 0
-    o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 else "ok")
+    o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 or not real else "ok")
+    o["edgeTrim"] = EDGE_TRIM
+    if real and jumps >= 3 and jumps >= 0.2 * len(real):
+        o["trust"] = "low" if o["trust"] == "ok" else o["trust"]
+        o["stepErr"] = {"rows": jumps, "of": len(real)}
+        o["cause"] = {"k": "step", "label": "레이저 선 계단(측정 오류 의심)",
+                      "text": f"단면 {len(real)}줄 중 {jumps}줄에서 레이저 선 높이가 계단처럼 튐 — 판 실제 모양이 아닐 가능성이 큼(반사·선 끊김). 판정에서 뺍니다."}
 
 
 _CAUSE = {}
@@ -1294,7 +1313,7 @@ def _scan_cause(o, coil, date, sheet, live):
     ① 레이저 선을 못 찾은 그림(data/miss, 3일 보관) 또는 한줌 '가림 의심' 기록 → 반사·가림
     ② 한줌 녹화가 유휴(IDLE) → 한줌 검사 꺼짐(PAD 박스 시작 확인)
     ③ 그 밖 → 카메라 그림을 못 받음"""
-    if o.get("trust") == "ok":
+    if o.get("trust") == "ok" or o.get("stepErr"):   # 계단 오류는 _scan_trust가 이미 까닭을 적음
         return
     key = (coil, date, sheet)
     if key in _CAUSE:
@@ -1433,7 +1452,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             continue
         key = (coil, date, i)
         hit = _MAP.get(key)
-        if not hit or (not past and time.time() - hit[0] > 600):
+        if not hit or time.time() - hit[0] > (21600 if past else 600):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
             o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=live, raw=0)
             if o.get("error"):
                 continue
@@ -1607,7 +1626,7 @@ def _coil_rows(coil, date):
             continue
         key = (coil, date, i)
         hit = _MAP.get(key)
-        if not hit or (not past and time.time() - hit[0] > 600):
+        if not hit or time.time() - hit[0] > (21600 if past else 600):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
             o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=0, raw=0)
             if o.get("error"):
                 continue
@@ -1633,7 +1652,8 @@ def api_scan_coilsum(request: Request, coil: str, date: str):
     """코일 1개 요약(약 0.3KB): 판 수, 괜찮음·주의·많이 휨·측정 부족, 사람 확인 결과. 지난 날짜는 10분 캐시."""
     key = (coil, date)
     hit = _SUM.get(key)
-    if hit and time.time() - hit[0] < 600:
+    ttl = 600 if date and date < now_kst().strftime("%Y-%m-%d") else 60   # 오늘 작업은 1분(12/20 검증: 10분 늦게 보임)
+    if hit and time.time() - hit[0] < ttl:
         o = dict(hit[1])
     else:
         rows, sh = _coil_rows(coil, date)
@@ -1657,7 +1677,10 @@ def api_scan_coilsum(request: Request, coil: str, date: str):
             else:
                 c["ok"] += 1
         meta = sh.get("meta") or {}
+        ts = sorted(str(r[3]) for r in rows if r[3])
         o = {"coil": coil, "day": date, "counts": c, "bad": bad, "ngList": ngl,
+             "t0": ts[0][11:16] if ts else None, "t1": ts[-1][11:16] if ts else None,   # 첫 판~마지막 판 절단 시각
+             "_pl": [(r[0], r[5], r[6]) for r in rows],   # 판마다 (번호, 단계, 신뢰) — 고객용 셈(cust)에 씀, 응답에서는 뺌
              "info": {k: meta.get(k) for k in ("company", "spec", "rule", "from", "to", "planTotal", "boxes")},
              "levels": _MAP_LV[0]}
         _SUM[key] = (time.time(), dict(o))
@@ -1668,6 +1691,14 @@ def api_scan_coilsum(request: Request, coil: str, date: str):
     o["verified"] = {k: sum(1 for x in vf.values() if x["v"] == k) for k in VERDICTS if k != "skip"}
     o["checkedBad"] = sum(1 for i in o.get("bad") or [] if i in vf)
     o["pendNg"] = sum(1 for i in o.get("ngList") or [] if i not in vf)
+    # 고객용 셈(검사 기록 flat-report와 같은 규칙, 판 1장 = 상태 1개라 합이 total과 같음):
+    # 사람이 ng → 불량 / 레이저 부족·없음 → 측정 부족 / 많이 휨인데 확인 전 → 확인 중 / 나머지 → 기준 안
+    cu = {"ok": 0, "pend": 0, "ng": 0, "low": 0}
+    for i, lv, tr in o.pop("_pl", None) or []:
+        v = vf.get(i)
+        k = "ng" if v and v["v"] == "ng" else "low" if tr != 2 else "pend" if lv >= 3 and not v else "ok"
+        cu[k] += 1
+    o["cust"] = cu
     return _scan_send(request, o, 200, day=date)
 
 
@@ -1683,10 +1714,21 @@ def api_scan_day(request: Request, date: str | None = None):
 
     def f():
         d0, d1 = day + " 00:00:00", _next_day(day) + " 00:00:00"
-        plc = db.q("SELECT DATE_FORMAT(TIMESTAMP,'%H:%i') m, MAX(MOVELENSV>0) mv, MAX(COIL_ID) c FROM LEVELING_DATA "
+        # 움직임 = 그 1분 안에 MOVELENSV 값이 바뀜(12/20 검증: 멈춰도 마지막 위치로 굳어 있는 날이 있어 >0 만으로는 틀림)
+        plc = db.q("SELECT DATE_FORMAT(TIMESTAMP,'%H:%i') m, (MAX(MOVELENSV)-MIN(MOVELENSV))>50 mv, MAX(COIL_ID) c FROM LEVELING_DATA "
                    f"WHERE TIMESTAMP>={lit(d0)} AND TIMESTAMP<{lit(d1)} GROUP BY m ORDER BY m")
         segs = db.q("SELECT segment_id s, kind k, DATE_FORMAT(started_at,'%Y-%m-%d %H:%i:%s') a, DATE_FORMAT(ended_at,'%Y-%m-%d %H:%i:%s') b "
                     f"FROM recording_segment WHERE started_at<{lit(d1)} AND (ended_at IS NULL OR ended_at>={lit(d0)}) ORDER BY started_at")
+        # 분마다 잘린 판 수(MOVELENSV가 100mm 넘게 떨어짐 = 판 1장 절단). 창 함수가 안 되면 빈 값.
+        cuts = {}
+        try:
+            for r in db.q("SELECT m, COUNT(*) n FROM (SELECT DATE_FORMAT(TIMESTAMP,'%H:%i') m, MOVELENSV v, "
+                          "LAG(MOVELENSV) OVER (ORDER BY TIMESTAMP) pv FROM LEVELING_DATA "
+                          f"WHERE TIMESTAMP>={lit(d0)} AND TIMESTAMP<{lit(d1)}) x WHERE pv-v>100 GROUP BY m"):
+                hh, mm = str(r["m"]).split(":")
+                cuts[int(hh) * 60 + int(mm)] = int(r["n"])
+        except Exception:  # noqa: BLE001
+            cuts = {}
         t0 = esec(parse(d0))
         laser = {}
         try:
@@ -1699,18 +1741,21 @@ def api_scan_day(request: Request, date: str | None = None):
                 c.close()
         except Exception:  # noqa: BLE001
             laser = {}
-        on, mv = [0] * 1440, [0] * 1440
+        on, mv, nc = [0] * 1440, [0] * 1440, [0] * 1440
         for r in plc:
             hh, mm = str(r["m"]).split(":")
             k = int(hh) * 60 + int(mm)
             on[k] = 1
             mv[k] = 1 if r.get("mv") else 0
+            cid = str(r.get("c") or "").strip("0 ")
+            nc[k] = 1 if (mv[k] and not cid) else 0   # 판은 움직이는데 PLC 코일 번호가 비어 있음(0000000000)
         seg = []
         for r in segs:
             a = max(0, int((esec(parse(r["a"])) - t0) // 60))
             b = min(1440, int((esec(parse(r["b"])) - t0) // 60) + 1) if r.get("b") else min(1440, int((esec(now_kst()) - t0) // 60) + 1)
             seg.append({"s": r["s"], "k": (r.get("k") or "").upper(), "a": a, "b": b})
-        return {"day": day, "on": "".join(map(str, on)), "mv": "".join(map(str, mv)),
+        return {"day": day, "on": "".join(map(str, on)), "mv": "".join(map(str, mv)), "nc": "".join(map(str, nc)),
+                "cut": [cuts.get(k, 0) for k in range(1440)] if cuts else None,
                 "laser": [laser.get(k, 0) for k in range(1440)], "seg": seg}
 
     past = day < now_kst().strftime("%Y-%m-%d")

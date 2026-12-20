@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0e141b">
 <title>평탄도 태블릿 — 판 입체</title>
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 /* 현장 태블릿(2026-12-20): 판이 레이저를 지나가면 지나간 부분부터 입체로 솟아오름 → 잘리면 최종 판정.
    위: 지금 코일(발주처·규격·코일 ID·장수) + 센서 켜짐. 아래: 이 코일 불량·주의 판. 지난 작업 찾기.
    데이터 = /api/scan/tnow(약 0.5KB) · /api/scan/surface(판 1장 약 3KB) · /api/scan/coilmap(판 1장 0.2KB). 읽기만(확인 버튼만 /api/verify 기록). */
 :root{--bg:#0e141b;--bg2:#141d27;--card:#17212c;--line:#22303f;--line2:#2e3f52;--ink:#eef3f8;--ink2:#a9b6c4;--ink3:#8593a3;--acc:#4cc3ff;--ok:#34c47c;--warn:#f2a93a;--ng:#ff5a45;--laser:#34e08a}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
-html,body{height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.4 Pretendard,'Noto Sans KR',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.4 Pretendard Variable,Pretendard,'Noto Sans KR',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
@@ -53,11 +54,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
 .tag{position:absolute;pointer-events:none;display:none;border-radius:12px;padding:7px 13px;font-size:17px;font-weight:900;line-height:1.3;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .tag small{display:block;font-size:13.5px;font-weight:700}
 .lab{position:absolute;pointer-events:none;font-size:14.5px;font-weight:800;color:var(--ink2);white-space:nowrap;display:none}
-.lab.op{color:#ffd27a}
+.lab.op{color:#ffd27a}.lab.cam{color:#c3ccd6;background:rgba(14,20,27,.72);border-radius:8px;padding:3px 9px;font-size:15px}
 .leg{position:absolute;left:16px;bottom:12px;right:16px;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--ink2);font-weight:600;flex-wrap:wrap;pointer-events:none}
 .leg .b{display:flex;height:13px;border-radius:4px;overflow:hidden}.leg .b i{width:24px}
 .leg button{pointer-events:auto;margin-left:auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:#1a2532;font-weight:800;font-size:14.5px}
-.msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;font-size:21px;color:var(--ink2);line-height:1.6}
+.msg.band{inset:auto 0 auto 0;top:12px;margin:0 16px;border-radius:14px;padding:14px 18px;font-size:18px;background:rgba(20,29,39,.88);border:1px solid var(--line2)}
+.msg .go{margin-top:14px;min-height:52px;padding:0 20px;border-radius:12px;border:0;background:var(--ink);color:#0e141b;font-weight:900;font-size:17px}
+.msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;font-size:21px;color:var(--ink);line-height:1.6;background:rgba(20,29,39,.9);z-index:3}
 aside{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-left:1px solid var(--line);min-height:0;overflow:auto}
 .card{background:var(--card);border-radius:16px;padding:12px 14px}
 .card h3{font-size:14px;color:var(--ink3);font-weight:800;margin-bottom:4px}
@@ -97,7 +100,18 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 .job .a{flex:1}.job .a b{display:block;font-size:19px;font-weight:900}.job .a span{font-size:14px;color:var(--ink2)}
 .job .tm{font-size:17px;font-weight:850;color:var(--ink2);white-space:nowrap}
 .net{font-size:12px;color:var(--ink3)}
-@media (max-width:1000px){main{grid-template-columns:1fr}aside{display:none}}
+@media (max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}aside{flex-direction:row;padding:6px 12px;border-left:0;border-top:1px solid var(--line);overflow:visible}aside .card{display:none}.vbtns{flex:1;grid-template-columns:auto 1fr 1fr;align-items:center;margin-top:0}.vbtns .done{grid-column:auto}.vbtns .vb{min-height:46px;font-size:17px!important}}
+/* 12/20 검증: 세로 태블릿 — 판 아래에 '어디를 볼까'와 확인 버튼 */
+@media (max-aspect-ratio:1/1){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}aside{display:flex;flex-direction:row;flex-wrap:wrap;border-left:0;border-top:1px solid var(--line);max-height:38vh}aside .card{flex:1 1 300px}.vbtns{flex:1 1 100%;margin-top:0}}
+/* 12/20 검증: 작은 안드로이드(높이 600 이하) — 위·정보 줄을 얇게, 판을 크게 */
+@media (max-height:600px){.top{padding:5px 12px;gap:10px}.word{font-size:27px}.pno{font-size:20px}.btn{min-height:46px;font-size:16px;padding:0 14px}.navb{min-width:46px;min-height:46px}
+  .past{padding:3px 12px;font-size:14px}.past button{min-height:40px}.info{padding:4px 12px;gap:2px 14px}.info .f b{font-size:16px}.info .f b.big{font-size:17px}.info .f em.rule{display:none}
+  footer{padding:4px 12px 6px;gap:3px}.pc{width:132px}.pc canvas{width:122px;height:40px}.pc .s{display:none}.leg{bottom:6px}.leg button{min-height:40px}}
+.stale .stage{filter:grayscale(1) brightness(.7)}.stale .top{background:repeating-linear-gradient(45deg,#2a2f36 0 14px,#22272d 14px 28px)!important;border-color:#8a96a3!important}
+.info .f em.rule{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.lab.op{font-size:18px;background:rgba(14,20,27,.72);border-radius:8px;padding:3px 9px}
+.quick button.none{opacity:.45}
+.chip{min-height:40px}
 @media (prefers-reduced-motion:reduce){.pill i,.ring{animation:none}}
 </style>
 </head>
@@ -126,9 +140,9 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
       <div class="lab" id="lbBack" hidden></div>
       <div class="lab" id="lbFront">앞 끝 · 적재 쪽 →</div>
       <div class="lab op" id="lbOp">▼ 작업자 쪽 (내가 선 쪽)</div>
-      <div class="lab" id="lbCam" hidden></div>
+      <div class="lab cam" id="lbCam">카메라 쪽 (반대편)</div>
       <div class="lab" id="lbGhost" style="color:#c3ccd6">아직 안 온 부분</div>
-      <div class="leg"><span>오목</span><span class="b" id="lgb"></span><span>솟음</span><span id="lgt"></span><button id="reset">↺ 처음 각도</button></div>
+      <div class="leg"><span>오목</span><span class="b" id="lgb"></span><span>솟음</span><span id="lgt">· 기준: 1.0 넘으면 주의, 1.5 넘으면 많이 휨 · 높이는 크게 과장해서 그림</span><button id="reset">↺ 처음 각도</button></div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
@@ -137,7 +151,7 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
       <div class="vbtns" id="vbtns" style="display:none">
         <div class="done" id="vdone"></div>
         <button class="vb ng" id="vng">불량 맞음</button>
-        <button class="vb ok" id="vok">괜찮음 (오탐)</button>
+        <button class="vb ok" id="vok" title="AI가 잘못 잡음">괜찮음</button>
       </div>
     </aside>
   </main>
@@ -166,8 +180,9 @@ const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().sli
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 받기(작게, 지난 날짜는 캐시) ──
 const MEM=new Map();
-async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
-  const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
+async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),u.includes('tnow')?8000:30000);let r;
+  try{r=await fetch(u,{cache:keep?'default':'no-store',signal:ac.signal});}catch(e){throw new Error(e.name==='AbortError'?'응답 없음':'연결 끊김');}finally{clearTimeout(to);}if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
   for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
@@ -256,12 +271,12 @@ function render(now){
   const [c,Wc,Hc]=cvSize(cv);
   let rise=1;if(S.anim0&&!reduce.matches){rise=Math.min(1,(now-S.anim0)/1200);rise=1-Math.pow(1-rise,3);if(rise<1)dirty=true;else S.anim0=0;}
   const cutAt=S.pass?(S.now&&S.now.partial?S.now.partial.fed:null):null;
-  VIEW=drawPlate(c,PREP,Wc,Hc,{rise,cutAt,az:S.az,el:S.el,zoom:S.zoom,pad:[70,60,100,60]});
+  VIEW=drawPlate(c,PREP,Wc,Hc,{rise,cutAt,az:S.az,el:S.el,zoom:S.zoom,pad:Hc<340?[30,24,44,24]:[70,60,100,60]});
   const {P2,L,W}=VIEW;
   // 이름표
   const b0=P2(0,0,0),b1=P2(L,0,0),b2=P2(L,W,0),b3=P2(0,W,0);
   place('lbFront',b1[0]+14,b1[1]-12);
-  place('lbOp',(b0[0]+b1[0])/2-90,(b0[1]+b1[1])/2+34);
+  place('lbOp',(b0[0]+b1[0])/2-110,(b0[1]+b1[1])/2+(Hc<340?14:34));place('lbCam',(b3[0]+b2[0])/2-70,(b3[1]+b2[1])/2-34,Hc>=340);
   if(cutAt!=null){const xl=L-cutAt,p0=P2(xl,0,40),p1=P2(xl,W,40);
     c.strokeStyle='rgba(52,224,138,.25)';c.lineWidth=14;c.lineCap='round';c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);c.stroke();
     c.strokeStyle='#34e08a';c.lineWidth=4;c.beginPath();c.moveTo(p0[0],p0[1]);c.lineTo(p1[0],p1[1]);c.stroke();
@@ -290,12 +305,13 @@ cv.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(0.6,Math.min(
 $('reset').onclick=()=>{S.az=-22;S.el=30;S.zoom=1;dirty=true;};
 
 // ── 위 띠 · 코일 정보 · 센서 ──
+const sizesOf=r=>[...new Set(String(r||'').match(/\d+(?:\.\d+)?\s*[Xx×]\s*\d+(?:\.\d+)?/g)||[])].map(x=>x.replace(/\s*[Xx×]\s*/,'X')).slice(0,3).join(', ');
 function setTop(k,word,no){const t=$('top');t.className='top s-'+k;$('word').textContent=word;$('pno').textContent=no!=null?'판 '+no:'';}
 function info(){const m=S.meta||{},inf=(S.mode==='live'&&S.now&&S.now.info)||{};
   const company=inf.company||m.company,spec=inf.spec||m.spec,rule=inf.rule||m.rule,done=S.mode==='live'&&inf.done!=null?inf.done:m.done,est=inf.est||m.estSheets,plan=inf.plan||m.planTotal,speed=S.mode==='live'?inf.speed:m.speed;
   const nb=S.map?S.map.plates.filter(p=>pv(p).k==='ng').length:null,nw=S.map?S.map.plates.filter(p=>pv(p).k==='warn').length:null;
-  $('info').innerHTML=S.coil?`<span class="f"><em>발주처</em><b class="big">${esc(company||'미상')}</b></span><span class="f"><em>규격</em><b>${esc(spec||'—')}</b>${rule?`<em>${esc(rule)}</em>`:''}</span>
-   <span class="f"><em>코일 ID</em><b>${esc(S.coil)}</b></span><span class="f"><em>장수</em><b class="big">${fmt(done)}장</b><em>${plan?'지시 '+fmt(plan)+'장':est?'예상 약 '+fmt(est)+'장':''}</em></span>
+  $('info').innerHTML=S.coil?`<span class="f"><em>발주처</em><b class="big">${esc(company||'미상')}</b></span><span class="f"><em>규격</em><b>${esc(spec||'—')}</b>${rule?`<em class="rule" title="${esc(rule)}">${esc(sizesOf(rule)||'')}</em>`:''}</span>
+   <span class="f"><em>코일 ID</em><b>${esc(S.coil)}</b></span><span class="f"><em>장수</em><b class="big">${fmt(done)}장</b><em>${plan?'지시 '+fmt(plan)+'장'+(/=\s*(,|$)/m.test(rule||'')?' + 나머지':''):est?'예상 약 '+fmt(est)+'장':''}</em></span>
 <span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>`:'<span class="f"><b>작업 없음</b><em>레벨링 PLC 기록이 없습니다</em></span><span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>';sensors();}
 function sensors(){const s=(S.now&&S.now.sensors)||[];
   const el=$('sens');if(!el)return;if(S.mode==='past'){el.style.display='none';return;}el.style.display='';
@@ -316,24 +332,26 @@ function side(){const d=S.pass||S.d;if(!d){$('vbtns').style.display='none';$('wh
     else{$('where').textContent='볼 곳 없음';$('whereSub').textContent=`가장 큰 곳 ${m.v!=null?(m.v>0?'+':'')+m.v.toFixed(2)+'px':'—'} — 기준(${LV[1]}px) 아래.`;}}
   const mt=S.meta||{};
   $('acc').innerHTML=`레이저 단면 <b>${fmt(d.n)}개</b>${d.nStop?` (+ 멈춤 중 ${fmt(d.nStop)})`:''} · 실측 <b>${Math.round((d.cov||0)*100)}%</b><br>위치 오차 길이 ±${fmt((mt.posErr||150)/10)}cm · 폭 ±3cm<br>${esc(d.t||'')} · 박스 ${esc(d.box??'—')}`;
-  $('vbtns').style.display='';const can=!S.pass&&S.d;$('vng').disabled=!can;$('vok').disabled=!can;
+  $('vbtns').style.display='';const can=!S.pass&&S.d&&S.d.trust!=='none';$('vng').disabled=!can;$('vok').disabled=!can;
   if(S.pass){$('vng').textContent='판이 다 지나간 뒤 확인';$('vng').style.gridColumn='1/-1';$('vok').style.display='none';}else{$('vng').textContent='불량 맞음';$('vng').style.gridColumn='';$('vok').style.display='';}
   $('vdone').textContent=S.vd&&S.vd[S.coil+':'+(S.d&&S.d.i)]?'기록됨 ✓ '+S.vd[S.coil+':'+S.d.i]:'';
 }
 async function verify(v){if(!S.d)return;const key=S.coil+':'+S.d.i;
   try{const r=await fetch('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:S.coil,sheet:S.d.i,verdict:v,src:'tablet',aiJudge:verdict(S.d).w,aiFeature:(S.d.max&&S.d.max.where)||''})});
-    const j=await r.json();if(!j.ok)throw new Error(j.error||'실패');S.vd=S.vd||{};S.vd[key]=v==='ng'?'불량 맞음':'괜찮음(오탐)';side();}catch(e){$('vdone').textContent='기록 못 함: '+e.message;}}
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'실패');S.vd=S.vd||{};S.vd[key]=v==='ng'?'불량 맞음':'괜찮음(잘못 잡음)';side();}catch(e){$('vdone').textContent='기록 못 함: '+e.message;}}
 $('vng').onclick=()=>verify('ng');$('vok').onclick=()=>verify('ok');
 
 // ── 아래 줄(이 코일 판, 작은 입체) ──
-function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
 function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='all'||['ng','warn'].includes(pv(p).k)||(pv(p).k==='low'&&p.lv>=2));
   const list=S.filter==='all'?ps:ps.slice().sort((a,b)=>b.i-a.i);
   $('fTitle').textContent='이 코일에서 다시 볼 판';
-  $('fSub').textContent=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
-  if(!list.length){$('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?'불량·주의 판이 없습니다':'—'}</div>`;return;}
+  const P0=S.map?S.map.plates:[],nj=P0.filter(p=>p.trust===2).length;
+  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · <b style="color:${P0.length&&nj<P0.length*0.5?'#ffc35c':'inherit'}">${fmt(P0.length)}장 중 판정 ${fmt(nj)}장 · 판정 못 함 ${fmt(P0.length-nj)}장</b>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
+  if(!list.length){const P=S.map?S.map.plates:[],nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;
+    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?`불량·주의 판이 없습니다${nn+nl?` · 단, 판정 못 한 판 ${fmt(nn+nl)}장(레이저 없음 ${fmt(nn)} · 부족 ${fmt(nl)})`:''}`:'—'}</div>`;return;}
   const shown=list.slice(0,S.filter==='all'?400:120);
   $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">판 ${p.i} <span style="color:${KC[v.k]}">${esc(v.k==='low'&&p.lv>=2?'측정 부족':v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
   const cs=$('strip').querySelectorAll('.pc canvas');shown.forEach((p,k)=>mini(cs[k],p,S.map.nl,S.map.nw));
@@ -353,7 +371,7 @@ async function mapAdd(i){if(!S.map)return;try{const j=await api(`api/scan/coilma
   for(const p of decodeMap(j)){S.map.plates=S.map.plates.filter(x=>x.i!==p.i);S.map.plates.push(p);}S.map.plates.sort((a,b)=>a.i-b.i);strip();info();}catch(e){}}
 
 // ── 판 1장 보기 ──
-function msg(m){$('msg').innerHTML=m||'';$('msg').style.display=m?'grid':'none';}
+function msg(m,band){const e=$('msg');e.innerHTML=m||'';e.style.display=m?'grid':'none';e.classList.toggle('band',!!band);}
 async function showSheet(i,animate){S.i=i;S.pass=null;
   try{const past=S.mode==='past'||S.day<kstToday();
     const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${past?'':'&live=1'}`,past||(S.lastLive!=null&&i<S.lastLive));
@@ -372,14 +390,19 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
   try{const past=S.mode==='past'||day<kstToday();const j=await api(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}${past?'':'&live=1'}`,past);
     S.meta=j.meta;S.sheets=j.sheets||[];info();const done=S.sheets.filter(s=>!s.partial);
     if(!done.length){msg('아직 잘린 판이 없습니다');setTop('low','대기',null);}
-    loadMap().then(()=>{if(S.mode==='past'&&pick==null&&S.map){const bad=S.map.plates.filter(p=>['ng','warn'].includes(pv(p).k));const w=bad.sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0))[0];if(w&&!S.d)showSheet(w.i,false);}});
+    loadMap().then(async()=>{if(S.mode!=='past'||pick!=null||!S.map||S.coil!==coil)return;const P=S.map.plates,bad=P.filter(p=>['ng','warn'].includes(pv(p).k));const w=bad.sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0))[0];
+      if(w){if(!S.d)showSheet(w.i,false);return;}
+      // 12/20 검증: 불량·주의가 없으면 '불러오는 중'에 멈춰 있었음 → 마지막 판을 보여 주고, 측정이 없으면 크게 알림
+      const nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;if(done.length&&!S.d)await showSheet(done[done.length-1].i,false);
+      if(P.length&&nn+nl>=P.length*0.9){setTop('low','판정 못 함',null);msg(`이 코일 ${fmt(P.length)}장 중 ${fmt(nn+nl)}장은 레이저 측정이 없거나 부족해서<br>평탄도를 판정하지 못했습니다.<br><small style="font-size:16px">레이저 없음 ${fmt(nn)}장 · 부족 ${fmt(nl)}장</small>`,true);}});
     if(pick!=null)await showSheet(pick,false);else if(S.mode==='live'&&done.length)await showSheet(done[done.length-1].i,false);
   }catch(e){msg('판 목록을 못 읽었습니다: '+esc(e.message));}}
 
 // ── 실시간 ──
 let busy=false;
 async function tick(){if(busy||S.mode!=='live')return;busy=true;
-  try{const n=await api('api/scan/tnow');S.now=n;sensors();
+  try{const n=await api('api/scan/tnow');if(S.mode!=='live'){busy=false;return;}S.now=n;S.okAt=Date.now();
+    if(document.body.classList.contains('stale')){document.body.classList.remove('stale');if(S.d){const v=verdict(S.d);setTop(v.k,v.w,S.d.i);}else setTop('low',n.coil?'대기':'작업 없음',null);}sensors();
     const on=!!(n.active&&n.coil);$('live').className='pill'+(on?'':' off');$('liveTxt').textContent=on?'실시간':'작업 없음';
     if(n.coil&&(n.coil!==S.coil||n.day!==S.day)){S.lastLive=n.last;await openCoil(n.coil,n.day);}
     else if(n.coil){
@@ -391,19 +414,28 @@ async function tick(){if(busy||S.mode!=='live')return;busy=true;
     if(n.partial&&S.pass){$('pbar').style.display='flex';const f=Math.min(1,(n.partial.fed||0)/(n.partial.cut||2438));$('pfill').style.width=(f*100).toFixed(0)+'%';
       $('ptxt').textContent=`${((n.partial.fed||0)/1000).toFixed(1)} m / ${((n.partial.cut||2438)/1000).toFixed(1)} m 지나감`;}else $('pbar').style.display='none';
     info();
-  }catch(e){$('live').className='pill off';$('liveTxt').textContent='연결 끊김 · 다시 시도';}
+  }catch(e){$('live').className='pill off';const sec=S.okAt?Math.round((Date.now()-S.okAt)/1000):null;
+    $('liveTxt').textContent=`연결 끊김${sec!=null?` · ${sec<120?sec+'초':Math.round(sec/60)+'분'} 전 화면`:''} · 다시 시도 중`;
+    if(S.mode==='live'&&(!S.okAt||Date.now()-S.okAt>30000)){document.body.classList.add('stale');if(S.coil)setTop('low','연결 끊김 — 화면이 오래됨',null);}}
   busy=false;}
-let tm=null;function sched(){clearTimeout(tm);if(document.hidden||S.mode!=='live')return;tm=setTimeout(async()=>{await tick();sched();},S.now&&S.now.active?(S.pass?2000:3000):30000);}
+let tm=null;function sched(){clearTimeout(tm);if(document.hidden||S.mode!=='live')return;tm=setTimeout(async()=>{await tick();sched();},document.body.classList.contains('stale')?10000:S.now&&S.now.active?(S.pass?2000:3000):30000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();}sched();});
 
 // ── 지난 작업 찾기 ──
-function openPast(){$('sheet').style.display='block';const d=S.mode==='past'?S.day:new Date(kst()-864e5).toISOString().slice(0,10);$('dIn').value=d;quick();loadJobs(d);}
+async function openPast(){$('sheet').style.display='block';
+  const days=[0,1,2,3,4,5,6].map(k=>new Date(kst()-k*864e5).toISOString().slice(0,10));let d=S.mode==='past'?S.day:null;
+  $('dIn').value=d||days[0];quick();$('jobs').innerHTML='<div class="empty">작업한 날을 찾는 중…</div>';
+  const has=await Promise.all(days.map(x=>api(`api/scan/coils?date=${enc(x)}`,x<kstToday()).then(j=>(j.coils||[]).length>0).catch(()=>true)));
+  S.hasDay=Object.fromEntries(days.map((x,k)=>[x,has[k]]));if(!d)d=days.find((x,k)=>has[k])||days[1];$('dIn').value=d;quick();loadJobs(d);}
 function quick(){const t=kst(),days=[0,1,2,3,4,5,6].map(k=>new Date(t-k*864e5).toISOString().slice(0,10));const W=['일','월','화','수','목','금','토'];
-  $('quick').innerHTML=days.map((d,k)=>`<button data-d="${d}" class="${d===$('dIn').value?'on':''}">${k===0?'오늘':k===1?'어제':d.slice(5).replace('-','/')+' ('+W[new Date(d+'T12:00:00Z').getUTCDay()]+')'}</button>`).join('');}
+  $('quick').innerHTML=days.map((d,k)=>`<button data-d="${d}" class="${d===$('dIn').value?'on':''}${S.hasDay&&S.hasDay[d]===false?' none':''}">${k===0?'오늘':k===1?'어제':d.slice(5).replace('-','/')+' ('+W[new Date(d+'T12:00:00Z').getUTCDay()]+')'}</button>`).join('');}
 async function loadJobs(day){$('jobs').innerHTML='<div class="empty">작업 목록을 읽는 중…</div>';
   try{const j=await api(`api/scan/coils?date=${enc(day)}`,day<kstToday());const cs=j.coils||[];
     $('jobs').innerHTML=cs.length?cs.map(c=>`<button class="job" data-c="${esc(c.coil)}"><div class="a"><b>${esc(c.company||'거래처 미상')} · ${esc(c.spec||'규격 미상')}</b><span>코일 ${esc(c.coil)}${c.plan?' · 지시 '+esc(c.plan)+'장':''}</span></div><span class="tm">${esc(c.from)}~${esc(c.to)}</span></button>`).join('')
-      :'<div class="empty">이 날은 레벨링 작업 기록이 없습니다 (장비 꺼짐).</div>';}
+      :'<div class="empty">이 날은 레벨링 작업 기록이 없습니다 (장비 꺼짐).</div>';
+    for(const c of cs){const el=[...$('jobs').querySelectorAll('.job')].find(b=>b.dataset.c===c.coil);if(!el)continue;
+      api(`api/scan/coilsum?coil=${enc(c.coil)}&date=${enc(day)}`).then(m=>{const n=m.counts;if(!n||!el.isConnected)return;const sp=el.querySelector('.a span');
+        sp.innerHTML+=` · <b style="color:#ff7a5c;display:inline;font-size:14px">많이 휨 ${n.ng}</b> · <b style="color:#ffc35c;display:inline;font-size:14px">주의 ${n.warn}</b> · 판정 못 함 ${fmt(n.low+n.none)}/${fmt(n.total)}`;}).catch(()=>{});}}
   catch(e){$('jobs').innerHTML=`<div class="empty">못 읽었습니다: ${esc(e.message)}</div>`;}}
 $('openPast').onclick=openPast;$('close').onclick=()=>{$('sheet').style.display='none';};
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').style.display='none';});
@@ -415,12 +447,18 @@ $('jobs').addEventListener('click',e=>{const b=e.target.closest('.job');if(!b)re
 function goPast(day,coil,pick){S.mode='past';document.body.classList.add('pastmode');clearTimeout(tm);S.pass=null;$('pbar').style.display='none';
   $('pastBar').style.display='flex';$('pastTxt').textContent=`지난 작업 보는 중 · ${day.slice(5).replace('-','/')} · 코일 ${coil}`;$('live').className='pill off';$('liveTxt').textContent='지난 작업';
   S.filter='bad';[...$('flt').children].forEach(x=>x.classList.toggle('on',x.dataset.f==='bad'));sensors();openCoil(coil,day,pick);}
-$('backLive').onclick=()=>{S.mode='live';document.body.classList.remove('pastmode');$('pastBar').style.display='none';S.coil=null;S.lastLive=null;navs();tick().then(sched);};
+$('backLive').onclick=async()=>{S.mode='live';document.body.classList.remove('pastmode');$('pastBar').style.display='none';
+  // 12/20 검증: 지난 판이 화면에 남았음 → 모두 비우고 처음 상태로
+  S.coil=null;S.day=null;S.lastLive=null;S.d=null;S.pass=null;S.meta=null;S.map=null;S.sheets=[];S.i=null;PREPKEY=null;dirty=true;
+  const u=new URL(location.href);['date','coil','sheet'].forEach(k=>u.searchParams.delete(k));history.replaceState(null,'',u);
+  setTop('low','불러오는 중',null);side();info();strip();navs();msg('');await tick();
+  if(!S.coil){idleMsg();setTop('low','작업 없음',null);info();}sched();};
 addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').style.display='none';});
 
 // ── 시작 ──
 (async()=>{if(qs.get('date')&&qs.get('coil')){goPast(qs.get('date'),qs.get('coil'),qs.get('sheet')?+qs.get('sheet'):null);return;}
-  await tick();if(!S.coil){msg('지금 작업이 없습니다.<br>「지난 작업 찾기」로 지난 판을 볼 수 있습니다.');setTop('low','작업 없음',null);info();}sched();})();
+  await tick();if(!S.coil){idleMsg();setTop('low','작업 없음',null);info();}sched();})();
+function idleMsg(){msg('지금 작업이 없습니다.<br><button class="go" id="goPast">지난 작업 찾기</button>');$('goPast').onclick=openPast;}
 </script>
 </body>
 </html>

@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>운영 일지 — 평탄도</title>
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link rel="icon" href="data:,">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--line:#e2e7ee;--ink:#16202b;--ink2:#4b5866;--ink3:#6b7785;--acc:#2f6fd0;--ng:#d93a2b;--warn:#c27a00;--ok:#1d7a45;--low:#7d8996}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard,'Noto Sans KR',system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.45 Pretendard Variable,Pretendard,'Noto Sans KR',system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line)}
@@ -46,7 +47,7 @@ a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
 <body>
 <div class="hd">
   <span class="brand">오성철강 · 평탄도</span><h1>운영 일지</h1>
-  <nav><a href="flat-ops" class="on">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales">영업 요약</a></nav>
+  <nav><a href="flat-ops" class="on">운영 일지</a><a href="flat-quality">품질 분석</a><a href="flat-sales">영업 요약</a><a href="flat-scan">판 입체</a><a href="flat-now">현장 태블릿</a></nav>
   <span class="sp"></span>
   <span class="dnav"><button id="dp" aria-label="하루 전">◀</button><input type="date" id="dIn" aria-label="날짜"><button id="dn" aria-label="하루 뒤">▶</button></span>
 </div>
@@ -55,7 +56,7 @@ a.lk{color:var(--acc);font-weight:800;text-decoration:none;white-space:nowrap}
   <div class="card">
     <h2>하루 시간 줄 <span class="muted">띠를 누르면 그 작업의 품질 분석으로 갑니다</span></h2>
     <div class="tl" id="tl"><div class="empty">읽는 중…</div></div>
-    <div class="key"><span><i style="background:#3aa76d"></i>판이 움직임(PLC)</span><span><i style="background:#c6d0da"></i>장비 켜짐·정지</span><span><i style="background:#3a7bd5"></i>한줌 검사 중(JOB)</span><span><i style="background:#f0a830"></i>라인은 도는데 한줌 유휴</span><span><i style="background:#7c5cd6"></i>레이저 단면(분당 수)</span></div>
+    <div class="key"><span><i style="background:#3aa76d"></i>판이 움직임(PLC)</span><span><i style="background:#c6d0da"></i>장비 켜짐·정지</span><span><i style="background:#3a7bd5"></i>한줌 검사 중(JOB)</span><span><i style="background:#f0a830"></i>라인은 도는데 한줌 유휴</span><span><i style="background:#7c5cd6"></i>레이저 단면(판 움직일 때, 분당)</span><span><i style="background:#d9d3ee"></i>멈춘 동안 단면(참고)</span><span><i style="background:repeating-linear-gradient(45deg,#e5483a 0 4px,#f6b3aa 4px 8px)"></i>코일 번호 없이 판 움직임</span></div>
   </div>
   <div class="two">
     <div class="card"><h2>끊김 · 이상</h2><div id="iss"><div class="empty">읽는 중…</div></div></div>
@@ -71,7 +72,7 @@ const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().sli
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 받기(작게, 지난 날짜는 캐시) ──
 const MEM=new Map();
-async function api(u,keep){if(keep&&MEM.has(u))return MEM.get(u);
+async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
   const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
@@ -147,7 +148,7 @@ function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그
 }
 function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
   const c=cnv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);return [c,W,H];}
-function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
+function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
@@ -167,7 +168,8 @@ async function load(day){S.day=day;$('dIn').value=day;const u=new URL(location.h
   try{D=await api(`api/scan/day?date=${enc(day)}`,past(day));}catch(e){$('tl').innerHTML=`<div class="empty err">시간 줄을 못 읽었습니다: ${esc(e.message)}</div>`;}
   try{C=(await api(`api/scan/coils?date=${enc(day)}`,past(day))).coils||[];}catch(e){}
   S.dayd=D;S.coils=C;draw();
-  for(const c of C){try{S.sums[c.coil+'|'+day]=await api(`api/scan/coilsum?coil=${enc(c.coil)}&date=${enc(day)}`);}catch(e){}if(S.day!==day)return;draw();}}
+  // 코일 요약은 3개씩 함께 받음(12/20 검증: 하나씩이면 느림). 실패는 표에 '못 읽음'으로 남김.
+  const q=[...C];await Promise.all([0,1,2].map(async()=>{while(q.length){const c=q.shift();try{S.sums[c.coil+'|'+day]=await api(`api/scan/coilsum?coil=${enc(c.coil)}&date=${enc(day)}`);}catch(e){S.sums[c.coil+'|'+day]={err:e.message};}if(S.day!==day)return;draw();}}));}
 function draw(){const D=S.dayd,C=S.coils;
   // 보일 시간 범위: 장비 켜진 시간 앞뒤 30분(없으면 07~19시)
   let lo=7*60,hi=19*60;if(D&&D.on.includes('1')){lo=Math.max(0,Math.floor((D.on.indexOf('1')-30)/60)*60);hi=Math.min(1440,Math.ceil((D.on.lastIndexOf('1')+31)/60)*60);}
@@ -178,34 +180,40 @@ function draw(){const D=S.dayd,C=S.coils;
   const jobs=D?D.seg.filter(s=>s.k==='JOB').map(s=>[s.a,s.b]):[];
   const inJob=m=>jobs.some(([a,b])=>m>=a&&m<b);
   const idleRun=D?merge(runs([...D.mv].map((c,k)=>c==='1'&&!inJob(k)?'x':'.').join(''),'x'),3).filter(([a,b])=>b-a>=3):[];
+  const inCoil=m=>C.some(c=>{const a=toMin(c.from),b=toMin(c.to);return a!=null&&m>=a&&m<=(b==null?a:b);});
+  const ncRun=D&&D.nc?merge(runs([...D.nc].map((c,m)=>c==='1'&&!inCoil(m)?'x':'.').join(''),'x'),20).filter(([a,b])=>b-a>=2):[];
+  const cutIn=(a,b)=>D&&D.cut?D.cut.slice(a,b).reduce((x,y)=>x+y,0):null;
   const coilSegs=C.map((c,k)=>{const a=toMin(c.from),b=toMin(c.to);return a==null?null:[a,Math.max(a+1,b||a+1),['#c9a227','#d9822b','#b5651d','#9c7a2b'][k%4],`${c.company||''} ${c.spec||''} ${c.coil} ${c.from}~${c.to}`,`flat-quality?date=${S.day}&coil=${c.coil}`];}).filter(Boolean);
   $('tl').innerHTML=`<div class="ax">${ax}</div>
    <div class="ln"><b>레벨러 PLC</b><div class="bar">${bar(on.map(([a,b])=>[a,b,'#c6d0da',`켜짐 ${hm(a)}~${hm(b)}`]))}${bar(mv.map(([a,b])=>[a,b,'#3aa76d',`판 움직임 ${hm(a)}~${hm(b)}`]))}</div></div>
    <div class="ln"><b>한줌 검사</b><div class="bar">${bar(jobs.map(([a,b])=>[a,b,'#3a7bd5',`검사 중 ${hm(a)}~${hm(b)}`]))}${bar(idleRun.map(([a,b])=>[a,b,'#f0a830',`라인은 도는데 한줌 유휴 ${hm(a)}~${hm(b)}`]))}</div></div>
    <div class="ln"><b>레이저 단면</b><div class="bar"><canvas id="lz"></canvas></div></div>
-   <div class="ln"><b>작업 코일</b><div class="bar">${bar(coilSegs)}</div></div>`;
-  if(D){const cn=$('lz'),[c,W,H]=cvSize(cn),mx=Math.max(30,...D.laser);c.fillStyle='#7c5cd6';for(let m=lo;m<hi;m++){const v=D.laser[m]||0;if(!v)continue;const h=Math.max(2,v/mx*(H-6));c.fillRect((m-lo)/(hi-lo)*W,H-3-h,Math.max(1,W/(hi-lo)),h);}}
+   <div class="ln"><b>작업 코일</b><div class="bar">${bar(ncRun.map(([a,b])=>[a,b,'repeating-linear-gradient(45deg,#e5483a 0 6px,#f6b3aa 6px 12px)',`코일 번호 없이 판 움직임 ${hm(a)}~${hm(b)}`]))}${bar(coilSegs)}</div></div>`;
+  if(D){const cn=$('lz'),[c,W,H]=cvSize(cn),mx=Math.max(30,...D.laser.filter((v,m)=>D.mv[m]==='1'));for(let m=lo;m<hi;m++){const v=D.laser[m]||0;if(!v)continue;const run=D.mv[m]==='1';c.fillStyle=run?'#7c5cd6':'#d9d3ee';const h=run?Math.max(2,v/mx*(H-6)):Math.max(2,Math.min(v,mx)/mx*(H-6)*0.35);c.fillRect((m-lo)/(hi-lo)*W,H-3-h,Math.max(1,W/(hi-lo)),h);}}
   // 숫자
   const mvMin=D?[...D.mv].filter(c=>c==='1').length:0,onMin=D?[...D.on].filter(c=>c==='1').length:0;
-  const sums=C.map(c=>S.sums[c.coil+'|'+S.day]).filter(Boolean),tot=sums.reduce((a,s)=>a+s.counts.total,0),un=sums.reduce((a,s)=>a+s.counts.low+s.counts.none,0);
+  const sums=C.map(c=>S.sums[c.coil+'|'+S.day]).filter(s=>s&&s.counts),tot=sums.reduce((a,s)=>a+s.counts.total,0),nn=sums.reduce((a,s)=>a+s.counts.none,0),nl=sums.reduce((a,s)=>a+s.counts.low,0),un=nn+nl;
+  const ncCut=ncRun.reduce((a,[x,y])=>a+(cutIn(x,y)||0),0),ncMin=ncRun.reduce((a,[x,y])=>a+y-x,0);
   const bad=sums.reduce((a,s)=>a+(s.bad||[]).length,0),chk=sums.reduce((a,s)=>a+(s.checkedBad||0),0);
   const k=(t,v,s)=>`<div class="card kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-  $('kpis').innerHTML=k('작업',`${C.length}코일`,esc(C.map(c=>c.company||c.coil).join(' · ')||'작업 없음'))+k('잘린 판 (PLC)',sums.length?`${fmt(tot)}장`:'—',sums.length<C.length?`계산 중 ${sums.length}/${C.length}`:esc(sums.map(s=>s.counts.total).join(' + ')))
-    +k('판이 움직인 시간',D?dur(mvMin):'—',D?`장비 켜짐 ${dur(onMin)}`:'')+k('측정 안 된 판',sums.length?`${fmt(un)}장`:'—',tot?`${Math.round(un/tot*100)}% · 아래 이유 참고`:'')
-    +k('현장 확인',sums.length?`${chk} / ${bad}`:'—','다시 볼 판 중 사람이 확인한 수');
+  $('kpis').innerHTML=k('작업',`${C.length}코일`,esc(C.map(c=>c.company||c.coil).join(' · ')||'작업 없음'))+k('잘린 판 (PLC)',sums.length?`${fmt(tot)}장`:'—',(sums.length+C.filter(c=>(S.sums[c.coil+'|'+S.day]||{}).err).length<C.length?`계산 중 ${sums.length}/${C.length}`:C.some(c=>(S.sums[c.coil+'|'+S.day]||{}).err)?`<span class="err">못 읽은 코일 ${C.filter(c=>(S.sums[c.coil+'|'+S.day]||{}).err).length}개</span> · `+esc(sums.map(s=>s.counts.total).join(' + ')):esc(sums.map(s=>s.counts.total).join(' + ')))+(ncRun.length?`<br><b style="color:var(--ng)">+ 코일 번호 없이 ${D.cut?'약 '+fmt(ncCut)+'장':dur(ncMin)} (위 수에 안 들어감)</b>`:''))
+    +k('판이 움직인 시간',D?dur(mvMin):'—',D?`장비 켜짐 ${dur(onMin)}`:'')+k('평탄도 판정 못 한 판',sums.length?`${fmt(un)}장`:'—',tot?`${un<tot&&Math.round(un/tot*100)===100?'99%↑':Math.round(un/tot*100)+'%'} · 레이저 없음 ${fmt(nn)} · 부족 ${fmt(nl)}`:'')
+    +k('사람 확인',sums.length?`${chk} / ${bad}`:'—','기준 넘은 판(측정된 판) 중 확인한 수');
   // 끊김·이상
   const iss=[];
   if(D){const stops=[];for(let i=1;i<mv.length;i++){const a=mv[i-1][1],b=mv[i][0];if(b-a>=10)stops.push([a,b]);}
     stops.forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-low',`라인 정지 ${dur(b-a)}`,'판이 움직이지 않음(코일 교체·점심·셋팅 등)']));
-    idleRun.filter(([a,b])=>b-a>=5).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-warn',`한줌 유휴 ${dur(b-a)}`,'라인은 도는데 한줌 검사가 꺼짐 → 그 사이 판은 레이저 단면 없음(측정 안 됨). PAD 박스 시작 확인']));
+    ncRun.forEach(([a,b])=>{const n=cutIn(a,b),nx=C.find(c=>{const t=toMin(c.from);return t!=null&&t>=b-1&&t<=b+3;});
+      iss.push([a,`${hm(a)}~${hm(b)}`,'c-ng',`코일 번호 없음 ${dur(b-a)}`,`판은 움직였는데 PLC에 코일 번호가 없음${n?` → 약 ${n}장 잘림, 어느 작업에도 안 들어감`:''}.${nx?` 바로 뒤 ${nx.from}에 ${nx.company||''} ${nx.coil} 시작 → 그 코일 앞부분일 가능성.`:''} 할 일(작업자): 코일 번호를 먼저 넣고 시작`]);});
+    idleRun.filter(([a,b])=>b-a>=5&&!ncRun.some(([x,y])=>x<=a+2&&y>=b-2)).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-warn',`한줌 유휴 ${dur(b-a)}`,'라인은 도는데 한줌 검사가 꺼져 있음 → 그 사이 판은 측정 안 됨. 할 일(작업자): 검사 PAD에서 「박스 시작」을 눌렀는지 확인']));
     const noLz=merge(runs([...D.mv].map((c,m)=>c==='1'&&!(D.laser[m]>0)?'x':'.').join(''),'x'),3).filter(([a,b])=>b-a>=10);
-    noLz.filter(([a,b])=>!idleRun.some(([x,y])=>x<=a+2&&y>=b-2)).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-ng',`레이저 단면 없음 ${dur(b-a)}`,'판은 움직이는데 개발 PC가 레이저 선을 못 받음(한줌 유휴·조명 반사·카메라 끊김)']));}
+    noLz.filter(([a,b])=>!idleRun.some(([x,y])=>x<=a+2&&y>=b-2)).forEach(([a,b])=>iss.push([a,`${hm(a)}~${hm(b)}`,'c-ng',`레이저 단면 없음 ${dur(b-a)}`,'판은 움직이고 검사도 켜져 있는데 레이저 선을 못 읽음. 할 일(설비): 조명 반사·카메라·이물질 확인']));}
   iss.sort((a,b)=>a[0]-b[0]);
-  $('iss').innerHTML=iss.length?`<table><tr><th>시간</th><th>무엇</th><th>설명</th></tr>${iss.map(r=>`<tr><td style="font-weight:800;white-space:nowrap">${r[1]}</td><td><span class="chip ${r[2]}">${esc(r[3])}</span></td><td class="muted" style="font-size:13px">${esc(r[4])}</td></tr>`).join('')}</table>`:`<div class="empty">${D?'끊김이 없습니다':'—'}</div>`;
-  $('jobs').innerHTML=C.length?`<table><tr><th>발주처</th><th>규격</th><th>코일</th><th>시간</th><th>장수</th><th>많이 휨</th><th>주의</th><th>측정 부족</th><th>확인</th><th></th></tr>${C.map(c=>{const s=S.sums[c.coil+'|'+S.day],n=s&&s.counts;
-    return `<tr><td style="font-weight:900;white-space:nowrap">${esc(c.company||'미상')}</td><td>${esc(c.spec||'')}</td><td class="muted">${esc(c.coil)}</td><td style="white-space:nowrap">${esc(c.from)}~${esc(c.to)}</td>
-    <td style="font-weight:800;white-space:nowrap">${n?fmt(n.total):'…'}${c.plan?' / '+fmt(c.plan):''}</td><td style="color:var(--ng);font-weight:900">${n?n.ng:''}</td><td style="color:var(--warn);font-weight:900">${n?n.warn:''}</td><td style="font-weight:800;color:var(--ink2)">${n?n.low+n.none:''}</td><td>${s?`${s.checkedBad}/${(s.bad||[]).length}`:''}</td>
-    <td><a class="lk" href="flat-quality?date=${enc(S.day)}&coil=${enc(c.coil)}">품질 분석 ▶</a></td></tr>`;}).join('')}</table>`:'<div class="empty">이날 레벨링 작업이 없습니다</div>';}
+  $('iss').innerHTML=iss.length?`<table><tr><th>시간</th><th>무엇</th><th>설명</th></tr>${iss.map(r=>`<tr><td style="font-weight:800;white-space:nowrap">${r[1]}</td><td><span class="chip ${r[2]}">${esc(r[3])}</span></td><td class="muted" style="font-size:13px">${esc(r[4])}</td></tr>`).join('')}</table>`:`<div class="empty">${D&&D.on.includes('1')?'끊김이 없습니다':D?'이날은 장비 가동 기록이 없습니다 (장비 꺼짐)':'—'}</div>`;
+  $('jobs').innerHTML=C.length?`<div style="overflow-x:auto"><table><tr><th>발주처</th><th>규격</th><th>코일</th><th>시간</th><th>장수</th><th>많이 휨</th><th>주의</th><th>판정 못 함</th><th>확인</th><th></th></tr>${C.map(c=>{const s=S.sums[c.coil+'|'+S.day],n=s&&s.counts;
+    return `<tr><td style="font-weight:900;white-space:nowrap">${esc(c.company||'미상')}</td><td>${esc(c.spec||'')}</td><td class="muted">${esc(c.coil)}</td><td style="white-space:nowrap">${s&&s.t0?`${esc(s.t0)}~${esc(s.t1)}`:`${esc(c.from)}~${esc(c.to)}`}</td>
+    <td style="font-weight:800;white-space:nowrap">${s&&s.err?'<span class="err">못 읽음</span>':n?fmt(n.total):'…'}${c.plan?`<div class="muted">지시 ${fmt(c.plan)}${s&&s.info&&/=\s*(,|$)/m.test(s.info.rule||'')?' + 나머지':''}</div>`:''}</td><td style="color:var(--ng);font-weight:900">${n?n.ng:''}</td><td style="color:var(--warn);font-weight:900">${n?n.warn:''}</td><td style="font-weight:800;color:var(--ink2)">${n?n.low+n.none:''}</td><td>${s&&s.counts?`${s.checkedBad}/${(s.bad||[]).length}`:''}</td>
+    <td><a class="lk" href="flat-quality?date=${enc(S.day)}&coil=${enc(c.coil)}">품질 분석 ▶</a></td></tr>`;}).join('')}</table></div>`:'<div class="empty">이날 레벨링 작업이 없습니다</div>';}
 $('tl').addEventListener('click',e=>{const i=e.target.closest('i[data-u]');if(i)location.href=i.dataset.u;});
 $('dIn').onchange=()=>{if($('dIn').value)load($('dIn').value);};
 const shift=k=>{const d=new Date(S.day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+k);load(d.toISOString().slice(0,10));};
