@@ -2,7 +2,7 @@
 // 슬리터2 현장 태블릿 전용 화면 (가로형·큰글씨). 로그인 후에는 이 화면만 보이고
 // ERP2.0의 다른 메뉴는 노출되지 않습니다 — 태블릿에 그대로 배포하기 위한 용도입니다.
 //
-// 화면 흐름: ① 작업 선택 (슬리터2 작업지시서 목록, 5분마다 자동 동기화)
+// 화면 흐름: ① 작업 선택 (슬리터2 작업지시서 목록, 5분마다 자동 동기화 · 라인 변경(슬리터1→2)은 약 30초 안에 반영)
 //          → ② 셋팅 화면 (가공규격별로 세퍼레이터①·② 셋팅. 규격이 많으면 페이지로 넘김)
 //          → "작업 선택으로"를 누르면 중간 확인 없이 바로 ①로 복귀
 //
@@ -10,7 +10,7 @@
 //   보이도록 (1) 1280 고정 디자인 축소(FitStage)를 걷어내고 실제 화면에 맞춘 반응형으로,
 //   (2) 규격 2개씩 "페이지"로 나눠 번호 탭으로 이동, (3) 낱개(스페이서)를 크기별 고유 색으로
 //   칠해 멀리서도 바로 구분되게 했습니다.
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { DEFAULT_DENOMS, DEFAULT_STATIONS, computeStationResults } from '../lib/separatorCalc';
 
@@ -30,6 +30,7 @@ const spacerColor = (size) => SPACER_COLOR[size] || '#555a66';
 
 const SPECS_PER_PAGE = 2;
 const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5분
+const SWAP_CHECK_MS = 30 * 1000; // 라인 변경(line_swap_log) 확인 간격
 const KIOSK_STATIONS = DEFAULT_STATIONS.filter((s) => s.key === 1 || s.key === 2); // ③은 화면에서 제외
 const DENOMS_DESC = [...DEFAULT_DENOMS].sort((a, b) => b - a);
 
@@ -79,19 +80,45 @@ export default function SeparatorKiosk({ staffName, onLogout }) {
   const [dismissedAutoIds, setDismissedAutoIds] = useState(() => new Set());
   const [setupPage, setSetupPage] = useState(0);
 
+  const lastSwapIdRef = useRef(undefined); // undefined = 아직 첫 확인 전
+
   const loadJobs = useCallback(async () => {
     const today = todayKST();
-    const jobsRes = await supabase
-      .from('leveler_jobs')
-      .select('id:source_id, company_name, product_name, process_rule, original_weight, status, work_type, work_date, started_at')
-      .eq('work_type', 'SLITING2')
-      .eq('work_date', today)
-      .neq('status', '완료')
-      .not('process_rule', 'is', null)
-      .order('source_id', { ascending: false })
-      .limit(40);
+    // 라인 변경 페이지에서 슬리터1→2로 옮긴 코일은 leveler_jobs(2분 동기화)에 늦게 들어오므로,
+    // 슬리터1·2를 함께 받아 line_swap_log의 최신 변경(동기화 이후)을 덮어쓴 뒤 슬리터2만 남깁니다.
+    const [jobsRes, swapRes] = await Promise.all([
+      supabase
+        .from('leveler_jobs')
+        .select('id:source_id, company_name, product_name, process_rule, original_weight, status, work_type, work_date, started_at, synced_at')
+        .in('work_type', ['SLITING', 'SLITING2'])
+        .eq('work_date', today)
+        .neq('status', '완료')
+        .not('process_rule', 'is', null)
+        .order('source_id', { ascending: false })
+        .limit(80),
+      supabase
+        .from('line_swap_log')
+        .select('id, erp_id, to_line, changed_at')
+        .eq('work_date', today)
+        .order('id', { ascending: true }),
+    ]);
     if (!jobsRes.error) {
-      setJobs(jobsRes.data || []);
+      const latestSwap = new Map();
+      if (!swapRes.error) {
+        (swapRes.data || []).forEach((s) => latestSwap.set(String(s.erp_id), s)); // id 오름차순 → 마지막이 최신
+      }
+      const merged = (jobsRes.data || []).map((j) => {
+        const sw = latestSwap.get(String(j.id));
+        if (sw && sw.changed_at && (!j.synced_at || new Date(sw.changed_at) > new Date(j.synced_at))) {
+          return { ...j, work_type: sw.to_line };
+        }
+        return j;
+      });
+      const list = merged
+        .filter((j) => j.work_type === 'SLITING2')
+        .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))
+        .slice(0, 40);
+      setJobs(list);
       setLastSyncAt(new Date());
     }
     setLoading(false);
@@ -102,6 +129,34 @@ export default function SeparatorKiosk({ staffName, onLogout }) {
     const syncTimer = setInterval(loadJobs, SYNC_INTERVAL_MS);
     const tickTimer = setInterval(() => setNowTick(Date.now()), 30000);
     return () => { clearInterval(syncTimer); clearInterval(tickTimer); };
+  }, [loadJobs]);
+
+  // 라인 변경 가벼운 확인: line_swap_log 최신 id가 바뀌면 바로 다시 불러옴. 화면이 다시 보이면 즉시 갱신.
+  useEffect(() => {
+    let cancelled = false;
+    const checkSwap = async () => {
+      if (document.hidden) return;
+      const res = await supabase
+        .from('line_swap_log')
+        .select('id')
+        .eq('work_date', todayKST())
+        .order('id', { ascending: false })
+        .limit(1);
+      if (cancelled || res.error) return;
+      const maxId = res.data && res.data[0] ? res.data[0].id : null;
+      const prev = lastSwapIdRef.current;
+      lastSwapIdRef.current = maxId;
+      if (prev !== undefined && prev !== maxId) loadJobs();
+    };
+    checkSwap();
+    const swapTimer = setInterval(checkSwap, SWAP_CHECK_MS);
+    const onVisible = () => { if (!document.hidden) loadJobs(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(swapTimer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [loadJobs]);
 
   useEffect(() => {
