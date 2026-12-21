@@ -110,7 +110,7 @@ const t1=kg=>(kg/1000).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFr
 const t0=kg=>Math.round(kg/1000).toLocaleString('ko-KR');
 const man=w=>Math.round(w/10000).toLocaleString('ko-KR')+'만원';
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
-function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>>5)%24];}
 const RANGE=90; const MIN_D=addDays(TODAY,-RANGE);
 
 /* ===================== 데이터 ===================== */

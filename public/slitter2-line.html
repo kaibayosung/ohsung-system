@@ -182,7 +182,7 @@ const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().
 const fmt=(v,d=0)=>v==null||!isFinite(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
 const man=w=>Math.round(w/10000).toLocaleString('ko-KR')+'만원';
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
-function co(n){if(NAMES)return n||'-';let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+function co(n){if(NAMES)return n||'-';let h=0;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>>5)%24];}
 async function J(u,ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal,headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok){let m='HTTP '+r.status;try{const e=await r.json();if(e&&e.error)m+=' · '+e.error;}catch(_){}throw new Error(m);}return await r.json();}finally{clearTimeout(t);}}
 const SQL=async s=>{const d=await J(BASE+'/leveler-explore?sql='+encodeURIComponent(s.replace(/\s+/g,' ')));if(d.ok===false)throw new Error(d.error||'sql');return d.rows||[];};
 

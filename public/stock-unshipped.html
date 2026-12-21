@@ -109,7 +109,7 @@ const t1=kg=>(kg/1000).toLocaleString('ko-KR',{minimumFractionDigits:1,maximumFr
 const t0=kg=>Math.round(kg/1000).toLocaleString('ko-KR');
 /* 고객사 이름 가리기(?names=0): 이름마다 늘 같은 기호 */
 const ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
-function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>5)%24];}
+function co(n){if(NAMES)return n||'(이름 없음)';let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return '고객사 '+ABC[h%24]+ABC[(h>>>5)%24];}
 
 function token(){try{return JSON.parse(localStorage.getItem(SK)||'null').access_token;}catch(e){return null;}}
 async function rest(table,qs){
