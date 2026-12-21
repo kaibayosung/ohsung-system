@@ -113,6 +113,12 @@ def register(app, ctx):
         return FileResponse(str(ctx["static"] / "leveling-line.html"), media_type="text/html",
                             headers={"Cache-Control": "no-store"})
 
+    @app.get("/leveling-line-small")
+    def page_lvline_small():
+        """레벨링 라인 현황 작은 글씨판 — 같은 화면, 글씨 2/3 (2026-12-22)."""
+        return FileResponse(str(ctx["static"] / "leveling-line-small.html"), media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+
     @app.get("/leveling-tablet")
     def page_lvtab():
         """레벨링 현장 태블릿 — 지금 코일·박스·상태만 크게 (2026-12-21)."""
