@@ -119,6 +119,12 @@ def register(app, ctx):
         return FileResponse(str(ctx["static"] / "leveling-tablet.html"), media_type="text/html",
                             headers={"Cache-Control": "no-store"})
 
+    @app.get("/leveling-flat-tablet")
+    def page_lvflattab():
+        """레벨링 평탄도 현장 태블릿 — 발주사·규격·코일 ID·박스·장수 + 실시간 판 입체 + 앞·뒤 불량 (2026-12-21, /flat-now API 그대로)."""
+        return FileResponse(str(ctx["static"] / "leveling-flat-tablet.html"), media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+
     @app.get("/api/lv/rows")
     def lv_rows(request: Request, date: str = None, after: int = 0):
         day = ctx["safe_day"](date)
