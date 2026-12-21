@@ -220,12 +220,14 @@ async function lastWorkDay(){const r=await SQL(`SELECT MAX(TIMESTAMP) t FROM ${T
 async function loadDay(d){
   DAY=d;$('dt').value=d;
   const nx=addDays(d,1);
+  const mp=loadMeta(d); /* 코일 정보는 PLC 기록과 동시에 받음 (빨리 뜨게) */
   const raw=await SQL(`SELECT ${COLS} FROM ${TBL} WHERE TIMESTAMP>='${d}' AND TIMESTAMP<'${nx}' ORDER BY ID`);
   ROWS=raw.map(norm);lastId=ROWS.length?ROWS[ROWS.length-1].id:0;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:0;
   if(!IS2)cutsFrom(ROWS);
-  await loadMeta(d);
+  await mp;
   buildCoils();
-  if(IS2){await Promise.all([loadBaseline(),loadDets(d)]);coilStats();}
+  /* 평소 속도 기준·AI 검출 사진 목록은 화면을 먼저 띄운 뒤 뒤에서 받음 */
+  if(IS2){Promise.all([loadBaseline(),loadDets(d)]).then(()=>{if(DAY!==d)return;coilStats();renderList();paint();}).catch(()=>{});}
 }
 /* 레벨링: 이송 위치가 100mm 넘게 줄면 판 1장 절단 (MOVELENSV 리셋 방식) */
 let CUTS=[];
@@ -253,11 +255,12 @@ let ERP=[];
 async function erpRows(d){return await SQL(`SELECT id,product_name p,company_name co,specification s,used_weight w,process_rule r,status st,LEFT(work_date,10) wd,update_time ut,started_at sa FROM erp_data WHERE work_type='SLITING2' AND work_date>='${addDays(d,-14)}' AND work_date<='${d}' ORDER BY id`);}
 async function loadMeta(d){
   META={};EXTRA={};
-  if(IS2){try{ERP=await erpRows(d);}catch(e){ERP=[];}}
+  const ep=IS2?erpRows(d).catch(()=>[]):null;
   try{
     if(IS2){const w=await J(BASE+'/vims?mode=worklist&date='+d);for(const c of (w.coils||[]))META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,cams:c.cams,erp:c.status};}
     else{const w=await J(BASE+'/leveling-status?mode=list&date='+d);for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]={company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets};}
   }catch(e){EXTRA.metaErr=e.message;}
+  if(IS2)ERP=await ep;
   if(!IS2){
     try{const r=await J(`https://mnlnbwcbgfgftdgawanh.supabase.co/rest/v1/ai_tension_readings?select=captured_at,output_percent,thickness_um,start_dia_mm,parse_ok&parse_ok=eq.true&captured_at=gte.${addDays(d,-1)}T15:00:00Z&captured_at=lt.${d}T15:00:00Z&order=captured_at`,15000).catch(()=>null);
       EXTRA.tension=(r||[]).map(x=>({ts:Date.parse(x.captured_at)+9*3600e3,p:+x.output_percent,thk:+x.thickness_um,dia:+x.start_dia_mm}));}catch(e){EXTRA.tension=[];}
@@ -579,7 +582,7 @@ function paint(){
   let s=SNAP=snapshot(T);if(IS2){updateYard(s);const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const rs=ERP.filter(r=>r.p===cc);if(rs.length)n=stripsOf(rs[rs.length-1].r);}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
   const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'가동 중':s.st==='stop'?'정지 (전원 켜짐)':'꺼짐 · 기록 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
-  $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(DAY||'')+' 다시 보기';
+  $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(PLAY&&s.st!=='run'?'멈춘 구간 ×'+(SPD*10)+' 빨리':(DAY||'')+' 다시 보기');
   const sc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#475569';
   for(const c of cards){c.el.style.setProperty('--sc',sc);c.el.querySelectorAll('[data-k]').forEach(b=>{b.innerHTML=s.fresh?fv(b.dataset.k,s.v[b.dataset.k]):'-';});
     c.el.classList.toggle('hot',(c.e.id==='laser'&&s.v.flast==='확인 필요')||(c.e.id==='cam'&&s.v.dnew));}
@@ -703,7 +706,12 @@ async function openDay(d,auto){$('load').style.display='flex';$('load').textCont
   $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보 불러오기 실패: '+esc(EXTRA.metaErr):'');}
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
-$('bplay').addEventListener('click',()=>{if(LIVE){goReplay();const c=COILS[0];T=c?firstRun(c):T;}PLAY=!PLAY;setMode();});
+/* ▶: 고른 시점(그래프·목록을 누른 곳)부터 재생. 실시간에서 누르면 지금(또는 마지막) 코일 시작부터, 끝에서 누르면 그 코일 처음부터 */
+const coilAt=t=>COILS.find(g=>g.a<=t&&t<=g.b)||COILS.filter(g=>g.a<=t).pop()||COILS[0];
+$('bplay').addEventListener('click',()=>{
+  if(LIVE){goReplay();const g=coilAt(T);T=g?firstRun(g):T;}
+  else if(!PLAY&&ROWS.length&&T>=ROWS[ROWS.length-1].ts-5e3){const g=coilAt(T);T=g?firstRun(g):T;}
+  PLAY=!PLAY;setMode();paint();});
 $('bspd').addEventListener('click',()=>{SPD=SPD===60?300:SPD===300?10:60;$('bspd').textContent='×'+SPD;});
 /* ===================== 그리기 ===================== */
 const clock=new THREE.Clock();let acc=0;
@@ -719,7 +727,7 @@ $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function tick(){const dt=Math.min(.1,clock.getDelta());
   if(VT){const f=Math.min(1,(performance.now()-VT.s)/900),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;camera.position.lerpVectors(VT.p0,VT.p,e);controls.target.lerpVectors(VT.t0,VT.t,e);if(f>=1)VT=null;}
   controls.update();
-  if(PLAY&&!LIVE){T+=dt*1000*SPD;if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
+  if(PLAY&&!LIVE){const idle=SNAP&&SNAP.st!=='run';T+=dt*1000*SPD*(idle?10:1); /* 멈춘 구간(교체·정지)은 10배 빨리 넘김 */if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
   const s=SNAP;
   if(s){const v=s.v,run=s.st==='run';
     const speed=IS2?(v.lsv||0):(run?(v.spd||15):0);
