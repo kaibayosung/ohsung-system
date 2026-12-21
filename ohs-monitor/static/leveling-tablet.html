@@ -11,7 +11,8 @@
 /* 12/21 사용자(현장 태블릿 사진): "상태가 하나도 안 보여" → 화면 크기에 맞춰 글씨·칸을 줄여 한 화면에 모두 보이게(스크롤 없이). 단위 --u = 화면 폭 1% 와 높이 1.8% 중 작은 값 */
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:#f1f5f9;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:700}
-body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:calc(var(--u)*1);padding:calc(var(--u)*1);overflow:hidden}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:calc(var(--u)*1);padding:calc(var(--u)*1);overflow:hidden}
+#st,.row3,#note,#err{flex:none}
 #st{border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*.8) calc(var(--u)*1.6);display:flex;align-items:center;gap:calc(var(--u)*1.6);background:#1e293b;border:3px solid var(--off)}
 #st .big{font-size:calc(var(--u)*4.2);font-weight:900;letter-spacing:-1px;white-space:nowrap;line-height:1.1}
 #st .sub{font-size:calc(var(--u)*1.9);color:#e2e8f0;line-height:1.3}
@@ -21,15 +22,20 @@ body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax
 #st.run{border-color:var(--run);background:#0d2a1b}#st.run .big{color:#4ade80}
 #st.stop{border-color:var(--stop);background:#2d2108}#st.stop .big{color:#fbbf24}
 #st.off .big{color:#94a3b8}
-.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:calc(var(--u)*1);min-height:0}
+.grid{display:grid;grid-template-columns:1fr 1.35fr;grid-template-rows:minmax(0,1.3fr) minmax(0,1fr);gap:calc(var(--u)*1);min-height:0;flex:1}
+#coil{grid-column:1;grid-row:1}#box{grid-column:1;grid-row:2}
+/* 12/21 사용자: "작업자는 평탄도를 볼 수가 없으니까 3D 애니메이션으로" — 판 입체(/flat-now 끼워 넣기, 지나가는 동안 솟아오름) */
+#f3{grid-column:2;grid-row:1/3;padding:0;overflow:hidden;position:relative}#f3 iframe{border:0;width:100%;height:100%;display:block;background:#0e141b}
+#f3 .h{position:absolute;right:calc(var(--u)*1);bottom:calc(var(--u)*.8);z-index:2;background:rgba(11,18,32,.8);padding:2px 10px;border-radius:8px;font-size:calc(var(--u)*1.3)}
 .card{background:var(--card);border:2px solid var(--line);border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.2) calc(var(--u)*1.6);display:flex;flex-direction:column;gap:calc(var(--u)*.5);min-height:0;overflow:hidden}
+.card>*{flex:none}
 .h{font-size:calc(var(--u)*1.6);color:var(--mute);display:flex;justify-content:space-between;gap:10px}
-.co{font-size:calc(var(--u)*3.6);font-weight:900;line-height:1.1;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spec{font-size:calc(var(--u)*2.4);font-weight:800;color:#e2e8f0}
+.co{font-size:calc(var(--u)*3.0);font-weight:900;line-height:1.1;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spec{font-size:calc(var(--u)*2.0);font-weight:800;color:#e2e8f0}
 .id{font-size:calc(var(--u)*1.9);color:#cbd5e1;font-variant-numeric:tabular-nums}
 .nums{display:flex;align-items:baseline;gap:calc(var(--u)*.8);flex-wrap:wrap}
-.n{font-size:calc(var(--u)*5.4);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
-.n.n2{font-size:calc(var(--u)*4.6)}
+.n{font-size:calc(var(--u)*4.4);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.n.n2{font-size:calc(var(--u)*4.0)}
 .n u{text-decoration:none;font-size:calc(var(--u)*2.1);color:var(--mute);margin-left:4px}
 .of{font-size:calc(var(--u)*2.4);color:#cbd5e1}
 .bar{height:calc(var(--u)*1.7);background:#1e293b;border-radius:99px;overflow:hidden;border:1px solid var(--line);flex:none}.bar b{display:block;height:100%;background:var(--ac);transition:width .6s}
@@ -47,9 +53,9 @@ body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax
 .wn{font-size:calc(var(--u)*1.7);color:#fca5a5}
 #note{font-size:calc(var(--u)*1.1);color:#7d8ba1;font-weight:600;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #err{display:none;background:#3b1212;border:2px solid var(--bad);border-radius:12px;padding:6px 14px;font-size:calc(var(--u)*1.7)}
-@media (max-height:520px){#note{display:none}}
+@media (max-height:760px){#note{display:none}}@media (max-height:620px){.boxes{display:none}.mini .s{display:none}.mini .v{font-size:calc(var(--u)*3)}}
 /* 세로 화면: 한 줄씩 */
-@media (max-aspect-ratio:1/1){:root{--u:min(1.9vw,1.15vh)}.grid{grid-template-columns:1fr}.row3{grid-template-columns:1fr 1fr 1fr}#st{flex-wrap:wrap}}
+@media (max-aspect-ratio:1/1){:root{--u:min(1.9vw,1.05vh)}.grid{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1.4fr)}#coil{grid-column:1;grid-row:1}#box{grid-column:2;grid-row:1}#f3{grid-column:1/3;grid-row:2}.row3{grid-template-columns:1fr 1fr 1fr}#st{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -58,6 +64,7 @@ body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax
 <div class="grid">
   <div class="card" id="coil"></div>
   <div class="card" id="box"></div>
+  <div class="card" id="f3"><iframe id="f3i" title="판 입체 (평탄도)" allow="screen-wake-lock"></iframe><div class="h">평탄도 판 입체 · 장비 판정, 사람 확인 전</div></div>
 </div>
 <div class="row3">
   <div class="mini"><div class="h"><span>빠르기</span><span id="spdh"></span></div><div class="v" id="spd">-</div><div class="s" id="spds"></div></div>
@@ -116,7 +123,7 @@ function paint(){
   const boxesSeen=[...new Set(cs.map(x=>x.box).filter(x=>x!=null))];const nb=Math.max(bp.parts.length,boxesSeen.length?Math.max(...boxesSeen):0);
   let chips='';for(let b=1;b<=nb;b++){const n=cs.filter(x=>x.box===b).length;const p=bp.parts[b-1];chips+='<span class="bx '+(b===curBox?'now':b<curBox?'done':'')+'">'+b+'번 <b>'+n+'</b>'+(p!=null?'/'+p:'')+'</span>';}
   $('box').innerHTML='<div class="h"><span>지금 박스</span><span>'+(nb?'박스 '+nb+'개':'')+'</span></div>'
-    +(curBox!=null?'<div class="nums"><span class="n">'+curBox+'<u>번 박스</u></span></div><div class="nums"><span class="n n2">'+fmt(inBox)+'<u>장</u></span><span class="of">'+(bplan?'/ '+fmt(bplan)+'장':'/ 계획 모름')+'</span></div>'
+    +(curBox!=null?'<div class="nums"><span class="n">'+curBox+'<u>번 박스</u></span><span class="n n2">'+fmt(inBox)+'<u>장</u></span><span class="of">'+(bplan?'/ '+fmt(bplan)+'장':'/ 계획 모름')+'</span></div>'
       +(bpct!=null?'<div class="bar"><b style="width:'+bpct+'%;background:'+(bplan-inBox<=5?'#f59e0b':'#60a5fa')+'"></b></div><div class="pl"><span>'+(bplan&&bplan>inBox?'남은 '+fmt(bplan-inBox)+'장':bplan?'✅ 이 박스 다 참':'')+'</span><span>'+Math.round(bpct)+'%</span></div>':'')
     :'<div class="co" style="color:var(--mute)">박스 정보 없음</div>')+(chips?'<div class="boxes">'+chips+'</div>':'');
   /* 빠르기 */
@@ -129,7 +136,8 @@ function paint(){
   /* 평탄도 */
   const RM=new Set();for(const x of CUTS){const m=Math.floor(x.ts/60e3);RM.add(m-1);RM.add(m);RM.add(m+1);} /* 라인이 판을 자르던 분(앞뒤 1분)의 기록만 — 정지 중 기록 제외 */
   const fl=c?FLAT.filter(x=>x.c===c&&RM.has(Math.floor(x.ts/60e3))):[];const ng=fl.filter(x=>x.j==='NG').length;$('flv').innerHTML=c?'<span class="'+(ng?'warn':'')+'">'+ng+'</span><u>건 / 측정 '+fl.length+'</u>':'-';
-  $('flat').onclick=()=>{location.href='flat-now';};
+  $('flat').onclick=()=>{location.href='leveling-flat-tablet';};
+  if(!$('f3i').src){$('f3i').src='flat-now?embed=1'+(QD&&c?'&date='+QD+'&coil='+encodeURIComponent(c):'');}
 }
 async function tick(){try{await loadRows();$('err').style.display='none';}catch(e){$('err').style.display='block';$('err').textContent='⚠ PLC 기록을 못 받았습니다: '+e.message+' (3초 뒤 다시)';}
   if(!QD&&DAY!==dayOf(NOWK())){DAY=dayOf(NOWK());last=0;ROWS=[];META={};await loadMeta();}paint();}

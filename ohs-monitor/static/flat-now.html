@@ -79,6 +79,12 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 .seg{display:flex;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:3px;gap:3px}
 .seg button{border:0;background:transparent;border-radius:8px;min-height:38px;padding:0 12px;font-weight:800;font-size:14px;color:var(--ink2)}
 .seg button.on{background:var(--acc);color:#06121c}
+#cov{display:flex;flex-direction:column;gap:3px;max-height:22vh;overflow:auto}
+#cov .br{display:flex;align-items:center;gap:8px}#cov .bl{flex:none;width:300px;font-size:13.5px;color:var(--ink2);white-space:nowrap}#cov .bl b{color:var(--ink);font-size:15px}
+#cov .cs{flex:1;display:flex;flex-wrap:wrap;gap:1px}#cov .c{width:9px;height:16px;border-radius:2px;cursor:pointer;border:0;padding:0}
+#cov .c.cur{outline:2px solid #fff;outline-offset:1px}
+.cl-ok{background:#34c47c}.cl-warn{background:#f2a93a}.cl-ng{background:#ff5a45}.cl-low{background:repeating-linear-gradient(45deg,#8593a3 0 3px,#4b5563 3px 6px)}.cl-none{background:#3a1f24;box-shadow:inset 0 0 0 1px #7f1d1d}
+#covk{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);align-items:center}#covk i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
 #strip{position:relative;display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
 .pc{flex:none;width:176px;padding:4px;border-radius:12px;border:3px solid transparent;background:var(--card);text-align:left}
 .pc.cur{border-color:var(--acc)}
@@ -113,6 +119,10 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 .quick button.none{opacity:.45}
 .chip{min-height:40px}
 @media (prefers-reduced-motion:reduce){.pill i,.ring{animation:none}}
+/* ?embed=1 — 레벨링 현장 태블릿 안에 끼워 넣을 때: 판정 띠 + 판 입체만 */
+html.embed .info,html.embed #openPast,html.embed footer,html.embed aside,html.embed .past,html.embed #dnav,html.embed .hold,html.embed #live{display:none!important}
+html.embed main{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr)!important}html.embed .top{padding:6px 12px}html.embed .word{font-size:26px}html.embed .pno{font-size:19px}
+html.embed .leg{font-size:12px}html.embed #lgt{display:none}
 </style>
 </head>
 <body>
@@ -157,8 +167,9 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
   </main>
   <footer>
     <div class="fh"><b id="fTitle">이 코일 불량·주의</b><span id="fSub"></span><span class="sp"></span>
-      <div class="seg" id="flt" style="display:none"><button data-f="bad" class="on">불량·주의</button><button data-f="all">측정된 판 전체</button></div>
+      <div class="seg" id="flt" style="display:none"><button data-f="bad" class="on">불량·주의</button><button data-f="all">측정된 판 전체</button><button data-f="miss">측정 안 된 판</button></div>
       <span class="net" id="net" hidden></span></div>
+    <div id="covk"></div><div id="cov"></div>
     <div id="strip"></div>
   </footer>
 </div>
@@ -173,7 +184,7 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 </div>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id),enc=encodeURIComponent,qs=new URLSearchParams(location.search);if(qs.get('embed'))document.documentElement.classList.add('embed');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'—':Math.round(n).toLocaleString('ko-KR');
 const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().slice(0,10);
@@ -350,22 +361,34 @@ $('vng').onclick=()=>verify('ng');$('vok').onclick=()=>verify('ok');
 function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
-function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>meas(p)&&(S.filter==='all'||['ng','warn'].includes(pv(p).k)));
-  const list=S.filter==='all'?ps:ps.slice().sort((a,b)=>b.i-a.i);
-  $('fTitle').textContent=S.filter==='all'?'이 코일 측정된 판':'이 코일 불량·주의 (측정된 판만)';
+/* 12/21 사용자: "어디가 평탄도가 안 나오는지 확인할 수 있게" — 박스별로 판 1장 = 1칸. 초록·노랑·빨강 = 측정됨(판정), 빗금 = 측정 부족, 어두운 빨강 = 레이저 없음. 칸을 누르면 그 판 */
+function cov(){const P=(S.map?S.map.plates:[]).slice().sort((a,b)=>a.i-b.i);if(!P.length){$('cov').innerHTML='';$('covk').innerHTML='';return;}
+  const cls=p=>!p.trust?'none':p.trust===1?'low':pv(p).k;const by=new Map();for(const p of P){const b=p.box??'?';if(!by.has(b))by.set(b,[]);by.get(b).push(p);}
+  const n0=P.filter(p=>!p.trust).length,n1=P.filter(p=>p.trust===1).length,n2=P.length-n0-n1;
+  /* 측정 안 된 판이 이어진 가장 긴 구간(시각) — 어디서 끊겼는지 */
+  let run=null,best=null;for(const p of P){if(!meas(p)){run=run||{a:p,n:0};run.b=p;run.n++;if(!best||run.n>best.n)best={...run};}else run=null;}
+  $('covk').innerHTML=`<b style="color:var(--ink);font-size:15px">어디가 측정 안 되나</b><span><i class="cl-ok"></i>측정됨 ${fmt(n2)}</span><span><i class="cl-low"></i>측정 부족 ${fmt(n1)}</span><span><i class="cl-none"></i>레이저 없음 ${fmt(n0)}</span>`+
+    (best&&best.n>=3?`<span style="color:#ffb3a3">· 가장 길게 끊긴 곳: ${plab(best.a.i)} ~ ${plab(best.b.i)} (${fmt(best.n)}장, ${esc(String(best.a.t||'').slice(11,16))}~${esc(String(best.b.t||'').slice(11,16))})</span>`:'');
+  $('cov').innerHTML=[...by.entries()].map(([b,ps])=>{const m=ps.filter(meas).length,l=ps.filter(p=>p.trust===1).length,z=ps.length-m-l;
+    return `<div class="br"><span class="bl"><b>박스 ${esc(b)}</b> · ${ps.length}장 <span style="color:${m===ps.length?'#5fe39a':m===0?'#ff7a5c':'#ffc35c'}">측정 ${m}</span>${l?' · 부족 '+l:''}${z?' · 없음 '+z:''}</span><span class="cs">`+
+      ps.map((p,k)=>`<button class="c cl-${cls(p)}${p.i===S.i?' cur':''}" data-i="${p.i}" title="${esc(plab(p.i))} · ${esc(String(p.t||'').slice(11,19))} · ${!p.trust?'레이저 없음':p.trust===1?'측정 부족':pv(p).w}"></button>`).join('')+'</span></div>';}).join('');}
+function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='miss'?!meas(p):meas(p)&&(S.filter==='all'||['ng','warn'].includes(pv(p).k)));cov();
+  const list=S.filter!=='bad'?ps:ps.slice().sort((a,b)=>b.i-a.i);
+  $('fTitle').textContent=S.filter==='miss'?'이 코일 측정 안 된 판 (레이저 없음·부족)':S.filter==='all'?'이 코일 측정된 판':'이 코일 불량·주의 (측정된 판만)';
   const P0=S.map?S.map.plates:[],nj=P0.filter(p=>p.trust===2).length;
-  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 <span style="color:var(--ink3)">(측정 없음·부족 ${fmt(P0.length-nj)}장은 뺌)</span>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
+  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 <span style="color:var(--ink3)">· 측정 안 된 ${fmt(P0.length-nj)}장은 「측정 안 된 판」에서</span>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
   if(!list.length){const P=S.map?S.map.plates:[],nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;
-    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?(S.filter==='all'?'측정된 판이 없습니다':'측정된 판 중 불량·주의 판이 없습니다'):'—'}</div>`;return;}
-  const shown=list.slice(0,S.filter==='all'?400:120);
-  $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[v.k]}">${esc(v.k==='low'&&p.lv>=2?'측정 부족':v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
+    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?(S.filter==='miss'?'측정 안 된 판이 없습니다 — 모두 측정됨':S.filter==='all'?'측정된 판이 없습니다':'측정된 판 중 불량·주의 판이 없습니다'):'—'}</div>`;return;}
+  const shown=list.slice(0,S.filter!=='bad'?400:120);
+  $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[v.k]}">${esc(!p.trust?'레이저 없음':p.trust===1?'측정 부족'+(p.mp!=null?' '+Math.round(p.mp)+'%':''):v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
   const cs=$('strip').querySelectorAll('.pc canvas');shown.forEach((p,k)=>mini(cs[k],p,S.map.nl,S.map.nw));
   const c=$('strip').querySelector('.pc.cur');if(c){const st=$('strip');st.scrollLeft=Math.max(0,c.offsetLeft-st.clientWidth/2+c.clientWidth/2);}}
+$('cov').addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;showSheet(+b.dataset.i,false);});
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)showSheet(+b.dataset.i,false);});
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,n:p[ix('n')]||0,g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,g:any?g:null};});}
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;
