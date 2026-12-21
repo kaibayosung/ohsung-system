@@ -17,7 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 
-PATCH = {"ver": "v1.0", "at": "2026-12-21", "note": "슬리터 2 라인 현황 개발 PC판"}
+PATCH = {"ver": "v1.1", "at": "2026-12-21", "note": "텐션 1~4 따로, 앞에 남은 코일·작업한 코일 3D"}
 C = {}
 
 COLS = [("ID", "id"), ("TIMESTAMP", "ts"), ("COIL_ID", "c"), ("UNCOILER_SPEED", "us"), ("UNCOILER_CURRENT", "uc"),
@@ -153,6 +153,26 @@ def register(app, ctx):
             return {"sp": sp, "er": er}
         try:
             return send(request, C["cached"]("s2:base", 6 * 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/erp")
+    def s2_erp(request: Request, date: str = None):
+        """그린ERP 작업 지시(erp_data 슬리터2, 그날 포함 14일) — 앞에 남은 코일·작업한 코일. 30초에 한 번만 조회."""
+        day = ctx["safe_day"](date)
+        frm = (dt.datetime.strptime(day, "%Y-%m-%d") - dt.timedelta(days=14)).strftime("%Y-%m-%d")
+
+        def f():
+            rows = C["db"].q("SELECT id,product_name p,company_name co,specification s,used_weight w,process_rule r,status st,"
+                             "LEFT(work_date,10) wd,update_time ut,started_at sa FROM erp_data WHERE work_type='SLITING2' "
+                             f"AND work_date>={C['lit'](frm)} AND work_date<={C['lit'](day)} ORDER BY id")
+            for r in rows:
+                for k in ("ut", "sa"):
+                    if r.get(k):
+                        r[k] = str(r[k])[:19].replace(" ", "T") + "Z"
+            return {"rows": rows}
+        try:
+            return send(request, C["cached"]("s2:erp:" + day, 30 if day == _today() else 3600, f))
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 

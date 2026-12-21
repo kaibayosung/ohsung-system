@@ -143,7 +143,7 @@ const EQ2=[
  {id:'cam',name:'AI 외관 카메라',x:-2.6,y:5.2,desc:'슬리팅 전·후 철판 전체 길이를 AI가 검사합니다. 검출 수는 사람 확인 전 의심 위치입니다.',vals:[['이 코일 검출','ng','곳'],['마지막 검출','dlast','']]},
  {id:'sl',name:'슬리터 (나이프)',x:0,y:3.9,desc:'원판을 여러 줄로 자르는 칼날 축.',vals:[['속도','ss','',1],['나이프 드로우','kd','',1]]},
  {id:'l2',name:'2번 루프',x:4.2,y:3.0,desc:'자른 띠들의 속도 차이를 흡수하는 고리.',vals:[['루프','l2','',1]]},
- {id:'ten',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치.',vals:[['텐션 1','t1','',1],['텐션 2','t2','',1],['텐션 3·4','t34','',1]]},
+ {id:'ten',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치.',vals:[['텐션 1','t1','',1],['텐션 2','t2','',1],['텐션 3','t3','',1],['텐션 4','t4','',1]]},
  {id:'rec',name:'리코일러',x:12.5,y:4.6,desc:'자른 띠를 다시 감는 곳. 감긴 지름이 커지는 걸로 진행을 봅니다.',vals:[['지름','rad','mm'],['회전','rs','',1]]},
  {id:'all',name:'라인 전체',x:-2,y:8.2,desc:'라인 속도(설정·실제)와 이 코일 진행 길이.',vals:[['실제 속도','lsv','m/min'],['설정 속도','lss','m/min'],['진행 길이','len','m']]},
 ];
@@ -196,8 +196,12 @@ async function loadDets(d,only){if(!IS2)return;EXTRA.det=EXTRA.det||[];
   for(const g of got){if(!g||!g.r||!g.r.results)continue;EXTRA.det=EXTRA.det.filter(x=>x.c!==g.k);
     for(const x of g.r.results){if(!x.is_ng)continue;EXTRA.det.push({ts:+x.inspection_time+9*3600e3,c:g.k,cls:x.class_name||'의심',cam:x.camera_name||'',img:x.image_url?BASE+'/vims'+x.image_url:null,rev:x.review_status});}}
   EXTRA.det.sort((a,b)=>a.ts-b.ts);}
+/* 그린ERP 작업 지시(erp_data, 슬리터2) — 앞에 남은 코일 · 작업한 코일 */
+let ERP=[];
+async function erpRows(d){return await SQL(`SELECT id,product_name p,company_name co,specification s,used_weight w,process_rule r,status st,LEFT(work_date,10) wd,update_time ut,started_at sa FROM erp_data WHERE work_type='SLITING2' AND work_date>='${addDays(d,-14)}' AND work_date<='${d}' ORDER BY id`);}
 async function loadMeta(d){
   META={};EXTRA={};
+  if(IS2){try{ERP=await erpRows(d);}catch(e){ERP=[];}}
   try{
     if(IS2){const w=await J(BASE+'/vims?mode=worklist&date='+d);for(const c of (w.coils||[]))META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,cams:c.cams,erp:c.status};}
     else{const w=await J(BASE+'/leveling-status?mode=list&date='+d);for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]={company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets};}
@@ -227,6 +231,7 @@ async function pollLive(){
       ROWS.push(...add);if(!IS2){cutsFrom(ROWS);RUNMIN=null;}lastId=raw[raw.length-1].id;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:lastRowT;buildCoils();}
   }catch(e){}
   T=Math.max(NOWK(),lastRowT||0); /* PLC 시계가 실제보다 조금 빠를 수 있음 */
+  if(IS2&&(!pollLive.et||Date.now()-pollLive.et>30e3)){pollLive.et=Date.now();erpRows(DAY).then(r=>{ERP=r;}).catch(()=>{});}
   if(IS2){coilStats();const s=snapshot(T);if(s.cur&&(!pollLive.dt||Date.now()-pollLive.dt>30e3)){pollLive.dt=Date.now();try{const before=(META[s.cur.c]||{}).ng;const w=await J(BASE+'/vims?mode=worklist&date='+DAY);for(const c of (w.coils||[]))if(META[c.coil])Object.assign(META[c.coil],{ng:c.ng,unrev:c.unreviewed});else META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,erp:c.status};const after=(META[s.cur.c]||{}).ng;if(after!==before||pollLive.dk!==s.cur.c){pollLive.dk=s.cur.c;await loadDets(DAY,s.cur.c);}}catch(e){} /* 검출 수가 바뀔 때만 사진 목록 다시 받음 */}}
 }
 /* ===================== 그 순간의 장비 값 ===================== */
@@ -343,6 +348,57 @@ if(IS2){
 const lampMat=M.lamp;{box(.3,1.6,.3,M.dark,-16.8,.8,2.4);const l=add(new THREE.Mesh(new THREE.SphereGeometry(.32,20,14),lampMat));l.position.set(-16.8,1.8,2.4);}
 const FLIP=IS2?-1:1; /* 슬리터 2: 철판이 오른쪽에서 왼쪽으로 흐름 */
 const LG=new THREE.Group();LG.scale.x=FLIP;{const mv=scene.children.slice(N0);for(const o of mv)LG.add(o);}scene.add(LG);
+/* ===================== 앞에 남은 코일(작업 대기) · 작업한 코일(완료) — 라인 앞 바닥 ===================== */
+const YARD=new THREE.Group();scene.add(YARD);let yardKey='';
+const YZ=5.4, YMAX=5;
+const gMother=new THREE.CylinderGeometry(.72,.72,.95,48), gSaddle=new THREE.BoxGeometry(1.2,.22,1.1);
+const matDone=new THREE.MeshStandardMaterial({color:0xc9e8d3,metalness:.85,roughness:.28,map:coilSide.map});
+const stripsOf=r=>{let n=0;for(const m of String(r||'').matchAll(/(\d+(?:\.\d+)?)\s*=\s*(\d+)/g))n+=+m[2];return n||null;};
+const wallMs=v=>v?Date.parse(String(v).slice(0,19).replace(' ','T')+'Z'):null;
+function labelSprite(lines,col,h=.62){const F=['800 46px','700 38px'],ff=' Pretendard,"Malgun Gothic",sans-serif';
+  const c=document.createElement('canvas'),g=c.getContext('2d');let wmax=0;lines.forEach((t,i)=>{g.font=F[i?1:0]+ff;wmax=Math.max(wmax,g.measureText(t).width);});
+  c.width=Math.ceil(wmax+40);c.height=lines.length>1?124:72;const g2=c.getContext('2d');
+  g2.fillStyle='rgba(11,17,30,.9)';g2.strokeStyle=col;g2.lineWidth=5;g2.beginPath();g2.roundRect(3,3,c.width-6,c.height-6,16);g2.fill();g2.stroke();g2.textBaseline='middle';
+  lines.forEach((t,i)=>{g2.fillStyle=i?'#b8c2d3':'#f1f5f9';g2.font=F[i?1:0]+ff;g2.fillText(t,20,lines.length>1?(i?90:38):37);});
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));
+  const H=h*(lines.length>1?1:.6);sp.scale.set(H*c.width/c.height,H,1);sp.renderOrder=5;return sp;}
+const shortCo=n=>String(co(n)).replace(/\(주\)|주식회사|\(유\)/g,'').trim();
+const thkTxt=sp=>{const t=thkOf(sp);return t?t.toFixed(2)+'mm':(sp||'');};
+function yardLists(t,cur){
+  const by=new Map();for(const r of ERP){(by.get(r.p)||by.set(r.p,[]).get(r.p)).push(r);}
+  const done=COILS.filter(g=>g.b<t-60e3&&g.a<=t&&(!cur||g.c!==cur.c)).map(g=>{const rs=by.get(g.c)||[];const r=rs[rs.length-1]||{};const m=META[g.c]||{};
+    return {p:g.c,co:m.company||r.co,s:m.spec||r.s,w:m.w||+r.w||0,n:stripsOf(r.r),at:g.b};});
+  const started=new Set(COILS.filter(g=>g.a<=t).map(g=>g.c));if(cur)started.add(cur.c);
+  const wait=[];for(const [p,rs] of by){if(started.has(p))continue;
+    if(rs.some(r=>r.st==='완료'&&(wallMs(r.ut)||0)<=t))continue;      /* 이미 끝난 코일 */
+    const last=rs[rs.length-1];if(last.wd>DAY)continue;
+    if(rs.some(r=>r.sa&&wallMs(r.sa)<=t&&r.st!=='준비'))continue;      /* 이미 시작한 코일 */
+    wait.push({p,co:last.co,s:last.s,w:+last.w||0,n:stripsOf(last.r),wd:last.wd,id:last.id});}
+  wait.sort((a,b)=>a.wd<b.wd?-1:a.wd>b.wd?1:a.id-b.id);
+  return {wait,done};}
+function updateYard(s){
+  const {wait,done}=yardLists(T,s.cur);
+  const key=wait.map(x=>x.p).join()+'|'+done.map(x=>x.p).join()+'|'+NAMES;if(key===yardKey)return;yardKey=key;
+  for(const o of [...YARD.children]){YARD.remove(o);o.traverse(x=>{if(x.material&&x.material.map&&x.isSprite){x.material.map.dispose();x.material.dispose();}});}
+  const ton=a=>fmt(a.reduce((q,x)=>q+(x.w||0),0)/1000,1);
+  /* 대기: 언코일러 앞(오른쪽) — 가까운 것이 다음 차례 */
+  const W=wait.slice(0,YMAX);
+  W.forEach((x,i)=>{const gx=13.4-i*2.05, gz=YZ;
+    const sd=new THREE.Mesh(gSaddle,M.dark);sd.position.set(gx,.11,gz);YARD.add(sd);
+    const m=new THREE.Mesh(gMother,[coilSide,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,.94,gz);m.castShadow=true;YARD.add(m);
+    const lb=labelSprite([(i===0?'다음 · ':'')+shortCo(x.co),thkTxt(x.s)+' · '+fmt((x.w||0)/1000,1)+'t · '+(x.wd||'').slice(5).replace('-','/')+' 지시'],i===0?'#fbbf24':'#64748b');lb.position.set(gx,2.3,gz);YARD.add(lb);});
+  const hw=labelSprite(['◀ 앞에 남은 코일 '+wait.length+'개 · '+ton(wait)+'t'+(wait.length>YMAX?' (가까운 '+YMAX+'개만)':'')],'#fbbf24',.95);hw.position.set(13.4-Math.max(0,W.length-1)*1.025,3.35,YZ);YARD.add(hw);
+  if(!wait.length){const e=labelSprite(['남은 작업 지시 없음'],'#475569');e.position.set(13,1.2,YZ);YARD.add(e);}
+  /* 완료: 리코일러 앞(왼쪽) — 자른 띠 묶음, 오른쪽이 방금 끝난 것 */
+  const D=done.slice(-YMAX);
+  D.forEach((x,i)=>{const k=D.length-1-i, gx=-12.2+k*2.05;const n=Math.min(x.n||6,16), wid=1.0, t=wid/n*.72;
+    const sd=new THREE.Mesh(gSaddle,M.dark);sd.position.set(gx,.11,YZ);YARD.add(sd);
+    for(let j=0;j<n;j++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,t,32),[matDone,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,.82,YZ-wid/2+(j+.5)*wid/n);m.castShadow=true;YARD.add(m);}
+    const lb=labelSprite([hm(x.at)+' '+shortCo(x.co),thkTxt(x.s)+' · '+fmt((x.w||0)/1000,1)+'t'+(x.n?' · '+x.n+'줄':'')],k===0?'#34d399':'#64748b');lb.position.set(gx,2.15,YZ);YARD.add(lb);});
+  const hd=labelSprite(['◀ 작업한 코일 '+done.length+'개 · '+ton(done)+'t'+(done.length>YMAX?' (최근 '+YMAX+'개만)':'')],'#34d399',.95);hd.position.set(-12.2+Math.max(0,D.length-1)*1.025,3.35,YZ);YARD.add(hd);
+  if(!done.length){const e=labelSprite(['아직 끝난 코일 없음'],'#475569');e.position.set(-12,1.2,YZ);YARD.add(e);}
+}
+if(!IS2)YARD.visible=false;
 const lineStrips=LG.children.filter(o=>o.material===stripMat);
 /* 흐름 방향 화살표 */
 {const am=new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0ea5e9,emissiveIntensity:.6});
@@ -358,7 +414,7 @@ const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')re
 /* ===================== 화면 갱신 ===================== */
 let SNAP=null,OPEN=null;
 function paint(){
-  const s=SNAP=snapshot(T);
+  const s=SNAP=snapshot(T);if(IS2)updateYard(s);
   const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'가동 중':s.st==='stop'?'정지 (전원 켜짐)':'꺼짐 · 기록 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
   $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(DAY||'')+' 다시 보기';
