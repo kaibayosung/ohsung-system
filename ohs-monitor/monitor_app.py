@@ -1780,3 +1780,10 @@ import lvline as LV  # noqa: E402
 
 LV.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
                   "safe_day": _day, "next_day": _next_day, "static": STATIC})
+
+# 슬리터 1 라인 현황(2026-12-21 사용자: "슬리터 1 공정도 슬리터 2처럼 — PLC는 없지만 작업 현황은 있으니")
+# 그린ERP 작업 지시(erp_data SLITING) 상태만 읽음. /slitter1-line, /api/s1/* 만 추가 — 기존 화면·API 변경 없음.
+import s1line as S1  # noqa: E402
+
+S1.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
+                  "safe_day": _day, "next_day": _next_day, "static": STATIC})
