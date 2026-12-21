@@ -90,7 +90,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <canvas id="c"></canvas>
 <div id="top">
   <a class="back" href="/ohsung-services.html">← 서비스 지도</a>
-    <h1>슬리터 2 · 라인 현황<small>오른쪽 → 왼쪽 흐름 · 오늘 실적 · 평소 대비 속도 · AI 불량 의심 · PLC 실데이터</small></h1>
+  <h1>슬리터 2 · 라인 현황<small>오른쪽 → 왼쪽 흐름 · 오늘 실적 · 평소 대비 속도 · AI 불량 의심 · PLC 실데이터</small></h1>
   <div class="sp"></div>
   <div id="state" class="off">● -</div>
   <div id="ctl">
@@ -218,12 +218,16 @@ function buildCoils(){
 function rowAt(t){let lo=0,hi=ROWS.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(ROWS[m].ts<=t){ans=m;lo=m+1;}else hi=m-1;}return ans;}
 async function pollLive(){
   if(!LIVE)return;
+  if(document.hidden)return; /* 탭을 안 보고 있으면 조회 안 함(트래픽 절약) */
+  pollLive.n=(pollLive.n||0)+1;
+  const idle=lastRowT&&Math.max(NOWK(),lastRowT)-lastRowT>5*60e3; /* 5분 넘게 새 기록 없음 = 라인 멈춤 → 30초에 한 번만 */
+  if(idle&&pollLive.n%10){T=Math.max(NOWK(),lastRowT||0);return;}
   try{const raw=await SQL(`SELECT ${COLS} FROM ${TBL} WHERE ID>${lastId} ORDER BY ID LIMIT 300`);
     if(raw.length){const add=raw.map(norm).filter(r=>dayOf(r.ts)===DAY);
       ROWS.push(...add);if(!IS2){cutsFrom(ROWS);RUNMIN=null;}lastId=raw[raw.length-1].id;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:lastRowT;buildCoils();}
   }catch(e){}
   T=Math.max(NOWK(),lastRowT||0); /* PLC 시계가 실제보다 조금 빠를 수 있음 */
-  if(IS2){coilStats();const s=snapshot(T);if(s.cur&&(!pollLive.dt||Date.now()-pollLive.dt>30e3)){pollLive.dt=Date.now();try{const w=await J(BASE+'/vims?mode=worklist&date='+DAY);for(const c of (w.coils||[]))if(META[c.coil])Object.assign(META[c.coil],{ng:c.ng,unrev:c.unreviewed});else META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,erp:c.status};await loadDets(DAY,s.cur.c);}catch(e){}}}
+  if(IS2){coilStats();const s=snapshot(T);if(s.cur&&(!pollLive.dt||Date.now()-pollLive.dt>30e3)){pollLive.dt=Date.now();try{const before=(META[s.cur.c]||{}).ng;const w=await J(BASE+'/vims?mode=worklist&date='+DAY);for(const c of (w.coils||[]))if(META[c.coil])Object.assign(META[c.coil],{ng:c.ng,unrev:c.unreviewed});else META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,erp:c.status};const after=(META[s.cur.c]||{}).ng;if(after!==before||pollLive.dk!==s.cur.c){pollLive.dk=s.cur.c;await loadDets(DAY,s.cur.c);}}catch(e){} /* 검출 수가 바뀔 때만 사진 목록 다시 받음 */}}
 }
 /* ===================== 그 순간의 장비 값 ===================== */
 function snapshot(t){
@@ -443,7 +447,7 @@ function setMode(){const m=$('mode');m.className=LIVE?'live':'replay';m.textCont
 function goReplay(){if(LIVE){LIVE=false;clearInterval(liveTimer);}setMode();}
 async function goLive(){const today=dayOf(NOWK());PLAY=false;
   if(DAY!==today){$('load').style.display='flex';$('load').textContent='오늘 기록 불러오는 중…';try{await loadDay(today);}catch(e){}$('load').style.display='none';RUNMIN=null;renderList();}
-  LIVE=true;T=NOWK();clearInterval(liveTimer);liveTimer=setInterval(async()=>{await pollLive();paint();},3000);setMode();paint();
+  LIVE=true;T=NOWK();clearInterval(liveTimer);if(!goLive.vis){goLive.vis=1;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LIVE){pollLive().then(paint);}});}liveTimer=setInterval(async()=>{await pollLive();paint();},3000);setMode();paint();
   if(!lastRowT||NOWK()-lastRowT>10*60e3){/* 오늘 기록이 없으면 마지막 작업일 다시 보기로 */const d=await lastWorkDay();if(d!==today){LIVE=false;clearInterval(liveTimer);await openDay(d,true);}}
 }
 async function openDay(d,auto){$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
