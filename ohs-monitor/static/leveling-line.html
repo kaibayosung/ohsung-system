@@ -138,6 +138,22 @@ body.m #panel{position:fixed;inset:0;width:auto;border-radius:0;z-index:30}
 #fps{flex:1;font-size:16px;font-weight:700;color:var(--mute)}#fpo{color:#93c5fd;font-size:17px;font-weight:800;text-decoration:none}#fpx{all:unset;cursor:pointer;font-size:24px;color:var(--mute);padding:2px 8px}
 #fpi{flex:1;border:0;width:100%;background:#fff}
 body.m #fp{inset:0;border-radius:0}
+#sfp{position:fixed;inset:2vh 2vw;z-index:41;background:#0b1220;border:2px solid #f59e0b;border-radius:16px;display:none;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+#sfp.on{display:flex}#sfp .hd{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line)}#sfp h2{margin:0;font-size:26px;font-weight:900}
+#sfp .hd small{color:#fcd34d;font-size:17px;font-weight:800}#sfx{margin-left:auto;font-size:26px;background:none;border:0;color:#fff;cursor:pointer;padding:4px 12px}
+#sfb{flex:1;display:flex;gap:14px;padding:14px;min-height:0}
+#sfl{flex:1.7;display:flex;flex-direction:column;gap:10px;min-width:0}#sfr{flex:1;display:flex;flex-direction:column;gap:10px;min-width:300px;min-height:0}
+#sfl .when{font-size:22px;font-weight:900}#sfl .when.old{color:#fcd34d}#sfl .when.now{color:#fca5a5}
+.sv{position:relative;width:100%;max-width:calc((96vh - 330px)*16/9);aspect-ratio:16/9;background:#111827;border-radius:10px;overflow:hidden;align-self:center}
+.sv img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}.sv .bx{position:absolute;border:4px solid #ef4444;border-radius:4px;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 0 18px #ef4444}
+.sv .nx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:20px}
+#sfi{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:19px}#sfi b{font-size:21px}#sfi .tag{padding:3px 12px;border-radius:999px;font-weight:900}
+#sfn{display:flex;gap:8px;flex-wrap:wrap}#sfn button,#sff button,#sff select{font:inherit;font-size:18px;font-weight:800;padding:8px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer}
+#sff{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#sff button.on{background:#f59e0b;color:#111;border-color:#f59e0b}
+#sfs{font-size:16px;color:var(--mute)}#sfli{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+.si{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;background:#111a2e;border:2px solid transparent;cursor:pointer}.si.on{border-color:#f59e0b}
+.si img{width:112px;height:63px;object-fit:cover;border-radius:6px;background:#1f2937;flex:none}.si div{font-size:16px;line-height:1.35}.si b{font-size:18px}
+body.m #sfp{inset:0;border-radius:0}body.m #sfb{flex-direction:column;overflow:auto}body.m #sfr{min-width:0}body.m #sfli{max-height:none;overflow:visible}
 .k.click{cursor:pointer}.k.click:hover{outline:2px solid #60a5fa}
 </style>
 </head>
@@ -165,6 +181,9 @@ body.m #fp{inset:0;border-radius:0}
 <div id="strip"><div class="h" id="sh"></div><canvas id="sc"></canvas></div>
 <div id="foot"></div>
 <div id="fp"><div class="hd"><h2>판 입체 · 평탄도</h2><span id="fps"></span><a id="fpo" target="_blank" rel="noopener">새 창으로 ↗</a><button id="fpx" aria-label="닫기">✕</button></div><iframe id="fpi" title="판 입체"></iframe></div>
+<div id="sfp"><div class="hd"><h2>🔍 표면 AI 카메라 · 불량</h2><small>AI 검출 = 의심 (사람 확인 전)</small><button id="sfx" aria-label="닫기">✕</button></div>
+<div id="sfb"><div id="sfl"><div class="when" id="sfw"></div><div class="sv" id="sfv"><div class="nx">검출 없음</div></div><div id="sfi"></div><div id="sfn"></div></div>
+<div id="sfr"><div style="font-size:21px;font-weight:900">지난 불량 찾기</div><div id="sff"></div><div id="sfs"></div><div id="sfli"></div></div></div></div>
 <div id="load">불러오는 중…</div>
 <script>window.LINE='lv';</script>
 <script type="module">
@@ -209,11 +228,11 @@ const EQ2=[
 const EQL=[
  {id:'unc',name:'언코일러 · 텐션',x:-15,y:4.6,desc:'코일을 풀고 텐션을 거는 곳. 남은 양 = 1 − 자른 판 ÷ 계획 판 수. 텐션은 옛 텐션 장비(PR-DTC-3100) 화면을 카메라+AI로 읽습니다(12/15 이후 판독 끊김).',vals:[['남은 양','upct',''],['텐션 출력','tp','%'],['판독 시각','tat','']]},
  {id:'lev',name:'레벨러 본체',x:-8,y:5.6,desc:'여러 롤로 철판을 눌러 평평하게 펴는 장치. 부하율 = 인버터 부하.',vals:[['분당 판 수','lsv','장/분'],['부하율 (30초 평균)','load','%'],['속도 설정','spd','',1]]},
- {id:'surf',name:'표면 AI 카메라',x:4,y:7.4,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['이 코일 검출','surf','건']]},
- {id:'feed',name:'이송 (피더) · 루프',x:-2.4,y:3.8,desc:'정해진 길이만큼 철판을 밀어 보냅니다. 위치가 0으로 돌아갈 때마다 판 1장이 잘립니다.',vals:[['이송 위치','mov','mm'],['움직임','pps','']]},
- {id:'laser',name:'평탄도 레이저 👆 판 입체',x:7.4,y:5.4,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(개발사 장비 수집). 판정은 「확인 필요」 표시.',vals:[['측정 기록','fpn','장'],['확인 필요','fng','장'],['마지막 판','flast','']]},
- {id:'cut',name:'절단기 (시어)',x:1.2,y:6.6,desc:'정해진 길이로 판을 자릅니다.',vals:[['절단 길이','cutlen','mm'],['이 코일 판','sheets','장'],['판당 시간','cyc','초']]},
- {id:'stk',name:'파일러 (적재)',x:12.4,y:3.6,desc:'잘린 판을 박스(묶음) 단위로 쌓습니다.',vals:[['박스','box','번'],['이 박스 판','bsheets','장'],['진행','rpct','']]},
+ {id:'surf',name:'표면 AI 카메라 👆',x:5.0,y:9.2,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['결함 의심','surf','건']]},
+ {id:'feed',name:'이송 (피더) · 루프',x:-2.4,y:3.3,desc:'정해진 길이만큼 철판을 밀어 보냅니다. 위치가 0으로 돌아갈 때마다 판 1장이 잘립니다.',vals:[['이송 위치','mov','mm'],['움직임','pps','']]},
+ {id:'laser',name:'평탄도 레이저 👆 판 입체',x:8.4,y:5.0,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(개발사 장비 수집). 판정은 「확인 필요」 표시.',vals:[['측정 기록','fpn','장'],['확인 필요','fng','장'],['마지막 판','flast','']]},
+ {id:'cut',name:'절단기 (시어)',x:0.6,y:6.8,desc:'정해진 길이로 판을 자릅니다.',vals:[['절단 길이','cutlen','mm'],['이 코일 판','sheets','장'],['판당 시간','cyc','초']]},
+ {id:'stk',name:'파일러 (적재)',x:12.9,y:3.4,desc:'잘린 판을 박스(묶음) 단위로 쌓습니다.',vals:[['박스','box','번'],['이 박스 판','bsheets','장'],['진행','rpct','']]},
 ];
 const EQS=IS2?EQ2:EQL;
 
@@ -276,6 +295,7 @@ async function loadMeta(d){
     try{const r=await J(`https://mnlnbwcbgfgftdgawanh.supabase.co/rest/v1/ai_tension_readings?select=captured_at,output_percent,thickness_um,start_dia_mm,parse_ok&parse_ok=eq.true&captured_at=gte.${addDays(d,-1)}T15:00:00Z&captured_at=lt.${d}T15:00:00Z&order=captured_at`,15000).catch(()=>null);
       EXTRA.tension=(r||[]).map(x=>({ts:Date.parse(x.captured_at)+9*3600e3,p:+x.output_percent,thk:+x.thickness_um,dia:+x.start_dia_mm}));}catch(e){EXTRA.tension=[];}
     try{EXTRA.flat=R2O(await API('api/lv/flat?date='+d)).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}catch(e){EXTRA.flat=[];}
+    loadSurf(d).then(r=>{SURF=r;}).catch(()=>{SURF=[];});
   }
 }
 /* 이 코일 계획 판 수: ERP 완료면 실적 장수, 아니면 작업 지시 'WxL=N' 합(빈 칸은 앞 칸 평균으로 추정), 없으면 무게로 추정 */
@@ -285,6 +305,10 @@ function planOf(c){const m=META[c]||{};if(m.erp==='완료'&&m.sheetsErp)return {
   let n=0,k=0,blank=0,L=null;for(const part of String(r.r||'').split(',')){const q=part.match(/X\s*([\d.]+)\s*=\s*(?:(\d+)|나머지\s*\(\s*(\d+)\s*\))?/);if(!q)continue;L=L||+q[1];const v=q[2]||q[3];if(v){n+=+v;k++;}else blank++;}
   if(n)return {n:Math.round(n+(blank?blank*n/k:0)),src:blank?'작업 지시(일부 추정)':'작업 지시'};
   const w=m.w||+r.w,t=thkOf(m.spec||r.s),W=widthOf(m.spec||r.s);if(w&&t&&W&&L)return {n:Math.round(w/(t*W*L*7.85e-6)),src:'무게로 추정'};return null;}
+/* 표면 AI 카메라(detection_alert camera_id=1) — 4초 안 같은 종류는 1건 */
+let SURF=[];const SURFC={};
+async function loadSurf(d){if(SURFC[d]&&d!==todayK())return SURFC[d];const q=await API('api/lv/surf?date='+d);if(q.error)throw new Error(q.error);const r=q.rows.map(x=>Object.assign(x,{t:Date.parse(x.ts)}));SURFC[d]=r;return r;}
+function todayK(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10);}
 function flatOf(c,t){const fl=(EXTRA.flat||[]).filter(x=>x.c===c&&x.ts<=t&&nearRun(x.ts));return {n:fl.length,ng:fl.filter(x=>x.j==='NG').length};}
 /* 코일 = PLC에 찍힌 코일 번호 구간 */
 function buildCoils(){
@@ -305,7 +329,7 @@ async function pollLive(){
       ROWS.push(...add);if(!IS2){cutsFrom(ROWS);spmFrom();RUNMIN=null;}lastId=raw[raw.length-1].id;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:lastRowT;buildCoils();}
   }catch(e){}
   T=Math.max(NOWK(),lastRowT||0); /* PLC 시계가 실제보다 조금 빠를 수 있음 */
-  if(!pollLive.et||Date.now()-pollLive.et>30e3){pollLive.et=Date.now();erpRows(DAY).then(r=>{ERP=r;}).catch(()=>{});API('api/lv/flat?date='+DAY).then(d=>{EXTRA.flat=R2O(d).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}).catch(()=>{});
+  if(!pollLive.et||Date.now()-pollLive.et>30e3){pollLive.et=Date.now();erpRows(DAY).then(r=>{ERP=r;}).catch(()=>{});API('api/lv/flat?date='+DAY).then(d=>{EXTRA.flat=R2O(d).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}).catch(()=>{});loadSurf(DAY).then(r=>{SURF=r;if($('sfp').classList.contains('on')&&SF.day===DAY&&SF.follow)openSurf();}).catch(()=>{});
     API('api/lv/status?date='+DAY).then(w=>{for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]=Object.assign(META[c.coil]||{},{company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets});}).catch(()=>{});}
   coilStats();if(IS2){const s=snapshot(T);if(s.cur&&(!pollLive.dt||Date.now()-pollLive.dt>30e3)){pollLive.dt=Date.now();try{const before=(META[s.cur.c]||{}).ng;const w=await J(BASE+'/vims?mode=worklist&date='+DAY);for(const c of (w.coils||[]))if(META[c.coil])Object.assign(META[c.coil],{ng:c.ng,unrev:c.unreviewed});else META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,erp:c.status};const after=(META[s.cur.c]||{}).ng;if(after!==before||pollLive.dk!==s.cur.c){pollLive.dk=s.cur.c;await loadDets(DAY,s.cur.c);}}catch(e){} /* 검출 수가 바뀔 때만 사진 목록 다시 받음 */}}
 }
@@ -327,7 +351,7 @@ function snapshot(t){
       const last=cs.slice(-11);v.cyc=last.length>=2?(last[last.length-1].ts-last[0].ts)/1000/(last.length-1):null;
       const tn=(EXTRA.tension||[]).filter(x=>x.ts<=t).pop();
       if(tn&&t-tn.ts<15*60e3){v.tp=tn.p;v.thk=tn.thk;v.tat=hm(tn.ts);}else{v.tp=null;v.thk=null;v.tat=(EXTRA.tension||[]).length?'15분 넘게 없음':'이날 판독 없음';}
-      const mm=cur&&META[cur.c];v.surf=mm?mm.surf:null;
+      const mm=cur&&META[cur.c];v.surf=cur?SURF.filter(x=>x.c===cur.c&&x.t<=t&&x.k!=='OBSTRUCTION_SUSPECTED').length:(mm?mm.surf:null);
       /* 평탄도: 라인이 움직인 앞뒤 1분 안의 기록만 (정지 중 기록 제외) */
       const fl=cur?(EXTRA.flat||[]).filter(x=>x.c===cur.c&&x.ts<=t&&nearRun(x.ts)):[];
       v.fpn=fl.length;v.fng=fl.filter(x=>x.j==='NG').length;const lf=fl[fl.length-1];v.flast=lf?(lf.j==='OK'?'이상 없음':lf.j==='NG'?'확인 필요':'가려짐'):'-';
@@ -557,6 +581,17 @@ const ZONE={w:{x0:-16.2,x1:-7.2,col:'#fbbf24',hex:0xfbbf24},d:{x0:3.9,x1:16.6,co
 function zoneSign(t,col,sub){const two=!!sub,c=document.createElement('canvas');c.width=760;c.height=two?240:150;const g=c.getContext('2d');g.fillStyle='rgba(9,14,26,.92)';g.strokeStyle=col;g.lineWidth=10;g.beginPath();g.roundRect(6,6,748,c.height-24,28);g.fill();g.stroke();g.fillStyle=col;g.font='900 84px Pretendard,"Malgun Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,380,74);
   if(two){g.fillStyle=/없음/.test(sub)?'#86efac':'#fca5a5';g.font='800 62px Pretendard,"Malgun Gothic",sans-serif';g.fillText(sub,380,166);}
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(5.6,5.6*c.height/760,1);sp.center.set(.5,0);sp.renderOrder=8;return sp;}
+/* 전체 공정 위 큰 표지: 지금 몇 장째 · 박스 몇 장째 (PLC 절단 수) */
+const SHS={c:document.createElement('canvas'),key:''};SHS.c.width=900;SHS.c.height=300;SHS.tx=new THREE.CanvasTexture(SHS.c);SHS.tx.colorSpace=THREE.SRGBColorSpace;
+SHS.sp=new THREE.Sprite(new THREE.SpriteMaterial({map:SHS.tx,depthTest:false}));SHS.sp.center.set(.5,0);SHS.sp.renderOrder=9;SHS.sp.scale.set(8.1,2.7,1);SHS.sp.position.set(2.3*FLIP,.05,8.7);scene.add(SHS.sp);
+function sheetSign(s){const cur=s.cur,v=s.v||{};let key='';if(cur&&v.sheets!=null){const pl=planOf(cur.c);key=[v.sheets,pl&&pl.n,v.box,v.bsheets,s.st].join('|');}
+  SHS.sp.visible=!!key&&VIEW==='all';if(!key||key===SHS.key)return;SHS.key=key;
+  const g=SHS.c.getContext('2d'),pl=planOf(cur.c),col=s.st==='run'?'#4ade80':'#fbbf24';g.clearRect(0,0,900,300);
+  g.fillStyle='rgba(9,14,26,.93)';g.strokeStyle=col;g.lineWidth=10;g.beginPath();g.roundRect(6,6,888,270,30);g.fill();g.stroke();
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.font='900 112px Pretendard,"Malgun Gothic",sans-serif';
+  const a=fmt(v.sheets)+'장째',b=pl&&pl.n?' / '+fmt(pl.n):'';g.font='900 112px Pretendard,"Malgun Gothic",sans-serif';const wa=g.measureText(a).width;g.font='800 64px Pretendard,"Malgun Gothic",sans-serif';const wb=g.measureText(b).width;
+  const x0=450-(wa+wb)/2;g.textAlign='left';g.fillStyle='#fff';g.font='900 112px Pretendard,"Malgun Gothic",sans-serif';g.fillText(a,x0,104);g.fillStyle='#94a3b8';g.font='800 64px Pretendard,"Malgun Gothic",sans-serif';g.fillText(b,x0+wa,116);
+  g.textAlign='center';g.fillStyle=col;g.font='800 62px Pretendard,"Malgun Gothic",sans-serif';g.fillText('박스 '+(v.box??'-')+' · 이 박스 '+fmt(v.bsheets)+'장째',450,218);SHS.tx.needsUpdate=true;}
 function zoneFloor(z){const m=new THREE.MeshBasicMaterial({color:z.hex,transparent:true,opacity:.18,depthWrite:false});const w=z.x1-z.x0,cx=(z.x0+z.x1)/2,cz=5.8,d=4.0;const f=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);f.rotation.x=-Math.PI/2;f.position.set(cx,.025,cz);YARD.add(f);
   const lm=new THREE.MeshBasicMaterial({color:z.hex});for(const [bx,bz,bw,bd] of [[cx,cz-d/2,w,.12],[cx,cz+d/2,w,.12],[z.x0,cz,.12,d],[z.x1,cz,.12,d]]){const b=new THREE.Mesh(new THREE.BoxGeometry(bw,.05,bd),lm);b.position.set(bx,.04,bz);YARD.add(b);}}
 const yEl={w:document.createElement('div'),d:document.createElement('div')};for(const k in yEl){yEl[k].className='yard '+k;document.body.appendChild(yEl[k]);}
@@ -637,7 +672,7 @@ if(IS2)setCut(6);
   const m=new THREE.Mesh(new THREE.ShapeGeometry(sh),am);m.rotation.x=-Math.PI/2;m.position.set(x*FLIP,.03,3.0);if(FLIP<0)m.rotation.z=Math.PI;scene.add(m);}}
 
 /* ===================== DOM 장비 카드 ===================== */
-const cards=EQS.map(e=>{e.x*=1;const el=document.createElement('div');el.className='eq';el.innerHTML='<div class="b"><div class="t"><i></i>'+esc(e.name)+'</div><div class="v">'+e.vals.map(v=>'<div><span>'+esc(v[0])+'</span><b data-k="'+v[1]+'">-</b></div>').join('')+'</div></div>';document.body.appendChild(el);el.addEventListener('click',()=>e.id==='laser'?openFlat():openEq(e.id));return {e,el,pos:new THREE.Vector3(e.x*FLIP,e.y,e.id==='all'?0:(e.z||0))};});
+const cards=EQS.map(e=>{e.x*=1;const el=document.createElement('div');el.className='eq';el.innerHTML='<div class="b"><div class="t"><i></i>'+esc(e.name)+'</div><div class="v">'+e.vals.map(v=>'<div><span>'+esc(v[0])+'</span><b data-k="'+v[1]+'">-</b></div>').join('')+'</div></div>';if(e.id==='surf')el.style.zIndex=6;document.body.appendChild(el);el.addEventListener('click',()=>e.id==='laser'?openFlat():e.id==='surf'?openSurf(true):openEq(e.id));return {e,el,pos:new THREE.Vector3(e.x*FLIP,e.y,e.id==='all'?0:(e.z||0))};});
 const v3=new THREE.Vector3();
 function place(){if(document.body.classList.contains('m'))return;const W=CW(),H=CH(),R=RECT||{l:440,r:W-200,t:KPIB()+60,b:H-250};for(const c of cards){v3.copy(c.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>R.l-20&&x<R.r+20&&y>KPIB()+40&&y<R.b+40;c.el.style.display=vis&&!NOEQ?'block':'none';c.el.style.left=x+'px';c.el.style.top=y+'px';}if(IS2)placeYard();}
 const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')return esc(val);const e=EQS.flatMap(q=>q.vals).find(v=>v[1]===k);const u=e?e[2]:'';const d=(k==='cyc'||k==='load'||k==='lsv')?1:0;return fmt(val,d)+(u?'<u>'+u+'</u>':'');};
@@ -645,7 +680,7 @@ const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')re
 /* ===================== 화면 갱신 ===================== */
 let SNAP=null,OPEN=null;
 function paint(){
-  let s=SNAP=snapshot(T);updateYard(s);if(IS2){const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const rs=ERP.filter(r=>r.p===cc);if(rs.length)n=stripsOf(rs[rs.length-1].r);}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
+  let s=SNAP=snapshot(T);updateYard(s);if(!IS2)sheetSign(s);if(IS2){const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const rs=ERP.filter(r=>r.p===cc);if(rs.length)n=stripsOf(rs[rs.length-1].r);}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
   const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'가동 중':s.st==='stop'?'정지 (전원 켜짐)':'꺼짐 · 기록 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
   $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(PLAY&&s.st!=='run'?'멈춘 구간 ×'+(SPD*10)+' 빨리':(DAY||'')+' 다시 보기');
@@ -778,6 +813,47 @@ function openFlat(){const s=SNAP||snapshot(T);const c=s.cur||[...COILS].reverse(
   if(LIVE&&s.fresh){txt='지금 작업 중인 판';}else if(c){const n=CUTS.filter(x=>x.c===c.c&&x.ts<=T).length||1;u+='?date='+encodeURIComponent(DAY)+'&coil='+encodeURIComponent(c.c)+'&sheet='+n;txt=DAY+' · '+co((META[c.c]||{}).company)+' · '+c.c+' · '+n+'번째 판 근처';}else{txt='코일 없음';}
   $('fps').textContent=txt;$('fpi').src=u;$('fpo').href=u;$('fp').classList.add('on');}
 $('fpx').addEventListener('click',()=>{$('fp').classList.remove('on');$('fpi').src='about:blank';});
+/* 표면 AI 카메라 → 그 시점 불량 + 지난 불량. 사진 = 개발 PC /det/<id> (검사 서버 원본), 빨간 네모 = AI가 찾은 자리 */
+const SK={DEFECT:['표면 결함 의심','#ef4444'],OBSTRUCTION_SUSPECTED:['가림·이물 의심 (오탐 가능)','#a3a3a3'],'':['검출 (종류 기록 없음)','#f59e0b']};
+const SHL={DEFECT:['사람 확인: 불량','#ef4444'],NORMAL:['사람 확인: 정상','#22c55e']};
+const SF={day:null,rows:[],sel:null,coil:'cur',kind:'def',follow:false,days:null};
+function sfList(){const c=(SNAP&&SNAP.cur)?SNAP.cur.c:null;return SF.rows.filter(x=>(SF.kind==='all'||(SF.kind==='def'?x.k!=='OBSTRUCTION_SUSPECTED':x.k==='OBSTRUCTION_SUSPECTED'))&&(SF.coil==='all'||SF.day!==DAY||!c||x.c===c));}
+async function openSurf(first){$('sfp').classList.add('on');
+  if(first){SF.day=DAY;SF.coil='cur';SF.kind='def';SF.follow=true;}
+  if(!SF.days)API('api/lv/surfdays').then(d=>{SF.days=d.rows||[];sfFilters();}).catch(()=>{});
+  try{SF.rows=SF.day===DAY?SURF:await loadSurf(SF.day);}catch(e){SF.rows=[];}
+  if(SF.day===DAY&&!SF.rows.length&&!SURF.length){try{SURF=SF.rows=await loadSurf(DAY);}catch(e){}}
+  const L=sfList();
+  if(first||SF.follow){const t=SF.day===DAY?T:Infinity;let b=null;for(const x of L)if(x.t<=t+5e3)b=x;SF.sel=b||null;}
+  else if(SF.sel&&!L.includes(SF.sel))SF.sel=L[L.length-1]||null;
+  sfFilters();sfShow();}
+function sfFilters(){const ds=(SF.days||[]).map(r=>r[0]);if(!ds.includes(DAY))ds.unshift(DAY);if(!ds.includes(SF.day))ds.unshift(SF.day);ds.sort().reverse();
+  const cnt=Object.fromEntries((SF.days||[]).map(r=>[r[0],r]));
+  $('sff').innerHTML='<select id="sfd" aria-label="날짜">'+ds.map(d=>'<option value="'+d+'"'+(d===SF.day?' selected':'')+'>'+d.slice(5).replace('-','/')+(d===DAY?' (화면 날짜)':'')+(cnt[d]?' · 결함 의심 '+cnt[d][2]+'건':'')+'</option>').join('')+'</select>'+
+   (SF.day===DAY&&SNAP&&SNAP.cur?'<button data-c="cur" class="'+(SF.coil==='cur'?'on':'')+'">이 코일</button><button data-c="all" class="'+(SF.coil==='all'?'on':'')+'">그날 전체</button>':'')+
+   '<button data-k="def" class="'+(SF.kind==='def'?'on':'')+'">결함 의심</button><button data-k="obs" class="'+(SF.kind==='obs'?'on':'')+'">가림 의심</button><button data-k="all" class="'+(SF.kind==='all'?'on':'')+'">전체</button>';
+  $('sfd').onchange=e=>{SF.day=e.target.value;SF.follow=false;SF.sel=null;SF.coil='all';openSurf(false).then(()=>{const L=sfList();SF.sel=L[L.length-1]||null;sfShow();});};}
+$('sff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)SF.coil=b.dataset.c;if(b.dataset.k)SF.kind=b.dataset.k;SF.follow=false;openSurf(false);});
+function sfShow(){const L=sfList(),x=SF.sel,curT=SF.day===DAY?T:null;
+  if(!x){$('sfw').className='when';$('sfw').textContent=L.length?'이 시점 전에는 검출이 없습니다 — 오른쪽 목록에서 고르세요':(SF.day+' 검출 없음');$('sfv').innerHTML='<div class="nx">사진 없음</div>';$('sfi').innerHTML='';$('sfn').innerHTML='';}
+  else{const dt=curT!=null?(curT-x.t)/1000:null;const near=dt!=null&&Math.abs(dt)<=120;
+    $('sfw').className='when '+(near?'now':'old');
+    $('sfw').textContent=(SF.follow&&near?'● 그 시점 검출 · ':SF.follow?'그 시점 직전 마지막 검출 · ':'')+x.ts.slice(5,10).replace('-','/')+' '+x.ts.slice(11,19)+(dt!=null&&SF.follow&&!near?' ('+(dt<3600?Math.round(dt/60)+'분 전':(dt/3600).toFixed(1)+'시간 전')+')':'');
+    const r=x.roi||[],mw=.025,bx=r[0]!=null?(()=>{let [a,b,w,h]=r.map(Number);if(w<mw){a-= (mw-w)/2;w=mw;}if(h<mw*1.6){b-=(mw*1.6-h)/2;h=mw*1.6;}return '<div class="bx" style="left:'+(a*100)+'%;top:'+(b*100)+'%;width:'+(w*100)+'%;height:'+(h*100)+'%"></div>';})():'';
+    $('sfv').innerHTML='<img alt="표면 카메라 사진" src="det/'+encodeURIComponent(x.id)+'">'+bx;
+    const k=SK[x.k]||SK[''],h=SHL[x.hl];const m=META[x.c]||{};
+    $('sfi').innerHTML='<span class="tag" style="background:'+k[1]+';color:#111">'+esc(k[0])+'</span>'+(h?'<span class="tag" style="background:'+h[1]+';color:#111">'+h[0]+'</span>':'<span class="tag" style="background:#334155">사람 확인 전</span>')+
+      '<span>코일 <b>'+esc(x.c||'-')+'</b></span>'+(SF.day===DAY&&m.company?'<span>'+esc(co(m.company))+'</span>':'')+'<span>박스 <b>'+esc(x.b??'-')+'</b></span><span>판 순번 <b>'+esc(x.q??'-')+'</b></span><span>점수 <b>'+fmt(x.sc)+'</b> / 기준 '+esc(x.th??'-')+'</span>'+(x.n>1?'<span>이어진 장면 '+x.n+'장</span>':'');
+    const i=L.indexOf(x);$('sfn').innerHTML='<button data-n="-1"'+(i<=0?' disabled':'')+'>◀ 이전</button><button data-n="1"'+(i<0||i>=L.length-1?' disabled':'')+'>다음 ▶</button>'+(SF.day===DAY?'<button data-n="go">⏱ 이 시각으로 화면 이동</button>':'')+'<a href="det/'+encodeURIComponent(x.id)+'" target="_blank" rel="noopener" style="align-self:center;color:#93c5fd;font-size:17px">사진 크게 ↗</a>';}
+  $('sfs').textContent=SF.day+' · '+L.length+'건'+(SF.coil==='cur'&&SF.day===DAY&&SNAP&&SNAP.cur?' (이 코일)':'')+' · 최신이 위';
+  $('sfli').innerHTML=[...L].reverse().map(y=>{const k=SK[y.k]||SK[''];return '<div class="si'+(y===x?' on':'')+'" data-id="'+y.id+'"><img loading="lazy" alt="" src="det/'+encodeURIComponent(y.id)+'?thumb=1"><div><b>'+y.ts.slice(11,19)+'</b> · 박스 '+esc(y.b??'-')+' · 판 '+esc(y.q??'-')+'<br><span style="color:'+k[1]+'">'+esc(k[0])+'</span>'+(SHL[y.hl]?' · '+SHL[y.hl][0]:'')+'<br><span style="color:var(--mute)">'+esc(y.c||'')+'</span></div></div>';}).join('')||'<div style="color:var(--mute);font-size:18px;padding:10px">검출 없음</div>';
+  const on=$('sfli').querySelector('.si.on');if(on)on.scrollIntoView({block:'nearest'});}
+$('sfli').addEventListener('click',e=>{const d=e.target.closest('.si');if(!d)return;SF.sel=SF.rows.find(x=>String(x.id)===d.dataset.id)||null;SF.follow=false;sfShow();});
+$('sfn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=sfList(),i=L.indexOf(SF.sel);
+  if(b.dataset.n==='go'){if(SF.sel){goReplay();T=SF.sel.t;paint();SF.follow=true;sfShow();}return;}
+  const j=i+(+b.dataset.n);if(L[j]){SF.sel=L[j];SF.follow=false;sfShow();}});
+$('sfx').addEventListener('click',()=>{$('sfp').classList.remove('on');});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sfp').classList.contains('on'))$('sfx').click();});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('fp').classList.contains('on'))$('fpx').click();});
 /* ===================== 조작 ===================== */
 let liveTimer=null;
@@ -792,7 +868,7 @@ async function openDay(d,auto){$('load').style.display='flex';$('load').textCont
   try{await loadDay(d);}catch(e){$('load').innerHTML='장비 기록을 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
   $('load').style.display='none';RUNMIN=null;renderList();LIVE=false;clearInterval(liveTimer);
   const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
-  setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));if(Q.get('flat'))setTimeout(openFlat,200);if(Q.get('play')){SPD=+Q.get('spd')||1;$('bspd').textContent='×'+SPD;PLAY=true;setMode();} /* 시험용 */
+  setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));if(Q.get('flat'))setTimeout(openFlat,200);if(Q.get('surf'))setTimeout(()=>openSurf(true),1500);if(Q.get('play')){SPD=+Q.get('spd')||1;$('bspd').textContent='×'+SPD;PLAY=true;setMode();} /* 시험용 */
   $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보 불러오기 실패: '+esc(EXTRA.metaErr):'');}
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
@@ -811,9 +887,9 @@ const VHOME={p:camera.position.clone(),t:controls.target.clone()};let VT=null,VI
 function setView(k){VIEW=k;const v=VIEWS.find(x=>x[0]===k);let p,t;if(!v||!v[2]&&v[2]!==0){p=VHOME.p.clone();t=VHOME.t.clone();}else{const wx=v[2]*FLIP;p=new THREE.Vector3(wx+v[3][0]*-FLIP,v[3][1],v[3][2]);t=new THREE.Vector3(wx+v[4][0],v[4][1],v[4][2]);}
   VT={p0:camera.position.clone(),t0:controls.target.clone(),p,t,s:performance.now()};document.body.classList.toggle('close',k!=='all');RECT=freeRect();applyShift();if(k==='all'){fitHome();applyShift();p=VHOME.p.clone();t=VHOME.t.clone();VT.p=p;VT.t=t;}for(const o of YARD.children)if(o.isSprite)o.visible=k==='all';
   for(const b of $('views').querySelectorAll('button'))b.classList.toggle('on',b.dataset.k===k);}
-$('views').innerHTML='<button data-k="flat" style="background:#7c3aed;border-color:#a78bfa;color:#fff">📐 판 입체 보기</button><div class="vh">장비 가까이 보기</div>'+VIEWS.map(v=>'<button data-k="'+v[0]+'">'+v[1]+'</button>').join('');
+$('views').innerHTML='<button data-k="flat" style="background:#7c3aed;border-color:#a78bfa;color:#fff">📐 판 입체 보기</button><button data-k="surf" style="background:#b45309;border-color:#f59e0b;color:#fff">🔍 표면 불량 보기</button><div class="vh">장비 가까이 보기</div>'+VIEWS.map(v=>'<button data-k="'+v[0]+'">'+v[1]+'</button>').join('');
 if(Q.get('view'))setTimeout(()=>setView(Q.get('view')),300);
-$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k==='flat')openFlat();else setView(b.dataset.k);});
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k==='flat')openFlat();else if(b.dataset.k==='surf')openSurf(true);else setView(b.dataset.k);});
 /* 레벨링 움직임: 실제 절단 시각(PLC)에 맞춤. 한 판 주기 = 마지막 절단 → 다음 절단.
    0~6% 칼 내려옴 → 자른 판이 컨베이어로 파일러까지(0~25%) 가서 떨어짐 → 이송 롤이 다음 판을 밀어냄(10~85%) → 멈춤(전단 대기).
    루프는 레벨러가 계속 보내고 이송이 멈출 때 깊어짐. 쌓인 높이 = 이 박스 판 수 × 두께(보기 쉽게 크게). */

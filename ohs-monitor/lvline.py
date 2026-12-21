@@ -198,6 +198,58 @@ def register(app, ctx):
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
+    @app.get("/api/lv/surf")
+    def lv_surf(request: Request, date: str = None):
+        """표면 AI 카메라(detection_alert camera_id=1) 검출 — 그날. 같은 종류가 4초 안에 이어지면 1건(점수 가장 높은 장면).
+        AI 검출 = 의심(사람 확인 전). human_label이 있으면 사람 확인 결과. 오늘 15초, 지난 날 1시간 캐시."""
+        day = ctx["safe_day"](date)
+
+        def f():
+            rows = C["db"].q("SELECT id,captured_at ts,coil_id c,box_idx b,plate_seq q,anomaly_class k,score sc,threshold th,human_label hl,"
+                             "roi_x rx,roi_y ry,roi_w rw,roi_h rh FROM detection_alert WHERE camera_id=1 "
+                             f"AND captured_at>={C['lit'](day)} AND captured_at<{C['lit'](C['next_day'](day))} ORDER BY captured_at LIMIT 5000")
+            out, cur = [], None
+            for r in rows:
+                t = str(r.get("ts"))[:19].replace("T", " ")
+                try:
+                    sec = dt.datetime.strptime(t, "%Y-%m-%d %H:%M:%S").timestamp()
+                except ValueError:
+                    continue
+                sc = float(r.get("sc") or 0)
+                k = r.get("k") or ""
+                if cur and cur["k"] == k and cur["c"] == r.get("c") and sec - cur["_l"] < 4:
+                    cur["n"] += 1
+                    cur["_l"] = sec
+                    if r.get("hl"):
+                        cur["hl"] = r.get("hl")
+                    if sc > cur["sc"]:
+                        cur.update(id=r["id"], ts=_iso(t), sc=sc, q=r.get("q"), b=r.get("b"),
+                                   roi=[r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")])
+                    continue
+                cur = {"id": r["id"], "ts": _iso(t), "c": r.get("c"), "b": r.get("b"), "q": r.get("q"), "k": k, "sc": sc,
+                       "th": r.get("th"), "hl": r.get("hl"), "n": 1, "_l": sec, "roi": [r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")]}
+                out.append(cur)
+            for o in out:
+                o.pop("_l", None)
+            return {"day": day, "raw": len(rows), "rows": out}
+        try:
+            return send(request, C["cached"]("lv:surf:" + day, 15 if day == _today() else 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/surfdays")
+    def lv_surfdays(request: Request):
+        """최근 45일 날짜별 표면 AI 검출 수(지난 불량 찾기용). 10분 캐시."""
+        def f():
+            frm = (ctx["now_kst"]() - dt.timedelta(days=45)).strftime("%Y-%m-%d")
+            rows = C["db"].q("SELECT DATE_FORMAT(captured_at,'%Y-%m-%d') d,COUNT(*) n,SUM(anomaly_class='DEFECT') k FROM detection_alert "
+                             f"WHERE camera_id=1 AND captured_at>={C['lit'](frm)} GROUP BY d ORDER BY d DESC")
+            return {"rows": [[r["d"], int(r["n"] or 0), int(r["k"] or 0)] for r in rows]}
+        try:
+            return send(request, C["cached"]("lv:surfdays", 600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
     @app.get("/api/lv/baseline")
     def lv_baseline(request: Request):
         """평소 속도 기준: 최근 45일 코일별 분당 판 수(가동한 분만) + ERP 규격. 6시간에 한 번만 조회."""

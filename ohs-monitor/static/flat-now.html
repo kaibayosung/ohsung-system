@@ -199,7 +199,7 @@ function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'lo
 function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
 const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'};
 // ── 상태 ──
-const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'bad',lastLive:null,anim0:0,az:0,el:38,zoom:1}; /* 12/21 사용자: 기울면 보기 어려움 → 판을 가로로 똑바로(길이 방향 = 화면 왼쪽→오른쪽) */
+const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'bad',lastLive:null,anim0:0,az:-22,el:30,zoom:1}; /* 12/21 사용자: 가로(az 0)로 바꿨다가 다시 '이렇게 보는 게 낫다' → 처음 비스듬한 각도로 되돌림 */
 // ── 높이 색(오목 파랑 · 평평 은회색 · 솟음 노랑→빨강) ──
 const BOUNDS=[-2.5,-1.5,-1.0,-0.6,-0.3,0.3,0.6,1.0,1.5,2.5];
 const BCOL=[[107,47,160],[61,95,214],[90,160,232],[156,195,234],[188,203,219],[207,214,222],[230,219,168],[242,198,90],[240,151,58],[232,100,58],[212,58,50]];
@@ -302,7 +302,7 @@ cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const p=PT.
   if(PT.size===2&&pinch0){const [a,b]=[...PT.values()];S.zoom=Math.max(0.6,Math.min(3,pinch0[1]*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch0[0]));dirty=true;}});
 const up=e=>{PT.delete(e.pointerId);if(PT.size<2)pinch0=null;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(0.6,Math.min(3,S.zoom*(e.deltaY<0?1.1:0.9)));dirty=true;},{passive:false});
-$('reset').onclick=()=>{S.az=0;S.el=38;S.zoom=1;dirty=true;};
+$('reset').onclick=()=>{S.az=-22;S.el=30;S.zoom=1;dirty=true;};
 
 // ── 위 띠 · 코일 정보 · 센서 ──
 const sizesOf=r=>[...new Set(String(r||'').match(/\d+(?:\.\d+)?\s*[Xx×]\s*\d+(?:\.\d+)?/g)||[])].map(x=>x.replace(/\s*[Xx×]\s*/,'X')).slice(0,3).join(', ');
