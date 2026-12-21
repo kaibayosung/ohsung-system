@@ -85,6 +85,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 </header>
 <div id="persona"><div class="lb">누가 보나요</div></div>
 <div id="quick"><div class="lb">바로 보기 (시연 화면)</div>
+  <div class="qg"><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-lines" target="_blank" rel="noopener">🏭 공장 공정 한눈에 🏠<small>세 라인 지금 상태·정체 → 누르면 라인 화면</small></a><div class="qs"><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line" target="_blank" rel="noopener">슬리터 1</a><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line" target="_blank" rel="noopener">슬리터 2</a><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line" target="_blank" rel="noopener">레벨링</a></div></div>
   <div class="qg"><a href="/factory-floor.html">🏭 현장 상태 디오라마<small>슬리터2·레벨링 3D, 장비별 실적·속도·품질</small></a><div class="qs"><a href="/slitter2-live.html">슬리터 2 장비별</a><a href="/leveling-live.html">레벨링 장비별</a></div></div>
   <div class="qg"><a href="/factory-quality.html">🔍 품질 관제<small>AI 외관 검사 + 판 1장마다 평탄도</small></a><div class="qs"><a href="/slitter2-quality-room.html">슬리터 2만</a><a href="/leveling-quality-room.html">레벨링만</a></div></div>
   <div class="qg"><a href="/factory-vision.html">🌅 오성철강의 끝 그림 · 필요한 것</a></div>
@@ -138,6 +139,10 @@ const SV=[
  ['stock','🔎','원자재 코일 검색','발주서의 거래처·두께로 맞는 재고 코일을 바로 찾습니다.',2,'of','/coil-inventory-search.html'],
  ['stock','🛰️','입출고 · 재고 흐름 관제','입고 → 재고 → 가공 → 출고 흐름과 30일 추이를 한 장에.',2,'cm','/ohsung-flow-hud.html'],
  ['slit','🎞️','슬리터 2 현장 디오라마 (3D)','슬리터 2 라인만 크게: 장비가 실제 속도로 움직이고 실적·속도·AI 외관 검사 결과가 장비 위에.',2,'mcdf','/slitter2-diorama.html'],
+ ['slit','🏭','공장 공정 한눈에 (3D · 세 라인)','슬리터 1·슬리터 2·레벨링 지금 상태, 오늘 끝낸 코일, 기다리는 코일(정체)을 한 장에. 라인을 누르면 그 라인 현황 화면으로 들어갑니다.',2,'mcdfo','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-lines'],
+ ['slit','🟩','슬리터 1 라인 현황 (3D)','PLC가 없어 그린ERP 작업 지시 시각으로: 지금 코일·진행(추정)·언코일러 옆 대기·리코일러 옆 완료 코일.',2,'mcdfo','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line'],
+ ['slit','🟦','슬리터 2 라인 현황 (3D)','오른쪽→왼쪽 흐름, 장비별 PLC 실데이터, 오늘 실적·평소 대비 속도·AI 불량 의심, 대기·완료 코일.',2,'mcdfo','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line'],
+ ['lev','🟪','레벨링 라인 현황 (3D)','현장 영상처럼 판이 잘리고 쌓이는 3D, 몇 장째·박스, 표면 AI 카메라, 판 평탄도 입체.',2,'mcdfo','https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line'],
  ['slit','🏭','현장 상태 디오라마 (3D)','슬리터2·레벨링을 3D로, 장비별 오늘 생산·속도·AI 검사 결과를 실데이터로.',2,'mcd','/factory-floor.html'],
  ['slit','📟','세퍼레이터 키오스크','슬리터2 현장 태블릿. 작업이 시작되면 화면이 알아서 바뀌고 스페이서 조합을 보여 줍니다.',1,'f','/separator',1],
  ['slit','🧮','세퍼레이터 셋팅 계산기','가공 규격에 맞는 스페이서 조합을 자동 계산합니다(사무실).',2,'o',L('separator-setup'),1],

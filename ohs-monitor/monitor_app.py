@@ -1787,3 +1787,10 @@ import s1line as S1  # noqa: E402
 
 S1.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
                   "safe_day": _day, "next_day": _next_day, "static": STATIC})
+
+# 공장 공정 한눈에(2026-12-21 사용자: "공정 전체를 볼 수 있는 공장 상태, 서비스 지도에서 각 공정에 들어가게")
+# 슬리터 1·2·레벨링 지금 상태·오늘 완료·대기(정체). /factory-lines, /api/fl/now 만 추가 — 읽기만, 10초 캐시.
+import fline as FL  # noqa: E402
+
+FL.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
+                  "safe_day": _day, "next_day": _next_day, "static": STATIC})
