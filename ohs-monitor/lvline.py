@@ -1,0 +1,219 @@
+# -*- coding: utf-8 -*-
+"""레벨링 라인 현황 (개발 PC, 새 서비스 2026-12-21)
+
+슬리터 2 라인 현황(/slitter2-line, s2line.py)과 같은 방식:
+- 개발 PC가 공장 DB(LEVELING_DATA)를 2초에 한 번만 읽어 메모리에 쌓아 두고 모든 화면에 나눠 줌.
+- 그린ERP 작업 지시(erp_data LEVELLING), 평탄도 장비 기록(flatness_plate)도 개발 PC가 직접 읽고 캐시.
+- 판 입체(평탄도)는 기존 /flat-now 화면(levcut 레이저 단면)을 그대로 띄움 — 여기서는 새로 계산하지 않음.
+
+화면: /leveling-line   API: /api/lv/*   (읽기만 — 기존 화면·API 변경 없음)
+"""
+import datetime as dt
+import json
+import threading
+import time
+import urllib.request
+
+PATCH = {"ver": "v1.0", "at": "2026-12-21", "note": "레벨링 라인 현황 첫 판"}
+C = {}
+
+COLS = [("ID", "id"), ("TIMESTAMP", "ts"), ("COIL_ID", "c"), ("BOXIDX", "box"), ("CUTLENSET", "cutlen"),
+        ("MOVELENSV", "mov"), ("SPEEDPPS", "pps"), ("CUTSPEED", "cspd"), ("INVERTERSPEEDPER", "ldp"),  # MariaDB 예약어 load 는 별칭 못 씀 → ldp (화면 norm()이 load로 바꿈)
+        ("SPEEDSET", "spd")]
+SEL = ",".join(f"{a} {b}" for a, b in COLS)
+KEYS = [b for _, b in COLS]
+FN = "https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/leveling-status"
+ANON = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6"
+        "ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo")
+
+_bufs, _block = {}, threading.Lock()
+
+
+def _today():
+    return C["now_kst"]().strftime("%Y-%m-%d")
+
+
+def _iso(v):
+    return str(v)[:19].replace(" ", "T") + "Z" if v else v   # 'Z'가 붙어도 실제는 한국 시각(KST 벽시계)
+
+
+def _row(r):
+    out = []
+    for k in KEYS:
+        v = r.get(k)
+        if k == "ts" and v is not None:
+            v = _iso(v)
+        elif k != "c" and isinstance(v, str):
+            try:
+                v = float(v)
+            except ValueError:
+                v = None
+        out.append(v)
+    return out
+
+
+def _buf(day):
+    """그날 PLC 원자료. 지난 날은 한 번 읽고 보관(최근 4일), 오늘은 2초에 한 번만 새 줄(ID>마지막)."""
+    with _block:
+        b = _bufs.get(day)
+        if b is None:
+            b = _bufs[day] = {"rows": None, "last": 0, "at": 0.0, "lock": threading.Lock()}
+            for k in sorted(_bufs, key=lambda k: _bufs[k]["at"])[:-4]:
+                if k != day:
+                    _bufs.pop(k, None)
+    with b["lock"]:
+        nx = C["next_day"](day)
+        if b["rows"] is None:
+            rows = C["db"].q(f"SELECT {SEL} FROM LEVELING_DATA WHERE TIMESTAMP>={C['lit'](day)} AND TIMESTAMP<{C['lit'](nx)} ORDER BY ID")
+            b["rows"] = [_row(r) for r in rows]
+            b["last"] = int(b["rows"][-1][0]) if b["rows"] else b["last"]
+            b["at"] = time.time()
+        elif day == _today() and time.time() - b["at"] >= 2:
+            b["at"] = time.time()
+            try:
+                if not b["last"]:
+                    m = C["db"].q(f"SELECT MAX(ID) m FROM LEVELING_DATA WHERE TIMESTAMP<{C['lit'](day)}")
+                    b["last"] = int((m[0] or {}).get("m") or 0) if m else 0
+                rows = C["db"].q(f"SELECT {SEL} FROM LEVELING_DATA WHERE ID>{int(b['last'])} AND TIMESTAMP<{C['lit'](nx)} "
+                                 f"ORDER BY ID LIMIT 3000")
+                add = [_row(r) for r in rows if str(r.get("ts") or "")[:10] == day]
+                if rows:
+                    b["last"] = max(b["last"], int(rows[-1]["id"]))
+                b["rows"].extend(add)
+            except Exception:  # noqa: BLE001  (다음 조회 때 다시)
+                pass
+        return b
+
+
+def _cuts(rows):
+    """판 1장 절단 = 이송 위치(MOVELENSV)가 100mm 넘게 줄어든 순간 (레벨링 판 수 규칙, 12/17 352장 = ERP 352장)."""
+    out, prev = [], None
+    for r in rows:
+        mv = r.get("mov")
+        try:
+            mv = float(mv) if mv is not None else None
+        except (TypeError, ValueError):
+            mv = None
+        if mv is not None and prev is not None and prev[0] - mv > 100:
+            out.append((r.get("c") or prev[1], r.get("ts")))
+        if mv is not None:
+            prev = (mv, r.get("c"))
+    return out
+
+
+def register(app, ctx):
+    from fastapi import Request
+    from fastapi.responses import FileResponse
+    C.update(ctx)
+    send, j = ctx["send"], ctx["json"]
+
+    @app.get("/leveling-line")
+    def page_lvline():
+        """레벨링 라인 현황 — 3D 라인, 장비별 PLC 실데이터, 오늘 실적·속도·평탄도 (2026-12-21)."""
+        return FileResponse(str(ctx["static"] / "leveling-line.html"), media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/lv/rows")
+    def lv_rows(request: Request, date: str = None, after: int = 0):
+        day = ctx["safe_day"](date)
+        try:
+            b = _buf(day)
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+        rows = b["rows"]
+        if after:
+            lo, hi = 0, len(rows)
+            while lo < hi:
+                m = (lo + hi) // 2
+                if rows[m][0] <= after:
+                    lo = m + 1
+                else:
+                    hi = m
+            rows = rows[lo:lo + 3000]
+        return send(request, {"day": day, "cols": KEYS, "rows": rows, "last": b["last"]}, 200,
+                    day=day, live=1 if day == _today() else 0)
+
+    @app.get("/api/lv/lastday")
+    def lv_lastday():
+        def f():
+            r = C["db"].q("SELECT MAX(TIMESTAMP) t FROM LEVELING_DATA WHERE SPEEDPPS>0")
+            return {"t": str((r[0] or {}).get("t") or "")[:10] if r else ""}
+        try:
+            return j(C["cached"]("lv:lastday", 300, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/erp")
+    def lv_erp(request: Request, date: str = None):
+        """그린ERP 작업 지시(erp_data 레벨링, 그날 포함 14일). 30초에 한 번만 조회."""
+        day = ctx["safe_day"](date)
+        frm = (dt.datetime.strptime(day, "%Y-%m-%d") - dt.timedelta(days=14)).strftime("%Y-%m-%d")
+
+        def f():
+            rows = C["db"].q("SELECT id,product_name p,company_name co,specification s,used_weight w,process_rule r,status st,"
+                             "LEFT(work_date,10) wd,update_time ut,started_at sa FROM erp_data WHERE work_type='LEVELLING' "
+                             f"AND work_date>={C['lit'](frm)} AND work_date<={C['lit'](day)} ORDER BY id")
+            for r in rows:
+                for k in ("ut", "sa"):
+                    if r.get(k):
+                        r[k] = _iso(r[k])
+            return {"rows": rows}
+        try:
+            return send(request, C["cached"]("lv:erp:" + day, 30 if day == _today() else 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/status")
+    def lv_status(request: Request, date: str = None):
+        """코일 정보(고객사·규격·무게·금액·표면 검출·ERP 장수) — 기존 leveling-status 함수를 개발 PC가 대신 받아 캐시(오늘 30초, 지난 날 1시간)."""
+        day = ctx["safe_day"](date)
+
+        def f():
+            req = urllib.request.Request(FN + "?mode=list&date=" + day, headers={"apikey": ANON, "Authorization": "Bearer " + ANON,
+                                                                             "User-Agent": "ohs-monitor"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return json.loads(r.read().decode("utf-8"))
+        try:
+            return send(request, C["cached"]("lv:st:" + day, 30 if day == _today() else 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/flat")
+    def lv_flat(request: Request, date: str = None):
+        """평탄도 장비(한줌) 측정 기록 — 그날. 오늘 20초, 지난 날 1시간 캐시."""
+        day = ctx["safe_day"](date)
+
+        def f():
+            rows = C["db"].q("SELECT captured_at ts,coil_id c,final_judge j FROM flatness_plate "
+                             f"WHERE captured_at>={C['lit'](day)} AND captured_at<{C['lit'](C['next_day'](day))} ORDER BY id")
+            return {"cols": ["ts", "c", "j"], "rows": [[_iso(r.get("ts")), r.get("c"), r.get("j")] for r in rows]}
+        try:
+            return send(request, C["cached"]("lv:flat:" + day, 20 if day == _today() else 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/baseline")
+    def lv_baseline(request: Request):
+        """평소 속도 기준: 최근 45일 코일별 분당 판 수(가동한 분만) + ERP 규격. 6시간에 한 번만 조회."""
+        def f():
+            d = C["now_kst"]().date()
+            frm = (d - dt.timedelta(days=45)).strftime("%Y-%m-%d")
+            frm2 = (d - dt.timedelta(days=55)).strftime("%Y-%m-%d")
+            rows = C["db"].q("SELECT COIL_ID c,TIMESTAMP ts,MOVELENSV mov FROM LEVELING_DATA "
+                             f"WHERE TIMESTAMP>={C['lit'](frm)} AND SPEEDPPS>0 ORDER BY ID")
+            per = {}
+            for c, ts in _cuts(rows):
+                if not c or set(str(c)) <= {"0"}:
+                    continue
+                g = per.setdefault(c, {"n": 0, "mins": set()})
+                g["n"] += 1
+                g["mins"].add(str(ts)[:16])
+            sp = [{"c": c, "n": g["n"], "m": len(g["mins"]), "s": round(g["n"] / max(1, len(g["mins"])), 3)}
+                  for c, g in per.items() if g["n"] >= 20]
+            er = C["db"].q("SELECT product_name p, specification s, process_rule r FROM erp_data "
+                           f"WHERE work_type='LEVELLING' AND work_date>={C['lit'](frm2)}")
+            return {"sp": sp, "er": er}
+        try:
+            return send(request, C["cached"]("lv:base", 6 * 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)

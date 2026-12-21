@@ -1772,3 +1772,11 @@ import s2line as S2  # noqa: E402
 
 S2.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
                   "safe_day": _day, "next_day": _next_day, "static": STATIC})
+
+# 레벨링 라인 현황(2026-12-21 사용자: "레벨링 장비도 슬리터2와 비슷하게, 평탄도를 누르면 입체적으로")
+# 공장 DB(LEVELING_DATA·erp_data·flatness_plate)는 개발 PC가 직접 읽고 공유, 판 입체는 기존 /flat-now 를 띄움.
+# /leveling-line, /api/lv/* 만 추가 — 기존 화면·API 변경 없음.
+import lvline as LV  # noqa: E402
+
+LV.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
+                  "safe_day": _day, "next_day": _next_day, "static": STATIC})
