@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>레벨링 현장 태블릿 — 지금 코일·박스·상태</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#0b1220;--card:#121b2e;--line:#24314a;--mute:#9fb0c8;--run:#22c55e;--stop:#f59e0b;--off:#64748b;--bad:#f87171;--ac:#60a5fa}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:#f1f5f9;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-weight:700}
+body{min-height:100vh;display:flex;flex-direction:column;gap:12px;padding:12px}
+#st{border-radius:18px;padding:14px 22px;display:flex;align-items:center;gap:18px;background:#1e293b;border:3px solid var(--off)}
+#st .big{font-size:52px;font-weight:900;letter-spacing:-1px;white-space:nowrap}
+#st .sub{font-size:22px;color:#cbd5e1;line-height:1.4}
+#st .sp{flex:1}
+#clk{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
+#clk small{display:block;font-size:16px;color:var(--mute);font-weight:700}
+#st.run{border-color:var(--run);background:#0d2a1b}#st.run .big{color:#4ade80}
+#st.stop{border-color:var(--stop);background:#2d2108}#st.stop .big{color:#fbbf24}
+#st.off .big{color:#94a3b8}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;flex:1}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.h{font-size:20px;color:var(--mute);display:flex;justify-content:space-between;gap:10px}
+.co{font-size:46px;font-weight:900;line-height:1.15;letter-spacing:-.5px}
+.spec{font-size:30px;font-weight:800;color:#e2e8f0}
+.id{font-size:22px;color:#cbd5e1;font-variant-numeric:tabular-nums}
+.nums{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.n{font-size:72px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.n u{text-decoration:none;font-size:28px;color:var(--mute);margin-left:4px}
+.of{font-size:30px;color:#cbd5e1}
+.bar{height:26px;background:#1e293b;border-radius:13px;overflow:hidden;border:1px solid var(--line)}.bar b{display:block;height:100%;background:var(--ac);transition:width .6s}
+.pl{display:flex;justify-content:space-between;font-size:20px;color:var(--mute)}
+.boxes{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.bx{border:2px solid var(--line);border-radius:12px;padding:6px 12px;font-size:20px;color:var(--mute);background:#0e1626}
+.bx.done{border-color:#334155;color:#94a3b8}.bx.now{border-color:var(--ac);color:#fff;background:#13233f}
+.bx b{font-size:24px;color:#fff}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mini{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px 18px}
+.mini .h{font-size:18px}.mini .v{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}.mini .v u{text-decoration:none;font-size:22px;color:var(--mute);margin-left:3px}
+.mini .s{font-size:17px;color:var(--mute)}
+.mini.flat{cursor:pointer}.mini.flat:active{outline:3px solid var(--ac)}
+.warn{color:var(--bad)}
+#note{font-size:15px;color:#7d8ba1;font-weight:600;line-height:1.5}
+#err{display:none;background:#3b1212;border:2px solid var(--bad);border-radius:14px;padding:10px 16px;font-size:20px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.row3{grid-template-columns:1fr 1fr}#st .big{font-size:40px}.co{font-size:36px}.n{font-size:56px}}
+</style>
+</head>
+<body>
+<div id="st" class="off"><div><div class="big" id="stt">● 확인 중</div><div class="sub" id="sts">레벨링 PLC 기록 불러오는 중…</div></div><div class="sp"></div><div id="clk">--:--:--<small id="day"></small></div></div>
+<div id="err"></div>
+<div class="grid">
+  <div class="card" id="coil"></div>
+  <div class="card" id="box"></div>
+</div>
+<div class="row3">
+  <div class="mini"><div class="h"><span>빠르기</span><span id="spdh"></span></div><div class="v" id="spd">-</div><div class="s" id="spds"></div></div>
+  <div class="mini"><div class="h"><span>오늘 작업</span></div><div class="v" id="today">-</div><div class="s" id="todays"></div></div>
+  <div class="mini flat" id="flat"><div class="h"><span>평탄도 확인 필요</span><span>장비 판정 · 사람 확인 전</span></div><div class="v" id="flv">-</div><div class="s">👆 누르면 판 입체</div></div>
+</div>
+<div id="note">레벨링 PLC(약 2초 간격) · 그린ERP 작업 지시 · 평탄도 장비 기록. 판 수 = 이송 위치가 0으로 돌아간 횟수(PLC 절단). 박스 = PLC 박스 번호, 박스별 계획 장수 = 작업 지시 'WxL=N' 순서.</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NOWK=()=>Date.now()+9*3600e3, dayOf=ms=>new Date(ms).toISOString().slice(0,10), hms=ms=>new Date(ms).toISOString().slice(11,19), hm=ms=>new Date(ms).toISOString().slice(11,16);
+const fmt=(v,d=0)=>v==null||!isFinite(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+async function J(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(d&&d.error)throw new Error(d.error);return d;}
+const ago=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<120?s+'초 전':s<7200?Math.round(s/60)+'분 전':Math.round(s/3600)+'시간 전';};
+const R2O=d=>d.rows.map(a=>{const o={};d.cols.forEach((k,i)=>o[k]=a[i]);return o;});
+const QD=(new URLSearchParams(location.search).get('date')||'').match(/^\d{4}-\d{2}-\d{2}$/)?new URLSearchParams(location.search).get('date'):null; /* 시험용: 지난 날짜를 그날 마지막 순간으로 */
+const QAT=(new URLSearchParams(location.search).get('at')||'').match(/^\d{2}:\d{2}$/)?new URLSearchParams(location.search).get('at'):null;
+let DAY=QD||dayOf(NOWK()),ROWS=[],last=0,ERP=[],META={},FLAT=[],CUTS=[];
+function norm(r){return {id:r.id,ts:Date.parse(r.ts),c:(!r.c||/^0*$/.test(r.c))?null:r.c,box:r.box==null?null:+r.box,mov:r.mov==null?null:+r.mov,pps:+r.pps||0,cutlen:r.cutlen==null?null:+r.cutlen};}
+function cuts(){CUTS=[];let pv=null;for(const r of ROWS){if(r.mov==null)continue;if(pv&&pv.mov-r.mov>100)CUTS.push({ts:r.ts,c:r.c||pv.c,box:r.box!=null?r.box:pv.box});pv=r;}}
+async function loadRows(){const d=await J('api/lv/rows?date='+DAY+(last?'&after='+last:''));const add=R2O(d).map(norm);if(!last)ROWS=add;else ROWS.push(...add);if(QD&&QAT)ROWS=ROWS.filter(r=>r.ts<=Date.parse(QD+'T'+QAT+':00Z'));if(ROWS.length)last=ROWS[ROWS.length-1].id;cuts();}
+async function loadMeta(){try{ERP=(await J('api/lv/erp?date='+DAY)).rows||[];}catch(e){}
+  try{const w=await J('api/lv/status?date='+DAY);for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]={company:c.company,spec:c.spec,w:+c.weight||0,erp:c.status,sheets:c.sheets};}catch(e){}
+  try{FLAT=R2O(await J('api/lv/flat?date='+DAY)).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}catch(e){}}
+/* 작업 지시 'WxL=N, WxL=N, ...' → 박스별 계획 장수 */
+function boxPlan(c){const rs=ERP.filter(r=>r.p===c),r=rs[rs.length-1];if(!r)return {parts:[],L:null,r:null};const parts=[];let L=null;
+  for(const p of String(r.r||'').split(',')){const q=p.match(/X\s*([\d.]+)\s*=\s*(?:(\d+)|나머지\s*\(\s*(\d+)\s*\))?/);if(!q)continue;L=L||+q[1];parts.push(q[2]?+q[2]:q[3]?+q[3]:null);}return {parts,L,r};}
+function paint(){
+  const lr0=ROWS[ROWS.length-1];const now=QD&&lr0?lr0.ts+5e3:NOWK();$('clk').firstChild.textContent=hms(now);$('day').textContent=DAY+(QD?' · 지난 날 (시험)':' · 3초마다');
+  const lr=ROWS[ROWS.length-1];const fresh=lr&&now-lr.ts<90e3;const lc=CUTS[CUTS.length-1];
+  const run=fresh&&lc&&lr.ts-lc.ts<45e3;const st=!fresh?'off':run?'run':'stop';
+  $('st').className=st;$('stt').textContent=st==='run'?'● 가동 중':st==='stop'?'● 정지 (전원 켜짐)':'● 꺼짐 · 기록 없음';
+  $('sts').textContent=lr?(st==='off'?'마지막 PLC 기록 '+hm(lr.ts)+(DAY===dayOf(lr.ts)?'':' ('+dayOf(lr.ts)+')'):'마지막 절단 '+(lc?ago(lr.ts-lc.ts):'없음')+' · PLC 기록 '+Math.max(0,Math.round((now-lr.ts)/1000))+'초 전'):'오늘 레벨링 PLC 기록이 아직 없습니다';
+  /* 지금 코일: 마지막 기록의 코일 번호 (없으면 마지막으로 자른 코일) */
+  let c=null,ci=-1;for(let i=ROWS.length-1;i>=0;i--)if(ROWS[i].c){c=ROWS[i].c;ci=i;break;}if(!c&&lc)c=lc.c;
+  const stale=c&&ci>=0&&lr&&lr.ts-ROWS[ci].ts>10*60e3; /* 10분 넘게 코일 번호 없음 = 코일 끝남(다음 코일 기다림) */
+  const noId=lr&&!lr.c&&fresh;
+  const m=c?META[c]||{}:{};const er=c?(ERP.filter(r=>r.p===c).pop()||{}):{};
+  const cs=CUTS.filter(x=>c?x.c===c:false);const sheets=cs.length;
+  const bp=c?boxPlan(c):{parts:[]};const known=bp.parts.filter(x=>x!=null);const plan=m.erp==='완료'&&m.sheets?m.sheets:known.length?known.reduce((p,q)=>p+q,0)+(bp.parts.length-known.length)*(known.reduce((p,q)=>p+q,0)/known.length):null;
+  const pct=plan?Math.min(100,sheets/plan*100):null;const t0=cs[0]?cs[0].ts:null;
+  $('coil').innerHTML=c?'<div class="h"><span>'+(stale?'마지막으로 작업한 코일 (지금은 코일 번호 없음)':'지금 작업 중인 코일')+'</span><span>'+(t0?hm(t0)+' 시작':'')+'</span></div>'
+    +'<div class="co">'+esc(m.company||er.co||'고객사 -')+'</div><div class="spec">'+esc(m.spec||er.s||'규격 -')+(bp.L?' · 길이 '+fmt(bp.L)+'mm':'')+'</div>'
+    +'<div class="id">코일 '+esc(c)+((m.w||er.w)?' · '+fmt((m.w||+er.w)/1000,2)+'t':'')+'</div>'
+    +'<div class="nums"><span class="n">'+fmt(sheets)+'<u>장</u></span><span class="of">'+(plan?'/ '+(known.length===bp.parts.length||m.erp==='완료'?'':'약 ')+fmt(Math.round(plan))+'장':'/ 계획 장수 모름')+'</span></div>'
+    +(pct!=null?'<div class="bar"><b style="width:'+pct+'%"></b></div><div class="pl"><span>진행</span><span>'+Math.round(pct)+'%</span></div>':'')
+    +(noId&&!stale?'<div class="warn" style="font-size:20px">⚠ 지금 PLC 코일 번호가 비어 있습니다 (0000) — 판 수가 이 코일에 안 더해질 수 있음</div>':'')
+    :'<div class="h"><span>지금 작업 중인 코일</span></div><div class="co" style="color:var(--mute)">코일 없음</div><div class="spec" style="color:var(--mute)">'+(noId?'PLC 코일 번호가 비어 있습니다 (0000)':'오늘 아직 자른 판이 없습니다')+'</div>';
+  /* 박스 */
+  const curBox=lr&&lr.box!=null?lr.box:(cs.length?cs[cs.length-1].box:null);
+  const inBox=cs.filter(x=>x.box===curBox).length;const bplan=curBox!=null&&bp.parts[curBox-1]!=null?bp.parts[curBox-1]:null;
+  const bpct=bplan?Math.min(100,inBox/bplan*100):null;
+  const boxesSeen=[...new Set(cs.map(x=>x.box).filter(x=>x!=null))];const nb=Math.max(bp.parts.length,boxesSeen.length?Math.max(...boxesSeen):0);
+  let chips='';for(let b=1;b<=nb;b++){const n=cs.filter(x=>x.box===b).length;const p=bp.parts[b-1];chips+='<span class="bx '+(b===curBox?'now':b<curBox?'done':'')+'">'+b+'번 <b>'+n+'</b>'+(p!=null?'/'+p:'')+'</span>';}
+  $('box').innerHTML='<div class="h"><span>지금 박스</span><span>'+(nb?'박스 '+nb+'개':'')+'</span></div>'
+    +(curBox!=null?'<div class="nums"><span class="n">'+curBox+'<u>번 박스</u></span></div><div class="nums"><span class="n" style="font-size:64px">'+fmt(inBox)+'<u>장</u></span><span class="of">'+(bplan?'/ '+fmt(bplan)+'장':'/ 계획 모름')+'</span></div>'
+      +(bpct!=null?'<div class="bar"><b style="width:'+bpct+'%;background:'+(bplan-inBox<=5?'#f59e0b':'#60a5fa')+'"></b></div><div class="pl"><span>'+(bplan&&bplan>inBox?'남은 '+fmt(bplan-inBox)+'장':bplan?'✅ 이 박스 다 참':'')+'</span><span>'+Math.round(bpct)+'%</span></div>':'')
+    :'<div class="co" style="color:var(--mute)">박스 정보 없음</div>')+(chips?'<div class="boxes">'+chips+'</div>':'');
+  /* 빠르기 */
+  const rec=CUTS.filter(x=>lr&&x.ts>lr.ts-120e3).length/2;const l11=cs.slice(-11);const cyc=l11.length>=2?(l11[l11.length-1].ts-l11[0].ts)/1000/(l11.length-1):null;
+  $('spd').innerHTML=st==='run'?fmt(rec,1)+'<u>장/분</u>':'-';$('spdh').textContent=cyc?'판당 '+fmt(cyc,1)+'초':'';
+  const mins=new Set(cs.map(x=>Math.floor(x.ts/60e3)));$('spds').textContent=mins.size>=5?'이 코일 평균 '+fmt(sheets/mins.size,1)+'장/분 (자른 분만)':'최근 2분 기준';
+  /* 오늘 */
+  const coils=[...new Set(CUTS.map(x=>x.c).filter(Boolean))];$('today').innerHTML=coils.length+'<u>코일</u> '+fmt(CUTS.length)+'<u>장</u>';
+  $('todays').textContent=CUTS.length?'첫 절단 '+hm(CUTS[0].ts)+' · 마지막 '+hm(CUTS[CUTS.length-1].ts):'아직 없음';
+  /* 평탄도 */
+  const RM=new Set();for(const x of CUTS){const m=Math.floor(x.ts/60e3);RM.add(m-1);RM.add(m);RM.add(m+1);} /* 라인이 판을 자르던 분(앞뒤 1분)의 기록만 — 정지 중 기록 제외 */
+  const fl=c?FLAT.filter(x=>x.c===c&&RM.has(Math.floor(x.ts/60e3))):[];const ng=fl.filter(x=>x.j==='NG').length;$('flv').innerHTML=c?'<span class="'+(ng?'warn':'')+'">'+ng+'</span><u>건 / 측정 '+fl.length+'</u>':'-';
+  $('flat').onclick=()=>{location.href='flat-now';};
+}
+async function tick(){try{await loadRows();$('err').style.display='none';}catch(e){$('err').style.display='block';$('err').textContent='⚠ PLC 기록을 못 받았습니다: '+e.message+' (3초 뒤 다시)';}
+  if(!QD&&DAY!==dayOf(NOWK())){DAY=dayOf(NOWK());last=0;ROWS=[];META={};await loadMeta();}paint();}
+(async()=>{await Promise.all([loadMeta(),tick()]);setInterval(tick,3000);setInterval(loadMeta,30000);setInterval(paint,1000);
+  try{let wl=await navigator.wakeLock.request('screen');document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen');});}catch(e){}})();
+</script>
+</body>
+</html>

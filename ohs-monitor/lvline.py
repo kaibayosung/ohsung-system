@@ -113,6 +113,12 @@ def register(app, ctx):
         return FileResponse(str(ctx["static"] / "leveling-line.html"), media_type="text/html",
                             headers={"Cache-Control": "no-store"})
 
+    @app.get("/leveling-tablet")
+    def page_lvtab():
+        """레벨링 현장 태블릿 — 지금 코일·박스·상태만 크게 (2026-12-21)."""
+        return FileResponse(str(ctx["static"] / "leveling-tablet.html"), media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+
     @app.get("/api/lv/rows")
     def lv_rows(request: Request, date: str = None, after: int = 0):
         day = ctx["safe_day"](date)
@@ -136,7 +142,7 @@ def register(app, ctx):
     @app.get("/api/lv/lastday")
     def lv_lastday():
         def f():
-            r = C["db"].q("SELECT MAX(TIMESTAMP) t FROM LEVELING_DATA WHERE SPEEDPPS>0")
+            r = C["db"].q("SELECT TIMESTAMP t FROM LEVELING_DATA WHERE SPEEDPPS>0 ORDER BY ID DESC LIMIT 1")
             return {"t": str((r[0] or {}).get("t") or "")[:10] if r else ""}
         try:
             return j(C["cached"]("lv:lastday", 300, f))
@@ -199,17 +205,12 @@ def register(app, ctx):
             d = C["now_kst"]().date()
             frm = (d - dt.timedelta(days=45)).strftime("%Y-%m-%d")
             frm2 = (d - dt.timedelta(days=55)).strftime("%Y-%m-%d")
-            rows = C["db"].q("SELECT COIL_ID c,TIMESTAMP ts,MOVELENSV mov FROM LEVELING_DATA "
-                             f"WHERE TIMESTAMP>={C['lit'](frm)} AND SPEEDPPS>0 ORDER BY ID")
-            per = {}
-            for c, ts in _cuts(rows):
-                if not c or set(str(c)) <= {"0"}:
-                    continue
-                g = per.setdefault(c, {"n": 0, "mins": set()})
-                g["n"] += 1
-                g["mins"].add(str(ts)[:16])
-            sp = [{"c": c, "n": g["n"], "m": len(g["mins"]), "s": round(g["n"] / max(1, len(g["mins"])), 3)}
-                  for c, g in per.items() if g["n"] >= 20]
+            # 절단 = 이송 위치가 100mm 넘게 줄어든 줄 — DB 안에서 LAG로 세고 코일별 합만 받음 (12/21: 줄을 다 받으면 30초 넘게 걸려 화면이 늦게 떴음)
+            rows = C["db"].q("SELECT c, COUNT(*) n, COUNT(DISTINCT LEFT(ts,16)) m FROM (SELECT COIL_ID c, TIMESTAMP ts, MOVELENSV mv, "
+                             "LAG(MOVELENSV) OVER (ORDER BY ID) pm FROM LEVELING_DATA "
+                             f"WHERE TIMESTAMP>={C['lit'](frm)}) x WHERE pm-mv>100 GROUP BY c HAVING COUNT(*)>=20")
+            sp = [{"c": r["c"], "n": int(r["n"]), "m": int(r["m"]), "s": round(int(r["n"]) / max(1, int(r["m"])), 3)}
+                  for r in rows if r.get("c") and set(str(r["c"])) - {"0"}]
             er = C["db"].q("SELECT product_name p, specification s, process_rule r FROM erp_data "
                            f"WHERE work_type='LEVELLING' AND work_date>={C['lit'](frm2)}")
             return {"sp": sp, "er": er}
