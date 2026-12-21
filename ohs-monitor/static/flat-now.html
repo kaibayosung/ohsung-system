@@ -157,7 +157,7 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
   </main>
   <footer>
     <div class="fh"><b id="fTitle">이 코일 불량·주의</b><span id="fSub"></span><span class="sp"></span>
-      <div class="seg" id="flt" style="display:none"><button data-f="bad" class="on">불량·주의</button><button data-f="all">전체</button></div>
+      <div class="seg" id="flt" style="display:none"><button data-f="bad" class="on">불량·주의</button><button data-f="all">측정된 판 전체</button></div>
       <span class="net" id="net" hidden></span></div>
     <div id="strip"></div>
   </footer>
@@ -197,6 +197,11 @@ function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'lo
   const l=d.max.level??lvOf(d.max.v);if(d.trust==='low')return {k:'low',w:'측정 부족',l};
   return l>=3?{k:'ng',w:'많이 휨',l}:l===2?{k:'warn',w:'주의',l}:{k:'ok',w:'괜찮음',l};}
 function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
+/* 12/21 사용자: "측정된 것만 보여줘 · 몇 번째 박스에서 몇 번째 장" — 측정된 판 = 판정 가능(trust 2). 판 이름 = 박스 N · M번째 장(PLC 박스 번호, 그 박스 안 순서) */
+const meas=p=>p&&p.trust===2;
+let BXK='',BXM=new Map();
+function bxIdx(i){const P=S.map?S.map.plates:[];const k=S.coil+'|'+P.length;if(k!==BXK){BXK=k;BXM=new Map();const c={};for(const q of P.slice().sort((a,b)=>a.i-b.i)){const b=q.box??'?';c[b]=(c[b]||0)+1;BXM.set(q.i,[b,c[b]]);}}return BXM.get(i);}
+function plab(i){const x=bxIdx(i);return x&&x[0]!=='?'?`박스 ${x[0]} · ${x[1]}번째 장`:'판 '+i;}
 const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'};
 // ── 상태 ──
 const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'bad',lastLive:null,anim0:0,az:-22,el:30,zoom:1}; /* 12/21 사용자: 가로(az 0)로 바꿨다가 다시 '이렇게 보는 게 낫다' → 처음 비스듬한 각도로 되돌림 */
@@ -306,7 +311,7 @@ $('reset').onclick=()=>{S.az=-22;S.el=30;S.zoom=1;dirty=true;};
 
 // ── 위 띠 · 코일 정보 · 센서 ──
 const sizesOf=r=>[...new Set(String(r||'').match(/\d+(?:\.\d+)?\s*[Xx×]\s*\d+(?:\.\d+)?/g)||[])].map(x=>x.replace(/\s*[Xx×]\s*/,'X')).slice(0,3).join(', ');
-function setTop(k,word,no){const t=$('top');t.className='top s-'+k;$('word').textContent=word;$('pno').textContent=no!=null?'판 '+no:'';}
+function setTop(k,word,no){const t=$('top');t.className='top s-'+k;$('word').textContent=word;$('pno').textContent=no!=null?plab(no):'';}
 function info(){const m=S.meta||{},inf=(S.mode==='live'&&S.now&&S.now.info)||{};
   const company=inf.company||m.company,spec=inf.spec||m.spec,rule=inf.rule||m.rule,done=S.mode==='live'&&inf.done!=null?inf.done:m.done,est=inf.est||m.estSheets,plan=inf.plan||m.planTotal,speed=S.mode==='live'?inf.speed:m.speed;
   const nb=S.map?S.map.plates.filter(p=>pv(p).k==='ng').length:null,nw=S.map?S.map.plates.filter(p=>pv(p).k==='warn').length:null;
@@ -345,15 +350,15 @@ $('vng').onclick=()=>verify('ng');$('vok').onclick=()=>verify('ok');
 function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
-function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='all'||['ng','warn'].includes(pv(p).k)||(pv(p).k==='low'&&p.lv>=2));
+function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>meas(p)&&(S.filter==='all'||['ng','warn'].includes(pv(p).k)));
   const list=S.filter==='all'?ps:ps.slice().sort((a,b)=>b.i-a.i);
-  $('fTitle').textContent='이 코일에서 다시 볼 판';
+  $('fTitle').textContent=S.filter==='all'?'이 코일 측정된 판':'이 코일 불량·주의 (측정된 판만)';
   const P0=S.map?S.map.plates:[],nj=P0.filter(p=>p.trust===2).length;
-  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · <b style="color:${P0.length&&nj<P0.length*0.5?'#ffc35c':'inherit'}">${fmt(P0.length)}장 중 판정 ${fmt(nj)}장 · 판정 못 함 ${fmt(P0.length-nj)}장</b>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
+  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 <span style="color:var(--ink3)">(측정 없음·부족 ${fmt(P0.length-nj)}장은 뺌)</span>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
   if(!list.length){const P=S.map?S.map.plates:[],nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;
-    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?`불량·주의 판이 없습니다${nn+nl?` · 단, 판정 못 한 판 ${fmt(nn+nl)}장(레이저 없음 ${fmt(nn)} · 부족 ${fmt(nl)})`:''}`:'—'}</div>`;return;}
+    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?(S.filter==='all'?'측정된 판이 없습니다':'측정된 판 중 불량·주의 판이 없습니다'):'—'}</div>`;return;}
   const shown=list.slice(0,S.filter==='all'?400:120);
-  $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">판 ${p.i} <span style="color:${KC[v.k]}">${esc(v.k==='low'&&p.lv>=2?'측정 부족':v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
+  $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[v.k]}">${esc(v.k==='low'&&p.lv>=2?'측정 부족':v.w)}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
   const cs=$('strip').querySelectorAll('.pc canvas');shown.forEach((p,k)=>mini(cs[k],p,S.map.nl,S.map.nw));
   const c=$('strip').querySelector('.pc.cur');if(c){const st=$('strip');st.scrollLeft=Math.max(0,c.offsetLeft-st.clientWidth/2+c.clientWidth/2);}}
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)showSheet(+b.dataset.i,false);});
@@ -382,8 +387,9 @@ async function showPass(p){   // 지나가는 중인 판(레이저 지난 부분
   try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${p.i}&date=${enc(S.day)}&live=1`);d._v=Date.now();S.pass=d;S.i=p.i;
     setTop('pass','측정 중',p.i);msg('');dirty=true;side();}catch(e){}}
 function navs(){$('navs').style.display=S.mode==='past'?'inline-flex':'none';}
-$('prev').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);const p=S.sheets.slice(0,Math.max(0,k)).reverse().find(s=>!s.partial);if(p)showSheet(p.i,false);};
-$('next').onclick=()=>{const k=S.sheets.findIndex(s=>s.i===S.i);const p=S.sheets.slice(k+1).find(s=>!s.partial);if(p)showSheet(p.i,false);};
+const MS=()=>(S.map?S.map.plates:[]).filter(meas).sort((a,b)=>a.i-b.i);
+$('prev').onclick=()=>{const p=MS().filter(x=>x.i<(S.i??Infinity)).pop();if(p)showSheet(p.i,false);};
+$('next').onclick=()=>{const p=MS().find(x=>x.i>(S.i??-1));if(p)showSheet(p.i,false);};
 
 // ── 코일 열기 ──
 async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null;S.pass=null;info();msg('판 목록을 계산하는 중… (처음 여는 코일은 10초쯤)');
@@ -393,8 +399,9 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
     loadMap().then(async()=>{if(S.mode!=='past'||pick!=null||!S.map||S.coil!==coil)return;const P=S.map.plates,bad=P.filter(p=>['ng','warn'].includes(pv(p).k));const w=bad.sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0))[0];
       if(w){if(!S.d)showSheet(w.i,false);return;}
       // 12/20 검증: 불량·주의가 없으면 '불러오는 중'에 멈춰 있었음 → 마지막 판을 보여 주고, 측정이 없으면 크게 알림
-      const nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;if(done.length&&!S.d)await showSheet(done[done.length-1].i,false);
-      if(P.length&&nn+nl>=P.length*0.9){setTop('low','판정 못 함',null);msg(`이 코일 ${fmt(P.length)}장 중 ${fmt(nn+nl)}장은 레이저 측정이 없거나 부족해서<br>평탄도를 판정하지 못했습니다.<br><small style="font-size:16px">레이저 없음 ${fmt(nn)}장 · 부족 ${fmt(nl)}장</small>`,true);}});
+      const nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length,M=P.filter(meas);
+      if(M.length){if(!S.d||!meas(P.find(x=>x.i===S.i)))await showSheet(M[M.length-1].i,false);}
+      else if(P.length){setTop('low','측정된 판 없음',null);msg(`이 코일은 레이저로 측정된 판이 없습니다.<br><small style="font-size:16px">레이저 없음 ${fmt(nn)}장 · 부족 ${fmt(nl)}장</small>`,true);}});
     if(pick!=null)await showSheet(pick,false);else if(S.mode==='live'&&done.length)await showSheet(done[done.length-1].i,false);
   }catch(e){msg('판 목록을 못 읽었습니다: '+esc(e.message));}}
 
@@ -407,7 +414,7 @@ async function tick(){if(busy||S.mode!=='live')return;busy=true;
     if(n.coil&&(n.coil!==S.coil||n.day!==S.day)){S.lastLive=n.last;await openCoil(n.coil,n.day);}
     else if(n.coil){
       if(n.last!=null&&n.last!==S.lastLive){const prev=S.lastLive;S.lastLive=n.last;
-        if(prev!=null&&n.last>prev){if(!S.sheets.find(s=>s.i===n.last))S.sheets.push({i:n.last,partial:false});S.sheets=S.sheets.filter(s=>!s.partial||s.i>n.last);await showSheet(n.last,true);mapAdd(n.last);}}
+        if(prev!=null&&n.last>prev){if(!S.sheets.find(s=>s.i===n.last))S.sheets.push({i:n.last,partial:false});S.sheets=S.sheets.filter(s=>!s.partial||s.i>n.last);await mapAdd(n.last);{const q=S.map&&S.map.plates.find(x=>x.i===n.last);if(!S.map||meas(q)||!S.d)await showSheet(n.last,true);else{$('pno').textContent=plab(S.i)+' · 지금 '+plab(n.last)+' 측정 안 됨';}}}}
       if(on&&n.partial&&n.partial.fed>50&&(!S.d||n.partial.i>S.d.i)){const age=performance.now()-(S.passAt||0);if(age>3800){S.passAt=performance.now();await showPass(n.partial);}else dirty=true;}
       else if(S.pass&&(!n.partial||n.partial.i!==S.pass.i)){S.pass=null;dirty=true;side();}
     }
