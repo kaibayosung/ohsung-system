@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+"""슬리터 2 라인 현황 (개발 PC, 새 서비스 2026-12-21)
+
+왜 개발 PC인가
+- 같은 화면(연구실 /slitter2-line.html)은 화면마다 3초에 한 번 Supabase 조회 함수를 불러 화면 1개 = 시간당 약 1,300번.
+- 여기서는 개발 PC가 공장 DB(plc_data)를 2초에 한 번만 읽어 메모리에 쌓아 두고, 모든 화면에 나눠 준다
+  → 화면 수와 무관하게 DB 조회 고정, Supabase 조회 함수는 쓰지 않음.
+- 세이지 빔스 AI 검출(vims)은 Supabase에만 있어서 그것만 개발 PC가 대신 받아 캐시(목록 30초, 사진은 한 번 받으면 보관).
+
+화면: /slitter2-line   API: /api/s2/*   (읽기만 — 기존 화면·API 변경 없음)
+"""
+import datetime as dt
+import json
+import re
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+PATCH = {"ver": "v1.0", "at": "2026-12-21", "note": "슬리터 2 라인 현황 개발 PC판"}
+C = {}
+
+COLS = [("ID", "id"), ("TIMESTAMP", "ts"), ("COIL_ID", "c"), ("UNCOILER_SPEED", "us"), ("UNCOILER_CURRENT", "uc"),
+        ("UNCOILER_TENSION", "ut"), ("UNCOILER_WIDTH", "w"), ("`3ROLL_SPEED`", "r3"), ("NO1_LOOP_VALUE", "l1"),
+        ("SLITTER_SPEED", "ss"), ("SLITTER_KNIFE_DRAW", "kd"), ("NO2_LOOP_VALUE", "l2"), ("RECOILER_SPEED", "rs"),
+        ("LINE_SPEED_SET_VALUE", "lss"), ("LINE_SPEED_VALUE", "lsv"), ("UNCOILER_ACTUAL_DIA", "uad"),
+        ("RECOILER_ACTUAL_DIA", "rad"), ("LENGTH", "len"), ("TENSION1", "t1"), ("TENSION2", "t2"), ("TENSION3", "t3"),
+        ("TENSION4", "t4")]
+SEL = ",".join(f"{a} {b}" for a, b in COLS)
+KEYS = [b for _, b in COLS]
+VIMS = "https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/vims"
+ANON = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6"
+        "ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo")
+
+_bufs, _block = {}, threading.Lock()   # 날짜 → {"rows":[[...]], "last":ID, "at":읽은 시각, "lock":Lock}
+_imgs, _ilock = {}, threading.Lock()   # 검출 사진 캐시(바뀌지 않는 파일)
+
+
+def _today():
+    return C["now_kst"]().strftime("%Y-%m-%d")
+
+
+def _row(r):
+    out = []
+    for k in KEYS:
+        v = r.get(k)
+        if k == "ts" and v is not None:
+            v = str(v)[:19].replace(" ", "T") + "Z"   # 화면 규칙: 'Z'가 붙어도 실제는 한국 시각(KST 벽시계)
+        elif k != "c" and isinstance(v, str):
+            try:
+                v = float(v)
+            except ValueError:
+                v = None
+        out.append(v)
+    return out
+
+
+def _buf(day):
+    """그날 PLC 원자료. 지난 날은 한 번 읽고 보관(최근 4일), 오늘은 2초에 한 번만 새 줄(ID>마지막)을 더 읽음."""
+    with _block:
+        b = _bufs.get(day)
+        if b is None:
+            b = _bufs[day] = {"rows": None, "last": 0, "at": 0.0, "lock": threading.Lock()}
+            for k in sorted(_bufs, key=lambda k: _bufs[k]["at"])[:-4]:
+                if k != day:
+                    _bufs.pop(k, None)
+    with b["lock"]:
+        nx = C["next_day"](day)
+        if b["rows"] is None:
+            rows = C["db"].q(f"SELECT {SEL} FROM plc_data WHERE TIMESTAMP>={C['lit'](day)} AND TIMESTAMP<{C['lit'](nx)} ORDER BY ID")
+            b["rows"] = [_row(r) for r in rows]
+            b["last"] = int(b["rows"][-1][0]) if b["rows"] else b["last"]
+            b["at"] = time.time()
+        elif day == _today() and time.time() - b["at"] >= 2:
+            b["at"] = time.time()
+            try:
+                if not b["last"]:
+                    m = C["db"].q(f"SELECT MAX(ID) m FROM plc_data WHERE TIMESTAMP<{C['lit'](day)}")
+                    b["last"] = int((m[0] or {}).get("m") or 0) if m else 0
+                rows = C["db"].q(f"SELECT {SEL} FROM plc_data WHERE ID>{int(b['last'])} AND TIMESTAMP<{C['lit'](nx)} "
+                                 f"ORDER BY ID LIMIT 3000")
+                add = [_row(r) for r in rows if str(r.get("ts") or "")[:10] == day]
+                if rows:
+                    b["last"] = max(b["last"], int(rows[-1]["id"]))
+                b["rows"].extend(add)
+            except Exception:  # noqa: BLE001  (다음 조회 때 다시)
+                pass
+        return b
+
+
+def _vims(qs, ttl):
+    def f():
+        req = urllib.request.Request(VIMS + "?" + qs, headers={"apikey": ANON, "Authorization": "Bearer " + ANON,
+                                                               "User-Agent": "ohs-monitor"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return json.loads(r.read().decode("utf-8"))
+    return C["cached"]("s2v:" + qs, ttl, f)
+
+
+def register(app, ctx):
+    from fastapi import Request
+    from fastapi.responses import FileResponse, Response
+    C.update(ctx)
+    send, j = ctx["send"], ctx["json"]
+
+    @app.get("/slitter2-line")
+    def page_s2line():
+        """슬리터 2 라인 현황 — 오른쪽→왼쪽 3D 라인, 장비별 PLC 실데이터, 오늘 실적·속도·AI 불량 의심 (2026-12-21)."""
+        return FileResponse(str(ctx["static"] / "slitter2-line.html"), media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/s2/rows")
+    def s2_rows(request: Request, date: str = None, after: int = 0):
+        day = ctx["safe_day"](date)
+        try:
+            b = _buf(day)
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+        rows = b["rows"]
+        if after:
+            lo, hi = 0, len(rows)   # ID 순서라 이분 탐색
+            while lo < hi:
+                m = (lo + hi) // 2
+                if rows[m][0] <= after:
+                    lo = m + 1
+                else:
+                    hi = m
+            rows = rows[lo:lo + 3000]
+        return send(request, {"day": day, "cols": KEYS, "rows": rows, "last": b["last"]}, 200,
+                    day=day, live=1 if day == _today() else 0)
+
+    @app.get("/api/s2/lastday")
+    def s2_lastday():
+        def f():
+            r = C["db"].q("SELECT MAX(TIMESTAMP) t FROM plc_data WHERE LINE_SPEED_VALUE>0")
+            return {"t": str((r[0] or {}).get("t") or "")[:10] if r else ""}
+        try:
+            return j(C["cached"]("s2:lastday", 300, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/baseline")
+    def s2_baseline(request: Request):
+        """평소 속도 기준 자료(최근 45일 코일별 평균 속도 + ERP 규격). 6시간에 한 번만 조회."""
+        def f():
+            d = C["now_kst"]().date()
+            frm = (d - dt.timedelta(days=45)).strftime("%Y-%m-%d")
+            frm2 = (d - dt.timedelta(days=55)).strftime("%Y-%m-%d")
+            sp = C["db"].q("SELECT COIL_ID c, AVG(LINE_SPEED_VALUE) s, COUNT(*) n FROM plc_data "
+                           f"WHERE TIMESTAMP>={C['lit'](frm)} AND LINE_SPEED_VALUE>30 GROUP BY COIL_ID")
+            er = C["db"].q("SELECT product_name p, specification s FROM erp_data "
+                           f"WHERE work_type='SLITING2' AND work_date>={C['lit'](frm2)}")
+            return {"sp": sp, "er": er}
+        try:
+            return send(request, C["cached"]("s2:base", 6 * 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/worklist")
+    def s2_worklist(request: Request, date: str = None):
+        day = ctx["safe_day"](date)
+        try:
+            return send(request, _vims("mode=worklist&date=" + day, 30 if day == _today() else 3600))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/coil")
+    def s2_coil(request: Request, key: str = "", date: str = None):
+        key = re.sub(r"[^0-9A-Za-z_\-]", "", key)[:40]
+        if not key:
+            return j({"error": "key"}, 400)
+        live = ctx["safe_day"](date) == _today()
+        try:
+            return send(request, _vims("mode=coil&key=" + urllib.parse.quote(key), 30 if live else 3600))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/img")
+    def s2_img(path: str = ""):
+        if not path or len(path) > 400 or ".." in path:
+            return j({"error": "path"}, 400)
+        with _ilock:
+            hit = _imgs.get(path)
+        if hit is None:
+            try:
+                req = urllib.request.Request(VIMS + "?mode=img&path=" + urllib.parse.quote(path, safe=""),
+                                             headers={"apikey": ANON, "Authorization": "Bearer " + ANON,
+                                                      "User-Agent": "ohs-monitor"})
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    hit = (r.read(), r.headers.get("Content-Type") or "image/jpeg")
+            except Exception as e:  # noqa: BLE001
+                return j({"error": str(e)[:160]}, 502)
+            with _ilock:
+                _imgs[path] = hit
+                if len(_imgs) > 300:
+                    for k in list(_imgs)[:100]:
+                        _imgs.pop(k, None)
+        return Response(content=hit[0], media_type=hit[1], headers={"Cache-Control": "private, max-age=604800"})

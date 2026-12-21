@@ -1763,3 +1763,12 @@ def api_scan_day(request: Request, date: str | None = None):
         return _scan_send(request, cached(f"scan:day:{day}", 3600 if past else 60, f), 200, day=day)
     except Exception as e:  # noqa: BLE001
         return _j({"error": str(e)[:160]}, 503)
+
+
+# ───────────────────────── 슬리터 2 라인 현황(개발 PC, 2026-12-21) — s2line.py ─────────────────────────
+# 연구실 /slitter2-line.html 과 같은 화면을 개발 PC에서: 공장 DB는 2초에 한 번만 읽어 모든 화면에 나눔(Supabase 조회 함수 안 씀),
+# AI 검출(vims)만 30초 캐시로 대신 받음. /slitter2-line, /api/s2/* 만 추가 — 기존 화면·API 변경 없음.
+import s2line as S2  # noqa: E402
+
+S2.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
+                  "safe_day": _day, "next_day": _next_day, "static": STATIC})
