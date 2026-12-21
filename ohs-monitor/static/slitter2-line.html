@@ -86,6 +86,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .yard{position:fixed;z-index:4;bottom:268px;background:rgba(9,14,26,.94);border:2px solid #34d399;border-radius:16px;padding:12px 16px;min-width:360px;max-width:520px;box-shadow:0 8px 24px rgba(0,0,0,.6);pointer-events:none}
 .yard.d{left:432px}.yard.w{right:16px}
+body.close .yard{display:none}body.close #list{display:none}
 @media (max-height:900px){.yard{bottom:216px}.yard .yr:nth-of-type(n+5){display:none}}
 .yard.w{border-color:#fbbf24}
 .yard .yh{font-size:23px;font-weight:900;white-space:nowrap}.yard .yh em{font-style:normal;font-size:34px;color:#fff;margin:0 2px}
@@ -95,6 +96,11 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .yard .yr .no{width:26px;height:26px;border-radius:50%;color:#0b1220;display:grid;place-items:center;font-size:16px;font-weight:900}
 .yard .yr .bb{color:#a9b4c6;font-size:15.5px}.yard .yr .c{font-size:16px;font-weight:900}
 .yard .ym{font-size:15px;font-weight:700;color:#94a3b8;margin-top:4px}
+
+#views{position:fixed;right:16px;top:232px;z-index:6;display:flex;flex-direction:column;gap:6px}
+#views button{all:unset;cursor:pointer;font-size:17px;font-weight:800;padding:8px 14px;border-radius:11px;background:rgba(15,22,38,.92);border:1px solid var(--line);color:#dbe4f3;text-align:right;white-space:nowrap}
+#views button.on{background:var(--ac);color:#0b1220;border-color:var(--ac)}
+#views .vh{font-size:14px;font-weight:800;color:var(--mute);text-align:right}
 </style>
 </head>
 <body>
@@ -116,6 +122,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <div id="kpi"></div>
 <div id="coil"><div class="card" id="cur"></div><div class="card" id="list"></div></div>
 <div id="panel"><div class="hd"><h2 id="pt"></h2><button id="px" aria-label="닫기">✕</button></div><div id="pb"></div></div>
+<div id="views"></div>
 <div id="strip"><div class="h" id="sh"></div><canvas id="sc"></canvas></div>
 <div id="foot"></div>
 <div id="load">불러오는 중…</div>
@@ -153,7 +160,7 @@ const EQ2=[
  {id:'r3',name:'교정 롤 (3롤)',x:-10.5,y:3.6,desc:'풀린 철판을 평평하게 펴 주는 롤.',vals:[['속도','r3','',1]]},
  {id:'l1',name:'1번 루프',x:-7,y:3.0,desc:'앞뒤 속도 차이를 흡수하는 철판 고리(늘어짐). 값이 크면 많이 늘어진 것.',vals:[['루프','l1','',1]]},
  {id:'cam',name:'AI 외관 카메라',x:-2.6,y:5.2,desc:'슬리팅 전·후 철판 전체 길이를 AI가 검사합니다. 검출 수는 사람 확인 전 의심 위치입니다.',vals:[['이 코일 검출','ng','곳'],['마지막 검출','dlast','']]},
- {id:'sl',name:'슬리터 (나이프)',x:0,y:3.9,desc:'원판을 여러 줄로 자르는 칼날 축.',vals:[['속도','ss','',1],['나이프 드로우','kd','',1]]},
+ {id:'sl',name:'슬리터 (나이프)',x:0,y:4.3,desc:'원판을 여러 줄로 자르는 칼날 축. 위·아래 축에 칼날이 한 쌍씩 맞물려 자르고, 칼날 사이 고무 링이 띠를 눌러 줍니다. 그림의 칼날 수는 이 코일의 그린ERP 가공 규칙(예: 75=16 → 16줄, 칼날 17쌍)을 따릅니다.',vals:[['속도','ss','',1],['나이프 드로우','kd','',1],['칼날','kn','']]},
  {id:'l2',name:'2번 루프',x:4.2,y:3.0,desc:'자른 띠들의 속도 차이를 흡수하는 고리.',vals:[['루프','l2','',1]]},
  {id:'ten',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치.',vals:[['텐션 1','t1','',1],['텐션 2','t2','',1],['텐션 3','t3','',1],['텐션 4','t4','',1]]},
  {id:'rec',name:'리코일러',x:12.5,y:4.6,desc:'자른 띠를 다시 감는 곳. 감긴 지름이 커지는 걸로 진행을 봅니다.',vals:[['지름','rad','mm'],['회전','rs','',1]]},
@@ -255,7 +262,7 @@ function snapshot(t){
   let st='off';if(fresh){st=(IS2?r.lsv>0:recentCut(t))?'run':'stop';}
   const v={};
   if(r&&fresh){
-    if(IS2){Object.assign(v,r);v.t34=(r.t3||0)+'·'+(r.t4||0);const ds=cur?(EXTRA.det||[]).filter(x=>x.c===cur.c&&x.ts<=t):[];v.ng=cur?ds.length:null;const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(cur?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
+    if(IS2){Object.assign(v,r);v.kn=(CUTN+1)+'쌍 · '+CUTN+'줄';v.t34=(r.t3||0)+'·'+(r.t4||0);const ds=cur?(EXTRA.det||[]).filter(x=>x.c===cur.c&&x.ts<=t):[];v.ng=cur?ds.length:null;const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(cur?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
     else{
       {const rr=[];for(let k=i;k>=0&&ROWS[k].ts>t-30e3;k--)if(ROWS[k].pps>0&&ROWS[k].load!=null)rr.push(ROWS[k].load);v.load=rr.length?rr.reduce((p,q)=>p+q,0)/rr.length:r.load;}v.spd=r.spd;v.cspd=r.cspd;v.mov=r.mov;v.pps=r.pps>0?'움직이는 중':'멈춤';v.cutlen=r.cutlen;v.box=r.box;
       const cs=CUTS.filter(x=>x.ts<=t&&cur&&x.c===cur.c);v.sheets=cs.length;
@@ -322,6 +329,7 @@ const stripMat=new THREE.MeshStandardMaterial({color:0xdfe3e8,metalness:.9,rough
 /* 언코일러 */
 box(2.4,2.6,.5,PAINT,-15,1.3,-1.7);box(2.4,2.6,.5,PAINT,-15,1.3,1.7);cylZ(.2,4,M.steel,-15,2.4,0);
 const uCoil=add(new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.6,64),[coilSide,coilCap,coilCap]));uCoil.rotation.x=Math.PI/2;uCoil.position.set(-15,2.4,0);
+const SPIN=[],ARB={},LGX=[];const SEPG=new THREE.Group(),RSEPG=new THREE.Group(),CUTG=new THREE.Group();scene.add(SEPG);scene.add(RSEPG);scene.add(CUTG);
 const ANIM=[];let loop1=null,loop2=null,rCoils=[],plate=null,stack=null,flatBar=null;
 function strip(x1,x2,y,w=1.5){const m=box(x2-x1,.03,w,stripMat,(x1+x2)/2,y,0);return m;}
 function loopMesh(x1,x2,y){const pts=[];for(let i=0;i<=20;i++){const t=i/20;pts.push(new THREE.Vector3(x1+(x2-x1)*t,y,0));}
@@ -329,24 +337,58 @@ function loopMesh(x1,x2,y){const pts=[];for(let i=0;i<=20;i++){const t=i/20;pts.
 function setLoop(m,depth){const {x1,x2,y}=m.userData;const pts=[];for(let i=0;i<=20;i++){const t=i/20;pts.push(new THREE.Vector3(x1+(x2-x1)*t,y-depth*Math.sin(Math.PI*t),0));}
   m.geometry.dispose();m.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.05,6);m.scale.z=18;}
 if(IS2){
+  /* ── 실제 장비처럼 (12/21) ── 이 좌표는 거울 뒤집기 전(왼→오른) 기준, 화면에서는 오른쪽→왼쪽 */
+  const red=new THREE.MeshStandardMaterial({color:0xc2410c,metalness:.3,roughness:.5}), rub=new THREE.MeshStandardMaterial({color:0x1f2328,roughness:.85}), knifeM=new THREE.MeshStandardMaterial({color:0xe8ecf1,metalness:1,roughness:.12}), motorM=new THREE.MeshStandardMaterial({color:0x5b7083,metalness:.4,roughness:.45}), glassP=new THREE.MeshStandardMaterial({color:0x1e293b,emissive:0x0ea5e9,emissiveIntensity:.25,roughness:.3});
+  const spin=(m,r)=>{m.userData.r=r;SPIN.push(m);return m;};
+  const motor=(x,y,z,len=1.3,r=.42)=>{const g=cylZ(r,len,motorM,x,y,z);for(let i=0;i<6;i++)cylZ(r+.04,.05,motorM,x,y,z-len/2+.15+i*(len-.3)/5);box(r*1.4,.18,r*1.4,M.dark,x,y-r-.05,z);return g;};
+  const rail=(x1,x2,z,h=1.05)=>{const n=Math.max(2,Math.round((x2-x1)/1.2));for(let i=0;i<=n;i++)box(.07,h,.07,M.yellow,x1+(x2-x1)*i/n,h/2,z);box(x2-x1,.07,.07,M.yellow,(x1+x2)/2,h,z);box(x2-x1,.06,.06,M.yellow,(x1+x2)/2,h*.55,z);};
+  /* 언코일러: 기어박스+모터, 맨드릴, 코일카, 누름 롤 */
+  box(2.8,.5,4,M.dark,-15,.25,0);box(2.4,3.3,1.2,PAINT,-15,1.65,-2.3);motor(-15,2.4,-3.6,1.4,.5);cylZ(.2,3.2,M.steel,-15,2.4,-.4);
+  box(1.6,.45,1.3,M.dark,-15,.72,0);for(const z of [-.5,.5])box(1.6,.06,.12,M.steel,-15,.5,z);
+  box(.25,.25,2.2,PAINT,-15.9,4.05,-1.1);box(.25,1.1,.25,PAINT,-15.9,3.55,-.05);spin(cylZ(.18,1.5,rub,-15.6,3.45,0),.18);
+  /* 입구 핀치 롤 + 가이드 */
+  box(1,1.9,.35,PAINT,-12.6,.95,-1.1);box(1,1.9,.35,PAINT,-12.6,.95,1.1);spin(cylZ(.16,1.9,M.steel,-12.6,2.25,0),.16);spin(cylZ(.16,1.9,M.steel,-12.6,2.58,0),.16);box(.9,.06,1.7,M.steel,-13.3,2.3,0);
   strip(-14,-11.6,2.4);
-  box(2,2.4,3,PAINT,-10.5,1.2,0);for(const dx of [-.5,0,.5])cylZ(.25,2.6,M.steel,-10.5+dx,2.5+(dx?0:.25),0);
+  /* 교정 롤(3롤): 좌우 프레임, 위 빔, 롤 3개, 핸들 */
+  for(const z of [-1.45,1.45])box(1.8,3.2,.38,PAINT,-10.5,1.6,z);box(1.8,.45,3.3,PAINT,-10.5,3.4,0);box(2.2,.5,3.4,M.dark,-10.5,.25,0);
+  spin(cylZ(.26,2.6,M.steel,-11,2.15,0),.26);spin(cylZ(.26,2.6,M.steel,-10,2.15,0),.26);spin(cylZ(.26,2.6,M.steel,-10.5,2.68,0),.26);
+  for(const z of [-.8,.8]){const w=new THREE.Mesh(new THREE.TorusGeometry(.28,.04,8,24),red);w.rotation.x=Math.PI/2;w.position.set(-10.5,3.85,z);add(w);box(.06,.25,.06,M.steel,-10.5,3.72,z);}
+  motor(-10.5,1.6,-2.4,1.1,.4);
   strip(-9.5,-8.4,2.4);
-  /* 1번 루프 구덩이 */
-  box(3.6,.06,3.6,M.black,-7,.04,0);loop1=loopMesh(-8.6,-5.4,2.4);
-  /* AI 카메라 문형 */
+  /* 1번 루프 구덩이 + 난간 */
+  box(3.6,.06,3.6,M.black,-7,.04,0);loop1=loopMesh(-8.6,-5.4,2.4);rail(-8.8,-5.2,2.05);rail(-8.8,-5.2,-2.05);
+  /* 사이드 가이드(세로 롤) */
+  for(const z of [-.85,.85]){spin(add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.5,16),M.steel),{})),.09).position.set(-4.6,2.5,z);box(.4,.4,.3,PAINT,-4.6,2.1,z+(z>0?.25:-.25));}
+  /* AI 카메라 문형 + 조명 */
   box(.25,4.6,.25,M.yellow,-2.6,2.3,-2.2);box(.25,4.6,.25,M.yellow,-2.6,2.3,2.2);box(.3,.3,4.7,M.yellow,-2.6,4.6,0);
   for(const z of [-1,1])box(.5,.4,.5,M.black,-2.6,4.3,z);
+  {const lt=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xe0f2fe,emissiveIntensity:1.6});box(.12,.06,3.6,lt,-2.35,4.42,0);box(.12,.06,3.6,lt,-2.85,4.42,0);}
   strip(-5.3,-.9,2.4);
-  box(2.6,3.2,3.4,PAINT,0,1.6,0);box(3,.35,3.8,M.dark,0,3.35,0);for(let i=0;i<9;i++)cylZ(.32,.08,M.steel,0,2.4,-1.4+i*.35);
+  /* 슬리터: 좌우 하우징, 위·아래 아버(축), 칼날+고무 링(개수 = 이 코일 줄 수), 구동 모터·유니버설 축, 칼날 덮개 */
+  for(const z of [-1.95,1.95]){for(const dx of [-.62,.62])box(.36,3.9,.55,PAINT,dx,1.95,z);box(1.6,.5,.55,PAINT,0,.25,z);box(1.6,.35,.55,PAINT,0,3.72,z);box(.9,.62,.6,M.steel,0,2.4,z);box(.5,1.2,.08,M.dark,0,1.1,z+(z>0?.3:-.3));} /* 하우징: 창처럼 열린 틀(칼날이 보이게) */
+  box(1.6,.45,4.4,PAINT,0,3.95,0);
+  ARB.top=spin(cylZ(.13,4.4,M.steel,0,2.62,0),.13);ARB.bot=spin(cylZ(.13,4.4,M.steel,0,2.18,0),.13);
+  box(1.2,.9,1.1,PAINT,0,2.4,-3.0);motor(0,2.4,-4.2,1.3,.5);
+  for(const y of [2.62,2.18]){const u=cylZ(.07,.9,M.steel,0,y,-2.45);}
+  {const cov=new THREE.MeshStandardMaterial({color:0xf2c230,metalness:.2,roughness:.5,transparent:true,opacity:.35});box(1.3,.08,3.4,cov,-.15,3.3,0);}
+  /* 스크랩(양쪽 끝 트림) 감개 */
+  box(.8,1.3,.8,PAINT,1.7,.65,2.75);spin(cylZ(.45,.3,M.steel,1.7,1.75,2.75),.45);box(1.6,.04,.12,M.steel,.9,2.3,2.15).rotation.y=-.5;
   /* 2번 루프 */
-  box(3,.06,3.6,M.black,4.2,.04,0);loop2=loopMesh(2.8,5.6,2.4);
-  /* 텐션 스탠드 */
-  box(2,2.6,3,PAINT,8,1.3,0);cylZ(.3,2.6,M.steel,7.6,2.7,0);cylZ(.3,2.6,M.steel,8.4,2.7,0);
-  for(let i=0;i<6;i++)strip(5.7,11.6,2.4,.22).position.z=-1.3+i*.52;
-  /* 리코일러 */
-  box(1.4,3,.5,PAINT,12.5,1.5,-1.9);cylZ(.22,4,M.steel,12.5,2.4,0);
-  for(let i=0;i<6;i++){const m=add(new THREE.Mesh(new THREE.CylinderGeometry(1,1,.42,48),[coilSide,coilCap,coilCap]));m.rotation.x=Math.PI/2;m.position.set(12.5,2.4,-1.3+i*.52);rCoils.push(m);}
+  box(3,.06,3.6,M.black,4.2,.04,0);loop2=loopMesh(2.8,5.6,2.4);rail(2.6,5.8,2.05);rail(2.6,5.8,-2.05);
+  /* 세퍼레이터(띠 사이 원판) + 텐션 스탠드(위·아래 압착 패드, 유압 실린더) */
+  for(const z of [-1.9,1.9])box(.35,3.4,.35,PAINT,6.3,1.7,z);box(.35,.35,4.1,PAINT,6.3,3.4,0);SEPG.position.set(6.3,2.62,0);
+  box(2.2,1.6,3.2,PAINT,8,.8,0);box(2.2,.35,3.2,M.dark,8,1.8,0);box(1.9,.18,2.6,rub,8,2.3,0);box(1.9,.18,2.6,rub,8,2.52,0);box(2.2,.35,3.2,PAINT,8,3.0,0);
+  for(const z of [-1,0,1]){cylZ(.12,.01,M.steel,8,3.6,z);const c=add(new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.8,16),M.steel));c.position.set(8,3.55,z);}
+  box(2.4,.3,.5,PAINT,8,3.95,0);
+  spin(cylZ(.3,2.6,M.steel,9.4,2.55,0),.3);
+  /* 리코일러: 기어박스+모터, 맨드릴, 오버암 세퍼레이터, 코일카 */
+  box(2.6,.5,4,M.dark,12.5,.25,0);box(2,3.4,1.1,PAINT,12.5,1.7,-2.4);motor(12.5,2.4,-3.7,1.4,.5);cylZ(.22,3.4,M.steel,12.5,2.4,-.5);
+  box(.3,3.8,.3,PAINT,10.9,1.9,-2.2);box(.3,.3,2.6,PAINT,10.9,3.75,-1);RSEPG.position.set(10.9,3.4,0);
+  box(1.6,.45,1.3,M.dark,12.5,.72,1.4);
+  /* 조작반 */
+  box(1.6,1.05,.8,M.gray,-.2,.52,3.2);{const tp=box(1.6,.08,.9,M.gray,-.2,1.12,3.1);tp.rotation.x=-.45;box(.9,.4,.02,glassP,-.35,1.18,3.06).rotation.x=-.45;}
+  for(let i=0;i<6;i++){const c=[0x22c55e,0xef4444,0xf59e0b][i%3];const b=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,12),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.6}));b.position.set(.25+(i%2)*.18,1.2,3.0+Math.floor(i/2)*.12);LGX.push(b);scene.add(b);}
+  rail(-1.4,1.0,3.75);
 }else{
   strip(-14,-9.6,2.2);
   box(4.2,3,3.4,PAINT,-8,1.5,0);box(4.6,.4,3.8,M.dark,-8,3.2,0);for(let i=0;i<7;i++)cylZ(.22,2.8,M.steel,-9.6+i*.53,i%2?2.05:2.35,0);
@@ -421,13 +463,13 @@ function updateYard(s){
   W.forEach((x,i)=>{const [gx,gy,gz]=WSLOT[i];
     const m=new THREE.Mesh(gMother,[coilSide,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,gy,gz);m.castShadow=true;YARD.add(m);
     for(const dz of [-.3,.3]){const b=new THREE.Mesh(gBand,M.dark);b.position.set(gx,gy,gz+dz);YARD.add(b);}
-    const bd=badge(i+1,i===0?'#fbbf24':'#cbd5e1');bd.position.set(gx,gy,gz+.75);YARD.add(bd);});
+    const bd=badge(i+1,i===0?'#fbbf24':'#cbd5e1');bd.visible=VIEW==='all';bd.position.set(gx,gy,gz+.75);YARD.add(bd);});
   if(W.length)for(const z of [-3.4,-4.6,-5.8,-7.0]){const sd=new THREE.Mesh(new THREE.BoxGeometry(3.4,.14,1.05),M.dark);sd.position.set(15,.07,z);YARD.add(sd);}
   /* 작업 완료 코일: 리코일러 뒤에 쌓기 — 1번이 방금 끝난 것 */
   const D=done.slice().reverse().slice(0,DSLOT.length);
   D.forEach((x,i)=>{const [gx,gy,gz]=DSLOT[i];const n=Math.min(x.n||6,16), wid=1.0, t=wid/n*.74;
     for(let j=0;j<n;j++){const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,t,32),[matDone,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,gy,gz-wid/2+(j+.5)*wid/n);m.castShadow=true;YARD.add(m);}
-    const bd=badge(i+1,ngCol(x.ng));bd.position.set(gx,gy,gz+.65);YARD.add(bd);});
+    const bd=badge(i+1,ngCol(x.ng));bd.visible=VIEW==='all';bd.position.set(gx,gy,gz+.65);YARD.add(bd);});
   if(D.length)for(const z of [-3.4,-4.6,-5.8,-7.0]){const sd=new THREE.Mesh(new THREE.BoxGeometry(3.2,.14,1.05),M.dark);sd.position.set(-12.5,.07,z);YARD.add(sd);}
   /* 큰 글씨 카드 */
   const today=DAY===dayOf(NOWK()), dl=today?'오늘':DAY.slice(5).replace('-','/');
@@ -445,6 +487,28 @@ function placeYard(){}
 const KPIB=()=>{const k=$('kpi');return k&&k.classList.contains('on')?k.getBoundingClientRect().bottom:90;};
 if(!IS2)YARD.visible=false;
 const lineStrips=LG.children.filter(o=>o.material===stripMat);
+/* 줄 수에 맞춰 칼날·자른 띠·세퍼레이터·리코일러 코일 다시 그림 (이 코일 그린ERP 가공 규칙 'W=N' 합) */
+let CUTN=0,CUTSPIN=[];const SW=1.5;
+function setCut(n){n=Math.max(2,Math.min(24,n|0));if(n===CUTN)return;CUTN=n;
+  for(const g of [CUTG,SEPG,RSEPG])for(const o of [...g.children]){g.remove(o);if(o.geometry)o.geometry.dispose();}
+  CUTSPIN=[];rCoils=[];const knifeM=new THREE.MeshStandardMaterial({color:0xeef2f6,metalness:1,roughness:.1}), rub=new THREE.MeshStandardMaterial({color:0x22262b,roughness:.9});
+  const zs=[];for(let k=0;k<=n;k++)zs.push(-SW/2+k*SW/n);
+  const disc=(r,t,mat,x,y,z,grp)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,t,40),mat);m.rotation.x=Math.PI/2;m.position.set(x,y,z);m.castShadow=true;grp.add(m);return m;};
+  /* 칼날: 위·아래 축에 한 쌍씩, 칼날 사이 고무 링 */
+  zs.forEach((z,k)=>{const t=disc(.44,.035,knifeM,0,2.62,z-.012,CUTG),b=disc(.44,.035,knifeM,0,2.18,z+.012,CUTG);t.userData.r=b.userData.r=.44;CUTSPIN.push(t,b);});
+  for(let k=0;k<n;k++){const zc=(zs[k]+zs[k+1])/2,w=SW/n-.06;if(w>.02){for(const y of [2.62,2.18]){const m=disc(.31,w,rub,0,y,zc,CUTG);m.userData.r=.31;CUTSPIN.push(m);}}}
+  for(const z of [-SW/2-.35,SW/2+.35])for(const y of [2.62,2.18]){const m=disc(.3,.5,new THREE.MeshStandardMaterial({color:0x8d949c,metalness:.8,roughness:.3}),0,y,z,CUTG);m.userData.r=.3;CUTSPIN.push(m);}
+  /* 자른 띠 */
+  for(let k=0;k<n;k++){const zc=(zs[k]+zs[k+1])/2,w=SW/n*.9;for(const [x1,x2] of [[.6,2.8],[5.6,11.6]]){const m=new THREE.Mesh(new THREE.BoxGeometry(x2-x1,.03,w),stripMat);m.position.set((x1+x2)/2,2.4,zc);m.receiveShadow=true;CUTG.add(m);}}
+  /* 세퍼레이터 원판(띠 사이) */
+  {const sh=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,3.8,12),new THREE.MeshStandardMaterial({color:0xb8bec6,metalness:.9,roughness:.3}));sh.rotation.x=Math.PI/2;SEPG.add(sh);}
+  for(let k=1;k<n;k++){const m=disc(.3,.02,knifeM,0,0,zs[k],SEPG);m.userData.r=.3;CUTSPIN.push(m);}
+  {const sh=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.6,12),new THREE.MeshStandardMaterial({color:0xb8bec6,metalness:.9,roughness:.3}));sh.rotation.x=Math.PI/2;sh.position.z=-.2;RSEPG.add(sh);}
+  for(let k=0;k<=n;k++){const m=disc(.26,.02,knifeM,0,0,zs[k],RSEPG);m.userData.r=.26;CUTSPIN.push(m);}
+  /* 리코일러: 줄 수만큼 감긴 띠 코일 */
+  for(let k=0;k<n;k++){const zc=(zs[k]+zs[k+1])/2,w=SW/n*.9;const m=new THREE.Mesh(new THREE.CylinderGeometry(1,1,w,48),[coilSide,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(12.5,2.4,zc);m.castShadow=true;CUTG.add(m);rCoils.push(m);}
+}
+setCut(6);
 /* 흐름 방향 화살표 */
 {const am=new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0ea5e9,emissiveIntensity:.6});
  for(let x=-12;x<=12;x+=6){const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(-.9,.6);sh.lineTo(-.6,0);sh.lineTo(-.9,-.6);sh.lineTo(0,0);
@@ -453,13 +517,13 @@ const lineStrips=LG.children.filter(o=>o.material===stripMat);
 /* ===================== DOM 장비 카드 ===================== */
 const cards=EQS.map(e=>{e.x*=1;const el=document.createElement('div');el.className='eq';el.innerHTML='<div class="b"><div class="t"><i></i>'+esc(e.name)+'</div><div class="v">'+e.vals.map(v=>'<div><span>'+esc(v[0])+'</span><b data-k="'+v[1]+'">-</b></div>').join('')+'</div></div>';document.body.appendChild(el);el.addEventListener('click',()=>openEq(e.id));return {e,el,pos:new THREE.Vector3(e.x*FLIP,e.y,e.id==='all'?0:(e.z||0))};});
 const v3=new THREE.Vector3();
-function place(){const W=innerWidth,H=innerHeight;for(const c of cards){v3.copy(c.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>500&&x<W-80&&y>KPIB()+60&&y<H-250;c.el.style.display=vis?'block':'none';c.el.style.left=x+'px';c.el.style.top=y+'px';}if(IS2)placeYard();}
+function place(){const W=innerWidth,H=innerHeight;for(const c of cards){v3.copy(c.pos).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;const vis=v3.z<1&&x>440&&x<W-200&&y>KPIB()+60&&y<H-250;c.el.style.display=vis?'block':'none';c.el.style.left=x+'px';c.el.style.top=y+'px';}if(IS2)placeYard();}
 const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')return esc(val);const e=EQS.flatMap(q=>q.vals).find(v=>v[1]===k);const u=e?e[2]:'';const d=(k==='cyc'||k==='load')?1:0;return fmt(val,d)+(u?'<u>'+u+'</u>':'');};
 
 /* ===================== 화면 갱신 ===================== */
 let SNAP=null,OPEN=null;
 function paint(){
-  const s=SNAP=snapshot(T);if(IS2)updateYard(s);
+  const s=SNAP=snapshot(T);if(IS2){updateYard(s);const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const rs=ERP.filter(r=>r.p===cc);if(rs.length)n=stripsOf(rs[rs.length-1].r);}setCut(n||6);}
   const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'가동 중':s.st==='stop'?'정지 (전원 켜짐)':'꺼짐 · 기록 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
   $('age').textContent=LIVE?(lastRowT?'마지막 기록 '+Math.max(0,Math.round((NOWK()-lastRowT)/1000))+'초 전':'기록 없음'):(DAY||'')+' 다시 보기';
@@ -563,7 +627,7 @@ function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').class
   const rows=cur?ROWS.filter(r=>r.ts>=cur.a&&r.ts<=Math.min(cur.b,T)&&(IS2?r.lsv>0:r.pps>0)):[];
   const stat=k=>{const a=rows.map(r=>r[k]).filter(v=>v!=null&&isFinite(v));if(!a.length)return ['-','-','-'];const mn=Math.min(...a),mx=Math.max(...a),av=a.reduce((p,q)=>p+q,0)/a.length;return [fmt(mn),fmt(av,1),fmt(mx)];};
   $('pb').innerHTML='<div class="lead">'+esc(e.desc)+'</div><table><thead><tr><th>값</th><th class="n">지금</th><th class="n">이 코일 최소</th><th class="n">평균</th><th class="n">최대</th></tr></thead><tbody>'+
-    e.vals.map(v=>{const raw=['t34','ng','unrev','dlast','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
+    e.vals.map(v=>{const raw=['kn','t34','ng','unrev','dlast','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
       return '<tr><td>'+esc(v[0])+(v[3]?' <span class="unk">단위 미확인 · PLC 원값</span>':'')+'</td><td class="n">'+(s.fresh?fv(v[1],s.v[v[1]]):'-')+'</td><td class="n">'+st[0]+'</td><td class="n">'+st[1]+'</td><td class="n">'+st[2]+'</td></tr>';}).join('')+'</tbody></table>'+
     (id==='cam'&&cur?(()=>{const ds=(EXTRA.det||[]).filter(x=>x.c===cur.c&&x.ts<=T).slice(-9).reverse();const lenAt=ts=>{const i=rowAt(ts);return i>=0?ROWS[i].len:null;};return '<div class="lead"><b>이 코일 최근 검출</b> (사람 확인 전 · 누르면 크게)</div>'+(ds.length?'<div class="dets">'+ds.map(x=>'<a href="'+esc(x.img||'#')+'" target="_blank" rel="noopener">'+(x.img?'<img loading="lazy" src="'+esc(x.img)+'" alt="">':'')+hms(x.ts)+' · '+esc(x.cls)+(lenAt(x.ts)!=null?' · '+fmt(lenAt(x.ts))+'m':'')+'</a>').join('')+'</div>':'<div class="lead">없음</div>');})():'')+
     '<div class="lead" style="font-size:13px;color:var(--mute)">'+(cur?'통계는 이 코일에서 라인이 움직인 기록만 ('+fmt(rows.length)+'개, '+hm(cur.a)+'부터 지금 시각까지).':'작업 중인 코일이 없어 통계 없음.')+' 출처: '+(IS2?'슬리터2 PLC(plc_data)':'레벨링 PLC(LEVELING_DATA)')+(id==='cam'?' · AI 검사 서버(vims)':'')+(id==='unc'&&!IS2?' · 텐션 화면 판독(ai_tension_readings)':'')+(id==='laser'?' · 평탄도 장비(flatness_plate), 라인 정지 중 기록 제외. 측정 기록 수는 PLC 절단 판 수('+fmt(s.v.sheets)+'장)와 1:1이 아닙니다(레이저가 못 본 판·한 판에 여러 기록).':'')+'</div>';
@@ -590,7 +654,18 @@ $('bplay').addEventListener('click',()=>{if(LIVE){goReplay();const c=COILS[0];T=
 $('bspd').addEventListener('click',()=>{SPD=SPD===60?300:SPD===300?10:60;$('bspd').textContent='×'+SPD;});
 /* ===================== 그리기 ===================== */
 const clock=new THREE.Clock();let acc=0;
-function tick(){const dt=Math.min(.1,clock.getDelta());controls.update();
+/* 시점: 전체 / 장비 가까이 (거울 뒤집힌 화면 좌표) */
+const VIEWS=[['all','전체',null],['unc','언코일러',-15,[-4,4.6,7.2],[0,2.2,0]],['r3','교정 롤',-10.5,[-3,4.4,6],[0,2.4,0]],['sl','슬리터 칼날',0,[-3.4,3.9,3.2],[0,2.35,0]],['ten','텐션 스탠드',7,[-3.4,4.2,6],[0,2.3,0]],['rec','리코일러',12.5,[3,4.6,7],[0,2.3,0]]];
+const VHOME={p:camera.position.clone(),t:controls.target.clone()};let VT=null,VIEW='all';
+function setView(k){VIEW=k;const v=VIEWS.find(x=>x[0]===k);let p,t;if(!v||!v[2]&&v[2]!==0){p=VHOME.p.clone();t=VHOME.t.clone();}else{const wx=v[2]*FLIP;p=new THREE.Vector3(wx+v[3][0]*-FLIP,v[3][1],v[3][2]);t=new THREE.Vector3(wx+v[4][0],v[4][1],v[4][2]);}
+  VT={p0:camera.position.clone(),t0:controls.target.clone(),p,t,s:performance.now()};document.body.classList.toggle('close',k!=='all');for(const o of YARD.children)if(o.isSprite)o.visible=k==='all';
+  for(const b of $('views').querySelectorAll('button'))b.classList.toggle('on',b.dataset.k===k);}
+$('views').innerHTML='<div class="vh">보기</div>'+VIEWS.map(v=>'<button data-k="'+v[0]+'">'+v[1]+'</button>').join('');
+if(Q.get('view'))setTimeout(()=>setView(Q.get('view')),300);
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.k);});
+function tick(){const dt=Math.min(.1,clock.getDelta());
+  if(VT){const f=Math.min(1,(performance.now()-VT.s)/900),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;camera.position.lerpVectors(VT.p0,VT.p,e);controls.target.lerpVectors(VT.t0,VT.t,e);if(f>=1)VT=null;}
+  controls.update();
   if(PLAY&&!LIVE){T+=dt*1000*SPD;if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
   const s=SNAP;
   if(s){const v=s.v,run=s.st==='run';
@@ -598,6 +673,7 @@ function tick(){const dt=Math.min(.1,clock.getDelta());controls.update();
     for(const m of lineStrips)m.material.map.offset.y-=dt*speed/60*(PLAY?Math.min(SPD,5):1)*.3;
     if(IS2){const R=Math.max(.45,Math.min(1.75,(v.uad||400)/1000));uCoil.scale.set(R,1,R);uCoil.rotation.y+=run?dt*speed/60/R:0;
       const r2=Math.max(.3,Math.min(1.5,(v.rad||508)/1000));for(const m of rCoils){m.scale.set(r2,1,r2);m.rotation.y+=run?dt*speed/60/r2:0;}
+      for(const m of SPIN)m.rotation.y+=run?dt*speed/60/(m.userData.r||.3)*.5:0;for(const m of CUTSPIN)m.rotation.y+=run?dt*speed/60/(m.userData.r||.3)*.5:0;
       if(loop1)setLoop(loop1,Math.max(.05,Math.min(2.2,(v.l1||0)/100*2)));if(loop2)setLoop(loop2,Math.max(.05,Math.min(2.2,(v.l2||0)/100*2)));}
     else{uCoil.rotation.y+=run?dt*.4:0;
       if(plate){const mv=v.mov||0,cl=v.cutlen||3000;plate.scale.x=Math.max(.05,Math.min(1,mv/cl));plate.position.x=6+plate.scale.x*1.5;}
