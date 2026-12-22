@@ -60,15 +60,22 @@ def _bad(r, g, b):
     return False
 
 
-def extract(jpeg: bytes):
-    """JPEG 1장 → 단면 dict 또는 None. 순수 파이썬(넘파이 불필요), 1장 약 20~40ms."""
+def extract(jpeg: bytes, raw: bool = False):
+    """JPEG 1장 → 단면 dict 또는 None. 순수 파이썬(넘파이 불필요), 1장 약 20~40ms.
+
+    raw=True: 카메라 원본(덧그림 없음, 1280×938 등). 판정 그림(1280×720)은 원본을 세로로 줄인 것이라
+    (12/22 확인: 같은 순간 레이저 y 336 ↔ 438 = 720/938) 세로 범위·높이를 판정 그림 눈금으로 바꿔 돌려줌 → 예전 기록과 같은 px.
+    """
     if Image is None:
         return None
     im = Image.open(io.BytesIO(jpeg))
     im = im.convert("RGB")
+    if raw and im.size[0] > REF_W:      # 원본이 크면 1280 폭으로 줄여 읽음(1장 ~70ms 유지, 개발 PC CPU)
+        im = im.resize((REF_W, round(im.size[1] * REF_W / im.size[0])), Image.BILINEAR)
     W, H = im.size
     s = W / REF_W
-    x0, x1, y0, y1 = int(X0 * s), int(X1 * s), int(Y0 * s), min(H, int(Y1 * s))
+    vs = H / 720.0 if raw else s          # 세로 눈금: 원본은 판정 그림(720줄) 기준으로 맞춤
+    x0, x1, y0, y1 = int(X0 * s), int(X1 * s), int(Y0 * vs), min(H, int(Y1 * vs))
     if y1 - y0 < 20:
         return None
     crop = im.crop((x0, y0, x1, y1))
@@ -85,7 +92,7 @@ def extract(jpeg: bytes):
         for cy in range(h):
             i = (cy * w + cx) * 3
             r, g, b = buf[i], buf[i + 1], buf[i + 2]
-            if _bad(r, g, b):
+            if not raw and _bad(r, g, b):
                 colv.append(None)
                 bad.append(cy)
             else:
@@ -102,10 +109,11 @@ def extract(jpeg: bytes):
     nc = float(len(cols))
     rm = [v / nc for v in rowcnt]
     skip = set()
-    for cy in range(2, h - 2):
-        if rm[cy] - max(rm[cy - 2], rm[cy + 2]) > 45:
+    for cy in range(2, h - 2):   # 원본엔 상자선이 없음 — 곧은 레이저 선을 상자선으로 오인해 지우던 것(12/22) 막음
+        if not raw and rm[cy] - max(rm[cy - 2], rm[cy + 2]) > 45:
             skip.update((cy - 1, cy, cy + 1))
-    win = max(3, int(6 * s))
+    win = max(3, int(6 * vs))
+    lo = 150 if raw else 300              # 원본은 덧그림이 없고 바탕이 어두움(12/22 노출 낮춤: 바탕 ≈20, 레이저 ≈250)
     # 2) 열마다 밝기 가중 중심
     pts = []
     for cx in cols:
@@ -114,27 +122,29 @@ def extract(jpeg: bytes):
         for cy in range(h):
             if cy not in skip and colv[cy] > mx:
                 mx, my = colv[cy], cy
-        if mx < 300:
+        if mx < lo:
             pts.append((cx, None, mx))
             continue
-        th = mx * 0.72
+        # 원본은 선이 1~2줄로 얇아 72% 넘는 칸만 쓰면 줄 단위로 계단짐 → 바탕을 빼고 25% 넘는 칸 모두로 가운데(소수점) 구함
+        bgv = min(colv[max(0, my - win)], colv[min(h - 1, my + win)]) if raw else 0
+        th = bgv + (mx - bgv) * 0.25 if raw else mx * 0.72
         sw = sy = 0.0
         for cy in range(max(0, my - win), min(h, my + win + 1)):   # 가장 밝은 줄 근처만(상자선·반사 제외)
             v = colv[cy]
             if v >= th and cy not in skip:
-                sw += v
-                sy += v * cy
+                sw += v - bgv
+                sy += (v - bgv) * cy
         pts.append((cx, sy / sw if sw else None, mx))
     peaks = sorted(p[2] for p in pts if p[1] is not None)
     if len(peaks) < 20:
         return None
     ref = peaks[int(len(peaks) * 0.8)]
-    bright = max(330, ref * 0.55)
+    bright = max(lo + 30, ref * (0.3 if raw else 0.55))   # 원본은 판 양쪽 끝 선이 어두움(가운데 ≈250, 끝 ≈70)
     # 3) 판 구간: 밝고 이어지는 가장 긴 구간
     best, cur, miss = [], [], 0
     for p in pts:
         ok = p[1] is not None and p[2] >= bright
-        if ok and (not cur or abs(p[1] - cur[-1][1]) <= (3.0 + 1.5 * miss) * s):
+        if ok and (not cur or abs(p[1] - cur[-1][1]) <= (3.0 + 1.5 * miss) * vs):
             cur.append(p)
             miss = 0
         elif cur and miss < 3:      # 반사·얼룩으로 1~3열 놓쳐도 같은 판으로 이어 봄
@@ -156,7 +166,7 @@ def extract(jpeg: bytes):
         mys = sum(p[1] for p in core) / n
         sxx = sum((p[0] - mxs) ** 2 for p in core) or 1.0
         slope = sum((p[0] - mxs) * (p[1] - mys) for p in core) / sxx
-        keep = [p for p in core if abs((mys + slope * (p[0] - mxs)) - p[1]) <= 0.8 * s]
+        keep = [p for p in core if abs((mys + slope * (p[0] - mxs)) - p[1]) <= 0.8 * vs]
         if len(keep) < max(12, len(best) * 0.4) or len(keep) == len(core):
             break
         core = keep
@@ -173,9 +183,9 @@ def extract(jpeg: bytes):
         x_a, x_b = xs[j], xs[j + 1] if j + 1 < len(xs) else xs[j]
         f = 0.0 if x_b == x_a else (x - x_a) / (x_b - x_a)
         hb = hs[j + 1] if j + 1 < len(hs) else hs[j]
-        out.append((hs[j] + (hb - hs[j]) * f) / s)
+        out.append((hs[j] + (hb - hs[j]) * f) / vs)
     return {"x0": round((x0 + a) / s, 1), "x1": round((x0 + b) / s, 1), "h": [round(v, 2) for v in out],
-            "y": round((y0 + mys) / s, 1), "slope": round(slope, 5), "peak": round(ref / 3), "cols": len(best)}
+            "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best)}
 
 
 class Store:
@@ -292,19 +302,19 @@ class Sampler:
                 if not moving and not work_hours():
                     time.sleep(2)
                     continue
-                body, inf = self.ll.frame("flat", hq=True)
-                # 2026-12-20: 한줌이 작업 구간을 닫고 '유휴'로 두면(PAD 박스 시작 전·워치독 종료) 판정 그림이 안 나옴 →
-                # 라인이 돌아도 단면 0개(12/14 H3D2670647212 272판 전부, 12/17 13:53~15:14 233판). 그때는 카메라 원본으로 읽음.
-                src = "flat"
+                # 2026-12-22: 카메라 원본을 먼저 읽음. 판정 그림은 초록 맞춤선이 레이저 위에 겹치고(12/22 한줌 화면 바뀜·노출 낮춤 뒤
+                # 오늘 판 274장 중 233장 '레이저 없음'), 한줌이 '유휴'일 땐 아예 안 나옴(12/14·12/17). 원본이 없을 때만 판정 그림.
+                body, inf = self.ll.frame("flatraw", hq=True)
+                src = "raw"
                 if not body:
-                    body, inf = self.ll.frame("flatraw", hq=True)
-                    src = "raw"
+                    body, inf = self.ll.frame("flat", hq=True)
+                    src = "flat"
                 fa = inf.get("frameAt")
                 hsh = hashlib.md5(body).digest() if body else None
                 if body and fa and fa != self._last_frame_at and hsh != self._last_hash:   # 같은 그림을 두 번 받으면 건너뜀
                     self._last_frame_at, self._last_hash = fa, hsh
                     t = time.time()
-                    p = extract(body)
+                    p = extract(body, raw=(src == "raw"))
                     self.stat["ms"] = round((time.time() - t) * 1000)
                     if p:
                         ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
