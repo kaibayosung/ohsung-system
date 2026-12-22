@@ -20,8 +20,14 @@
    - 단면이 바뀌는 정도(판이 움직이면 레이저 모양이 변함)와 PLC 이송 여부가 가장 잘 맞는 시간 차이를 코일마다 찾는다(−3~+6초, 0.1초 간격).
      맞춤 정도가 약하면(평평한 판뿐이라 구분이 안 되면) 설정값(OHS_CUT_LAG_S, 기본 0) 사용 + 화면에 「미확인」.
 4) 절단 나이프 ~ 레이저 거리
-   - 레이저는 나이프보다 2m(OHS_CUT_CAM_MM, 현장 확인 12/11) 코일 쪽 → 레이저 아래 자리는 2m 더 보낸 뒤 나이프에 닿으므로
-     판 위치 = (나이프 기준 누적 길이 + 2,000mm). 지금 레이저가 보는 판은 아직 안 잘린 판(나이프에 걸린 판·그 다음 판)일 수 있음.
+   - 2026-12-22 사용자 정정: 레이저는 나이프 '뒤'(적재 쪽) 2m, 거기서 1m 더 가면 쌓임. → OHS_CUT_CAM_MM 기본 −2000(음수 = 나이프 뒤).
+     (12/11의 '코일 쪽 2m'는 잘못 전달된 것. 양수로 두면 예전 계산.)
+   - 나이프 뒤일 때 판 하나가 레이저를 지나는 방식(판 길이 L > 2m):
+     ① 붙어 있는 동안: 판 앞 끝 ~ (L−2m)까지는 아직 안 잘린 철판이 레벨러 이송으로 지나감 → 위치 = PLC 누적 − 2m
+     ② 절단하느라 멈춤: 레이저는 판 (L−2m) 자리에 서 있음
+     ③ 잘린 뒤: 나머지 2m는 컨베이어가 끌고 감(레벨러가 서도 계속 움직임) → 위치 = (L−2m) + 컨베이어 속도 × (재출발 뒤 시간)
+       컨베이어 속도는 PLC에 없음 → OHS_CONV_MM_S, 없으면 레벨러 정상 이송 속도로 가정(화면에 '가정' 표시).
+     12/10 AU01729A 카메라 기록 확인: 판마다 약 4.5초 '처진 상태'(오른쪽 끝 −1.4px)가 PLC 기준 판 앞 끝 도착(누적 2,000mm) ~ 절단 멈춤 끝과 맞음.
 5) 판 표면
    - 멈춘 동안 같은 자리를 수십 장 찍은 단면은 1장으로 합침(한 자리만 무겁게 보이지 않게).
    - 50mm 칸마다 실측 단면의 중앙값. 빈 칸은 150mm 이하만 이어 그리고, 그보다 긴 빈 곳은 '측정 없음'으로 남김(지어내지 않음).
@@ -47,6 +53,7 @@ _calib = {}       # 코일별 기준면·시간 차(진행 중 코일은 2분마
 _last_lag = {}    # 마지막으로 확실히 맞춘 카메라↔PLC 시간 차
 
 BIN_MM = 50
+NOISE_PX = 0.4        # 칸 흔들림(중앙 절대 편차×1.48) 기준: 이보다 크면 그 받침 상태에서 그 칸은 판정에 안 씀
 FILL_MAX_MM = 150
 LAG_RANGE = (-3.0, 6.0)
 
@@ -261,7 +268,7 @@ def sheets_of(tr, erp, live=False, cam_mm=0.0):
     sheets = []
     for i, c in enumerate(cuts):
         ln = c["cut"]
-        sheets.append({"i": i + 1, "t": c["t"], "end": c["at"], "start": c["at"] - ln, "cut": ln, "bx": c["b"]})
+        sheets.append({"i": i + 1, "t": c["t"], "t2": c.get("t2", c["t"]), "end": c["at"], "start": c["at"] - ln, "cut": ln, "bx": c["b"]})
     if live and cam_mm > 0:
         # 진행 중: 레이저는 칼날보다 cam_mm 앞 → 아직 안 잘린 판(칼날에 걸린 판, 그 다음 판)까지 레이저가 이미 보고 있음
         last = tr["cuts"][-1] if tr["cuts"] else None
@@ -476,20 +483,59 @@ def make_tmap(pairs):
     return f
 
 
+def conv_speed(tr):
+    """잘린 판을 끌고 가는 컨베이어 속도(mm/s). PLC에 없어 설정값, 없으면 레벨러 정상 이송 속도로 가정."""
+    v = _env_f("OHS_CONV_MM_S", 0)
+    return (v, True) if v > 0 else (tr["v"], False)
+
+
+def laser_pos(tr, tp, cam_mm, cut_t2=None, vc=None):
+    """PLC 시각 tp에 레이저 아래 있는 철판 자리(누적 좌표 mm)와 '붙어 있음' 여부. 판이 없으면 (None, None).
+    cam_mm > 0: 레이저가 나이프보다 코일 쪽(예전 가정). cam_mm < 0: 나이프 뒤 −cam_mm(12/22 사용자 확인)."""
+    pos = pos_at(tr, tp)
+    if cam_mm >= 0:
+        return pos + cam_mm, True
+    D = -cam_mm
+    cuts = tr["cuts"]
+    t2s = cut_t2 if cut_t2 is not None else [c["t2"] for c in cuts]
+    k = bisect.bisect_right(t2s, tp) - 1          # tp 전에 끝난 마지막 절단
+    last_end = cuts[k]["at"] if k >= 0 else None
+    c_att = pos - D
+    if last_end is None or c_att >= last_end:     # 레이저 아래가 아직 안 잘린 철판(레벨러 이송으로 움직임)
+        return c_att, True
+    # 잘린 판 k가 컨베이어로 지나가는 중
+    Lk = cuts[k]["cut"]
+    u = (Lk - D) + (vc or tr["v"]) * (tp - cuts[k]["t2"])
+    if 0 <= u <= Lk:
+        return last_end - Lk + u, False
+    return None, None
+
+
 def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     """단면마다 (판 위치 mm, 이동 중 여부). 판이 서 있는 동안(절단 중) 찍힌 단면은 뺌:
     12/10 실측 — 절단하느라 서 있는 3~4초 동안은 카메라 쪽 가장자리가 −1.2px 처지고 레이저 선 전체가 1px 내려감
     (판이 움직일 때는 0 근처) → 판 모양이 아니라 '서 있을 때 상태'라 모든 판 양 끝에 가짜 꺼짐이 생김."""
     out = []
-    still = 0
+    still = conv = gone = 0
     evs = [e[0] - 0.3 for e in events or []]
+    t2s = [c["t2"] for c in tr["cuts"]]
+    vc = conv_speed(tr)[0]
     for ts, x0, x1, y, h in P:
         tp = tmap(ts) if tmap else ts - lag
         if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
             continue
+        c, att = laser_pos(tr, tp, cam_mm, t2s, vc)
+        if c is None:                    # 잘린 판이 이미 지나갔고 다음 판 앞 끝은 아직 안 옴 → 레이저 아래 판 없음
+            gone += 1
+            continue
         k = bisect.bisect_right(evs, ts) - 1
-        stop = (k >= 0 and ts <= events[k][1] + 0.3) or speed_at(tr, tp) <= 40   # 카메라 멈춤 구간(앞뒤 0.3초) 또는 PLC 정지
-        c = pos_at(tr, tp) + cam_mm      # 레이저는 칼날보다 cam_mm 앞(코일 쪽) → 그 자리는 cam_mm 더 보낸 뒤 칼날에 닿음
+        in_ev = k >= 0 and ts <= events[k][1] + 0.3
+        if not att:                      # 컨베이어가 끄는 잘린 판: 레벨러가 서 있어도 움직임(PLC 정지로 빼지 않음)
+            conv += 1
+            # 단, 카메라가 '멈춤 모양'(절단 직후 처짐)을 보고 있으면 멈춤과 같이 다룸 — 12/10 실측: 재출발 뒤 약 1초까지 오른쪽 끝 −1.2px
+            stop = in_ev
+        else:
+            stop = in_ev or speed_at(tr, tp) <= 40   # 카메라 멈춤 구간(앞뒤 0.3초) 또는 PLC 정지
         if stop:
             still += 1
             if not sig:
@@ -501,6 +547,7 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     if stats is not None:
         stats["still"] = still
         stats["moving"] = len(out)
+        stats["conv"], stats["gone"] = conv, gone
     # 같은 자리(5mm 안) 연속 단면 → 중앙값 1개
     merged, grp = [], []
     def flush():
@@ -522,6 +569,56 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     return merged
 
 
+def _despike(P, thr=0.6, gap=1.0):
+    """한 장면에만 튄 칸 없애기(시간 방향 3장 중앙값). 철판 굴곡은 길이 방향 수백 mm라 연속 여러 장면에 이어서 보이는데,
+    레이저 선이 반사·흐림으로 한 장면만 1~3px 튀는 경우(12/22 녹화)가 판정 최대값을 만들던 것을 막음."""
+    if len(P) < 3:
+        return P
+    out = [P[0]]
+    for i in range(1, len(P) - 1):
+        a, b, c = P[i - 1], P[i], P[i + 1]
+        if b[0] - a[0] > gap or c[0] - b[0] > gap:
+            out.append(b)
+            continue
+        h = list(b[4])
+        ch = False
+        for j, (x, y, z) in enumerate(zip(a[4], b[4], c[4])):
+            m = sorted((x, y, z))[1]
+            if abs(y - m) > thr:
+                h[j] = m
+                ch = True
+        out.append((b[0], b[1], b[2], b[3], h) if ch else b)
+    out.append(P[-1])
+    return out
+
+
+def _phases(P, tr, cam_mm, tpf):
+    """단면마다 True(붙어 있는 판 앞쪽) / False(잘려서 컨베이어로 가는 판) / None(판 없음·계산 밖)."""
+    t2s = [c["t2"] for c in tr["cuts"]]
+    vc = conv_speed(tr)[0]
+    out = []
+    for p in P:
+        tp = tpf(p[0])
+        if tp < tr["T"][0] - 5 or tp > tr["T"][-1] + 5:
+            out.append(None)
+            continue
+        c, att = laser_pos(tr, tp, cam_mm, t2s, vc)
+        out.append(None if c is None else att)
+    return out
+
+
+def _sub_base(P0, base, bph, tr, cam_mm, tpf):
+    """기준면 빼기. bph=(앞쪽, 뒤쪽) 이면 단면이 어느 쪽인지에 따라 따로 뺌."""
+    if not bph:
+        return [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
+    ph = _phases(P0, tr, cam_mm, tpf)
+    out = []
+    for (ts, x0, x1, y, h), f in zip(P0, ph):
+        b = bph[0] if f is True else bph[1] if f is False else base
+        out.append((ts, x0, x1, y, [hv - bv for hv, bv in zip(h, b)]))
+    return out
+
+
 def coil_calc(coil, day, live=False):
     key = (coil, day)
     ttl = 4 if live else 300
@@ -539,7 +636,7 @@ def coil_calc(coil, day, live=False):
     if not tr:
         return None
     erp = erp_info(coil)
-    cam_mm = _env_f("OHS_CUT_CAM_MM", 2000)   # 절단 나이프 ~ 레이저 2m(현장 확인 12/11), 레이저가 코일 쪽
+    cam_mm = _env_f("OHS_CUT_CAM_MM", -2000)  # 나이프 ~ 레이저 2m, 레이저가 나이프 뒤(적재 쪽) — 12/22 사용자 확인(음수 = 나이프 뒤)
     sheets, boxes = sheets_of(tr, erp, live, cam_mm)
     P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
     lag_set = _env_f("OHS_CUT_LAG_S", -2.2)   # 12/10 AU01729A 실측 자동 맞춤 값(점수 1.05) — 코일마다 다시 맞춤
@@ -548,7 +645,8 @@ def coil_calc(coil, day, live=False):
     cal = _calib.get(key)
     if live and cal and time.time() - cal[0] < 120 and len(P0) >= 200:
         base, (lag, score, nch, sharp), use_lag, lag_ok = cal[1], cal[2], cal[3], cal[4]
-        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
+        bph = cal[5] if len(cal) > 5 else None
+        P = _sub_base(P0, base, bph, tr, cam_mm, lambda ts: ts - use_lag)
         P0 = None
     if P0 is not None and len(P) >= 200:
         n = len(P[0][4])
@@ -578,12 +676,24 @@ def coil_calc(coil, day, live=False):
         def _in_ev(ts):
             k = bisect.bisect_right(evs, ts) - 1
             return k >= 0 and ts <= events[k][1] + 0.5
-        mv = [p for p in P0 if not _in_ev(p[0]) and speed_at(tr, (tmap(p[0]) if tmap else p[0] - use_lag)) > 40]
-        src = mv if len(mv) >= 100 else P0
+        tpf = (lambda ts: tmap(ts)) if tmap else (lambda ts: ts - use_lag)
         n = len(P0[0][4])
+        bph = None
+        if cam_mm < 0:
+            # 나이프 뒤 레이저: 판 앞쪽(아직 붙어 레벨러에 잡힌 채 컨베이어 위로 내민 상태)과 뒤쪽(잘려서 컨베이어에 놓인 상태)은
+            # 받침이 달라 같은 판도 모양이 다르게 찍힘(12/22 녹화: 앞쪽 오른쪽 끝 −1.4px, 뒤쪽 양끝 +0.5px) → 기준면을 둘로 나눠 뺌
+            ph = _phases(P0, tr, cam_mm, tpf)
+            ga = [p for p, f in zip(P0, ph) if f is True and not _in_ev(p[0]) and speed_at(tr, tpf(p[0])) > 40]
+            gc = [p for p, f in zip(P0, ph) if f is False and not _in_ev(p[0])]
+            mv = ga + gc
+            if len(ga) >= 60 and len(gc) >= 60:
+                bph = (_smooth_w([_med([p[4][x] for p in ga]) for x in range(n)]), _smooth_w([_med([p[4][x] for p in gc]) for x in range(n)]))
+        else:
+            mv = [p for p in P0 if not _in_ev(p[0]) and speed_at(tr, tpf(p[0])) > 40]
+        src = mv if len(mv) >= 100 else P0
         base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
-        P = [(ts, x0, x1, y, [hv - bv for hv, bv in zip(h, base)]) for ts, x0, x1, y, h in P0]
-        _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok)
+        P = _sub_base(P0, base, bph, tr, cam_mm, tpf)
+        _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok, bph)
     # 멈춤 모양 = (멈춤 단면 중앙값) − (움직일 때 단면 중앙값), 열마다. 멈춤 단면에서 빼면 그 자리 판 모양 추정
     sig = None
     if events and len(P) >= 200:
@@ -597,6 +707,7 @@ def coil_calc(coil, day, live=False):
             n = len(P[0][4])
             sig = _smooth_w([_med([h[x] for h in stp]) - _med([h[x] for h in mvp]) for x in range(n)])
     st = {}
+    P = _despike(P)
     prof = assign(tr, P, use_lag, cam_mm, st, tmap, events, sig)
     starts = [s["start"] for s in sheets]
     per = {}
@@ -609,12 +720,55 @@ def coil_calc(coil, day, live=False):
         if 0 <= u <= s["cut"]:
             per.setdefault(s["i"], []).append((u, p[1], p[2], p[3]))
     skey = (coil, day, round(use_lag, 1), cam_mm, (anchor or {}).get("n"))
+    # 판 폭 중 레이저 선이 보인 비율(12/22 녹화 확인: 잘린 판이 컨베이어로 갈 때 판 왼쪽 약 1/3은 선이 안 보임 → 그 칸은 끝 값 유지라 '평평'처럼 보임)
+    Pw = P0 if P0 is not None else Praw
+    ws = sorted(x1 - x0 for ts, x0, x1, y, h in Pw) if Pw else []
+    full = ws[int(len(ws) * 0.85)] if len(ws) >= 50 else None
+    wmap = {round(ts, 2): (x1 - x0) for ts, x0, x1, y, h in Pw} if full else {}
+    # 칸마다 '선이 실제로 보였나' 표시: 판 폭(넓게 보인 단면들의 x0·x1 중앙값)을 64칸으로 나눠, 그 단면의 x0~x1 밖 칸은 측정 안 함
+    mk = {}
+    if full and Pw:
+        wide = [(x0, x1) for ts, x0, x1, y, h in Pw if x1 - x0 >= full * 0.95]
+        if len(wide) >= 20:
+            A, B = _med([w[0] for w in wide]), _med([w[1] for w in wide])
+            n = len(Pw[0][4])
+            cx = [A + (B - A) * j / (n - 1) for j in range(n)]
+            for ts, x0, x1, y, h in Pw:
+                if x1 - x0 < full * 0.9:
+                    mk[round(ts, 2)] = [x0 + 4 <= x <= x1 - 4 for x in cx]   # 보인 구간 끝 바로 옆 칸도 믿지 않음
+    # 받침 상태별로 칸마다 흔들림이 너무 큰 칸(12/22 녹화: 판 앞쪽 오른쪽 끝 5칸 표준편차 0.7~0.9px)은 판정에 쓰지 않음
+    noisy = {}
+    if cam_mm < 0 and len(P) >= 200:
+        tpf2 = (lambda ts: tmap(ts)) if tmap else (lambda ts: ts - use_lag)
+        ph2 = _phases(P, tr, cam_mm, tpf2)
+        n = len(P[0][4])
+        for f in (True, False):
+            g = [p[4] for p, q in zip(P, ph2) if q is f]
+            if len(g) >= 60:
+                sd = []
+                for j in range(n):
+                    col = [h[j] for h in g]
+                    m = _med(col)
+                    sd.append(1.4826 * _med([abs(v - m) for v in col]))
+                noisy[f] = [x > NOISE_PX for x in sd]
+        if noisy:
+            for (ts, x0, x1, y, h), q in zip(P, ph2):
+                bad = noisy.get(q)
+                if bad and any(bad):
+                    k = round(ts, 2)
+                    base_m = mk.get(k) or [True] * n
+                    mk[k] = [a and not b for a, b in zip(base_m, bad)]
     for s in sheets:
         s["prof"] = per.get(s["i"], [])
+        s["_mask"] = {round(p[2], 2): mk[round(p[2], 2)] for p in s["prof"] if round(p[2], 2) in mk}
         s.update(_summary(s, skey))
+        if full:
+            wv = sorted(min(1.0, wmap.get(round(p[2], 2), full) / full) for p in s["prof"])
+            s["wcov"] = round(wv[len(wv) // 2], 2) if wv else None
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
+           "conv": {"n": st.get("conv", 0), "gone": st.get("gone", 0), "v": round(conv_speed(tr)[0]), "set": conv_speed(tr)[1]} if cam_mm < 0 else None,
            "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
@@ -684,6 +838,9 @@ def _grid(s, smooth=True, fill_all=True):
     N = len(pr[0][1]) if pr else C["N"]
     us = [p[0] for p in pr]
     grid, have, filled = [], [], []
+    mm = s.get("_mask") or {}
+    masks = [mm.get(round(p[2], 2)) for p in pr] if mm else None
+    s["_gok"] = None          # 줄마다 실제로 본 칸(폭 일부만 측정된 판). 판정 최대값은 이 칸에서만 고름
     if smooth:
         hs = [_smooth_w(p[1]) for p in pr]
         for k in range(nb):
@@ -697,8 +854,28 @@ def _grid(s, smooth=True, fill_all=True):
                 filled.append(0)
                 continue
             ws = [math.exp(-0.5 * ((us[x] - c) / SIG_MM) ** 2) * math.sqrt(abs(pr[x][3])) * (1.0 if pr[x][3] > 0 else 0.5) for x in range(a, b)]
-            sw = sum(ws) or 1.0
-            grid.append([round(sum(w * hs[x][jj] for w, x in zip(ws, range(a, b))) / sw, 2) for jj in range(N)])
+            if not masks:
+                sw = sum(ws) or 1.0
+                grid.append([round(sum(w * hs[x][jj] for w, x in zip(ws, range(a, b))) / sw, 2) for jj in range(N)])
+            else:
+                # 폭 일부만 보인 단면은 안 보인 칸을 빼고 평균. 그 칸을 본 단면이 하나도 없으면 같은 줄 가장 가까운 측정 칸 값
+                row, okj = [], []
+                for jj in range(N):
+                    pw = [(w, x) for w, x in zip(ws, range(a, b)) if masks[x] is None or masks[x][jj]]
+                    sw = sum(w for w, x in pw)
+                    row.append(round(sum(w * hs[x][jj] for w, x in pw) / sw, 2) if sw > 0 else None)
+                    if sw > 0:
+                        okj.append(jj)
+                if s.get("_gok") is None:
+                    s["_gok"] = {}
+                s["_gok"][len(grid)] = set(okj)
+                if not okj:
+                    row = [round(sum(w * hs[x][jj] for w, x in zip(ws, range(a, b))) / (sum(ws) or 1.0), 2) for jj in range(N)]
+                else:
+                    for jj in range(N):
+                        if row[jj] is None:
+                            row[jj] = row[min(okj, key=lambda q: abs(q - jj))]
+                grid.append(row)
             have.append(inbin)
             nm = min((abs(us[x] - c) for x in range(a, b) if pr[x][3] > 0), default=None)
             filled.append(0 if nm is not None and nm <= 75 else 1)     # 75mm 안에 실측 단면이 있으면 '측정', 아니면 '예측'(빗금)
@@ -740,13 +917,16 @@ def _grid(s, smooth=True, fill_all=True):
     return grid, have, filled, nb, N
 
 
-def _gpeak(grid, filled, N):
+def _gpeak(grid, filled, N, gok=None):
     e = max(1, _edge())
     best = (0.0, 0, e)
     for k, r in enumerate(grid):
         if r is None or filled[k]:
             continue
+        ok = gok.get(k) if gok else None
         for j in range(e, N - e):
+            if ok is not None and j not in ok:
+                continue
             if abs(r[j]) > abs(best[0]):
                 best = (r[j], k, j)
     return best
@@ -766,7 +946,7 @@ def _summary(s, key=None):
     o = {"n": len(pr), "cov": round(cov, 2), "gap": round(max(gaps)) if pos else round(L)}
     if pr:
         g, hv, fl, nb2, N = _grid(s, True)
-        v = _gpeak(g, fl, N)[0]
+        v = _gpeak(g, fl, N, s.get("_gok"))[0]
         o.update(hmax=round(v, 2), lv=_lv(v))
     if ck and not s.get("partial"):
         if len(_sumcache) > 5000:
@@ -840,7 +1020,7 @@ def surface(res, i, smooth=True):
            "fed": round(s["fed"]) if s.get("partial") else None,
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
            "pos": [round(p[0]) for p in sorted(pr) if p[3] > 0], "posStop": [round(p[0]) for p in sorted(pr) if p[3] < 0],
-           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "gap": s["gap"],
+           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     if not idx:
@@ -855,7 +1035,7 @@ def surface(res, i, smooth=True):
     thr = max(_levels()[0], out["db"] + 0.2)
     out["regions"] = _regions(grid, filled, N, nb, L, thr, out["sides"])
     out["regionThr"] = round(thr, 2)
-    v, li, wi = _gpeak(grid, filled, N)
+    v, li, wi = _gpeak(grid, filled, N, s.get("_gok"))
     out["max"] = {"v": round(v, 2), "li": li, "wi": wi, "fromFront": round((li + 0.5) / nb * L), "level": _lv(v), "levelName": LV_NAME[_lv(v)]}
     zone = 0 if wi < N * 0.25 else 2 if wi > N * 0.75 else 1
     out["max"]["zone"] = zone
@@ -907,8 +1087,13 @@ def media_of(res, i):
     an = res.get("anchor")
     if an and not an.get("unused") and an.get("off") is not None:
         lag = an["off"]          # 판마다 맞춘 카메라−PLC 시각 차(중앙값)
-    ta = _time_at(tr, s["start"] - cam)    # 판 앞 끝이 레이저에 온 때 = 칼날 기준 위치가 (앞 끝 − 2m)일 때
+    ta = _time_at(tr, s["start"] - cam)    # 판 앞 끝이 레이저에 온 때(코일 쪽: 앞 끝 − 2m, 나이프 뒤: 앞 끝 + 2m를 보냈을 때)
     tb = _time_at(tr, s["end"] - cam)
+    if cam < 0 and s.get("t2") is not None:   # 나이프 뒤: 뒤 끝은 잘린 뒤 컨베이어로 2m 가서 지나감
+        vc = conv_speed(tr)[0]
+        tb = s["t2"] - cam / vc
+        if s["cut"] <= -cam or ta is None:     # 2m보다 짧은 판은 잘린 뒤에야 앞 끝이 옴
+            ta = s["t2"] + (-cam - s["cut"]) / vc
     if ta is None:
         return {"error": "이 판이 레이저를 지난 시각을 찾지 못했습니다"}
     ta += lag
@@ -943,7 +1128,7 @@ def sheet_list(res):
     out = []
     for s in res["sheets"]:
         out.append({"i": s["i"], "box": s["box"], "fromTop": s["fromTop"], "t": _ts(s["t"]), "cut": s["cut"], "partial": bool(s.get("partial")),
-                    "n": s["n"], "cov": s["cov"], "gap": s["gap"], "hmax": s.get("hmax"), "lv": s.get("lv"),
+                    "n": s["n"], "cov": s["cov"], "wcov": s.get("wcov"), "gap": s["gap"], "hmax": s.get("hmax"), "lv": s.get("lv"),
                     "fed": round(s["fed"]) if s.get("partial") else None})
     return out
 
@@ -967,8 +1152,14 @@ def meta(res):
     if not (an and not an.get("unused")):
       acc.append({"k": "lag", "ok": lg["ok"], "text": (f"카메라↔PLC 시간 차 {lg['used']:+.1f}초 (자동 맞춤, 점수 {lg['score']})" if lg["ok"]
                                                     else f"카메라↔PLC 시간 차: 이 코일은 아직 맞춤 전 → {lg['used']:+.1f}초 사용 ({'앞 코일에서 맞춘 값' if lg['used'] != lg['set'] else '설정값'})")})
-    acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
-                                                          else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
+    cv = res.get("conv") or {}
+    if res["camMm"] < 0:
+        acc.append({"k": "cam", "ok": True, "text": f"레이저 = 나이프 뒤 {-res['camMm']:,.0f} mm(12/22 사용자 확인): 판 앞쪽은 레벨러 이송, 잘린 뒤 나머지는 컨베이어로 지나감"})
+        acc.append({"k": "conv", "ok": bool(cv.get("set")), "text": (f"컨베이어 속도 {cv.get('v')} mm/s (설정값)" if cv.get("set")
+                    else f"컨베이어 속도 PLC에 없음 → 레벨러 이송 속도 {cv.get('v')} mm/s로 가정 — 판 뒤쪽 2m 위치는 추정")})
+    else:
+        acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
+                                                              else "카메라~절단 칼날 거리 미보정(0 mm) — 판 경계가 그만큼 밀려 있을 수 있음")})
     err = 80 if (an and not an.get("unused")) else round(tr["v"] * (0.3 if lg["ok"] else 1.0))   # 판마다 맞춤: 합성 시험 위치 오차 중앙 45~67mm
     return {"coil": res["coil"], "day": res["day"], "company": erp.get("company"), "spec": erp.get("spec"), "rule": erp.get("rule"),
             "wd": erp.get("wd"), "planTotal": erp.get("planTotal"), "estSheets": est, "done": done,

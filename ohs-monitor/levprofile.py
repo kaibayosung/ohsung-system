@@ -60,7 +60,55 @@ def _bad(r, g, b):
     return False
 
 
-def extract(jpeg: bytes, raw: bool = False):
+def _raw_cols(lum, cols, h, win, vs, glare):
+    """카메라 원본 열마다 레이저 선 세로 위치(소수점). 반환 [(열, y 또는 None, 대비)] — 대비 = 선 밝기 − 열 바탕(중앙값).
+    12/22 녹화 영상 실측: 노출을 낮춘 뒤 선이 가운데 바탕+120, 판 끝 +15~20 → 절대 밝기 대신 대비로 봄.
+    ① 열마다 가장 밝은 줄 → 대비 큰 열들의 중앙값 = 레이저 줄(y_ref). ② 그 줄 ±14px 안에서만 선을 찾음
+    (아래쪽 조명 반사·컨베이어 무늬를 선으로 잡지 않게). ③ 레이저 줄 ±6px 안이 하얗게 포화(4줄 이상)면 조명 반사 → 측정 안 함."""
+    first = []
+    for cx in cols:
+        colv = lum[cx]
+        bg = sorted(colv)[h // 2]
+        my = max(range(h), key=colv.__getitem__)
+        first.append(colv[my] - bg)
+        first[-1] = (my, colv[my] - bg)
+    good = sorted(m for m, c in first if c >= 60)
+    if len(good) < 10:
+        return None
+    yref = good[len(good) // 2]
+    band, gb = max(6, int(14 * vs)), max(3, int(6 * vs))
+    pts = []
+    for cx in cols:
+        colv = lum[cx]
+        a, b = max(0, yref - band), min(h, yref + band + 1)
+        if sum(1 for v in colv[max(0, yref - gb):yref + gb + 1] if v >= 690) >= 4:
+            glare.add(cx)
+            pts.append((cx, None, 0))
+            continue
+        bg = sorted(colv)[h // 2]
+        my = max(range(a, b), key=colv.__getitem__)
+        con = colv[my] - bg
+        if con < 36:
+            pts.append((cx, None, con))
+            continue
+        # 반사 덩어리 위쪽 끝을 선으로 잡지 않게: 레이저 선은 2~4줄 굵기, 반사는 밝은 줄이 세로로 넓게 이어짐(12/22 녹화: 선보다 17px 아래 반사 윗면)
+        wide = sum(1 for v in colv[a:b] if v >= bg + con * 0.5)
+        if con >= 150 and wide > max(8, int(8 * vs)):
+            glare.add(cx)
+            pts.append((cx, None, 0))
+            continue
+        th = bg + con * 0.25
+        sw = sy = 0.0
+        for cy in range(max(0, my - win), min(h, my + win + 1)):
+            v = colv[cy]
+            if v >= th:
+                sw += v - bg
+                sy += (v - bg) * cy
+        pts.append((cx, sy / sw if sw else None, con))
+    return pts
+
+
+def extract(jpeg: bytes, raw: bool = False, span=None):
     """JPEG 1장 → 단면 dict 또는 None. 순수 파이썬(넘파이 불필요), 1장 약 20~40ms.
 
     raw=True: 카메라 원본(덧그림 없음, 1280×938 등). 판정 그림(1280×720)은 원본을 세로로 줄인 것이라
@@ -116,47 +164,76 @@ def extract(jpeg: bytes, raw: bool = False):
     lo = 150 if raw else 300              # 원본은 덧그림이 없고 바탕이 어두움(12/22 노출 낮춤: 바탕 ≈20, 레이저 ≈250)
     # 2) 열마다 밝기 가중 중심
     pts = []
-    for cx in cols:
-        colv = lum[cx]
-        mx, my = 0, 0
-        for cy in range(h):
-            if cy not in skip and colv[cy] > mx:
-                mx, my = colv[cy], cy
-        if mx < lo:
-            pts.append((cx, None, mx))
-            continue
-        # 원본은 선이 1~2줄로 얇아 72% 넘는 칸만 쓰면 줄 단위로 계단짐 → 바탕을 빼고 25% 넘는 칸 모두로 가운데(소수점) 구함
-        bgv = min(colv[max(0, my - win)], colv[min(h - 1, my + win)]) if raw else 0
-        th = bgv + (mx - bgv) * 0.25 if raw else mx * 0.72
-        sw = sy = 0.0
-        for cy in range(max(0, my - win), min(h, my + win + 1)):   # 가장 밝은 줄 근처만(상자선·반사 제외)
-            v = colv[cy]
-            if v >= th and cy not in skip:
-                sw += v - bgv
-                sy += (v - bgv) * cy
-        pts.append((cx, sy / sw if sw else None, mx))
-    peaks = sorted(p[2] for p in pts if p[1] is not None)
+    glare = set()
+    if raw:
+        pts = _raw_cols(lum, cols, h, win, vs, glare)
+        if pts is None:
+            return None
+    else:
+        gsat = max(8, int(8 * vs))
+        for cx in cols:
+            colv = lum[cx]
+            # 12/22: 천장 조명이 움직이는 판에 비친 반사(하얗게 넓게 포화)가 레이저 선을 덮음 → 한줌 '이물질 의심'·'결함(빈 곳)'의 원인.
+            # 원본에서 포화 칸이 세로로 넓게 이어지면 그 열은 측정 안 함(높이로 잘못 읽지 않게) — 앞뒤 성한 열 사이를 이어서 봄
+            if raw and sum(1 for v in colv if v >= 690) >= gsat:
+                glare.add(cx)
+                pts.append((cx, None, 0))
+                continue
+            mx, my = 0, 0
+            for cy in range(h):
+                if cy not in skip and colv[cy] > mx:
+                    mx, my = colv[cy], cy
+            if mx < lo:
+                pts.append((cx, None, mx))
+                continue
+            # 원본은 선이 1~2줄로 얇아 72% 넘는 칸만 쓰면 줄 단위로 계단짐 → 바탕을 빼고 25% 넘는 칸 모두로 가운데(소수점) 구함
+            bgv = min(colv[max(0, my - win)], colv[min(h - 1, my + win)]) if raw else 0
+            th = bgv + (mx - bgv) * 0.25 if raw else mx * 0.72
+            sw = sy = 0.0
+            for cy in range(max(0, my - win), min(h, my + win + 1)):   # 가장 밝은 줄 근처만(상자선·반사 제외)
+                v = colv[cy]
+                if v >= th and cy not in skip:
+                    sw += v - bgv
+                    sy += (v - bgv) * cy
+            pts.append((cx, sy / sw if sw else None, mx))
+    if glare:                        # 반사 가장자리(번진 빛)도 선 위치를 끌어당김 → 양옆까지 측정 안 함
+        # 원본: 12/22 녹화에서 반사 옆 약 30px까지 선이 들려 보임(판 높이 +1px처럼) → 8열(≈32px). 판정 그림은 3열.
+        gi = {i for i, p in enumerate(pts) if p[0] in glare}
+        rng = range(-8, 9) if raw else (-3, -2, -1, 1, 2, 3)
+        for i in list(gi):
+            for d in rng:
+                if 0 <= i + d < len(pts):
+                    glare.add(pts[i + d][0])
+    peaks = sorted(p[2] for p in pts if p[1] is not None and p[0] not in glare)
     if len(peaks) < 20:
         return None
     ref = peaks[int(len(peaks) * 0.8)]
-    bright = max(lo + 30, ref * (0.3 if raw else 0.55))   # 원본은 판 양쪽 끝 선이 어두움(가운데 ≈250, 끝 ≈70)
+    # 원본: 세 번째 값 = 바탕 대비 밝기(대비). 노출을 낮춘 뒤 판 양쪽 끝 선은 바탕보다 15~20 정도만 밝음(가운데 ≈120)
+    bright = max(36, ref * 0.12) if raw else max(lo + 30, ref * 0.55)
     # 3) 판 구간: 밝고 이어지는 가장 긴 구간
-    best, cur, miss = [], [], 0
+    best, cur, miss, gl = [], [], 0, 0
     for p in pts:
+        if p[0] in glare:            # 반사 열: 끊지 않고 건너뜀(몇 열 건넜는지만 셈)
+            if cur:
+                gl += 1
+            continue
         ok = p[1] is not None and p[2] >= bright
-        if ok and (not cur or abs(p[1] - cur[-1][1]) <= (3.0 + 1.5 * miss) * vs):
+        if ok and (not cur or abs(p[1] - cur[-1][1]) <= (3.0 + 1.5 * miss + 0.15 * gl) * vs):
             cur.append(p)
-            miss = 0
+            miss, gl = 0, 0
         elif cur and miss < 3:      # 반사·얼룩으로 1~3열 놓쳐도 같은 판으로 이어 봄
             miss += 1
         else:
             if len(cur) > len(best):
                 best = cur
-            cur, miss = ([p] if ok else []), 0
+            cur, miss, gl = ([p] if ok else []), 0, 0
     if len(cur) > len(best):
         best = cur
     if len(best) < len(cols) * 0.35:
         return None
+    if raw and len(best) > 40:
+        # 원본: 구간 양 끝 몇 열은 선이 흐리거나 판 밖(컨베이어)으로 걸쳐 높이가 1~3px 튐(12/22 녹화) → 양끝 3열(≈12px) 버림
+        best = best[3:-3]
     # 4) 직선 맞춤(양 끝 5% 제외) → 높이
     k = max(1, int(len(best) * 0.05))
     core = best[k:-k] if len(best) > 2 * k + 5 else best
@@ -173,7 +250,11 @@ def extract(jpeg: bytes, raw: bool = False):
     xs = [p[0] for p in best]
     hs = [(mys + slope * (p[0] - mxs)) - p[1] for p in best]   # +면 위로 솟음
     # 5) 판 폭 전체를 N칸으로 다시 나눔(선형 보간)
+    # 12/22: 판 폭 중 선이 보인 구간만 64칸으로 늘리면, 컨베이어 구간처럼 왼쪽 1/4이 안 보이는 단면은 칸 번호가 다른 단면과 어긋남
+    # (같은 칸 = 판의 같은 자리가 아님) → span(판 실제 폭, 카메라 기준 px)을 주면 그 폭에 고정해 나누고, 안 보인 바깥은 끝 값 유지(wcov로 표시)
     a, b = xs[0], xs[-1]
+    if span and span[1] - span[0] > 50:
+        a, b = span[0] * s - x0, span[1] * s - x0
     out = []
     j = 0
     for t in range(N):
@@ -181,10 +262,12 @@ def extract(jpeg: bytes, raw: bool = False):
         while j < len(xs) - 2 and xs[j + 1] < x:
             j += 1
         x_a, x_b = xs[j], xs[j + 1] if j + 1 < len(xs) else xs[j]
-        f = 0.0 if x_b == x_a else (x - x_a) / (x_b - x_a)
+        f = 0.0 if x_b == x_a else min(1.0, max(0.0, (x - x_a) / (x_b - x_a)))
         hb = hs[j + 1] if j + 1 < len(hs) else hs[j]
         out.append((hs[j] + (hb - hs[j]) * f) / vs)
-    return {"x0": round((x0 + a) / s, 1), "x1": round((x0 + b) / s, 1), "h": [round(v, 2) for v in out],
+    return {"x0": round((x0 + xs[0]) / s, 1), "x1": round((x0 + xs[-1]) / s, 1), "h": [round(v, 2) for v in out],
+            "wcov": round(min(1.0, (xs[-1] - xs[0]) / max(1.0, b - a)), 2),
+            "glare": len([c for c in glare if best[0][0] <= c <= best[-1][0]]),
             "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best)}
 
 
@@ -278,6 +361,18 @@ class Sampler:
         self.stat = {"ok": 0, "miss": 0, "err": None, "running": False, "moving": None, "ms": None}
         self._last_frame_at = None
         self._last_hash = None
+        self._wide = []          # 최근 단면의 (x0, x1) — 판 실제 폭(고정 칸 나눔) 추정용
+
+    def span(self):
+        """판 실제 폭(카메라 px): 최근 600 단면 중 넓게 보인 것(폭 상위 30%)의 x0·x1 중앙값. 코일(판 폭)이 바뀌면 몇 분 안에 따라감."""
+        w = self._wide
+        if len(w) < 60:
+            return None
+        top = sorted(w, key=lambda r: r[1] - r[0])[int(len(w) * 0.7):]
+        xa = sorted(r[0] for r in top)[len(top) // 2]
+        xb = sorted(r[1] for r in top)[len(top) // 2]
+        self.stat["span"] = [xa, xb]
+        return (xa, xb)
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
@@ -314,13 +409,18 @@ class Sampler:
                 if body and fa and fa != self._last_frame_at and hsh != self._last_hash:   # 같은 그림을 두 번 받으면 건너뜀
                     self._last_frame_at, self._last_hash = fa, hsh
                     t = time.time()
-                    p = extract(body, raw=(src == "raw"))
+                    p = extract(body, raw=(src == "raw"), span=self.span() if src == "raw" else None)
                     self.stat["ms"] = round((time.time() - t) * 1000)
                     if p:
                         ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
                         self.store.add(ts, p)
                         self.last = dict(p, ts=ts)
                         self.stat["ok"] += 1
+                        if src == "raw":
+                            self._wide.append((p["x0"], p["x1"]))
+                            del self._wide[:-600]
+                        if p.get("glare"):   # 조명 반사로 일부 열을 건너뛴 단면 수(health에 보임)
+                            self.stat["glare"] = self.stat.get("glare", 0) + 1
                         if src == "raw":
                             self.stat["raw"] = self.stat.get("raw", 0) + 1
                     else:
