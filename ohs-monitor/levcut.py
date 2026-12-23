@@ -486,7 +486,11 @@ def make_tmap(pairs):
 def conv_speed(tr):
     """잘린 판을 끌고 가는 컨베이어 속도(mm/s). PLC에 없어 설정값, 없으면 레벨러 정상 이송 속도로 가정."""
     v = _env_f("OHS_CONV_MM_S", 0)
-    return (v, True) if v > 0 else (tr["v"], False)
+    if v > 0:
+        return v, True
+    if tr.get("vc_est"):
+        return tr["vc_est"], "est"      # 빈 벨트가 시작되는 시각(잘린 판 뒤 끝이 레이저를 지난 때)으로 잰 값
+    return tr["v"], False
 
 
 def laser_pos(tr, tp, cam_mm, cut_t2=None, vc=None):
@@ -505,10 +509,104 @@ def laser_pos(tr, tp, cam_mm, cut_t2=None, vc=None):
         return c_att, True
     # 잘린 판 k가 컨베이어로 지나가는 중
     Lk = cuts[k]["cut"]
-    u = (Lk - D) + (vc or tr["v"]) * (tp - cuts[k]["t2"])
+    rp = (tr.get("rear") or {}).get(k)
+    if rp and rp - cuts[k]["t2"] > 0.3:
+        # 카메라가 본 '빈 벨트 시작'(= 이 판 뒤 끝이 레이저를 지난 때)까지 남은 D를 고르게 나눔 — 컨베이어 속도 가정 없이
+        u = (Lk - D) + D * (tp - cuts[k]["t2"]) / (rp - cuts[k]["t2"])
+    else:
+        u = (Lk - D) + (vc or tr["v"]) * (tp - cuts[k]["t2"])
     if 0 <= u <= Lk:
         return last_end - Lk + u, False
     return None, None
+
+
+EDGE_TRIM = 14   # px — 판 끝에서 선이 끝나는 자리(가장자리 몇 열은 선 끝 번짐·판 끝 단면)라 판정에 쓰지 않음(약 30mm)
+
+
+def _belt_split(P):
+    """판 사이 빈 벨트 장면 골라내기. 12/23 확인: 레이저가 나이프 뒤 컨베이어 위라 잘린 판이 빠져나간 뒤 다음 판 앞 끝이
+    올 때까지(한 주기 10초 중 약 3초) 레이저가 빈 파란 벨트를 비춤. 벨트는 판보다 넓고(712px vs 572px) 무늬 없이 고르게 보여
+    선이 벨트 폭 끝까지 잡힘 → 이 장면을 판으로 넣으면 판 앞쪽에 벨트 모양(끝 꺼짐)이 들어가고, 판 폭 칸도 벨트 폭으로 잡힘.
+    반환: (판 장면만, 빈 벨트 구간 [(시작, 끝, 장면 수)], 정보) — 폭이 두 무리로 뚜렷이 나뉠 때만 나눔."""
+    if len(P) < 100:
+        return P, [], None
+    ws = [p[2] - p[1] for p in P]
+    bw = _pct(ws, 0.95)
+    if not bw or bw <= 0:
+        return P, [], None
+    belt = [w >= bw * 0.88 for w in ws]     # 판(벨트의 약 80%)과 벨트 사이 — 판 뒤 끝이 지나가는 순간처럼 섞인 장면도 뺌
+    frac = sum(belt) / len(belt)
+    rest = [w for w, b in zip(ws, belt) if not b]
+    if not rest or not (0.05 <= frac <= 0.6) or _med(rest) > bw * 0.9:
+        return P, [], None
+    gaps, cur = [], None
+    for p, b in zip(P, belt):
+        if b:
+            if cur and p[0] - cur[1] <= 1.5:
+                cur[1] = p[0]
+                cur[2] += 1
+            else:
+                if cur:
+                    gaps.append(tuple(cur))
+                cur = [p[0], p[0], 1]
+    if cur:
+        gaps.append(tuple(cur))
+    gaps = [g for g in gaps if g[2] >= 2]
+    return [p for p, b in zip(P, belt) if not b], gaps, {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)), "gaps": len(gaps)}
+
+
+def _arrive_times(tr, cam_mm):
+    """판마다 앞 끝이 레이저에 닿는 PLC 시각(나이프 뒤 D: 앞 절단 끝 위치 + D 를 보냈을 때) = 빈 벨트가 끝나는 때."""
+    D = -cam_mm
+    T, L = tr["T"], tr["L"]
+    out = []
+    for c in tr["cuts"]:
+        coord = c["at"] + D
+        i = bisect.bisect_left(L, coord)
+        if 0 < i < len(L) and L[i] > L[i - 1]:
+            out.append(T[i - 1] + (coord - L[i - 1]) / (L[i] - L[i - 1]) * (T[i] - T[i - 1]))
+    return out
+
+
+def gap_anchor(tr, gaps, cam_mm):
+    """빈 벨트 끝(카메라) ↔ 다음 판 앞 끝 도착(PLC) 짝짓기 + 빈 벨트 시작으로 컨베이어 속도 재기.
+    반환: (짝 [(카메라, PLC)], 시계 차 중앙값, 컨베이어 속도 mm/s 또는 None) 또는 None."""
+    if cam_mm >= 0 or len(gaps) < 6:
+        return None
+    ar = _arrive_times(tr, cam_mm)
+    if len(ar) < 6:
+        return None
+    ge = [g[1] for g in gaps]
+    off = []
+    for x in ge:
+        k = min(range(len(ar)), key=lambda i: abs(ar[i] - x))
+        if abs(ar[k] - x) <= 8:
+            off.append(x - ar[k])
+    if len(off) < 6:
+        return None
+    md = _med(off)
+    pairs, used = [], set()
+    for x in ge:
+        k = min(range(len(ar)), key=lambda i: abs(ar[i] + md - x))
+        if abs(ar[k] + md - x) <= 2.5 and k not in used:
+            used.add(k)
+            pairs.append((x, ar[k]))
+    pairs.sort()
+    if len(pairs) < 6:
+        return None
+    # 컨베이어 속도: 잘린 판 뒤 끝(절단 때 나이프 자리)이 D를 가서 레이저를 지나면 빈 벨트 시작
+    tm = make_tmap(pairs)
+    t2s = [c["t2"] for c in tr["cuts"]]
+    vs = []
+    for g in gaps:
+        tp = tm(g[0])
+        k = bisect.bisect_right(t2s, tp) - 1
+        if k >= 0 and tp - t2s[k] > 0.3:
+            v = -cam_mm / (tp - t2s[k])
+            if 150 <= v <= 3000:
+                vs.append(v)
+    vc = round(_med(vs)) if len(vs) >= 5 else None
+    return pairs, md, vc
 
 
 def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
@@ -638,7 +736,12 @@ def coil_calc(coil, day, live=False):
     erp = erp_info(coil)
     cam_mm = _env_f("OHS_CUT_CAM_MM", -2000)  # 나이프 ~ 레이저 2m, 레이저가 나이프 뒤(적재 쪽) — 12/22 사용자 확인(음수 = 나이프 뒤)
     sheets, boxes = sheets_of(tr, erp, live, cam_mm)
-    P = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+    Pall = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
+    P, gaps, binfo = _belt_split(Pall) if cam_mm < 0 else (Pall, [], None)
+    Pplate = P
+    ga = gap_anchor(tr, gaps, cam_mm) if gaps else None
+    if ga and ga[2] and not _env_f("OHS_CONV_MM_S", 0):
+        tr["vc_est"] = ga[2]
     lag_set = _env_f("OHS_CUT_LAG_S", -2.2)   # 12/10 AU01729A 실측 자동 맞춤 값(점수 1.05) — 코일마다 다시 맞춤
     base = None
     P0 = P
@@ -661,11 +764,25 @@ def coil_calc(coil, day, live=False):
         elif _last_lag.get("v") is not None:
             # 코일 시작 직후처럼 단면이 적으면, 앞서 확실히 맞춘 시간 차(장비 고유 값)를 이어 씀
             use_lag = _last_lag["v"]
-    Praw = P0 if P0 is not None else C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
-    events = detect_events(Praw)
-    mt = match_events(events, tr, Praw)
+    Praw = Pplate
+    events = [] if gaps else detect_events(Praw)
+    mt = None if gaps else match_events(events, tr, Praw)
     tmap, anchor = None, None
-    if mt and mt[2] and len(mt[0]) >= max(8, 0.6 * mt[2]):
+    if ga:
+        inr = sum(1 for x in _arrive_times(tr, cam_mm) if Praw and Praw[0][0] - ga[1] - 5 <= x <= Praw[-1][0] - ga[1] + 5)
+        if len(ga[0]) >= max(6, 0.6 * inr):
+            tmap = make_tmap(ga[0])
+            # 판마다 뒤 끝이 레이저를 지난 PLC 시각(빈 벨트 시작) — 절단 끝 뒤 0.3~8초 안의 첫 빈 벨트
+            t2s = [c["t2"] for c in tr["cuts"]]
+            rear = {}
+            for g in gaps:
+                tp = tmap(g[0])
+                k = bisect.bisect_right(t2s, tp) - 1
+                if k >= 0 and 0.3 < tp - t2s[k] < 8 and k not in rear:
+                    rear[k] = tp
+            tr["rear"] = rear
+        anchor = {"n": len(ga[0]), "cuts": inr, "off": round(ga[1], 1), "events": len(gaps), "belt": True, "vc": ga[2], **({} if tmap else {"unused": True})}
+    elif mt and mt[2] and len(mt[0]) >= max(8, 0.6 * mt[2]):
         tmap = make_tmap(mt[0])
         anchor = {"n": len(mt[0]), "cuts": mt[2], "off": round(mt[1], 1), "events": len(events)}
     elif events:
@@ -721,7 +838,7 @@ def coil_calc(coil, day, live=False):
             per.setdefault(s["i"], []).append((u, p[1], p[2], p[3]))
     skey = (coil, day, round(use_lag, 1), cam_mm, (anchor or {}).get("n"))
     # 판 폭 중 레이저 선이 보인 비율(12/22 녹화 확인: 잘린 판이 컨베이어로 갈 때 판 왼쪽 약 1/3은 선이 안 보임 → 그 칸은 끝 값 유지라 '평평'처럼 보임)
-    Pw = P0 if P0 is not None else Praw
+    Pw = Pall      # 빈 벨트 장면 포함: 칸 좌표(벨트 폭 = 저장된 단면의 칸 범위)와 판 장면의 보인 범위를 비교해 판 밖 칸을 뺌
     ws = sorted(x1 - x0 for ts, x0, x1, y, h in Pw) if Pw else []
     full = ws[int(len(ws) * 0.85)] if len(ws) >= 50 else None
     wmap = {round(ts, 2): (x1 - x0) for ts, x0, x1, y, h in Pw} if full else {}
@@ -735,7 +852,7 @@ def coil_calc(coil, day, live=False):
             cx = [A + (B - A) * j / (n - 1) for j in range(n)]
             for ts, x0, x1, y, h in Pw:
                 if x1 - x0 < full * 0.9:
-                    mk[round(ts, 2)] = [x0 + 4 <= x <= x1 - 4 for x in cx]   # 보인 구간 끝 바로 옆 칸도 믿지 않음
+                    mk[round(ts, 2)] = [x0 + EDGE_TRIM <= x <= x1 - EDGE_TRIM for x in cx]   # 보인 구간 끝 바로 옆 칸도 믿지 않음
     # 받침 상태별로 칸마다 흔들림이 너무 큰 칸(12/22 녹화: 판 앞쪽 오른쪽 끝 5칸 표준편차 0.7~0.9px)은 판정에 쓰지 않음
     noisy = {}
     if cam_mm < 0 and len(P) >= 200:
@@ -769,7 +886,7 @@ def coil_calc(coil, day, live=False):
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
            "conv": {"n": st.get("conv", 0), "gone": st.get("gone", 0), "v": round(conv_speed(tr)[0]), "set": conv_speed(tr)[1]} if cam_mm < 0 else None,
-           "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
+           "belt": binfo, "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
@@ -1146,7 +1263,10 @@ def meta(res):
     lg = res["lag"]
     an = res.get("anchor")
     if an and not an.get("unused"):
-        acc.append({"k": "anchor", "ok": True, "text": f"판마다 시각 맞춤: 카메라에 찍힌 '절단 멈춤' {an['n']}번 ↔ PLC 절단 {an['cuts']}번 짝지음(두 시계 차이 중앙값 {an['off']:+.1f}초) — 판 앞 끝·뒤 끝 기준 위치를 매 판 다시 맞춤"})
+        if an.get("belt"):
+            acc.append({"k": "anchor", "ok": True, "text": f"판마다 시각 맞춤: 판 사이 빈 벨트가 끝나는 때(다음 판 앞 끝 도착) {an['n']}번 ↔ PLC 판 {an['cuts']}장 짝지음(두 시계 차이 중앙값 {an['off']:+.1f}초), 판 뒤 끝은 빈 벨트가 시작되는 때로 맞춤"})
+        else:
+          acc.append({"k": "anchor", "ok": True, "text": f"판마다 시각 맞춤: 카메라에 찍힌 '절단 멈춤' {an['n']}번 ↔ PLC 절단 {an['cuts']}번 짝지음(두 시계 차이 중앙값 {an['off']:+.1f}초) — 판 앞 끝·뒤 끝 기준 위치를 매 판 다시 맞춤"})
     elif an:
         acc.append({"k": "anchor", "ok": False, "text": f"카메라 '절단 멈춤' {an['events']}번 찾았으나 PLC 절단과 짝이 부족 → 시간 차 방식 사용"})
     if not (an and not an.get("unused")):
@@ -1155,7 +1275,10 @@ def meta(res):
     cv = res.get("conv") or {}
     if res["camMm"] < 0:
         acc.append({"k": "cam", "ok": True, "text": f"레이저 = 나이프 뒤 {-res['camMm']:,.0f} mm(12/22 사용자 확인): 판 앞쪽은 레벨러 이송, 잘린 뒤 나머지는 컨베이어로 지나감"})
-        acc.append({"k": "conv", "ok": bool(cv.get("set")), "text": (f"컨베이어 속도 {cv.get('v')} mm/s (설정값)" if cv.get("set")
+        bl = res.get("belt")
+        if bl:
+            acc.append({"k": "belt", "ok": True, "text": f"판 사이 빈 벨트 장면 {round(bl['frac'] * 100)}% 빼고 계산(벨트 위 선 {bl['beltW']}px, 판 위 선 {bl['plateW']}px로 구분)"})
+        acc.append({"k": "conv", "ok": bool(cv.get("set")), "text": (f"컨베이어 속도 약 {cv.get('v')} mm/s (빈 벨트 시작 시각으로 잰 값)" if cv.get("set") == "est" else f"컨베이어 속도 {cv.get('v')} mm/s (설정값)" if cv.get("set")
                     else f"컨베이어 속도 PLC에 없음 → 레벨러 이송 속도 {cv.get('v')} mm/s로 가정 — 판 뒤쪽 2m 위치는 추정")})
     else:
         acc.append({"k": "cam", "ok": res["camSet"], "text": (f"절단 나이프 ~ 레이저 거리 {res['camMm']:,.0f} mm 반영(레이저가 코일 쪽)" if res["camSet"]
