@@ -891,6 +891,9 @@ def coil_calc(coil, day, live=False):
         if full:
             wv = sorted(min(1.0, wmap.get(round(p[2], 2), full) / full) for p in s["prof"])
             s["wcov"] = round(wv[len(wv) // 2], 2) if wv else None
+        # 12/23: 판 장면에서 실제로 읽힌 선 폭(px, 중앙값) — 화면에서 '옆 끝 측정 안 됨'을 판 폭(mm)과 비교해 판단
+        wp = sorted(wmap[round(p[2], 2)] for p in s["prof"] if round(p[2], 2) in wmap)
+        s["wpx"] = round(wp[len(wp) // 2]) if wp else None
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
@@ -1146,7 +1149,7 @@ def surface(res, i, smooth=True):
            "fed": round(s["fed"]) if s.get("partial") else None,
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
            "pos": [round(p[0]) for p in sorted(pr) if p[3] > 0], "posStop": [round(p[0]) for p in sorted(pr) if p[3] < 0],
-           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "gap": s["gap"],
+           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     if not idx:
@@ -1254,7 +1257,7 @@ def sheet_list(res):
     out = []
     for s in res["sheets"]:
         out.append({"i": s["i"], "box": s["box"], "fromTop": s["fromTop"], "t": _ts(s["t"]), "cut": s["cut"], "partial": bool(s.get("partial")),
-                    "n": s["n"], "cov": s["cov"], "wcov": s.get("wcov"), "gap": s["gap"], "hmax": s.get("hmax"), "lv": s.get("lv"),
+                    "n": s["n"], "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"], "hmax": s.get("hmax"), "lv": s.get("lv"),
                     "fed": round(s["fed"]) if s.get("partial") else None})
     return out
 

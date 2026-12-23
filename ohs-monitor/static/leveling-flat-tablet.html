@@ -220,8 +220,8 @@ let LV=[0.6,1.0,1.5,2.5];
 const lvOf=v=>{const a=Math.abs(v||0);let k=0;while(k<4&&a>=LV[k])k++;return k;};
 function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'low',w:'측정 없음'};
   const l=d.max.level??lvOf(d.max.v);if(d.trust==='low')return {k:'low',w:'측정 부족',l};
-  return l>=3?{k:'ng',w:'많이 휨',l}:l===2?{k:'warn',w:'주의',l}:{k:'ok',w:'괜찮음',l};}
-function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
+  return l>=3?{k:'ng',w:'많이 휨',l}:l===2?{k:'warn',w:'주의',l}:d.edgeMiss?{k:'low',w:'옆 끝 측정 안 됨',l}:{k:'ok',w:'괜찮음',l};}
+function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return {k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:p.edge?{k:'low',w:'옆 끝 측정 안 됨',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
 /* 12/21 사용자: "측정된 것만 보여줘 · 몇 번째 박스에서 몇 번째 장" — 측정된 판 = 판정 가능(trust 2). 판 이름 = 박스 N · M번째 장(PLC 박스 번호, 그 박스 안 순서) */
 const meas=p=>p&&p.trust===2;
 let BXK='',BXM=new Map();
@@ -419,7 +419,7 @@ $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b){ho
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,g:any?g:null};});}
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;

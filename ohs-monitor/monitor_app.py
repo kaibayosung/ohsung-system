@@ -1187,6 +1187,8 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
     return Response(content=raw, status_code=status, media_type="application/json", headers=h)
 
 
+_MM_PX = float(os.environ.get("OHS_LASER_MM_PX", "1.70"))   # 12/23 실측: 녹색 벨트 1,300mm = 레이저 선 764px
+_EDGE_MISS_MM = float(os.environ.get("OHS_EDGE_MISS_MM", "20"))  # 한쪽 옆 끝을 이만큼 넘게 못 읽으면 '옆 끝 측정 안 됨'
 _FILTER_MAX_PX = float(os.environ.get("OHS_FILTER_MAX_PX", "10"))
 _EDGE_ZONE = int(os.environ.get("OHS_FILTER_EDGE_CELLS", "8"))  # 판 옆 끝 칸 수(64칸 중, 약 15cm)
 
@@ -1313,6 +1315,15 @@ def _scan_trust(o):
     n, cov = o.get("n") or 0, o.get("cov") or 0
     o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 or not real else "ok")
     o["edgeTrim"] = EDGE_TRIM
+    # 12/23 사용자 확인(G26L170025B 판 전부 옆 끝 웨이브인데 대부분 '괜찮음'): 레이저가 판 옆 끝까지 못 읽으면
+    # 옆 끝은 측정 안 된 것 → '괜찮음'이 아니라 '옆 끝 측정 안 됨'. 판 폭(mm) ÷ _MM_PX 와 읽힌 폭(wpx)을 비교.
+    wpx, wd = o.get("wpx"), o.get("wd") or 0
+    if wpx and wd and _MM_PX > 0:
+        miss = (wd - wpx * _MM_PX) / 2
+        if miss > _EDGE_MISS_MM:
+            o["edgeMiss"] = {"mm": round(miss), "readMm": round(wpx * _MM_PX)}
+    elif wd:
+        o["edgeMiss"] = {"mm": None, "readMm": None}    # 읽힌 폭 기록 없음(옛 계산) → 옆 끝 확인 못 함
     if real and jumps >= 3 and jumps >= 0.2 * len(real):
         o["trust"] = "low" if o["trust"] == "ok" else o["trust"]
         o["stepErr"] = {"rows": jumps, "of": len(real)}
@@ -1479,7 +1490,8 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             meas = o.get("measured")
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
-                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0]
+                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
+                   1 if o.get("edgeMiss") else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
             if len(_MAP) > 20000:
@@ -1488,7 +1500,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
         plates.append(hit[1])
         buf.extend(hit[2])
     out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
-           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n"],
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge"],
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
@@ -1630,7 +1642,7 @@ def _verified(coil):
 
 
 def _coil_rows(coil, date):
-    """coilmap과 같은 계산·같은 캐시(_MAP). 판마다 [i, box, cut, t, max, lv, trust, filtered, measPct, n]."""
+    """coilmap과 같은 계산·같은 캐시(_MAP). 판마다 [i, box, cut, t, max, lv, trust, filtered, measPct, n, edge]."""
     sh, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=0)
     if sh.get("error"):
         return None, sh
@@ -1653,7 +1665,8 @@ def _coil_rows(coil, date):
             meas = o.get("measured")
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
-                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0]
+                   round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
+                   1 if o.get("edgeMiss") else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
         rows.append(hit[1])

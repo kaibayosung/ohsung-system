@@ -340,7 +340,7 @@ function mapKey(){return S.coil+'|'+S.day;}
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;
     for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,meas:p[ix('measPct')]||0,n:p[ix('n')]||0,g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,meas:p[ix('measPct')]||0,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,g:any?g:null};});}
 async function loadMap(){
   if(!S.coil)return;const key=mapKey();if(S.map&&S.map.key===key&&(S.map.done||S.map.busy))return;
   const done=S.sheets.filter(s=>!s.partial);if(!done.length){S.map={key,plates:[],done:true,nl:24,nw:8};S.ovDirty=true;return;}
