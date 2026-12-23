@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a3a6b">
+<title>레벨러 AI 헬퍼 · 상용</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<style>
+/* 레벨러 AI 헬퍼 상용 최종판 (/leveler) — 2026-12-23
+   모든 크기는 rem. html 글자 크기를 화면 크기에 맞춰 바꾸므로 가로 태블릿에서 스크롤 없이 한 화면에 들어온다. */
+:root{color-scheme:light;--navy:#1a3a6b;--blue:#2451a0;--amber:#f5a623;--ambbg:#fff4df;--ambtx:#7a4f00;--ink:#17233b;--sec:#46556f;--mut:#66748c;--line:#dfe5ef;--soft:#f4f6fb;--bg:#eef1f8;--ok:#1a7f46;--okbg:#e9f8f0;--okln:#bfe6cf;--warn:#b35a05;--warnbg:#fdf3e6;--bad:#cf2f1c;--badbg:#fdecea;--badln:#f3b6ad}
+*{box-sizing:border-box;min-width:0}
+html{font-size:min(1.25vw,1.9vh)}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Pretendard,'Noto Sans KR',system-ui,sans-serif;font-weight:700;line-height:1.35;font-size:1rem;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,tr:focus-visible{outline:.2rem solid var(--blue);outline-offset:.12rem}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.app{display:flex;height:100%}
+.side{width:13rem;flex:none;background:#fff;border-right:1px solid var(--line);padding:1rem .85rem;display:flex;flex-direction:column;gap:.6rem}
+.brand b{display:block;font-size:1.35rem;font-weight:900;color:var(--navy);line-height:1.15}
+.brand span{display:inline-block;margin-top:.35rem;background:var(--okbg);color:var(--ok);border:1px solid var(--okln);border-radius:.4rem;padding:.12rem .5rem;font-size:.85rem;font-weight:900}
+.nav{display:flex;flex-direction:column;gap:.55rem;margin-top:.3rem}
+.nav button{position:relative;border:2px solid var(--line);border-radius:.85rem;background:#fff;text-align:left;padding:.7rem .85rem;min-height:4.4rem}
+.nav b{display:block;font-size:1.3rem;font-weight:900}
+.nav small{display:block;font-size:.88rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav button[aria-current=page]{background:var(--navy);border-color:var(--navy);color:#fff}
+.nav button[aria-current=page] small{color:#c0d1ee}
+.nav i{position:absolute;right:.7rem;top:.7rem;background:var(--bad);color:#fff;border-radius:2rem;font-style:normal;font-size:.95rem;padding:.05rem .55rem}
+.side .sp{flex:1}
+.two{display:flex;border:2px solid var(--line);border-radius:.7rem;overflow:hidden}
+.two button{flex:1;border:0;background:#fff;color:var(--sec);min-height:2.9rem;font-weight:900}
+.two button[aria-pressed=true]{background:var(--navy);color:#fff}
+.snd{border:2px solid var(--line);border-radius:.7rem;background:#fff;min-height:2.9rem;color:var(--sec);font-weight:900}
+.snd[aria-pressed=true]{border-color:var(--okln);background:var(--okbg);color:var(--ok)}
+main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;overflow:auto}
+.top{display:flex;align-items:center;gap:.6rem;flex:none}
+.top h1{margin:0;font-size:1.45rem;font-weight:900;color:var(--navy);flex:1}
+.chip{display:flex;align-items:center;gap:.4rem;border-radius:2rem;padding:.28rem .8rem;font-size:.98rem;background:#fff;border:1.5px solid var(--line);white-space:nowrap}
+.chip::before{content:'';width:.65rem;height:.65rem;border-radius:50%;background:#9aa6ba}
+.chip.ok{color:var(--ok);border-color:var(--okln)}.chip.ok::before{background:var(--ok)}
+.chip.bad{color:#fff;background:var(--bad);border-color:var(--bad)}.chip.bad::before{background:#fff}
+.chip.warn{color:var(--warn);border-color:#f0cf9f;background:var(--warnbg)}.chip.warn::before{background:var(--warn)}
+.clk{font-size:1.3rem;font-weight:900;color:var(--navy)}
+.view{flex:1;display:flex;flex-direction:column;gap:.7rem;min-height:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:1rem;padding:.8rem 1.1rem}
+.ct{font-size:1.05rem;font-weight:900;color:var(--sec);display:flex;align-items:baseline;gap:.5rem;margin-bottom:.5rem}
+.ct small{color:var(--mut);font-size:.88rem}
+.btn{border:0;border-radius:.85rem;background:var(--navy);color:#fff;font-size:1.3rem;font-weight:900;min-height:3.9rem;padding:.4rem 1.4rem}
+.btn.g{background:var(--ok)}.btn.r{background:var(--bad)}
+.btn.l{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{background:#c8d0de;color:#fff;cursor:default}
+.empty{margin:auto;text-align:center;color:var(--mut);font-size:1.2rem;padding:2rem}
+/* 지금 작업 */
+.jh{display:flex;align-items:center;gap:.4rem 1rem;flex-wrap:wrap;flex:none;padding:.65rem 1.1rem}
+.jh .cu{font-size:1.75rem;font-weight:900}
+.jh .sp{font-size:1.25rem;color:var(--sec)}
+.jh .st{margin-left:auto;font-size:1.25rem;font-weight:900;border-radius:.7rem;padding:.35rem 1rem;background:var(--soft);color:var(--sec)}
+.jh .st.run{background:var(--okbg);color:var(--ok)}.jh .st.stop{background:var(--warnbg);color:var(--warn)}
+.memo{flex-basis:100%;background:var(--ambbg);color:var(--ambtx);border-radius:.6rem;padding:.35rem .8rem;font-size:1.1rem}
+.r1{display:grid;grid-template-columns:5fr 6fr;gap:.7rem;flex:1 1 13rem;min-height:11.5rem}
+.cnt{display:flex;flex-direction:column;justify-content:space-between}
+.cnt .h{display:flex;justify-content:space-between;align-items:baseline;font-size:1.35rem;font-weight:900;color:var(--navy)}
+.cnt .h small{font-size:1rem;color:var(--mut)}
+.cnt .n{font-size:5.4rem;font-weight:900;line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.cnt .n small{font-size:2rem;color:var(--mut);letter-spacing:0;margin-left:.3rem}
+.bar{height:1.15rem;background:#e6ebf5;border-radius:.6rem;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .5s}
+.bar i.full{background:var(--ok)}
+.cnt .f{display:flex;justify-content:space-between;gap:.6rem;font-size:1.12rem;color:var(--sec)}
+.todo{border:.2rem solid var(--okln);background:var(--okbg);border-radius:1rem;padding:.8rem 1.1rem;display:flex;flex-direction:column;justify-content:space-between;gap:.5rem}
+.todo .k{font-size:1.02rem;color:var(--sec)}
+.todo .a{font-size:2.05rem;font-weight:900;line-height:1.2;color:var(--ok);text-wrap:balance}
+.todo .w{font-size:1.12rem;color:var(--sec)}
+.todo .b{display:flex;gap:.6rem}.todo .b .btn{flex:1}
+.todo.warn{border-color:var(--amber);background:var(--ambbg)}.todo.warn .a{color:var(--ambtx)}
+.todo.bad{border-color:var(--bad);background:var(--badbg)}.todo.bad .a{color:var(--bad)}
+.todo.idle{border-color:var(--line);background:#fff}.todo.idle .a{color:var(--navy)}
+.boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.6rem;flex:none}
+.bx{border:.16rem solid var(--line);background:#fff;border-radius:.9rem;padding:.5rem .7rem;text-align:left;min-height:5.6rem;display:grid;grid-template-columns:auto 1fr;column-gap:.7rem;align-items:center}
+.bx .n{font-size:2.6rem;font-weight:900;line-height:1;color:var(--sec)}
+.bx .m{font-size:1.02rem;color:var(--sec);white-space:nowrap}
+.bx .m b{display:block;font-size:1.25rem;font-weight:900;color:var(--ink)}
+.bx .t{display:inline-block;font-size:.95rem;font-weight:900;color:var(--mut)}
+.bx.on{border-color:var(--navy);background:#e9f0fc}.bx.on .n,.bx.on .t{color:var(--navy)}
+.bx.done{background:var(--soft)}.bx.done .t{color:var(--ok)}
+.bx.need{border-color:var(--bad);background:var(--badbg)}.bx.need .n,.bx.need .t{color:var(--bad)}
+.boxes.many .bx{grid-template-columns:1fr;min-height:6.4rem;padding:.4rem .5rem}.boxes.many .bx .n{font-size:1.7rem}.boxes.many .bx .m b{font-size:1.05rem}.boxes.many .bx .m{font-size:.88rem;overflow:hidden}
+.r2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:.7rem;flex:1 1 13rem;min-height:11rem}
+.line{display:flex;flex-direction:column}
+.line svg{flex:1 1 0;height:0;width:100%;min-height:0;font-family:inherit}
+.flow{stroke-dasharray:14 10}
+.mv .flow{animation:fl 1s linear infinite}
+@keyframes fl{to{stroke-dashoffset:-24}}
+.q{display:flex;flex-direction:column;gap:.45rem}
+.q button{flex:1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;border:1.5px solid var(--line);background:var(--soft);border-radius:.75rem;padding:.35rem .9rem;font-size:1.12rem;text-align:left}
+.q button b{font-size:1.75rem;font-weight:900;color:var(--ok)}
+.q button.bad{background:var(--badbg);border-color:var(--badln)}.q button.bad b{color:var(--bad)}
+.q button.off b{color:var(--mut);font-size:1.15rem}
+/* 작업 선택 */
+.hint{font-size:1.15rem;color:var(--sec)}
+.jobs{display:grid;gap:.8rem}
+.job{background:#fff;border:.16rem solid var(--line);border-radius:1rem;padding:.9rem 1.1rem;text-align:left;display:flex;flex-direction:column;gap:.35rem;text-align:left}
+.job .c{display:flex;justify-content:space-between;gap:.5rem;font-size:1.6rem;font-weight:900}
+.job .c span{font-size:1rem;border-radius:.5rem;padding:.25rem .7rem;background:var(--soft);color:var(--sec);white-space:nowrap;align-self:flex-start}
+.job.run{border-color:var(--navy);background:#f3f7ff}.job.run .c span{background:var(--ok);color:#fff}
+.job.done{background:var(--soft)}
+.job .s{font-size:1.25rem;color:var(--sec)}.job .m{font-size:1.05rem;color:var(--mut)}
+.job .boxes{margin-top:.5rem}
+/* 표 */
+table{width:100%;border-collapse:collapse}
+th{font-size:.98rem;color:var(--mut);text-align:left;padding:.45rem .7rem;border-bottom:1px solid var(--line);white-space:nowrap}
+td{font-size:1.2rem;padding:.62rem .7rem;border-bottom:1px solid var(--line)}
+td{white-space:nowrap}
+td .big{font-size:1.65rem;font-weight:900}
+tr.no td{background:var(--badbg)}tr.mid td{background:var(--warnbg)}
+.jd{font-weight:900;white-space:nowrap}.jd.ok{color:var(--ok)}.jd.no{color:var(--bad)}.jd.mid{color:var(--warn)}.jd.na{color:var(--mut)}
+tr.go{cursor:pointer}tr.go:hover td{background:#f6f8fd}
+.spl{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:.7rem;flex:1;min-height:0}
+.spl>*{overflow:auto}
+/* 불량 */
+.di{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.8rem;width:100%;background:#fff;border:2px solid var(--line);border-radius:.85rem;padding:.6rem .9rem;text-align:left;margin-bottom:.5rem}
+.di[aria-pressed=true]{border-color:var(--navy);background:#f3f7ff}
+.di .d{width:.9rem;height:.9rem;border-radius:50%;background:var(--bad)}.di.g .d{background:#9aa6ba}
+.di b{display:block;font-size:1.22rem;font-weight:900}.di small{font-size:1rem;color:var(--mut)}
+.pill{border-radius:2rem;padding:.22rem .75rem;font-size:.98rem;font-weight:900;white-space:nowrap;background:var(--warnbg);color:var(--warn)}
+.pill.ng{background:var(--bad);color:#fff}.pill.ok{background:var(--okbg);color:var(--ok)}.pill.g{background:#e9edf4;color:var(--sec)}
+.ph{position:relative;background:#222c3b;border-radius:.8rem;overflow:hidden;aspect-ratio:16/10;display:grid;place-items:center;color:#cbd5e4;margin:.5rem 0}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.fil{display:flex;gap:.5rem;flex:none;align-items:center}
+.fil button,.fil input{min-height:3.2rem;border:2px solid var(--line);background:#fff;border-radius:.75rem;padding:0 1.1rem;font:inherit;font-size:1.1rem;font-weight:900;color:var(--sec)}
+.fil button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+/* 지난 작업 */
+.kp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6rem}
+.kp div{background:var(--soft);border-radius:.75rem;padding:.5rem .8rem;font-size:1rem;color:var(--mut)}
+.kp b{display:block;font-size:1.6rem;font-weight:900;color:var(--ink);white-space:nowrap}
+.kp.s b{font-size:1.3rem}
+.chart{width:100%;display:block;font-family:inherit}
+.rd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem}
+.rd div{background:var(--soft);border-radius:.7rem;padding:.4rem .7rem;font-size:.95rem;color:var(--mut)}.rd b{display:block;font-size:1.3rem;color:var(--ink)}
+input[type=range]{width:100%;height:2.6rem;accent-color:var(--navy);margin:0}
+/* 창 */
+.ov{position:fixed;inset:0;background:rgba(15,25,45,.62);display:grid;place-items:center;padding:1rem;z-index:20}
+.pop{background:#fff;border-radius:1.3rem;width:min(56rem,100%);max-height:100%;overflow:auto}
+.pop .hd{background:var(--navy);color:#fff;padding:.9rem 1.4rem;display:flex;align-items:center;gap:1rem}
+.pop .hd b{font-size:1.7rem;font-weight:900;display:block;line-height:1.2}.pop .hd small{font-size:1.1rem;color:#c9d8f1}
+.pop .hd button{margin-left:auto;border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:.7rem;width:3.2rem;height:3.2rem;font-size:1.5rem;flex:none}
+.pop .bd{padding:1.1rem 1.4rem;display:flex;flex-direction:column;gap:.8rem}
+.pop .act{display:grid;grid-template-columns:2fr 1fr;gap:.7rem}
+.note{border-radius:.8rem;padding:.6rem .95rem;font-size:1.15rem;background:var(--ambbg);color:var(--ambtx)}
+.note.bad{background:var(--badbg);color:var(--bad)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.steps li{display:flex;align-items:center;gap:.9rem;font-size:1.45rem;font-weight:900;background:var(--soft);border-radius:.85rem;padding:.75rem 1.1rem;color:var(--mut)}
+.steps li::before{content:'○';font-size:1.6rem;width:1.8rem;text-align:center}
+.steps li.ok{background:var(--okbg);color:var(--ok)}.steps li.ok::before{content:'✓'}
+.steps li.wait{color:var(--navy)}.steps li.wait::before{content:'…'}
+.steps li.no{background:var(--badbg);color:var(--bad)}.steps li.no::before{content:'✕'}
+.stepn{display:flex;align-items:center;justify-content:center;gap:.7rem}
+.stepn button{width:4.6rem;height:4.4rem;border:2px solid var(--line);background:#fff;border-radius:.85rem;font-size:1.3rem;font-weight:900}
+.stepn output{font-size:3.6rem;font-weight:900;min-width:9rem;text-align:center;line-height:1}
+.toast{position:fixed;left:50%;bottom:1.4rem;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:.8rem;padding:.8rem 1.4rem;font-size:1.2rem;z-index:30;max-width:90vw}
+@media (max-aspect-ratio:1/1){
+ html{font-size:clamp(11px,2.05vw,22px)}
+ .app{flex-direction:column;height:auto;min-height:100%}
+ .side{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}
+ .side .sp{display:none}.brand{flex:1}.nav{order:9;flex-direction:row;width:100%}.nav button{flex:1;padding:.5rem .6rem;min-height:3.6rem}.nav small{display:none}.nav i{position:static;margin-left:.3rem}.nav b{font-size:1.15rem;word-break:keep-all}
+ .two{width:11rem}.snd{padding:0 .8rem}
+ .top{flex-wrap:wrap}.top h1{flex-basis:100%}
+ main{overflow:visible}.r1,.r2,.spl{grid-template-columns:minmax(0,1fr);flex:none}.line svg{flex:none;height:16rem}.boxes{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kp,.rd{grid-template-columns:repeat(3,minmax(0,1fr))}.tw{overflow-x:auto}
+}
+@media (max-width:560px){html{font-size:12.5px}.pop .act{grid-template-columns:1fr}.r1 .cnt{gap:.6rem}}
+@media (prefers-reduced-motion:reduce){.mv .flow{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+ <div class="brand"><b id="b-name"></b><span id="b-tag"></span></div>
+ <nav class="nav" id="nav"></nav>
+ <div class="sp"></div>
+ <button class="snd" id="snd" type="button"></button>
+ <div class="two"><button type="button" data-l="ko">한국어</button><button type="button" data-l="en">English</button></div>
+</aside>
+<main>
+ <div class="top"><h1 id="title"></h1><span class="chip" id="c-plc"></span><span class="chip" id="c-insp"></span><span class="chip" id="c-ten"></span><span class="clk num" id="clk"></span></div>
+ <section class="view" id="view"></section>
+</main>
+</div>
+<div class="ov" id="ov" hidden><div class="pop" role="dialog" aria-modal="true" id="pop"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+'use strict';
+/* ── 데이터 출처 ──
+   PAD   leveler-pad-v3    작업지시·현재 박스 읽기 + 시작/박스 전환/완료 (한줌 PAD와 같은 한줌 API를 서버에서 호출)
+   STATE leveler-helper    오늘 작업(가공규격·무게·그래프), 장비 설정값, 텐션 판독, 확인 기록
+   SQL   leveler-explore   PLC 절단·움직임, 한줌 검사 구간(recording_segment), AI 검출(detection_alert) — 읽기만
+   REC   leveling-rec      같은 규격 잘 된 작업의 평균 설정
+   시각은 모두 한국 시각 문자열(공장 DB가 한국 시각으로 저장). */
+const FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/';
+const KEY='sb_publishable_xPn1mwmvq9myc7F7lv4Ljw_g6ExdHIs';
+const HD={apikey:KEY,Authorization:'Bearer '+KEY};
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let LANG=store.get('lvh_lang')||'ko', SOUND=store.get('lvh_snd')==='1', VIEW='now';
+const t=(k,e)=>LANG==='en'?e:k;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 숫자 뒤 조사: jo(3,'을')→'3을', jo(2,'을')→'2를' */
+const jo=(n,p)=>{const d=n%10,b=[0,1,3,6,7,8].includes(d),q={'을':['을','를'],'이':['이','가'],'은':['은','는'],'로':[d===1||d===7||d===8?'로':'으로','로']}[p];return n+(b?q[0]:q[1])};
+const nf=v=>v==null||v===''||!isFinite(v)?'—':Math.round(+v).toLocaleString('en-US');
+const f1=v=>v==null||v===''||!isFinite(v)?'—':String(Math.round(v*10)/10);
+const sec=s=>{const m=/(\d\d):(\d\d)(?::(\d\d))?/.exec(s||'');return m?+m[1]*3600+ +m[2]*60+ +(m[3]||0):null};
+const kst=()=>new Date(Date.now()+9*3600e3).toISOString();
+const today=()=>kst().slice(0,10), nowHMS=()=>kst().slice(11,19), nowSec=()=>sec(nowHMS());
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+async function get(u,ms=25000){const c=new AbortController(),k=setTimeout(()=>c.abort(),ms);try{const r=await fetch(FN+u,{headers:HD,cache:'no-store',signal:c.signal});return await r.json()}finally{clearTimeout(k)}}
+async function sql(q){const j=await get('leveler-explore?sql='+encodeURIComponent(q));if(!j||!Array.isArray(j.rows))throw new Error((j&&j.error)||'sql');return j.rows}
+async function post(body){const r=await fetch(FN+'leveler-pad-v3',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:'leveler-final',...body})});try{return await r.json()}catch(e){return{ok:false,error:'HTTP '+r.status}}}
+const okCoil=c=>/^[A-Za-z0-9_\-]{3,40}$/.test(c||'')&&!/^0+$/.test(c);
+
+/* ── 상태 ── */
+const D={pad:null,padAt:0,st:null,cuts:[],cutsDay:null,lastId:0,lastRow:null,recent:[],plcErr:0,segs:null,segAt:0,det:[],detAt:0,rec:{},thr:null,ack:{}};
+
+/* 가공규격 "4X3000=138, 4X3000=(138), 메모" → 박스 목록 + 메모 */
+function rule(s){const boxes=[],memo=[];String(s||'').split(',').forEach(p=>{p=p.trim();if(!p)return;const m=/^([\d.]+)\s*[xX×*]\s*(\d{2,5})\s*=\s*(.*)$/.exec(p);if(!m){memo.push(p);return}const n=/(\d+)/.exec(m[3]);boxes.push({len:+m[2],plan:n?+n[1]:null,rest:!n||/[(나]/.test(m[3])})});return{boxes,memo:memo.join(', ')}}
+const rows=()=>(D.pad&&D.pad.rows)||[];
+const row=c=>rows().find(r=>r.product_name===c)||null;
+const fjob=c=>{const f=D.st&&D.st.floor;return f?[...(f.jobs||[]),...(f.waiting||[])].find(j=>j.coil===c)||null:null};
+/* 완료 박스. 한줌은 다시 시작한 작업의 예전 완료 기록을 지우지 않으므로, 지금 박스가 시작된 뒤 작업지시가 바뀐 적이 없으면 지금 박스부터는 완료로 보지 않는다. */
+function doneOf(r){const s=new Set(String((r&&r.completed_boxes)||'').split(',').map(Number).filter(Boolean)),g=D.pad&&D.pad.ing;
+ if(r&&g&&g.coil===r.product_name&&g.box&&g.at&&r.update_time&&Date.parse(r.update_time.replace(' ','T'))<=Date.parse(g.at.replace(' ','T'))+3000)[...s].forEach(b=>{if(b>=+g.box)s.delete(b)});
+ return s}
+const openSeg=()=>{const a=(D.segs||[]).filter(s=>s.kind==='JOB'&&!s.e);return a.length?a[a.length-1]:null};
+
+/* 화면이 쓰는 단 하나의 판단 결과 */
+function model(){
+ const m={now:nowSec()};
+ const r=rows().find(x=>x.status==='진행중')||null;
+ m.plcAge=D.lastRow?m.now-sec(D.lastRow.t):null; m.plcOk=m.plcAge!=null&&m.plcAge<60&&D.plcErr<3;
+ const lastCut=D.cuts[D.cuts.length-1];
+ const mv=D.recent.filter(x=>D.lastRow&&sec(D.lastRow.t)-sec(x.t)<=30).map(x=>x.mv);
+ m.moving=m.plcOk&&((mv.length>1&&Math.max(...mv)-Math.min(...mv)>20)||(lastCut&&m.now-sec(lastCut.t)<25));
+ m.stopSec=!m.moving&&lastCut?m.now-sec(lastCut.t):0;
+ m.r=r; m.seg=openSeg();
+ if(!r){
+  // 작업이 '완료'로 바뀌었는데 남은 박스가 있으면 이어서 시작할 후보로 보여 준다(한줌은 '나머지' 박스를 빼고 세어 먼저 완료시킴)
+  const c=rows().filter(x=>x.status==='완료'&&String(x.update_time||'').slice(0,10)===today()).sort((a,b)=>a.update_time<b.update_time?1:-1)[0];
+  if(c){const b=rule(c.process_rule).boxes,d=doneOf(c),n=b.findIndex((_,i)=>!d.has(i+1));if(n>=0&&d.size)m.resume={coil:c.product_name,box:n+1,cu:c.company_name}}
+  const e=c&&String(c.update_time).slice(0,10)===today()?sec(c.update_time.slice(11)):0;m.loose=D.cuts.filter(x=>sec(x.t)>e&&m.now-sec(x.t)<600).length;
+  return m}
+ const c=r.product_name,ru=rule(r.process_rule),f=fjob(c),g=D.pad.ing;
+ m.coil=c;m.cu=r.company_name;m.spec=r.specification;m.kg=f&&f.kg;m.memo=ru.memo;
+ m.boxes=ru.boxes.length?ru.boxes:((f&&f.planBoxes)||[]);if(!m.boxes.length)m.boxes=[{len:null,plan:null,rest:true}];
+ m.done=doneOf(r);
+ m.cur=g&&g.coil===c&&+g.box&&!m.done.has(+g.box)?+g.box:null;
+ m.next=m.cur?null:(()=>{for(let i=1;i<=m.boxes.length;i++)if(!m.done.has(i))return i;return null})();
+ // 박스별 장수: 검사 구간 시작~끝. 끝난 뒤 다음 박스를 시작하기 전에 자른 판은 다음 박스 몫.
+ const w={};(D.segs||[]).filter(s=>s.kind==='JOB'&&s.coil===c).forEach(s=>{const b=+s.box;if(!b)return;const a=sec(s.s),e=s.e?sec(s.e):1e9;w[b]=w[b]?{a:Math.min(w[b].a,a),e:Math.max(w[b].e,e)}:{a,e}});
+ if(m.cur){if(!w[m.cur])w[m.cur]={a:g&&g.coil===c&&g.at&&g.at.slice(0,10)===today()?sec(g.at):0,e:1e9};w[m.cur].e=1e9}
+ const ws=Object.entries(w).map(([b,x])=>({b:+b,...x})).sort((x,y)=>x.a-y.a);
+ m.n={};m.un=0;m.cutBox=[];
+ const mine=D.cuts.filter(x=>x.coil===c);
+ mine.forEach(x=>{const s=sec(x.t);let h=[...ws].reverse().find(q=>s>=q.a&&s<=q.e)||ws.find(q=>q.a>s);const b=h?h.b:null;if(b)m.n[b]=(m.n[b]||0)+1;else m.un++;m.cutBox.push({t:s,b,k:b?m.n[b]:m.un})});
+ m.total=mine.length;
+ m.bi=m.cur||m.next;m.bx=m.bi?m.boxes[m.bi-1]||{}:{};
+ m.cnt=m.cur?(m.n[m.cur]||0):m.un;
+ m.insp=!!(m.seg&&m.seg.coil===c&&(!m.cur||+m.seg.box===m.cur));
+ const gaps=[];for(let i=Math.max(1,mine.length-15);i<mine.length;i++){const d=sec(mine[i].t)-sec(mine[i-1].t);if(d>2&&d<90)gaps.push(d)}
+ m.cyc=med(gaps);
+ m.left=m.bx.plan!=null?Math.max(0,m.bx.plan-m.cnt):null;
+ const ma=(D.st&&D.st.machine)||{};m.ma=ma;m.lv=(D.st&&D.st.floor&&D.st.floor.liveCoil===c&&D.st.floor.live)||null;
+ m.ten=(D.st&&D.st.tension)||null;m.rec=D.rec[c]&&D.rec[c].rec||null;
+ return m}
+/* 판과 판 사이에는 부하가 잠깐 0 가까이 떨어지므로, 움직이는 동안은 최근 30초의 가운데 값을 쓴다 */
+const load=m=>{if(!D.lastRow)return null;const a=D.recent.filter(x=>sec(D.lastRow.t)-sec(x.t)<=30&&x.ld>20).map(x=>x.ld);return m.moving&&a.length?med(a):+D.lastRow.ld};
+const usual=m=>{const r=m.rec;if(!r||!isFinite(parseFloat(r.cl)))return null;const s=Math.max(3,+r.clsd||0);return{c:+r.cl,a:+r.cl-s,b:+r.cl+s}};
+const specThk=m=>parseFloat(m.spec)||null;
+
+/* ── AI 검출 ── 이물질 의심(OBSTRUCTION)은 불러오지 않는다(2026-12-22 결정). 사람이 확인하기 전에는 '불량'이라고 부르지 않는다. */
+const FEAT=[['edge_dev',5,'가장자리 휨','Edge bent'],['bow',5,'가운데 휨','Bowed'],['resid',3.117,'물결','Wavy'],['jump',.8,'단차','Step'],['local_dev',.8,'부분 굴곡','Local bump']];
+function kind(d){
+ if(+d.cam===1)return{ko:'표면 흠집',en:'Surface mark',real:true};
+ for(const f of FEAT){const v=parseFloat(d[f[0]]),th=(D.thr&&+D.thr[f[0]])||f[1];if(v>th)return{ko:'평탄도 · '+f[2],en:'Flatness · '+f[3],real:true}}
+ return{ko:'레이저 선 끊김',en:'Laser line gap',real:false}} // 빈틈(gap)만 넘은 경우: 휨이 아니라 측정이 끊긴 것일 수 있음
+const DETQ=(day,coil)=>`SELECT id, camera_id cam, DATE_FORMAT(captured_at,'%H:%i:%s') t, coil_id coil, box_idx box, score, threshold thr, roi_x x, roi_y y, roi_w w, roi_h h, human_label hl, jump_value jump, local_dev_value local_dev, resid_value resid, bow_value bow, gap_value gap, edge_dev_value edge_dev FROM detection_alert WHERE captured_at>='${day} 00:00:00' AND captured_at<'${day} 23:59:59' AND anomaly_class='DEFECT'${coil?` AND coil_id='${coil}'`:''} ORDER BY id LIMIT 600`;
+function group(a){const o=[];a.forEach(d=>{const k=kind(d),p=o[o.length-1];if(p&&p.cam===d.cam&&p.coil===d.coil&&p.k.ko===k.ko&&sec(d.t)-sec(p.t2)<4){p.t2=d.t;return}o.push({...d,k,t2:d.t})});return o}
+const verdict=d=>{const a=D.ack[d.id];if(a)return a;if(d.hl==='DEFECT')return'ng';if(d.hl==='NORMAL')return'ok';return null};
+const shNo=(m,d)=>{if(!m.cutBox||d.coil!==m.coil)return null;const s=sec(d.t),x=m.cutBox.find(q=>q.t>=s-1);return x&&x.b?x:null};
+
+/* ── 불러오기 ── */
+let busyPlc=false;
+async function pullPlc(){
+ if(busyPlc)return;busyPlc=true;
+ try{const d=today();
+  if(D.cutsDay!==d||!D.lastId){
+   const a=await sql(`SELECT id, DATE_FORMAT(t,'%H:%i:%s') t, coil, c FROM (SELECT ID id, TIMESTAMP t, COIL_ID coil, MOVELENSV mv, LAG(MOVELENSV) OVER (ORDER BY ID) pm, LAG(CUTLENSET) OVER (ORDER BY ID) c FROM LEVELING_DATA WHERE TIMESTAMP>='${d} 00:00:00') x WHERE pm-mv>100 ORDER BY id`);
+   const z=await sql(PLCQ+`WHERE TIMESTAMP>='${d} 00:00:00' ORDER BY ID DESC LIMIT 20`);z.reverse();
+   D.cuts=a.map(x=>({t:x.t,coil:x.coil,len:+x.c}));D.cutsDay=d;
+   if(z.length){const top=z[z.length-1];D.recent=z.map(norm);D.lastRow=norm(top);D.lastId=+top.id;
+    for(let i=1;i<z.length;i++)if(+z[i-1].mv-+z[i].mv>100&&(!a.length||+z[i].id>+a[a.length-1].id))D.cuts.push({t:z[i].t,coil:z[i].coil,len:+z[i-1].c})}
+  }else{
+   const z=await sql(PLCQ+`WHERE ID>${D.lastId} ORDER BY ID LIMIT 600`);
+   z.forEach(q=>{const x=norm(q);if(D.lastRow&&D.lastRow.mv-x.mv>100)D.cuts.push({t:x.t,coil:x.coil,len:D.lastRow.c});D.lastRow=x;D.lastId=+q.id;D.recent.push(x)});
+   D.recent=D.recent.slice(-30)}
+  D.plcErr=0}catch(e){D.plcErr++}finally{busyPlc=false}}
+const PLCQ=`SELECT ID id, DATE_FORMAT(TIMESTAMP,'%H:%i:%s') t, COIL_ID coil, MOVELENSV mv, CUTLENSET c, SPEEDSET ss, INVERTERSPEEDPER ld, RUN run, BOXIDX b FROM LEVELING_DATA `;
+const norm=x=>({t:x.t,coil:x.coil,mv:+x.mv,c:+x.c,ss:+x.ss,ld:+x.ld,run:+x.run});
+async function pullSeg(){try{D.segs=(await sql(`SELECT coil_id coil, box_id box, kind, close_reason why, DATE_FORMAT(started_at,'%H:%i:%s') s, DATE_FORMAT(ended_at,'%H:%i:%s') e FROM recording_segment WHERE started_at>='${today()} 00:00:00' ORDER BY started_at LIMIT 300`));D.segAt=Date.now()}catch(e){}}
+async function pullPad(){try{const j=await get('leveler-pad-v3?action=state&counts=0');if(j&&j.ok){D.pad=j;D.padAt=Date.now()}}catch(e){}}
+async function pullState(){try{const j=await get('leveler-helper?mode=state',40000);if(j&&j.ok){D.st=j;(j.events||[]).forEach(e=>{if(e.kind==='alarm_ack'&&e.data&&e.data.id)D.ack[e.data.id]=/defect|ng/.test(e.data.result)?'ng':'ok'})}}catch(e){}}
+async function pullDet(){try{if(!D.thr){const a=await sql('SELECT feature_thresholds f FROM flatness_plate ORDER BY id DESC LIMIT 1');try{D.thr=JSON.parse(a[0].f)}catch(e){D.thr={}}}
+ D.det=group(await sql(DETQ(today())));D.detAt=Date.now()}catch(e){}}
+async function pullRec(c,len){if(!okCoil(c)||D.rec[c])return;D.rec[c]={};try{const j=await get('leveling-rec?coil='+encodeURIComponent(c)+(len?'&cutlen='+len:''));D.rec[c]=j&&j.ok?j:{none:true}}catch(e){delete D.rec[c]}}
+
+/* ── 지금 할 일: 위에서부터 먼저 걸리는 것 하나만 ── */
+function todo(m){
+ if(D.pad===null||D.lastRow===null&&D.plcErr<3)return{c:'idle',a:t('불러오는 중입니다','Loading')};
+ if(Date.now()-D.padAt>60000)return{c:'bad',id:'net',a:t('작업 정보를 받지 못하고 있습니다','Job data is not updating'),w:t('인터넷 연결을 확인하세요. 연결되면 저절로 돌아옵니다.','Check the internet connection. It recovers by itself.')};
+ if(!m.r){
+  const go={x:t('작업 고르기','Choose job'),f:()=>show('select')};
+  const rs=m.resume&&{x:t(`박스 ${m.resume.box} 이어서 시작`,`Continue with box ${m.resume.box}`),f:()=>tapBox(m.resume.coil,m.resume.box)};
+  if(m.moving&&m.loose>1)return{c:'bad',id:'nojob',a:t('작업을 시작하지 않고 자르는 중입니다','Cutting without a started job'),w:t(`검사와 기록이 되지 않습니다. 최근 10분에 ${m.loose}장 잘렸습니다.`,`No inspection or record. ${m.loose} sheets in 10 min.`),b:rs?[rs,go]:[go]};
+  return{c:'idle',a:t('시작할 작업을 고르세요','Choose a job to start'),w:m.resume?t(`${m.resume.cu} 작업에 박스 ${jo(m.resume.box,'이')} 남아 있습니다.`,`Box ${m.resume.box} is left on ${m.resume.coil}.`):'',b:rs?[rs,go]:[go]}}
+ if(!m.cur&&m.next)return{c:m.moving||m.un?'bad':'warn',id:'nobox',a:t(`박스 ${jo(m.next,'을')} 시작하세요`,`Start box ${m.next}`),w:m.un?t(`시작 전에 이미 ${m.un}장 잘렸습니다. 검사가 되지 않고 있습니다.`,`${m.un} sheets already cut with no inspection.`):t('시작해야 검사와 기록이 켜집니다.','Inspection and records turn on when you start.'),b:[{x:t(`박스 ${m.next} 시작`,`Start box ${m.next}`),f:()=>tapBox(m.coil,m.next)}]};
+ if(!m.cur)return{c:'warn',a:t('모든 박스가 끝났습니다','All boxes are done'),w:t('다음 작업을 고르세요.','Choose the next job.'),b:[{x:t('작업 고르기','Choose job'),f:()=>show('select')}]};
+ if(D.segs&&!m.insp)return{c:'bad',id:'insp',a:t('AI 검사가 꺼져 있습니다','AI inspection is off'),w:t(`박스 ${m.cur} 작업은 진행 중이지만 카메라 검사가 돌지 않습니다.`,`Box ${m.cur} is running but the cameras are not inspecting.`),b:[{x:t('검사 다시 켜기','Turn inspection on'),f:()=>runStart(m.coil,m.cur)}]};
+ if(!m.plcOk)return{c:'warn',id:'plc',a:t('장비 값이 들어오지 않습니다','No data from the machine'),w:t('장수와 속도가 멈춰 보일 수 있습니다. 장비 전원과 통신을 확인하세요.','Counts may look frozen. Check machine power and network.')};
+ const last=m.cur>=m.boxes.length,nb=last?{x:t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`),f:()=>openEnd(m.cur)}:{x:t(`박스 ${jo(m.cur+1,'로')} 넘기기`,`Go to box ${m.cur+1}`),f:()=>tapBox(m.coil,m.cur+1)};
+ if(m.left===0)return{c:'warn',id:'full'+m.cur,a:t(`박스 ${m.cur} 계획 장수를 채웠습니다`,`Box ${m.cur} reached its plan`),w:t(`${m.cnt}장 잘림, 계획 ${m.bx.plan}장`,`${m.cnt} cut, plan ${m.bx.plan}`),b:[nb]};
+ const set=D.lastRow&&D.lastRow.c;
+ if(m.bx.len&&set&&Math.abs(set-m.bx.len)>10)return{c:'bad',id:'len',a:t('절단 길이가 지시와 다릅니다','Cut length differs from the order'),w:t(`지시 ${nf(m.bx.len)}mm, 장비 ${nf(set)}mm`,`Order ${nf(m.bx.len)} mm, machine ${nf(set)} mm`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ const th=specThk(m),tk=m.ten&&m.ten.ageMin<15&&m.ten.thkUm;
+ if(th&&tk&&Math.abs(tk/1000-th)>.06)return{c:'warn',id:'thk',a:t('텐션 장치의 두께 값이 다릅니다','Tension unit thickness differs'),w:t(`지시 ${th}mm, 텐션 장치 ${tk/1000}mm`,`Order ${th} mm, tension unit ${tk/1000} mm`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ if(m.left!=null&&m.left<=5)return{c:'warn',id:'near'+m.cur,a:t(`${m.left}장 남았습니다`,`${m.left} sheets left`),w:t('다음 박스를 준비하세요.','Get the next box ready.'),b:[nb]};
+ const rc=D.det.filter(d=>d.coil===m.coil&&d.k.real&&!verdict(d)&&m.now-sec(d.t)<600);
+ if(rc.length)return{c:rc.length>=3?'bad':'warn',id:'det'+rc[rc.length-1].id,a:rc.length>=3?t(`최근 10분에 의심 판이 ${rc.length}장입니다`,`${rc.length} suspect sheets in 10 min`):t('판을 직접 확인하세요','Check the sheet'),w:rc.length>=3?t('라인을 멈추고 판을 확인하는 것이 좋습니다.','Consider stopping the line to check.'):t(rc[0].k.ko,rc[0].k.en)+' · '+rc[rc.length-1].t.slice(0,5),b:[{x:t('사진 보기','See photo'),f:()=>{SEL=rc[rc.length-1].id;FIL='coil';show('bad')}}]};
+ const u=usual(m),l=load(m);
+ if(m.moving&&u&&l>20&&(l<u.a-1||l>u.b+1))return{c:'warn',a:l>u.b?t('모터 부하가 평소보다 높습니다','Motor load is above usual'):t('모터 부하가 평소보다 낮습니다','Motor load is below usual'),w:t(`지금 ${nf(l)}%, 같은 규격 평소 ${nf(u.a)}~${nf(u.b)}%`,`Now ${nf(l)}%, usual ${nf(u.a)}–${nf(u.b)}%`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ if(!m.moving&&m.stopSec>90)return{c:'idle',a:t(`${Math.round(m.stopSec/60)}분째 멈춰 있습니다`,`Stopped for ${Math.round(m.stopSec/60)} min`),w:t('다시 움직이면 이어서 셉니다.','Counting resumes when the line moves.')};
+ return{c:'ok',a:t('이대로 작업하세요','Keep going'),w:u?t('설정과 부하가 같은 규격의 평소 범위 안입니다.','Settings and load are in the usual range.'):t('설정이 작업지시와 맞습니다.','Settings match the order.')}}
+
+/* ── 화면 ── */
+const NAV=[['select','작업 선택','Jobs'],['now','지금 작업','Now'],['set','설정값 확인','Settings'],['bad','불량 확인','Defects'],['past','지난 작업','History']];
+let M={},SEL=null,FIL='coil',PD=null,PJ=null,PDAY=null,PERR=false,DAYS=null,CUR=0,PDET=[];
+function show(v){VIEW=v;if(v==='past'&&!PD)loadDays();draw(true)}
+function chip(id,c,x){const e=$(id);e.className='chip '+c;e.textContent=x}
+function frame(){
+ $('b-name').textContent=t('레벨러 AI 헬퍼','Leveler AI Helper');$('b-tag').textContent=t('상용 · 실제 작업','LIVE · real jobs');
+ const nd=D.det.filter(d=>d.coil===M.coil&&d.k.real&&!verdict(d)).length;
+ const sub={select:t(`오늘 ${rows().length}건`,`${rows().length} today`),now:M.r?(M.cu||'')+(M.cur?t(` · 박스 ${M.cur}`,` · Box ${M.cur}`):''):t('작업 없음','No job'),set:t('지시·추천과 비교','vs. order'),bad:t('사진 보고 확인','Check photos'),past:t('날짜별 기록','By date')};
+ $('nav').innerHTML=NAV.map(([k,a,b])=>`<button type="button" data-v="${k}"${k===VIEW?' aria-current="page"':''}><b>${t(a,b)}</b><small>${esc(sub[k])}</small>${k==='bad'&&nd?`<i>${nd}</i>`:''}</button>`).join('');
+ $('title').textContent=t(...NAV.find(n=>n[0]===VIEW).slice(1));
+ document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===LANG));
+ $('snd').textContent=SOUND?t('알림음 켜짐','Sound on'):t('알림음 꺼짐','Sound off');$('snd').setAttribute('aria-pressed',SOUND);
+ document.documentElement.lang=LANG;
+ if(M.plcOk)chip('c-plc','ok',M.moving?t('라인 가동','Line running'):t('라인 멈춤','Line stopped'));else chip('c-plc',D.lastRow||D.plcErr>2?'warn':'',t('장비 연결 확인','Machine offline'));
+ if(!D.segs)chip('c-insp','',t('AI 검사 확인 중','AI check…'));
+ else if(M.insp||(!M.r&&M.seg))chip('c-insp','ok',t('AI 검사 켜짐','AI inspection on'));
+ else chip('c-insp',M.r&&(M.cur||M.moving)?'bad':'',t('AI 검사 꺼짐','AI inspection off'));
+ const a=D.st&&D.st.tension&&D.st.tension.ageMin;chip('c-ten',a==null?'':a<15?'ok':'warn',a==null?t('텐션 판독 없음','No tension data'):a<15?t('텐션 판독 정상','Tension OK'):t(`텐션 ${a<90?Math.round(a)+'분':Math.round(a/60)+'시간'} 전 값`,`Tension ${a<90?Math.round(a)+' min':Math.round(a/60)+' h'} old`));
+ $('clk').textContent=nowHMS().slice(0,5)}
+let TD=null;
+function boxCards(m,k){const many=m.boxes.length>5;return `<div class="boxes${many?' many':''}">`+m.boxes.map((b,i)=>{const n=i+1,dn=m.done.has(n),on=n===m.cur,need=!m.cur&&n===m.next&&!k;
+  const c=n===m.cur?m.n[n]||0:need?m.un:m.n[n];
+  const tag=on?t('작업 중','Running'):need?t('눌러서 시작','Tap to start'):dn?t('완료','Done'):k?t('누르면 시작','Tap to start'):t('대기','Waiting');
+  return `<button type="button" class="bx${on?' on':need?' need':dn?' done':''}" data-b="${n}"${k?` data-k="${esc(k)}"`:''}><span class="n">${n}</span><span class="m"><b class="num">${c!=null?nf(c)+' / ':''}${b.plan==null?t('나머지','rest'):nf(b.plan)+t('장','')}</b>${b.len?nf(b.len)+'mm':''} <span class="t">${tag}</span></span></button>`}).join('')+'</div>'}
+function lineSvg(m){
+ const u=usual(m),l=load(m),lo=u&&l>20&&(l<u.a-1||l>u.b+1),tn=m.ten,old=!tn||tn.ageMin==null||tn.ageMin>=15,set=D.lastRow&&D.lastRow.c,lb=m.bx&&m.bx.len&&set&&Math.abs(set-m.bx.len)>10;
+ const v=(x,k,val,un,s,c)=>`<g text-anchor="middle"><text x="${x}" y="20" font-size="18" font-weight="800" fill="#46556f">${k}</text><text x="${x}" y="68" font-size="46" font-weight="900" fill="${c}">${val}<tspan font-size="20" fill="#66748c"> ${un}</tspan></text><text x="${x}" y="94" font-size="17" font-weight="800" fill="${c==='#1a7f46'?'#46556f':c}">${s}</text></g>`;
+ const G='#1a7f46',W='#b35a05',X='#8a96aa';let r='';for(let i=0;i<7;i++)r+=`<circle cx="${264+i*22}" cy="${i%2?186:150}" r="17" fill="#fff" stroke="#1a3a6b" stroke-width="4"/>`;
+ const dia=m.lv&&m.lv.dia,R=dia?Math.max(22,Math.min(48,dia/1500*52)):40,h=Math.min(9,Math.max(1,Math.ceil((m.bx&&m.bx.plan?m.cnt/m.bx.plan:.4)*9)));
+ let s='';for(let i=0;i<h;i++)s+=`<rect x="670" y="${206-i*9}" width="110" height="7" rx="1.5" fill="${i%2?'#2451a0':'#4470bd'}"/>`;
+ const fd=m.cyc&&m.moving&&set?set/1000/m.cyc*60:0;
+ return `<svg viewBox="0 0 800 250" class="${m.moving?'mv':''}" role="img" aria-label="${t('장비 상태','Machine status')}">
+ ${v(105,t('텐션 출력','Tension'),tn&&tn.out!=null?nf(tn.out):'—','%',old?(tn&&tn.at?t(tn.at.slice(0,5)+' 값, 장비 확인',tn.at.slice(0,5)+' value'):t('판독 없음','no reading')):t(tn.at.slice(0,5)+' 판독','read '+tn.at.slice(0,5)),old?X:G)}
+ ${v(330,t('모터 부하','Motor load'),l!=null&&m.plcOk?nf(l):'—','%',u?t(`평소 ${nf(u.a)}~${nf(u.b)}`,`usual ${nf(u.a)}–${nf(u.b)}`):t('평소 값 없음','no history'),!m.plcOk?X:lo&&m.moving?W:G)}
+ ${v(545,t('절단 길이','Cut length'),nf(set),'mm',m.bx&&m.bx.len?t('지시 ','order ')+nf(m.bx.len):'',lb?'#cf2f1c':G)}
+ ${v(725,t('실제 속도','Speed'),fd?f1(fd):'0','m/min',D.lastRow?t('설정 ','set ')+f1(D.lastRow.ss):'',fd?G:X)}
+ <line class="flow" x1="${105+R}" y1="168" x2="670" y2="168" stroke="#7e95bd" stroke-width="5"/>
+ <circle cx="105" cy="168" r="${R}" fill="#dfe7f5" stroke="#1a3a6b" stroke-width="5"/><circle cx="105" cy="168" r="${R*.62}" fill="none" stroke="#9db2d6" stroke-width="3"/><circle cx="105" cy="168" r="9" fill="#1a3a6b"/>
+ ${r}<rect x="534" y="126" width="22" height="46" rx="3" fill="#cf2f1c"/><rect x="534" y="176" width="22" height="34" rx="3" fill="#8d98ab"/>
+ <rect x="660" y="214" width="130" height="6" fill="#1a3a6b"/>${s}
+ <g font-size="18" font-weight="800" fill="#17233b" text-anchor="middle"><text x="105" y="243">${t('언코일러','Uncoiler')}${dia?` <tspan fill="#66748c">≈${nf(dia)}mm</tspan>`:''}</text><text x="330" y="243">${t('레벨러','Leveler')}</text><text x="545" y="243">${t('절단','Shear')}</text><text x="725" y="243">${t('적재','Stack')}</text></g></svg>`}
+function vNow(){
+ const m=M,x=TD=todo(m);
+ const td=`<div class="todo ${x.c==='ok'?'':x.c}" aria-live="polite"><div><div class="k">${t('지금 할 일','Do this now')}</div><div class="a">${esc(x.a)}</div></div>${x.w?`<div class="w">${esc(x.w)}</div>`:''}${x.b?`<div class="b">${x.b.map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div>`:''}</div>`;
+ if(!m.r)return `<div class="r1" style="grid-template-columns:1fr;flex:none">${td}</div><div class="card line" style="flex:1"><div class="ct">${t('장비 상태','Machine')}</div>${lineSvg({...m,bx:{},ten:D.st&&D.st.tension})}</div>`;
+ const p=m.bx.plan,pc=p?Math.min(100,m.cnt/p*100):0,ds=D.det.filter(d=>d.coil===m.coil&&verdict(d)!=='ok'),sf=ds.filter(d=>+d.cam===1).length,fl=ds.filter(d=>+d.cam===2&&d.k.real).length,gp=ds.filter(d=>!d.k.real).length;
+ const eta=m.left&&m.cyc?Math.round(m.left*m.cyc/60):null;
+ const off=!m.insp&&!sf&&!fl;
+ return `<div class="card jh"><span class="cu">${esc(m.cu)}</span><span class="sp">${esc(m.spec)}${m.kg?' · '+nf(m.kg)+'kg':''} · ${t('코일','Coil')} ${esc(m.coil)}</span><span class="st ${m.moving?'run':'stop'}">${m.moving?t('가동 중','Running'):t('멈춤','Stopped')}</span>${m.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(m.memo)}</div>`:''}</div>
+ <div class="r1"><div class="card cnt"><div class="h"><span>${m.cur?t(`박스 ${m.cur} 작업 중`,`Box ${m.cur} running`):m.next?t(`박스 ${m.next} 시작 전`,`Box ${m.next} not started`):t('박스 모두 완료','All boxes done')}</span><small>${t(`오늘 이 코일 ${nf(m.total)}장`,`${nf(m.total)} from this coil today`)}</small></div>
+ <div class="n num">${nf(m.cnt)}<small>/ ${p==null?t('나머지','rest'):nf(p)+t('장',' sheets')}</small></div>
+ <div class="bar"><i class="${pc>=100?'full':''}" style="width:${pc}%"></i></div>
+ <div class="f"><span>${m.left!=null?t(`남은 ${nf(m.left)}장`,`${nf(m.left)} left`):''}${eta?t(` · 약 ${eta}분`,` · about ${eta} min`):''}</span><span>${m.cyc?t(`1장에 ${f1(m.cyc)}초`,`${f1(m.cyc)} s per sheet`):''}</span></div></div>${td}</div>
+ ${boxCards(m)}
+ <div class="r2"><div class="card line"><div class="ct">${t('장비 상태','Machine')}</div>${lineSvg(m)}</div>
+ <div class="card q"><div class="ct" style="margin:0">${t('AI 카메라','AI cameras')} <small>${t('사람 확인 전','before checking')}</small></div>
+ <button type="button" data-go="bad" class="${sf?'bad':off?'off':''}">${t('표면 흠집 의심','Surface marks')}<b class="num">${off?t('검사 안 함','off'):sf}</b></button>
+ <button type="button" data-go="bad" class="${fl?'bad':off?'off':''}">${t('평탄도 의심','Flatness')}<b class="num">${off?t('검사 안 함','off'):fl}</b></button>
+ <button type="button" class="btn g" style="flex:none;justify-content:center;min-height:3.4rem;font-size:1.2rem" data-end ${m.cur?'':'disabled'}>${m.cur?t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`):t('박스 완료','Finish box')}</button></div></div>`}
+function vSelect(){
+ if(!D.pad)return`<div class="empty">${t('불러오는 중입니다','Loading')}</div>`;
+ const a=[...rows()].sort((x,y)=>({'진행중':0,'준비':1}[x.status]??2)-({'진행중':0,'준비':1}[y.status]??2));
+ if(!a.length)return`<div class="empty">${t('오늘 레벨링 작업지시가 없습니다.<br>그린ERP에 등록되면 여기에 나타납니다.','No leveling orders today.<br>They appear here once registered in the ERP.')}</div>`;
+ return `<div class="hint">${t('자를 박스를 누르면 바로 작업과 AI 검사가 시작됩니다.','Tap a box to start the job and AI inspection right away.')}</div><div class="jobs">`+a.map(r=>{const u=rule(r.process_rule),f=fjob(r.product_name),run=r.status==='진행중',dn=r.status==='완료';
+  const bm={boxes:u.boxes.length?u.boxes:[{len:null,plan:null}],done:doneOf(r),n:run?M.n:{},cur:run?M.cur:null,next:null};
+  return `<div class="job ${run?'run':dn?'done':''}"><div class="c">${esc(r.company_name)}<span>${run?t('진행 중','Running'):dn?t('완료','Done'):t('준비','Ready')}</span></div><div class="s">${esc(r.specification)}${f&&f.kg?' · '+nf(f.kg)+'kg':''} · ${t('코일','Coil')} ${esc(r.product_name)}</div>${u.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(u.memo)}</div>`:''}${boxCards(bm,r.product_name)}${run?`<button type="button" class="btn" data-open>${t('지금 작업 보기','Open')}</button>`:''}</div>`}).join('')+'</div>'}
+/* 설정값 비교: 지시(작업지시서) 또는 추천(같은 규격 잘 된 작업 평균) 대 지금 장비 */
+function checks(c,box){
+ const r=row(c),u=r?rule(r.process_rule):{boxes:[]},b=u.boxes[box-1]||{},ma=(D.st&&D.st.machine)||{},L=D.lastRow,rc=(D.rec[c]&&D.rec[c].rec)||{},tn=D.st&&D.st.tension,o=[];
+ const add=(k,want,src,have,un,tol,hard)=>{let j='na';if(want!=null&&have!=null&&isFinite(want)&&isFinite(have))j=Math.abs(have-want)<=tol?'ok':hard?'no':'mid';o.push({k,want,src,have,un,j,d:have-want})};
+ add(t('절단 길이','Cut length'),b.len,t('작업지시','order'),L?L.c:null,'mm',10,true);
+ add(t('텐션 장치 두께','Tension unit thickness'),r?Math.round(parseFloat(r.specification)*1000):null,t('작업지시','order'),tn&&tn.ageMin<15?tn.thkUm:null,'µm',60,true);
+ const R=t('같은 규격 평균','same-spec avg'),n=x=>x==null?null:+x;
+ add(t('속도 설정','Speed set'),n(rc.ss),R,L&&L.ss?L.ss:n(ma.ss),'',Math.max(.5,(+rc.ss||0)*.05));
+ add(t('가속','Acceleration'),n(rc.acc),R,n(ma.acc),t('초','s'),Math.max(.2,(+rc.acc||0)*.15));
+ add(t('감속','Deceleration'),n(rc.de),R,n(ma.dec),t('초','s'),Math.max(.15,(+rc.de||0)*.15));
+ add(t('저속 구간','Slow zone'),n(rc.slow),R,n(ma.slow),'mm',10);
+ add(t('인버터 계수','Inverter coeff.'),n(rc.coef),R,n(ma.coef),'',Math.max(.5,(+rc.coef||0)*.05));
+ return o}
+function checkTable(a){return `<div class="tw"><table><thead><tr><th>${t('항목','Item')}</th><th>${t('맞춰야 할 값','Should be')}</th><th>${t('지금 장비','Machine now')}</th><th>${t('판정','Result')}</th></tr></thead><tbody>`+a.map(x=>`<tr class="${x.j==='no'?'no':x.j==='mid'?'mid':''}"><td>${x.k}</td><td><span class="big num">${x.want==null?'—':(+x.want).toLocaleString('en-US',{maximumFractionDigits:1})}</span> ${x.want==null?'':x.un} <small style="color:var(--mut)">${x.want==null?'':x.src}</small></td><td><span class="big num">${x.have==null?'—':(+x.have).toLocaleString('en-US',{maximumFractionDigits:1})}</span> ${x.have==null?'':x.un}</td><td class="jd ${x.j}">${x.j==='ok'?t('맞음','OK'):x.j==='na'?t('비교할 값 없음','No data'):x.j==='no'?t('다름, 맞추세요','Wrong, fix it'):x.d>0?t('평소보다 높음','Above usual'):t('평소보다 낮음','Below usual')}</td></tr>`).join('')+'</tbody></table></div>'}
+function trend(p,o={}){ // 코일 길이별 부하·속도
+ if(!p||!p.x||p.x.length<2)return`<div class="empty">${t('그래프로 볼 기록이 아직 없습니다','No data to chart yet')}</div>`;
+ const W=o.w||1000,H=o.h||260,X0=46,X1=W-14,Y0=14,Y1=H-32,mx=Math.max(p.x[p.x.length-1],o.L||0),top=Math.max(40,...p.ld.filter(v=>v!=null),...((p.spd||[]).filter(v=>v!=null)))*1.12,xx=v=>X0+v/mx*(X1-X0),yy=v=>Y1-v/top*(Y1-Y0);
+ const path=a=>{let s='',pen=false;(a||[]).forEach((v,i)=>{if(v==null){pen=false;return}s+=(pen?'L':'M')+xx(p.x[i]).toFixed(1)+' '+yy(v).toFixed(1);pen=true});return s};
+ let g='';for(let i=0;i<=4;i++){const v=top/4*i;g+=`<line x1="${X0}" x2="${X1}" y1="${yy(v)}" y2="${yy(v)}" stroke="#e4e9f2"/><text x="${X0-6}" y="${yy(v)+5}" text-anchor="end" font-size="14" fill="#66748c">${Math.round(v)}</text>`}
+ for(let i=0;i<=5;i++)g+=`<text x="${xx(mx/5*i)}" y="${H-9}" text-anchor="${i?i===5?'end':'middle':'start'}" font-size="14" fill="#66748c">${Math.round(mx/5*i)}m</text>`;
+ const st=(o.stops||[]).map(s=>`<line x1="${xx(s.l)}" x2="${xx(s.l)}" y1="${Y0}" y2="${Y1}" stroke="#e08a1e" stroke-width="2" stroke-dasharray="5 4"/>`).join('');
+ const df=(o.def||[]).map(d=>`<circle cx="${xx(d)}" cy="${Y0+5}" r="6" fill="#cf2f1c"/>`).join('');
+ return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}${st}<path d="${path(p.spd)}" fill="none" stroke="#7a8fb5" stroke-width="2.5"/><path d="${path(p.ld)}" fill="none" stroke="#1a3a6b" stroke-width="3.5"/>${df}${o.cur!=null?`<line x1="${xx(o.cur)}" x2="${xx(o.cur)}" y1="${Y0}" y2="${Y1}" stroke="#17233b" stroke-width="3"/>`:''}</svg>`}
+const legend=full=>`<small><span style="color:#1a3a6b">━</span> ${t('부하 %','Load %')} &nbsp;<span style="color:#7a8fb5">━</span> ${t('속도 m/min','Speed m/min')}${full?` &nbsp;<span style="color:#e08a1e">┆</span> ${t('멈춤','Stop')} &nbsp;<span style="color:#cf2f1c">●</span> ${t('AI 의심','AI suspect')}`:''}</small>`;
+function vSet(){
+ if(!M.r)return`<div class="empty">${t('작업을 시작하면 지시와 장비 값을 비교해 보여 줍니다.','Start a job to compare the order with the machine.')}</div>`;
+ const a=checks(M.coil,M.bi||1),bad=a.filter(x=>x.j==='no'||x.j==='mid'),q=D.rec[M.coil]||{},j=fjob(M.coil),tn=M.ten;
+ return `<div class="spl"><div class="card"><div class="ct">${t(`박스 ${M.bi||1} 설정`,`Box ${M.bi||1} settings`)} <small>${q.goodCount?t(`같은 규격 코일 ${q.goodCount}개 평균과 비교`,`vs. ${q.goodCount} same-spec coils`):q.none?t('같은 규격 지난 작업이 부족해 추천값이 없습니다','Not enough same-spec history'):''}</small></div>${checkTable(a)}<button type="button" class="btn ${bad.length?'':'l'}" style="width:100%;margin-top:.8rem" data-ack>${t('설정 확인했음','Settings checked')}</button></div>
+ <div class="card"><div class="ct">${t('텐션 장치','Tension unit')}</div><div class="kp s" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div>${t('출력','Output')}<b>${tn&&tn.out!=null?f1(tn.out)+'%':'—'}</b></div><div>${t('시작 지름','Start dia.')}<b>${tn&&tn.dia?nf(tn.dia)+'mm':'—'}</b></div><div>${t('읽은 시각','Read at')}<b>${tn&&tn.at?tn.at.slice(0,5):'—'}</b></div></div>
+ <div class="ct" style="margin-top:1rem">${t('이 코일 흐름','This coil')} ${legend()}</div>${trend(j&&j.prof,{h:360,w:620})}</div></div>`}
+function detName(d){return t(d.k.ko,d.k.en)}
+function vBad(){
+ const m=M,gp=D.det.filter(d=>!d.k.real&&d.coil===m.coil),a=(FIL==='gap'?gp:D.det.filter(d=>d.k.real&&(FIL==='all'||d.coil===m.coil))).slice().reverse();
+ const f=`<div class="fil"><button type="button" data-f="coil" aria-pressed="${FIL==='coil'}">${t('이 코일','This coil')}</button><button type="button" data-f="all" aria-pressed="${FIL==='all'}">${t('오늘 전체','All today')}</button><button type="button" data-f="gap" aria-pressed="${FIL==='gap'}">${t('측정 끊김','Laser gaps')} ${gp.length}</button><span style="color:var(--mut)">${t('AI가 의심한 판입니다. 직접 보고 눌러 주세요.','AI suspects these. Look and tap the result.')}</span></div>`;
+ if(!a.length)return f+`<div class="empty">${!m.insp&&m.r?t('AI 검사가 꺼져 있어 볼 것이 없습니다.','AI inspection is off, so there is nothing to show.'):t('의심 판이 없습니다.','No suspect sheets.')}</div>`;
+ let s=a.find(d=>d.id===SEL)||a[0];const vs=v=>v==='ng'?['ng',t('실제 불량','Defect')]:v==='ok'?['ok',t('문제 없음','OK')]:['',t('확인 필요','To check')];
+ const no=shNo(m,s),v=verdict(s);
+ return f+`<div class="spl" style="grid-template-columns:minmax(0,5fr) minmax(0,6fr)"><div>`+a.map(d=>{const n=shNo(m,d),q=d.k.real||verdict(d)?vs(verdict(d)):['g',t('측정 확인','Measurement')];return `<button type="button" class="di ${d.k.real?'':'g'}" data-d="${d.id}" aria-pressed="${d===s}"><span class="d"></span><span><b>${detName(d)}</b><small class="num">${d.t}${n?t(` · 박스 ${n.b}의 ${n.k}번째 장`,` · Box ${n.b}, sheet ${n.k}`):d.coil!==m.coil?' · '+esc(d.coil):''}</small></span><span class="pill ${q[0]}">${q[1]}</span></button>`}).join('')+`</div>
+ <div class="card"><div class="ct" style="margin:0"><span style="font-size:1.4rem;color:var(--ink)">${detName(s)}</span><small>${s.t}${no?t(` · 박스 ${no.b}의 약 ${no.k}번째 장`,` · Box ${no.b}, about sheet ${no.k}`):''}</small></div>
+ <div class="ph">${t('사진을 불러오는 중','Loading photo')}<img alt="${detName(s)}" src="${FN}leveling-quality?mode=img&id=${+s.id}"></div>
+ ${s.k.real?'':`<div class="note" style="margin-bottom:.6rem">${t('레이저 선이 중간에 끊겨 잡힌 것입니다. 판이 휜 것이 아니라 반사 때문일 수 있습니다.','The laser line was broken here. It may be glare, not a bent sheet.')}</div>`}
+ <div class="act" style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem"><button type="button" class="btn ${v==='ng'?'r':'l'}" data-ng="${s.id}">${t('실제 불량','Real defect')}</button><button type="button" class="btn ${v==='ok'?'g':'l'}" data-ok="${s.id}">${t('문제 없음','No problem')}</button></div></div></div>`}
+/* 지난 작업 */
+async function loadDays(){PERR=false;try{const j=await get('leveling-floor?mode=days&n=28&to='+today());DAYS=(j.days||[]).filter(d=>d.n>0&&d.date<today());loadDay(DAYS.length?DAYS[DAYS.length-1].date:today())}catch(e){PERR=true;draw()}}
+async function loadDay(d){PDAY=d;PD=null;PJ=null;PERR=false;draw();try{const j=await get('leveling-floor?mode=day&date='+d,40000);if(PDAY===d)PD=(j&&j.jobs)||[]}catch(e){PERR=true}draw()}
+async function openPast(i){PJ=PD[i];CUR=0;PDET=[];draw();$('view').scrollTop=0;const j=PJ;if(okCoil(j.coil))try{const a=group(await sql(DETQ(j.date,j.coil))).filter(d=>d.k.real);if(PJ===j){PDET=a;draw()}}catch(e){}}
+const atLen=(j,s)=>{const m=(s-sec(j.stT||j.st))/60,tl=j.tl||[];if(!tl.length||m<0)return null;let b=tl[0];for(const q of tl){if(q[0]>m)break;b=q}return b[1]};
+function near(j,l){const p=j.prof||{x:[]};let k=0;p.x.forEach((x,i)=>{if(Math.abs(x-l)<Math.abs(p.x[k]-l))k=i});let hm='—';for(const q of j.tl||[])if(q[1]>=l){const s=sec(j.stT||j.st)+q[0]*60;hm=String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0');break}
+ let ac=0,bx=null;for(const b of j.boxes||[]){ac+=b.lenM||0;bx=b;if(l<=ac)break}
+ const rd=(j.rd||[]).filter(r=>r.l!=null&&r.out!=null).sort((a,b)=>Math.abs(a.l-l)-Math.abs(b.l-l))[0];
+ return{hm,ld:p.ld&&p.ld[k],sp:p.spd&&p.spd[k],cy:p.cyc&&p.cyc[k],bx,tn:rd&&Math.abs(rd.l-l)<(j.L||100)/8?rd.out:null}}
+function vPast(){
+ const f=`<div class="fil"><button type="button" data-step="-1" aria-label="${t('앞 작업일','Previous')}">◀</button><input type="date" id="pday" value="${PDAY||''}" max="${today()}" aria-label="${t('날짜','Date')}"><button type="button" data-step="1" aria-label="${t('다음 작업일','Next')}">▶</button>${PJ?`<button type="button" data-back>${t('목록으로','Back to list')}</button>`:''}</div>`;
+ if(PERR)return f+`<div class="empty">${t('기록을 불러오지 못했습니다. 날짜를 다시 골라 주세요.','Could not load. Pick the date again.')}</div>`;
+ if(!PD)return f+`<div class="empty">${t('불러오는 중입니다','Loading')}</div>`;
+ if(!PJ){if(!PD.length)return f+`<div class="empty">${t('이 날은 레벨링 작업 기록이 없습니다.','No leveling jobs on this day.')}</div>`;
+  return f+`<div class="card tw"><table><thead><tr><th>${t('시간','Time')}</th><th>${t('거래처','Customer')}</th><th>${t('규격','Spec')}</th><th>${t('코일','Coil')}</th><th>${t('장수','Sheets')}</th><th>${t('작업 시간','Duration')}</th><th>${t('멈춤','Stopped')}</th></tr></thead><tbody>`+PD.map((j,i)=>`<tr class="go" tabindex="0" data-p="${i}"><td class="num">${esc(j.st)}~${esc(j.end)}</td><td><b>${esc(j.cu)}</b></td><td>${esc(j.specRaw)}</td><td>${esc(j.coil)}</td><td class="num">${nf(j.sPlc)}${j.sPlan?' / '+nf(j.sPlan):''}</td><td class="num">${nf(j.dur)}${t('분',' min')}</td><td class="num">${nf(j.stopMin)}${t('분',' min')}</td></tr>`).join('')+'</tbody></table></div>'}
+ const j=PJ,n=near(j,CUR),L=Math.max(1,Math.round(j.L||1)),stops=(j.segs||[]).filter(s=>s.k==='stop'&&s.b-s.a>=1).map(s=>({l:s.l0}));
+ return f+`<div class="card"><div class="ct" style="font-size:1.5rem;color:var(--ink)">${esc(j.cu)} <small style="font-size:1.1rem">${esc(j.specRaw)} · ${nf(j.kg)}kg · ${esc(j.coil)} · ${esc(j.st)}~${esc(j.end)}</small></div>
+ <div class="kp"><div>${t('장수','Sheets')}<b>${nf(j.sPlc)}${j.sPlan?' / '+nf(j.sPlan):''}</b></div><div>${t('길이','Length')}<b>${nf(j.L)}m</b></div><div>${t('작업 시간','Duration')}<b>${nf(j.dur)}${t('분',' min')}</b></div><div>${t('멈춘 시간','Stopped')}<b>${nf(j.stopMin)}${t('분',' min')}</b></div><div>${t('AI 의심','AI suspects')}<b>${PDET.length}</b></div></div></div>
+ <div class="card"><div class="ct">${t('길이별 기록','Along the coil')} ${legend(true)}</div>${trend(j.prof,{h:230,L,stops,cur:CUR,def:PDET.map(d=>atLen(j,sec(d.t))).filter(x=>x!=null)})}
+ <input type="range" id="rng" min="0" max="${L}" value="${CUR}" aria-label="${t('위치','Position')}"><div class="rd num" id="rd">${rd(n)}</div></div>
+ <div class="card tw"><div class="ct">${t('박스별 설정','Settings by box')}</div><table><thead><tr><th>${t('박스','Box')}</th><th>${t('절단 길이','Cut length')}</th><th>${t('장수','Sheets')}</th><th>${t('속도 설정','Speed set')}</th><th>${t('부하','Load')}</th><th>${t('1장 시간','Per sheet')}</th><th>${t('가속/감속','Acc/Dec')}</th></tr></thead><tbody>${(j.boxes||[]).map(b=>`<tr class="num"><td><b>${b.i}</b></td><td>${nf(b.len)}mm</td><td>${nf(b.plc)}${b.plan?' / '+nf(b.plan):''}</td><td>${f1(b.ss)}</td><td>${f1(b.ld)}%</td><td>${f1(b.cyc)}${t('초','s')}</td><td>${f1(b.acc)} / ${f1(b.dec)}</td></tr>`).join('')}</tbody></table></div>`}
+const rd=n=>[[t('위치','Position'),nf(CUR)+'m'],[t('시각','Time'),n.hm],[t('박스','Box'),n.bx?n.bx.i:'—'],[t('부하','Load'),f1(n.ld)+'%'],[t('속도','Speed'),f1(n.sp)],[t('텐션','Tension'),n.tn==null?'—':f1(n.tn)+'%']].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+
+let LAST='';
+function draw(force){
+ M=model();frame();const h={now:vNow,select:vSelect,set:vSet,bad:vBad,past:vPast}[VIEW]();
+ if(!force&&h===LAST)return;                       // 달라진 것이 없으면 다시 그리지 않음(누르는 중 화면이 바뀌지 않게)
+ if(!force&&VIEW==='past'&&document.activeElement&&document.activeElement.id==='pday')return;
+ const v=$('view'),sc=[v.scrollTop,...[...v.querySelectorAll('.spl>*')].map(e=>e.scrollTop)],img=v.querySelector('.ph img'),src=img&&img.getAttribute('src');
+ v.innerHTML=h;LAST=h;v.scrollTop=sc[0];v.querySelectorAll('.spl>*').forEach((e,i)=>e.scrollTop=sc[i+1]||0);
+ const ni=v.querySelector('.ph img');if(ni){if(img&&src===ni.getAttribute('src'))ni.replaceWith(img);else ni.onerror=()=>{ni.parentNode.textContent=t('사진을 불러오지 못했습니다','Photo not available')}}
+ if(VIEW==='now')alarm()}
+/* 알림음: 새로 생긴 '빨강' 할 일과 박스 채움에 한 번 */
+let AID=null,AC=null;
+function beep(){if(!SOUND||!AC)return;[0,.28,.56].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);const s=AC.currentTime+d;g.gain.setValueAtTime(.35,s);g.gain.exponentialRampToValueAtTime(.001,s+.22);o.start(s);o.stop(s+.24)})}
+function alarm(){const x=TD||{},id=x.id&&(x.c==='bad'||/^(full|det)/.test(x.id))?x.id:null;if(id&&id!==AID)beep();AID=id}
+function toast(x){const e=$('toast');e.textContent=x;e.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>e.hidden=true,3500)}
+
+/* ── 창: 시작 · 완료 ── */
+let POP=null;
+function pop(h){$('pop').innerHTML=h;$('ov').hidden=false}
+function close(){if(POP&&POP.busy)return;POP=null;$('ov').hidden=true;draw(true)}
+const head=(a,b,x=true)=>`<div class="hd"><div><b>${a}</b><small>${esc(b)}</small></div>${x?`<button type="button" data-x aria-label="${t('닫기','Close')}">✕</button>`:''}</div>`;
+/* 박스를 한 번 누르면 바로 시작(다른 박스가 작업 중이면 그 박스를 끝내고 넘김 = 한줌 PAD 박스전환).
+   되돌리기 어려운 세 경우에만 한 번 더 묻는다. */
+function tapBox(c,n){
+ const r=row(c);if(!r)return;const m=model(),same=m.coil===c,o=m.r&&!same?m.r:null,sw=same&&m.cur&&m.cur!==n,ask=[];
+ if(same&&m.cur===n){if(D.segs&&!m.insp)return runStart(c,n);show('now');return toast(t('지금 작업 중인 박스입니다','This box is running'))}
+ if(sw&&m.bx.plan&&m.cnt<m.bx.plan*.9)ask.push(t(`박스 ${jo(m.cur,'이')} 아직 ${nf(m.cnt)}장입니다. 계획은 ${nf(m.bx.plan)}장입니다. 넘기면 박스 ${jo(m.cur,'은')} 완료됩니다.`,`Box ${m.cur} has only ${nf(m.cnt)} of ${nf(m.bx.plan)} sheets. It will be marked done.`));
+ if(doneOf(r).has(n))ask.push(t(`박스 ${jo(n,'은')} 이미 완료한 박스입니다.`,`Box ${n} is already done.`));
+ if(o)ask.push(t(`지금 진행 중인 ${o.company_name} ${o.product_name} 작업은 완료로 바뀝니다.`,`The running job ${o.product_name} will be marked done.`));
+ const go=()=>sw?run({c,b:n,title:t(`박스 ${jo(n,'로')} 넘기는 중`,`Going to box ${n}`),body:{action:'switch',coil:c,from:m.cur,to:n}}):runStart(c,n);
+ if(!ask.length)return go();
+ POP={k:'ask',go};pop(head(t(`박스 ${jo(n,'을')} 시작할까요?`,`Start box ${n}?`),r.company_name+' · '+c)+`<div class="bd">${ask.map(x=>`<div class="note bad">${esc(x)}</div>`).join('')}<div class="act"><button type="button" class="btn" data-yes>${t(`박스 ${n} 시작`,`Start box ${n}`)}</button><button type="button" class="btn l" data-x>${t('취소','Cancel')}</button></div></div>`)}
+/* 시작 요청 → 한줌에 실제로 반영됐는지 3가지를 읽어서 확인한 다음에만 '시작됐습니다'라고 한다 */
+function runStart(c,b){return run({c,b,title:t(`박스 ${b} 시작`,`Start box ${b}`),body:{action:'start',coil:c,box:b}})}
+async function run(o){
+ POP={k:'run',busy:true,...o,s:[0,0,0],err:null};drawRun();const P=POP;
+ let r=null,t0=0;
+ post(o.body).catch(()=>({ok:false,error:t('인터넷 연결 실패','network error')})).then(x=>{r=x;t0=Date.now();
+  if(!r.ok)P.err=r.error||t('한줌 서버가 응답하지 않습니다','the Hanjum server did not respond')});
+ while(!r||Date.now()-t0<(r.ok?30000:5000)){ // 요청이 실패로 와도 실제로는 된 경우가 있어 몇 초 더 읽어 본다
+  await Promise.all([pullPad(),pullSeg()]);const q=row(o.c),g=D.pad&&D.pad.ing,s=openSeg();
+  P.s=[q&&q.status==='진행중'?1:0,g&&g.coil===o.c&&+g.box===o.b?1:0,s&&s.coil===o.c&&+s.box===o.b?1:0];drawRun();
+  if(P.s.every(Boolean))break;await new Promise(k=>setTimeout(k,2000))}
+ P.busy=false;P.end=true;drawRun();
+ if(P.s.every(Boolean))setTimeout(()=>{if(POP===P){close();show('now')}},2500)}
+function drawRun(){const P=POP;if(!P||P.k!=='run')return;const ok=P.s.every(Boolean),n=[t('작업이 진행 중으로 바뀜','Job is running'),t(`박스 ${P.b} 기록됨`,`Box ${P.b} recorded`),t('AI 카메라 검사 켜짐','AI camera inspection on')],w=P.s.indexOf(0);
+ pop(head(ok?t(`박스 ${P.b} 시작됐습니다`,`Box ${P.b} started`):P.title,row(P.c)?row(P.c).company_name+' · '+P.c:P.c,!P.busy)+`<div class="bd"><ul class="steps">${n.map((x,i)=>`<li class="${P.s[i]?'ok':P.end?'no':i===w?'wait':''}">${x}</li>`).join('')}</ul>
+ ${P.end&&!ok?`<div class="note bad">${P.s[0]&&P.s[1]?t('작업은 시작됐지만 카메라 검사가 켜지지 않았습니다. 다시 눌러 주세요. 계속 안 되면 카메라 전원을 확인하세요.','The job started but inspection did not turn on. Try again. If it keeps failing, check camera power.'):t('시작되지 않았습니다. 다시 눌러 주세요.','It did not start. Try again.')}${P.err?' ('+esc(P.err)+')':''}</div><div class="act"><button type="button" class="btn" data-retry>${t('다시 시도','Try again')}</button><button type="button" class="btn l" data-x>${t('닫기','Close')}</button></div>`:''}${P.busy?`<div style="color:var(--sec);font-size:1.15rem">${t('카메라가 켜지는 데 30초까지 걸릴 수 있습니다.','Cameras can take up to 30 seconds.')}</div>`:''}</div>`)}
+/* 박스 끝내기: to 가 있으면 다음 박스로 넘김 */
+function openEnd(b){const m=M;if(!m.r||m.cur!==b){toast(t('지금 작업 중인 박스가 아닙니다','This box is not running'));return}POP={k:'end',c:m.coil,b,n:m.cnt,mc:m.cnt,plan:m.bx.plan,all:m.boxes.length};drawEnd()}
+function drawEnd(){const P=POP,short=P.plan&&P.n<P.plan*.9;
+ pop(head(t(`박스 ${P.b} 완료`,`Finish box ${P.b}`),row(P.c)?row(P.c).company_name+' · '+P.c:P.c)+`<div class="bd"><div class="ct" style="margin:0">${t('박스에 넣은 장수가 맞나요?','Is this the number of sheets packed?')} <small>${t(`장비가 센 장수 ${nf(P.mc)}장`,`Machine counted ${nf(P.mc)}`)}${P.plan?t(`, 계획 ${nf(P.plan)}장`,`, plan ${nf(P.plan)}`):''}</small></div>
+ <div class="stepn"><button type="button" data-n="-10">−10</button><button type="button" data-n="-1">−1</button><output class="num">${P.n}</output><button type="button" data-n="1">+1</button><button type="button" data-n="10">+10</button></div>
+ ${short?`<div class="note bad">${t(`계획 ${nf(P.plan)}장보다 ${nf(P.plan-P.n)}장 적습니다. 완료하면 이 박스의 검사가 꺼집니다.`,`${nf(P.plan-P.n)} fewer than plan. Finishing turns off inspection for this box.`)}</div>`:''}
+ <div class="act"><button type="button" class="btn ${short?'r':'g'}" data-end2>${short?t('그래도 완료','Finish anyway'):t(`박스 ${P.b} 완료`,`Finish box ${P.b}`)}</button><button type="button" class="btn l" data-x>${t('취소','Cancel')}</button></div></div>`)}
+async function doEnd(){const P=POP,cnt={count:P.n,plc:P.mc,plan:P.plan};
+ P.busy=true;$('pop').querySelectorAll('button').forEach(b=>b.disabled=true);$('pop').querySelector('[data-end2]').textContent=t('처리 중','Working');
+ let r;try{r=await post({action:'complete',coil:P.c,box:P.b,...cnt})}catch(e){r={ok:false,error:t('인터넷 연결 실패','network error')}}
+ await Promise.all([pullPad(),pullSeg()]);P.busy=false;
+ const q=row(P.c),dn=q&&String(q.completed_boxes||'').split(',').map(Number).includes(P.b);
+ if(!r.ok&&!dn){drawEnd();toast(t('완료되지 않았습니다. 다시 눌러 주세요. ','Not finished. Try again. ')+(r.error||''));return}
+ close();show('now');toast(t(`박스 ${P.b} 완료, ${P.n}장`,`Box ${P.b} done, ${P.n} sheets`))}
+
+/* ── 누르기 ── */
+document.addEventListener('click',async e=>{
+ const q=s=>e.target.closest(s);let b;
+ if(SOUND&&!AC)try{AC=new AudioContext()}catch(x){}
+ if(b=q('[data-v]'))return show(b.dataset.v);
+ if(b=q('[data-l]')){LANG=b.dataset.l;store.set('lvh_lang',LANG);return draw(true)}
+ if(q('#snd')){SOUND=!SOUND;store.set('lvh_snd',SOUND?'1':'0');if(SOUND){try{AC=AC||new AudioContext()}catch(x){}beep()}return draw(true)}
+ if(e.target===$('ov')||q('[data-x]'))return close();
+ if(POP){
+  if(POP.k==='ask'&&q('[data-yes]')){const g=POP.go;POP=null;return g()}
+  if(POP.k==='run'&&q('[data-retry]')){const P=POP;return P.s[0]&&P.s[1]?runStart(P.c,P.b):run({c:P.c,b:P.b,title:P.title,body:P.body})}
+  if(POP.k==='end'){if(b=q('[data-n]')){POP.n=Math.max(0,POP.n+ +b.dataset.n);return drawEnd()}if(q('[data-end2]'))return doEnd()}
+  return}
+ if(b=q('[data-t]'))return TD&&TD.b&&TD.b[+b.dataset.t].f();
+ if(b=q('[data-go]'))return show(b.dataset.go);
+ if(q('[data-end]'))return M.cur&&openEnd(M.cur);
+ if(b=q('.bx[data-b]')){return tapBox(b.dataset.k||M.coil,+b.dataset.b)}
+ if(q('[data-open]'))return show('now');
+ if(b=q('[data-f]')){FIL=b.dataset.f;SEL=null;return draw(true)}
+ if(b=q('[data-d]')){SEL=+b.dataset.d;return draw(true)}
+ if(b=q('[data-ng],[data-ok]')){const id=+(b.dataset.ng||b.dataset.ok),v=b.dataset.ng?'ng':'ok',d=D.det.find(x=>x.id===id);const old=D.ack[id];D.ack[id]=v;draw(true);
+  let r;try{r=await post({action:'ack',kind:'alarm_ack',coil:d.coil,box:+d.box||null,data:{id,result:v==='ng'?'defect_removed':'ok',metric:d.k.ko}})}catch(x){}
+  if(!r||!r.ok){if(old)D.ack[id]=old;else delete D.ack[id];draw(true);toast(t('저장되지 않았습니다. 다시 눌러 주세요.','Not saved. Try again.'))}else toast(t('기록했습니다','Saved'));return}
+ if(q('[data-ack]')){let r;try{r=await post({action:'ack',kind:'setting_ack',coil:M.coil,box:M.bi,data:{items:checks(M.coil,M.bi||1).map(x=>[x.k,x.want,x.have,x.j])}})}catch(x){}return toast(r&&r.ok?t('확인을 기록했습니다','Saved'):t('저장되지 않았습니다. 다시 눌러 주세요.','Not saved. Try again.'))}
+ if(b=q('[data-p]'))return openPast(+b.dataset.p);
+ if(q('[data-back]')){PJ=null;return draw(true)}
+ if(b=q('[data-step]')){const s=+b.dataset.step,a=(DAYS||[]).map(d=>d.date).concat(today()).filter((x,i,z)=>z.indexOf(x)===i),n=s<0?a.filter(d=>d<PDAY).pop():a.find(d=>d>PDAY);if(n)loadDay(n);else toast(t('더 볼 작업일이 없습니다','No more days'))}
+});
+document.addEventListener('change',e=>{if(e.target.id==='pday'&&e.target.value){const v=e.target.value;e.target.blur();loadDay(v)}});
+document.addEventListener('input',e=>{if(e.target.id==='rng'){CUR=+e.target.value;$('rd').innerHTML=rd(near(PJ,CUR));const l=document.querySelector('.chart line:last-of-type'),x=46+CUR/+e.target.max*(1000-60);if(l){l.setAttribute('x1',x);l.setAttribute('x2',x)}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&POP)close();if(e.key==='Enter'&&e.target.matches('tr.go'))e.target.click()});
+
+/* ── 갱신: PLC 5초 · 작업/검사 10초 · 전체 상태 30초 · 검출 15초. 화면이 가려지면 쉼 ── */
+const every=(f,s)=>{let run=false;const go=async()=>{if(document.hidden||run)return;run=true;try{await f()}finally{run=false}if(!POP&&!(VIEW==='past'&&PD))draw();else{M=model();frame()}};go();setInterval(go,s*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()})};
+draw(true);
+every(pullPlc,5);every(async()=>{await Promise.all([pullPad(),pullSeg()]);const m=model();if(m.coil)pullRec(m.coil,m.bx.len)},10);every(pullDet,15);every(pullState,30);
+let WL=null;const wake=async()=>{try{if(!document.hidden&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}catch(e){}};wake();document.addEventListener('visibilitychange',wake);
+</script>
+</body>
+</html>
