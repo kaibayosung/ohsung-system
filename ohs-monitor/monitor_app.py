@@ -599,6 +599,10 @@ class _ProfProxy:
     def between(self, *a, **k):
         return _store().between(*a, **k)
 
+    def kinds(self, *a, **k):
+        # 12/23: 빠져 있어 levcut이 빈 벨트 구분값(er)을 한 번도 못 씀 → 폭 방식으로 떨어져 판 끝까지 읽은 뒤 빈 벨트 나누기 실패
+        return _store().kinds(*a, **k)
+
     def count(self):
         return _store().count()
 
