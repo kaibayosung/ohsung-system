@@ -220,7 +220,7 @@ const EQ2=[
  {id:'unc',name:'언코일러',x:-15,y:4.6,desc:'원판 코일을 풀어 주는 곳. 코일 지름이 줄어드는 걸로 남은 양을 봅니다.',vals:[['남은 양','upct',''],['지름','uad','mm'],['텐션','ut','',1],['전류','uc','',1]]},
  {id:'r3',name:'교정 롤 (3롤)',x:-10.5,y:3.6,desc:'풀린 철판을 평평하게 펴 주는 롤.',vals:[['속도','r3','',1]]},
  {id:'l1',name:'1번 루프',x:-7,y:3.0,desc:'앞뒤 속도 차이를 흡수하는 철판 고리(늘어짐). 값이 크면 많이 늘어진 것.',vals:[['루프','l1','',1]]},
- {id:'cam',name:'AI 외관 카메라',x:-2.6,y:5.2,desc:'슬리팅 전·후 철판 전체 길이를 AI가 검사합니다. 검출 수는 사람 확인 전 의심 위치입니다.',vals:[['이 코일 검출','ng','곳'],['마지막 검출','dlast','']]},
+ {id:'cam',name:'AI 외관 카메라',x:-2.6,y:5.2,desc:'슬리팅 전·후 철판 전체 길이를 AI가 검사합니다. 검출 수는 사람 확인 전 의심 위치입니다.',vals:[['이 코일 검출','ng','곳'],['이날 전체 검출','ngday','곳'],['마지막 검출','dlast','']]},
  {id:'sl',name:'슬리터 (나이프)',x:0,y:4.3,desc:'원판을 여러 줄로 자르는 칼날 축. 위·아래 축에 칼날이 한 쌍씩 맞물려 자르고, 칼날 사이 고무 링이 띠를 눌러 줍니다. 그림의 칼날 수는 이 코일의 그린ERP 가공 규칙(예: 75=16 → 16줄, 칼날 17쌍)을 따릅니다.',vals:[['속도','ss','',1],['나이프 드로우','kd','',1],['칼날','kn','']]},
  {id:'l2',name:'2번 루프',x:4.2,y:3.0,desc:'자른 띠들의 속도 차이를 흡수하는 고리.',vals:[['루프','l2','',1]]},
  {id:'ten',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치.',vals:[['텐션 1','t1','',1],['텐션 2','t2','',1],['텐션 3','t3','',1],['텐션 4','t4','',1]]},
@@ -309,7 +309,8 @@ let NOCOIL=[];
 function buildNoCoil(){NOCOIL=[];let g=null,prev=null;
   const close=()=>{if(g&&g.len>=100&&g.run>=20)NOCOIL.push(g);g=null;};
   for(const r of ROWS){
-    if(r.c){close();prev=null;continue;}
+    if(r.c){if(g&&r.ts-g.b<3*60e3&&(r.len||0)>=g.len-5)g=null; /* 12/23: 길이가 끊기지 않고 이어서 코일 번호가 찍히면 그 코일의 앞부분 — 따로 세지 않음 */
+      close();prev=null;continue;}
     const L=r.len||0;
     if(prev&&prev.len-L>50)close();                 /* 길이가 0으로 돌아가면 다음 코일 */
     if(g&&r.ts-g.b>30*60e3&&L<=g.len)close();        /* 30분 넘게 그대로면 끝난 것으로 */
@@ -350,7 +351,7 @@ function snapshot(t){
   let st='off';if(fresh){st=(IS2?r.lsv>0:recentCut(t))?'run':'stop';}
   const v={};
   if(r&&fresh){
-    if(IS2){Object.assign(v,r);{const mm=cur?META[cur.c]||{}:{};const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,r.w):null;v.prog=cur&&est?Math.max(0,Math.min(1,(r.len||0)/est)):null;v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'%';v.rpct=v.prog==null?'-':Math.round(v.prog*100)+'%';}v.kn=(CUTN+1)+'쌍 · '+CUTN+'줄';v.t34=(r.t3||0)+'·'+(r.t4||0);const ds=cur?(EXTRA.det||[]).filter(x=>x.c===cur.c&&x.ts<=t):[];v.ng=cur?ds.length:null;const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(cur?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
+    if(IS2){Object.assign(v,r);{const mm=cur?META[cur.c]||{}:{};const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,r.w):null;v.prog=cur&&est?Math.max(0,Math.min(1,(r.len||0)/est)):null;v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'%';v.rpct=v.prog==null?'-':Math.round(v.prog*100)+'%';}v.kn=(CUTN+1)+'쌍 · '+CUTN+'줄';v.t34=(r.t3||0)+'·'+(r.t4||0);const dk=cur||(!LIVE?coilAt(t):null);const ds=dk?(EXTRA.det||[]).filter(x=>x.c===dk.c&&(!LIVE||x.ts<=t)):[];v.ng=dk?ds.length:null;v.ngday=(EXTRA.det||[]).filter(x=>!LIVE||x.ts<=t).length; /* 12/23: 다시 보기에서는 그 코일 전체·이날 전체 검출 수 */const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(dk?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
     else{
       {const rr=[];for(let k=i;k>=0&&ROWS[k].ts>t-30e3;k--)if(ROWS[k].pps>0&&ROWS[k].load!=null)rr.push(ROWS[k].load);v.load=rr.length?rr.reduce((p,q)=>p+q,0)/rr.length:r.load;}v.spd=r.spd;v.cspd=r.cspd;v.mov=r.mov;v.pps=r.pps>0?'움직이는 중':'멈춤';v.cutlen=r.cutlen;v.box=r.box;
       const cs=CUTS.filter(x=>x.ts<=t&&cur&&x.c===cur.c);v.sheets=cs.length;
@@ -670,7 +671,7 @@ function paintKpi(s){const el=$('kpi');el.classList.add('on');
   const t=T,isToday=DAY===dayOf(NOWK());const done=COILS.filter(g=>g.b<t-60e3||(s.cur&&g.c!==s.cur.c&&g.a<s.cur.a));
   const sw=a=>a.reduce((p,g)=>p+((META[g.c]||{}).w||0),0),sa=a=>a.reduce((p,g)=>p+((META[g.c]||{}).amt||0),0);
   let runS=0,onS=0,prev=null;for(const r of ROWS){if(r.ts>t)break;if(prev){const dt=Math.min(10,(r.ts-prev.ts)/1000);onS+=dt;if(prev.lsv>0)runS+=dt;}prev=r;}
-  const dets=(EXTRA.det||[]).filter(x=>x.ts<=t),ld=dets[dets.length-1];
+  const dets=(EXTRA.det||[]).filter(x=>!LIVE||x.ts<=t),ld=dets[dets.length-1];const dk=s.cur||(!LIVE?coilAt(t):null);
   const cur=s.cur;const last=cur||[...COILS].reverse().find(g=>g.a<=t);const mm=last?META[last.c]||{}:{};const base=last?baseFor(mm.spec):null;
   let cs=null;if(last){let sm=0,n=0;for(const r of ROWS){if(r.ts<last.a||r.ts>Math.min(t,last.b))continue;if(r.lsv>30){sm+=r.lsv;n++;}}cs=n>=15?sm/n:null;}
   const j=judgeSpd(cs,base);
@@ -680,7 +681,7 @@ function paintKpi(s){const el=$('kpi');el.classList.add('on');
    '<div class="k" style="--kc:#60a5fa"><div class="l"><span>'+(isToday?'오늘 실적':esc(DAY.slice(5).replace('-','/'))+' 실적')+'</span><span>'+hm(t)+'까지</span></div><div class="v">'+done.length+'<u>코일</u> '+fmt(sw(done)/1000,1)+'<u>t</u></div><div class="s">'+(MONEY?'가공 금액 '+man(sa(done))+' · ':'')+'진행 중 '+(cur?1:0)+'코일'+((n0=>n0.length?' · <span style="color:#cbd5e1">❔ 번호 없는 작업 '+n0.length+'건 '+fmt(n0.reduce((q,g)=>q+g.len,0))+'m (실적 제외)</span>':'')(NOCOIL.filter(g=>g.b<t-60e3)))+((e0=>e0.length?' · <span style="color:#bfdbfe">Ⓔ ERP에서만 완료 '+e0.length+'코일</span>':'')(yardLists(t,s.cur).erpdone))+'</div></div>'+
    '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>가동률 '+(onS?Math.round(runS/onS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.st==='run'?'가동 '+fmt(s.v.lsv)+'<u>m/min</u>':s.st==='stop'?'정지':'꺼짐')+'</div><div class="s">움직인 시간 '+Math.round(runS/60)+'분 / 켜진 시간 '+Math.round(onS/60)+'분</div></div>'+
    '<div class="k" style="--kc:'+({fast:'#22d3ee',ok:'#22c55e',slow:'#f59e0b',na:'#64748b'}[j.c])+'"><div class="l"><span>빠르기 ('+(cur?'이 코일':last?'마지막 코일':'코일')+' 평균)</span><span>'+(base?'두께 '+base.t+'mm 평소 '+fmt(base.med)+(base.near?' (비슷한 두께)':''):'')+'</span></div><div class="v">'+(cs!=null?fmt(cs)+'<u>m/min</u>':'-')+'<span class="chip '+j.c+'">'+j.t+(j.pct!=null?' '+(j.pct>0?'+':'')+j.pct+'%':'')+'</span></div><div class="s">평소 = 최근 45일 같은 두께 코일 평균 속도의 중간값'+(base?' ('+base.n+'코일)':'')+'</div></div>'+
-   '<div class="k" style="--kc:'+(ld&&t-ld.ts<5*60e3?'#f87171':'#475569')+'"><div class="l"><span>불량 의심 (AI, 사람 확인 전)</span><span>'+(isToday?'오늘':'이날')+' '+dets.length+'곳</span></div><div class="v">'+(cur?dets.filter(x=>x.c===cur.c).length+'<u>곳 이 코일</u>':'-')+'</div><div class="s">'+(ld?'마지막 '+hms(ld.ts)+' · '+esc(ld.cls)+(lenAt(ld.ts)!=null?' · '+fmt(lenAt(ld.ts))+'m 지점':'')+' · '+esc(ld.cam.replace('[실시간] ','')):'검출 없음')+'</div></div>'+
+   '<div class="k" style="--kc:'+(ld&&t-ld.ts<5*60e3?'#f87171':'#475569')+'"><div class="l"><span>불량 의심 (AI, 사람 확인 전)</span><span>'+(isToday?'오늘':'이날')+' '+dets.length+'곳</span></div><div class="v">'+(dk?dets.filter(x=>x.c===dk.c).length+'<u>곳 '+(cur?'이 코일':'이 시각 코일')+'</u>':'-')+'</div><div class="s">'+(ld?'마지막 '+hms(ld.ts)+' · '+esc(ld.cls)+(lenAt(ld.ts)!=null?' · '+fmt(lenAt(ld.ts))+'m 지점':'')+' · '+esc(ld.cam.replace('[실시간] ','')):'검출 없음')+'</div></div>'+
    '<div class="k" style="--kc:#94a3b8"><div class="l"><span>기록</span></div><div class="v" style="font-size:20px">'+(LIVE?'● 실시간':'다시 보기')+'</div><div class="s">'+(LIVE?'3초마다 PLC':'')+(lastRowT?' · 마지막 '+hms(lastRowT):'')+'</div></div>';
 }
 function estLen(kg,spec,wmm){const m=String(spec).match(/^([\d.]+)X(\d+)/i);if(!m)return null;const t=+m[1]/1000;let w=wmm>300?wmm/1000:(+m[2]<=10?{3:.914,4:1.219,5:1.524,6:1.829}[+m[2]]:+m[2]/1000);if(!(t>0&&w>.3))return null;return kg/(t*w*7850);}
@@ -753,7 +754,7 @@ function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').class
   const rows=cur?ROWS.filter(r=>r.ts>=cur.a&&r.ts<=Math.min(cur.b,T)&&(IS2?r.lsv>0:r.pps>0)):[];
   const stat=k=>{const a=rows.map(r=>r[k]).filter(v=>v!=null&&isFinite(v));if(!a.length)return ['-','-','-'];const mn=Math.min(...a),mx=Math.max(...a),av=a.reduce((p,q)=>p+q,0)/a.length;return [fmt(mn),fmt(av,1),fmt(mx)];};
   $('pb').innerHTML='<div class="lead">'+esc(e.desc)+'</div><table><thead><tr><th>값</th><th class="n">지금</th><th class="n">이 코일 최소</th><th class="n">평균</th><th class="n">최대</th></tr></thead><tbody>'+
-    e.vals.map(v=>{const raw=['upct','rpct','kn','t34','ng','unrev','dlast','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
+    e.vals.map(v=>{const raw=['upct','rpct','kn','t34','ng','ngday','unrev','dlast','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
       return '<tr><td>'+esc(v[0])+(v[3]?' <span class="unk">단위 미확인 · PLC 원값</span>':'')+'</td><td class="n">'+(s.fresh?fv(v[1],s.v[v[1]]):'-')+'</td><td class="n">'+st[0]+'</td><td class="n">'+st[1]+'</td><td class="n">'+st[2]+'</td></tr>';}).join('')+'</tbody></table>'+
     (id==='cam'?(()=>{const cc=cur||coilAt(T);if(!cc)return '<div class="lead">이날 작업한 코일이 없습니다.</div>';const ds=(EXTRA.det||[]).filter(x=>x.c===cc.c&&(!LIVE||x.ts<=T)).slice().reverse();const dayN=(EXTRA.det||[]).length;
       return '<div class="camact"><button class="cvb" data-cv="video">📹 '+(cur?'이 코일':'마지막 코일')+' 전체 영상</button>'+(ds.length?'<button class="cvb" data-cv="0">🖼 사진 크게 보기 ('+ds.length+'장)</button>':'')+(dayN>ds.length?'<button class="cvb" data-cv="day">🗂 이날 전체 검출 사진 ('+dayN+'장)</button>':'')+'</div>'
