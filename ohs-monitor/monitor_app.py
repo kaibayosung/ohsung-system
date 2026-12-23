@@ -1188,6 +1188,7 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
 
 
 _FILTER_MAX_PX = float(os.environ.get("OHS_FILTER_MAX_PX", "10"))
+_EDGE_ZONE = int(os.environ.get("OHS_FILTER_EDGE_CELLS", "8"))  # 판 옆 끝 칸 수(64칸 중, 약 15cm)
 
 
 def _scan_filter(o, rows, mrow, hv, N, nb, L):
@@ -1196,11 +1197,13 @@ def _scan_filter(o, rows, mrow, hv, N, nb, L):
     ② 판 끝 튐: 바깥 3칸이 바로 안쪽보다 1.0px 넘게 튐(판 끝 넘겨 잡음·반사)
     ③ 말이 안 되는 크기: 4px 넘음
     12/23 고침(판 끝까지 읽게 된 뒤 실제 판 옆 끝 웨이브 +5.6px가 ③으로 지워짐): ②·③도 ①과 같은 기준(±3칸 안 자기 포함 단면 2개 이상)에서
-    같은 쪽으로 보이면 진짜 모양으로 보고 남김. 다만 10px 넘으면 무조건 거름(OHS_FILTER_MAX_PX).
+    같은 쪽으로 보이면 진짜 모양으로 보고 남김. 판 옆 끝 8칸(약 15cm)은 앞뒤 가까운 실제 단면 4개(60cm 안) 중
+    1개 이상이 같은 쪽 절반 넘게 나와도 남김(단면 간격 약 25cm라 ±3칸에 이웃이 거의 없음). 다만 10px 넘으면 무조건 거름(OHS_FILTER_MAX_PX).
     걸러낸 칸은 같은 줄의 가까운 정상 칸 값으로 바꾸고 목록(o['filtered'])에 남김."""
     lv1 = (o.get("levels") or [0.6, 1.0])[1]
     sides = o.get("sides") or ["작업자 쪽", "카메라 쪽"]
     fake = {}
+    reals = [q for q in range(nb) if q < len(hv) and hv[q] and mrow[q] and rows[q]]
     for k in range(nb):
         if not mrow[k]:
             continue
@@ -1211,9 +1214,14 @@ def _scan_filter(o, rows, mrow, hv, N, nb, L):
             why = None
             sup = sum(1 for q in range(max(0, k - 3), min(nb, k + 4))
                       if q < len(hv) and hv[q] and rows[q] and rows[q][j] is not None and rows[q][j] * v > 0 and abs(rows[q][j]) >= 0.6 * abs(v))
+            # 12/23: 단면 간격(약 25cm)이 ±3칸(±15cm)보다 넓어 이웃 단면이 거의 안 잡힘 → 앞뒤 가까운 실제 단면 2개씩(60cm 안)도 봄
+            near = [q for q in reals if q != k and abs(q - k) * L / nb <= 600]
+            near = sorted(near, key=lambda q: abs(q - k))[:4]
+            sup2 = 1 + sum(1 for q in near if rows[q][j] is not None and rows[q][j] * v > 0 and abs(rows[q][j]) >= 0.5 * abs(v))
+            edge = j < _EDGE_ZONE or j >= N - _EDGE_ZONE
             if abs(v) > _FILTER_MAX_PX:
                 why = "말이 안 되는 크기"
-            elif sup >= 2:
+            elif sup >= 2 or (edge and sup2 >= 2):
                 why = None          # 여러 단면에서 같은 쪽 → 진짜 모양(판 끝 웨이브 포함)
             elif abs(v) > 4.0:
                 why = "말이 안 되는 크기"
