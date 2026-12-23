@@ -165,6 +165,13 @@ def _extend(best, lum, cols, h, vs, win, glare, side):
             if miss > 2:
                 break
             continue
+        # 철판 옆 끝 = 여기서 멈춤(12/23 실측): 녹색 벨트(1,300mm)가 철판(1,219mm)보다 넓어 판 끝 바깥 약 4cm 벨트 위에도 선이 있음.
+        # 벨트 위 선은 판 끝 약한 선보다 확 밝고(대비 회색 10~25 → 40~75) 위치가 약 1~3px 아래로 꺾임 → 둘 중 하나면 판 밖으로 보고 멈춤
+        # (판 위에서 이웃 열끼리는 0.5px 안팎으로만 바뀜)
+        recent = sorted(p[2] for p in (out[-6:] if out else ref[-6:] if side > 0 else ref[:6]))
+        rc = recent[len(recent) // 2] if recent else con
+        if (con >= rc * 2.0 and con - rc >= 45) or abs(y - last[1]) > 0.6 * vs:
+            break
         miss = 0
         last = (cx, y, con)
         out.append(last)
