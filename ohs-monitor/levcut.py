@@ -545,7 +545,10 @@ def _belt_split(P, kinds=None):
         belt = [w >= bw * 0.88 for w in ws]     # 예전 기록(er 없음): 판(벨트의 약 80%)과 벨트 사이 — 섞인 장면도 뺌
     frac = sum(belt) / len(belt)
     rest = [w for w, b in zip(ws, belt) if not b]
-    if not rest or not (0.05 <= frac <= 0.6) or (how == "width" and _med(rest) > bw * 0.9):
+    # 12/23: er로 가를 때는 장면마다 직접 판단하므로 빈 벨트 비율 상한을 넓힘 — 라인이 오래 선 날(11:43~12:31 빈 벨트만)
+    # 벨트 비율이 0.6을 넘어 나누기를 통째로 건너뛰어, 벨트 장면이 판에 섞이고 시각 맞춤도 사라졌던 것
+    hi = 0.95 if how == "er" else 0.6
+    if not rest or not (0.05 <= frac <= hi) or (how == "width" and _med(rest) > bw * 0.9):
         return P, [], None
     gaps, cur = [], None
     for p, b in zip(P, belt):
