@@ -1187,11 +1187,16 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
     return Response(content=raw, status_code=status, media_type="application/json", headers=h)
 
 
+_FILTER_MAX_PX = float(os.environ.get("OHS_FILTER_MAX_PX", "10"))
+
+
 def _scan_filter(o, rows, mrow, hv, N, nb, L):
     """가짜 값 거르기(2026-12-20 사용자 요청: 이물질·반사).
     ① 단면 1개에서만 보이는 튐: 주변(±3칸) 실제 단면 중 같은 쪽으로 60% 넘게 나온 단면이 2개 미만
     ② 판 끝 튐: 바깥 3칸이 바로 안쪽보다 1.0px 넘게 튐(판 끝 넘겨 잡음·반사)
     ③ 말이 안 되는 크기: 4px 넘음
+    12/23 고침(판 끝까지 읽게 된 뒤 실제 판 옆 끝 웨이브 +5.6px가 ③으로 지워짐): ②·③도 ①과 같은 기준(±3칸 안 자기 포함 단면 2개 이상)에서
+    같은 쪽으로 보이면 진짜 모양으로 보고 남김. 다만 10px 넘으면 무조건 거름(OHS_FILTER_MAX_PX).
     걸러낸 칸은 같은 줄의 가까운 정상 칸 값으로 바꾸고 목록(o['filtered'])에 남김."""
     lv1 = (o.get("levels") or [0.6, 1.0])[1]
     sides = o.get("sides") or ["작업자 쪽", "카메라 쪽"]
@@ -1204,15 +1209,18 @@ def _scan_filter(o, rows, mrow, hv, N, nb, L):
             if v is None or abs(v) < lv1:
                 continue
             why = None
-            if abs(v) > 4.0:
+            sup = sum(1 for q in range(max(0, k - 3), min(nb, k + 4))
+                      if q < len(hv) and hv[q] and rows[q] and rows[q][j] is not None and rows[q][j] * v > 0 and abs(rows[q][j]) >= 0.6 * abs(v))
+            if abs(v) > _FILTER_MAX_PX:
+                why = "말이 안 되는 크기"
+            elif sup >= 2:
+                why = None          # 여러 단면에서 같은 쪽 → 진짜 모양(판 끝 웨이브 포함)
+            elif abs(v) > 4.0:
                 why = "말이 안 되는 크기"
             elif (j <= 2 and abs(v - r[3]) > 1.0) or (j >= N - 3 and abs(v - r[N - 4]) > 1.0):
                 why = "판 끝 튐"
             else:
-                sup = sum(1 for q in range(max(0, k - 3), min(nb, k + 4))
-                          if q < len(hv) and hv[q] and rows[q] and rows[q][j] is not None and rows[q][j] * v > 0 and abs(rows[q][j]) >= 0.6 * abs(v))
-                if sup < 2:
-                    why = "단면 1개에서만"
+                why = "단면 1개에서만"
             if why:
                 fake[(k, j)] = (v, why)
     for (k, j) in fake:
