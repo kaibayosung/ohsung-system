@@ -156,6 +156,47 @@ def register(app, ctx):
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
+    @app.get("/api/s2/trend")
+    def s2_trend(request: Request, days: int = 30):
+        """추이(12/23): 코일별 PLC 집계(가동 초·평균 속도·길이) + ERP 금액·무게 + AI 검출 수. 10분에 한 번만 조회."""
+        days = 7 if days <= 7 else 30 if days <= 30 else 90
+        def f():
+            d = C["now_kst"]().date()
+            frm = (d - dt.timedelta(days=max(days, 45) - 1)).strftime("%Y-%m-%d")
+            frm2 = (d - dt.timedelta(days=max(days, 45) + 29)).strftime("%Y-%m-%d")
+            plc = C["db"].q(
+                "SELECT c, LEFT(MIN(ts),10) d, MIN(ts) a, MAX(ts) b, "
+                "SUM(CASE WHEN lsv>0 THEN LEAST(TIMESTAMPDIFF(SECOND,pt,ts),10) ELSE 0 END) runs, "
+                "AVG(CASE WHEN lsv>30 THEN lsv END) spd, MAX(len) len FROM (SELECT COIL_ID c, TIMESTAMP ts, "
+                "LINE_SPEED_VALUE lsv, LENGTH len, LAG(TIMESTAMP) OVER (ORDER BY ID) pt FROM plc_data "
+                f"WHERE TIMESTAMP>={C['lit'](frm)}) t WHERE c<>'0000000000' GROUP BY c ORDER BY a")
+            for r in plc:
+                for k in ("a", "b"):
+                    if r.get(k) is not None:
+                        r[k] = str(r[k])[:19].replace(" ", "T") + "Z"
+                for k in ("runs", "spd", "len"):
+                    if r.get(k) is not None:
+                        r[k] = float(r[k])
+                r["d"] = str(r.get("d") or "")[:10]
+            erp = C["db"].q("SELECT product_name p,company_name co,specification s,used_weight w,amount amt,unit_price up,"
+                            f"status st FROM erp_data WHERE work_type='SLITING2' AND work_date>={C['lit'](frm2)} ORDER BY id")
+            for r in erp:
+                for k in ("w", "amt", "up"):
+                    if r.get(k) is not None:
+                        try:
+                            r[k] = float(r[k])
+                        except (TypeError, ValueError):
+                            r[k] = None
+            try:
+                vims = (_vims("mode=coils", 600) or {}).get("coils") or []
+            except Exception:  # noqa: BLE001
+                vims = []
+            return {"plc": plc, "erp": erp, "vims": vims}
+        try:
+            return send(request, C["cached"]("s2:trend:%d" % days, 600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
     @app.get("/api/s2/erp")
     def s2_erp(request: Request, date: str = None):
         """그린ERP 작업 지시(erp_data 슬리터2, 그날 포함 14일) — 앞에 남은 코일·작업한 코일. 30초에 한 번만 조회."""
