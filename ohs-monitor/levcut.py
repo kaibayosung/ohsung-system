@@ -535,7 +535,14 @@ def _belt_split(P, kinds=None):
     if not bw or bw <= 0:
         return P, [], None
     how = "width"
-    if kinds and sum(1 for p in P if round(p[0], 2) in kinds) >= len(P) * 0.5:
+    nk = sum(1 for p in P if round(p[0], 2) in kinds) if kinds else 0
+    if kinds and nk < len(P) * 0.5 and nk >= len(P) * 0.1:
+        # 12/23 13시: 코일 앞부분(이어 읽기 전, er 없음)과 뒷부분(er 있음)이 섞여 er 비율이 50% 아래 → 폭 방식으로 떨어져
+        # 나누기 실패(판도 넓게 읽혀 폭으로 구분 안 됨). 장면마다 er 있으면 er, 없으면 폭(벨트 폭 98.5% 이상 = 읽기 범위 끝까지 = 벨트)으로 가름.
+        thr = _env_f("OHS_BELT_ER", 0.33)
+        belt = [(kinds[round(p[0], 2)] >= thr) if round(p[0], 2) in kinds else (w >= bw * 0.985) for p, w in zip(P, ws)]
+        how = "er+width"
+    elif kinds and nk >= len(P) * 0.5:
         # 12/23 정정: 판 끝 약한 선까지 읽게 된 뒤(levprofile 이어 읽기)에는 판과 벨트 선 폭이 같아짐 → 폭 대신
         # 선 밝기 모양(er = 양끝 대비 ÷ 가운데 대비: 벨트 0.43~0.64 고르게 밝음, 철판 0.12~0.25 가운데만 밝음)으로 가름
         thr = _env_f("OHS_BELT_ER", 0.33)
@@ -547,7 +554,7 @@ def _belt_split(P, kinds=None):
     rest = [w for w, b in zip(ws, belt) if not b]
     # 12/23: er로 가를 때는 장면마다 직접 판단하므로 빈 벨트 비율 상한을 넓힘 — 라인이 오래 선 날(11:43~12:31 빈 벨트만)
     # 벨트 비율이 0.6을 넘어 나누기를 통째로 건너뛰어, 벨트 장면이 판에 섞이고 시각 맞춤도 사라졌던 것
-    hi = 0.95 if how == "er" else 0.6
+    hi = 0.6 if how == "width" else 0.95
     if not rest or not (0.05 <= frac <= hi) or (how == "width" and _med(rest) > bw * 0.9):
         return P, [], None
     gaps, cur = [], None
@@ -563,7 +570,7 @@ def _belt_split(P, kinds=None):
     if cur:
         gaps.append(tuple(cur))
     gaps = [g for g in gaps if g[2] >= 2]
-    return [p for p, b in zip(P, belt) if not b], gaps, {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)), "gaps": len(gaps), "by": how}
+    return [p for p, b in zip(P, belt) if not b], gaps, {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)), "gaps": len(gaps), "by": how, "erPct": round(nk / len(P) * 100)}
 
 
 def _arrive_times(tr, cam_mm):
