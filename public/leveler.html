@@ -9,7 +9,7 @@
 <style>
 /* 레벨러 AI 헬퍼 상용 최종판 (/leveler) — 2026-12-23
    모든 크기는 rem. html 글자 크기를 화면 크기에 맞춰 바꾸므로 가로 태블릿에서 스크롤 없이 한 화면에 들어온다. */
-:root{color-scheme:light;--navy:#1a3a6b;--blue:#2451a0;--amber:#f5a623;--ambbg:#fff4df;--ambtx:#7a4f00;--ink:#17233b;--sec:#46556f;--mut:#66748c;--line:#dfe5ef;--soft:#f4f6fb;--bg:#eef1f8;--ok:#1a7f46;--okbg:#e9f8f0;--okln:#bfe6cf;--warn:#b35a05;--warnbg:#fdf3e6;--bad:#cf2f1c;--badbg:#fdecea;--badln:#f3b6ad}
+:root{color-scheme:light;--navy:#1a3a6b;--blue:#2451a0;--amber:#f5a623;--ambbg:#fff4df;--ambtx:#7a4f00;--ink:#17233b;--sec:#4a5973;--mut:#6d7a92;--line:#e2e7f0;--soft:#f4f6fb;--bg:#eef1f8;--ok:#17864a;--okbg:#e9f8f0;--okln:#bfe6cf;--warn:#b35a05;--warnbg:#fdf3e6;--bad:#cf2f1c;--badbg:#fdecea;--badln:#f3b6ad}
 *{box-sizing:border-box;min-width:0}
 html{font-size:min(1.25vw,1.9vh)}
 html,body{margin:0;height:100%}
@@ -20,14 +20,19 @@ button:focus-visible,input:focus-visible,tr:focus-visible{outline:.2rem solid va
 .num{font-variant-numeric:tabular-nums}
 .app{display:flex;height:100%}
 .side{width:13rem;flex:none;background:#fff;border-right:1px solid var(--line);padding:1rem .85rem;display:flex;flex-direction:column;gap:.6rem}
-.brand b{display:block;font-size:1.35rem;font-weight:900;color:var(--navy);line-height:1.15}
-.brand span{display:inline-block;margin-top:.35rem;background:var(--okbg);color:var(--ok);border:1px solid var(--okln);border-radius:.4rem;padding:.12rem .5rem;font-size:.85rem;font-weight:900}
-.nav{display:flex;flex-direction:column;gap:.55rem;margin-top:.3rem}
-.nav button{position:relative;border:2px solid var(--line);border-radius:.85rem;background:#fff;text-align:left;padding:.7rem .85rem;min-height:4.4rem}
-.nav b{display:block;font-size:1.3rem;font-weight:900}
+.brand{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.1rem .65rem}
+.brand .logo{width:2.9rem;height:2.9rem;border-radius:.65rem;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:1.2rem;font-weight:900}
+.brand b{font-size:1.3rem;font-weight:900;color:var(--navy);line-height:1.15;white-space:nowrap}
+.brand b small{display:block;font-size:.8rem;color:var(--mut)}
+.brand>span{grid-column:1/-1;margin-top:.35rem;background:var(--okbg);color:var(--ok);border:1px solid var(--okln);border-radius:.4rem;padding:.12rem .5rem;font-size:.9rem;font-weight:900;text-align:center}
+.nav{display:flex;flex-direction:column;gap:.5rem;margin-top:.2rem}
+.nav button{position:relative;border:2px solid var(--line);border-radius:.85rem;background:#fff;text-align:left;padding:.5rem .9rem;min-height:4.2rem}
+.nav b{display:block;font-size:1.4rem;line-height:1.25;font-weight:900}
 .nav small{display:block;font-size:.88rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav button[aria-current=page]{background:var(--navy);border-color:var(--navy);color:#fff}
 .nav button[aria-current=page] small{color:#c0d1ee}
+.nav button[aria-current=page] b::before{content:'';display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:#7fd1a0;margin-right:.35rem;vertical-align:.18rem}
+.foot{font-size:.92rem;color:var(--mut);line-height:1.5;padding:0 .2rem}
 .nav i{position:absolute;right:.7rem;top:.7rem;background:var(--bad);color:#fff;border-radius:2rem;font-style:normal;font-size:.95rem;padding:.05rem .55rem}
 .side .sp{flex:1}
 .two{display:flex;border:2px solid var(--line);border-radius:.7rem;overflow:hidden}
@@ -37,7 +42,7 @@ button:focus-visible,input:focus-visible,tr:focus-visible{outline:.2rem solid va
 .snd[aria-pressed=true]{border-color:var(--okln);background:var(--okbg);color:var(--ok)}
 main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;overflow:auto}
 .top{display:flex;align-items:center;gap:.6rem;flex:none}
-.top h1{margin:0;font-size:1.45rem;font-weight:900;color:var(--navy);flex:1}
+.top h1{margin:0;font-size:1.7rem;font-weight:900;color:var(--navy);flex:1}
 .chip{display:flex;align-items:center;gap:.4rem;border-radius:2rem;padding:.28rem .8rem;font-size:.98rem;background:#fff;border:1.5px solid var(--line);white-space:nowrap}
 .chip::before{content:'';width:.65rem;height:.65rem;border-radius:50%;background:#9aa6ba}
 .chip.ok{color:var(--ok);border-color:var(--okln)}.chip.ok::before{background:var(--ok)}
@@ -53,59 +58,90 @@ main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;ov
 .btn.l{background:#fff;color:var(--ink);border:2px solid var(--line)}
 .btn:disabled{background:#c8d0de;color:#fff;cursor:default}
 .empty{margin:auto;text-align:center;color:var(--mut);font-size:1.2rem;padding:2rem}
-/* 지금 작업 */
-.jh{display:flex;align-items:center;gap:.4rem 1rem;flex-wrap:wrap;flex:none;padding:.65rem 1.1rem}
-.jh .cu{font-size:1.75rem;font-weight:900}
-.jh .sp{font-size:1.25rem;color:var(--sec)}
-.jh .st{margin-left:auto;font-size:1.25rem;font-weight:900;border-radius:.7rem;padding:.35rem 1rem;background:var(--soft);color:var(--sec)}
-.jh .st.run{background:var(--okbg);color:var(--ok)}.jh .st.stop{background:var(--warnbg);color:var(--warn)}
-.memo{flex-basis:100%;background:var(--ambbg);color:var(--ambtx);border-radius:.6rem;padding:.35rem .8rem;font-size:1.1rem}
-.r1{display:grid;grid-template-columns:5fr 6fr;gap:.7rem;flex:1 1 13rem;min-height:11.5rem}
-.cnt{display:flex;flex-direction:column;justify-content:space-between}
-.cnt .h{display:flex;justify-content:space-between;align-items:baseline;font-size:1.35rem;font-weight:900;color:var(--navy)}
-.cnt .h small{font-size:1rem;color:var(--mut)}
-.cnt .n{font-size:5.4rem;font-weight:900;line-height:1;letter-spacing:-.03em;white-space:nowrap}
-.cnt .n small{font-size:2rem;color:var(--mut);letter-spacing:0;margin-left:.3rem}
-.bar{height:1.15rem;background:#e6ebf5;border-radius:.6rem;overflow:hidden}
+.chead{display:flex;align-items:center;gap:.35rem .9rem;flex-wrap:wrap;flex:none;padding:.55rem 1.2rem}
+.chead .cu{font-size:2.2rem;font-weight:900;line-height:1.2}
+.chead .sp{font-size:1.25rem;color:var(--sec)}
+.chead .box{background:#eaf0fb;color:var(--blue);border-radius:.6rem;padding:.2rem .95rem;font-size:1.45rem;font-weight:900;white-space:nowrap}
+.vd{margin-left:auto;border-radius:.75rem;border:2px solid var(--okln);background:var(--okbg);color:var(--ok);padding:.3rem 1.1rem;font-size:1.6rem;font-weight:900;white-space:nowrap}
+.vd::before{content:'● '}
+.vd.warn{background:var(--warnbg);border-color:#f0cf9f;color:var(--warn)}.vd.bad{background:var(--badbg);border-color:var(--badln);color:var(--bad)}.vd.idle{background:var(--soft);border-color:var(--line);color:var(--sec)}
+.pg{flex-basis:100%;display:flex;align-items:center;gap:1rem;font-size:1.35rem;font-weight:900;color:var(--sec);white-space:nowrap}
+.memo{flex-basis:100%;background:var(--ambbg);color:var(--ambtx);border-radius:.6rem;padding:.3rem .8rem;font-size:1.15rem}
+.bar{height:1.3rem;flex:1;background:#e8edf6;border-radius:.5rem;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--blue);transition:width .5s}
 .bar i.full{background:var(--ok)}
-.cnt .f{display:flex;justify-content:space-between;gap:.6rem;font-size:1.12rem;color:var(--sec)}
-.todo{border:.2rem solid var(--okln);background:var(--okbg);border-radius:1rem;padding:.8rem 1.1rem;display:flex;flex-direction:column;justify-content:space-between;gap:.5rem}
-.todo .k{font-size:1.02rem;color:var(--sec)}
-.todo .a{font-size:2.05rem;font-weight:900;line-height:1.2;color:var(--ok);text-wrap:balance}
-.todo .w{font-size:1.12rem;color:var(--sec)}
-.todo .b{display:flex;gap:.6rem}.todo .b .btn{flex:1}
-.todo.warn{border-color:var(--amber);background:var(--ambbg)}.todo.warn .a{color:var(--ambtx)}
-.todo.bad{border-color:var(--bad);background:var(--badbg)}.todo.bad .a{color:var(--bad)}
-.todo.idle{border-color:var(--line);background:#fff}.todo.idle .a{color:var(--navy)}
-.boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.6rem;flex:none}
-.bx{border:.16rem solid var(--line);background:#fff;border-radius:.9rem;padding:.5rem .7rem;text-align:left;min-height:5.6rem;display:grid;grid-template-columns:auto 1fr;column-gap:.7rem;align-items:center}
-.bx .n{font-size:2.6rem;font-weight:900;line-height:1;color:var(--sec)}
-.bx .m{font-size:1.02rem;color:var(--sec);white-space:nowrap}
-.bx .m b{display:block;font-size:1.25rem;font-weight:900;color:var(--ink)}
-.bx .t{display:inline-block;font-size:.95rem;font-weight:900;color:var(--mut)}
-.bx.on{border-color:var(--navy);background:#e9f0fc}.bx.on .n,.bx.on .t{color:var(--navy)}
-.bx.done{background:var(--soft)}.bx.done .t{color:var(--ok)}
-.bx.need{border-color:var(--bad);background:var(--badbg)}.bx.need .n,.bx.need .t{color:var(--bad)}
-.boxes.many .bx{grid-template-columns:1fr;min-height:6.4rem;padding:.4rem .5rem}.boxes.many .bx .n{font-size:1.7rem}.boxes.many .bx .m b{font-size:1.05rem}.boxes.many .bx .m{font-size:.88rem;overflow:hidden}
-.r2{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:.7rem;flex:1 1 13rem;min-height:11rem}
-.line{display:flex;flex-direction:column}
+.bs{background:#fff;border:.16rem solid var(--navy);border-radius:1rem;padding:.5rem 1.1rem .7rem;flex:none}
+.bs .bt{display:flex;align-items:center;gap:.5rem;font-size:1.45rem;font-weight:900;color:var(--navy);margin-bottom:.4rem}
+.bs .bt small{color:var(--mut);font-size:1.05rem;flex:1}
+.bs .bt .btn{min-height:2.9rem;font-size:1.2rem;padding:.2rem 1.2rem}
+.boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.75rem;flex:none}
+.bx{border:.16rem solid var(--line);background:var(--soft);border-radius:.9rem;padding:.45rem .5rem .55rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.15rem}
+.bx .n{font-size:2.7rem;font-weight:800;line-height:1.05}
+.bx .m{font-size:1.22rem;color:var(--sec);white-space:nowrap}
+.bx .m b{font-weight:900;color:var(--ink)}
+.bx .t{font-size:1.08rem;font-weight:900;color:var(--sec);background:#e7ecf5;border-radius:.5rem;padding:.12rem .85rem}
+.bx.on{border-color:var(--navy);background:#eaf0fb;box-shadow:0 .25rem .9rem rgba(26,58,107,.15)}.bx.on .n{color:var(--navy)}.bx.on .t{background:var(--navy);color:#fff}
+.bx.done .n,.bx.done .m b{color:var(--mut)}.bx.done .t{background:var(--okbg);color:var(--ok)}
+.bx.need{border-color:var(--bad);background:var(--badbg)}.bx.need .n{color:var(--bad)}.bx.need .t{background:var(--bad);color:#fff}
+.boxes.many{gap:.4rem}.boxes.many .bx .m{font-size:1rem}.boxes.many .bx .t{font-size:.95rem;padding:.1rem .5rem}
+.line{display:flex;flex-direction:column;flex:1 1 13rem;min-height:13rem;padding:.5rem 1.2rem}
+.line{position:relative}.line .ct{font-size:1.35rem;margin:0;position:absolute;left:1.2rem;top:.5rem;display:block;max-width:15rem}.line .ct small{display:block}.line .ct small{font-size:1rem}
 .line svg{flex:1 1 0;height:0;width:100%;min-height:0;font-family:inherit}
 .flow{stroke-dasharray:14 10}
 .mv .flow{animation:fl 1s linear infinite}
 @keyframes fl{to{stroke-dashoffset:-24}}
-.q{display:flex;flex-direction:column;gap:.45rem}
-.q button{flex:1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;border:1.5px solid var(--line);background:var(--soft);border-radius:.75rem;padding:.35rem .9rem;font-size:1.12rem;text-align:left}
-.q button b{font-size:1.75rem;font-weight:900;color:var(--ok)}
-.q button.bad{background:var(--badbg);border-color:var(--badln)}.q button.bad b{color:var(--bad)}
-.q button.off b{color:var(--mut);font-size:1.15rem}
+.nf{display:flex;align-items:center;gap:.9rem;flex:none;padding:.55rem 1.1rem}
+.nf .c{border:0;background:none;display:flex;align-items:center;gap:.5rem;font-size:1.35rem;font-weight:900;min-height:3.4rem;padding:0;white-space:nowrap}
+.nf .c::before{content:'';width:.8rem;height:.8rem;border-radius:50%;background:var(--ok)}
+.nf .c.bad{color:var(--bad)}.nf .c.bad::before{background:var(--bad)}.nf .c.off{color:var(--mut)}.nf .c.off::before{background:#9aa6ba}
+.nf .c small{font-size:1rem;color:var(--blue)}
+.gd{flex:1;background:var(--okbg);border:2px solid var(--okln);color:#1c6b47;border-radius:.75rem;padding:.45rem 1rem;font-size:1.25rem;font-weight:900}
+.gd.warn{background:var(--warnbg);border-color:#f0cf9f;color:var(--warn)}.gd.idle{background:var(--soft);border-color:var(--line);color:var(--sec)}
+.am{border:2px solid #e0962a;background:var(--amber);color:#5f3d00;border-radius:.75rem;font-size:1.35rem;font-weight:900;min-height:3.6rem;padding:.3rem 1.2rem;white-space:nowrap}
+/* 장비 셋팅값 */
+.sb{background:var(--ambbg);border:.2rem solid var(--amber);border-radius:1.1rem;padding:.9rem 1.2rem;display:flex;flex-direction:column;gap:.8rem}
+.sb h2{margin:0;font-size:1.65rem;font-weight:900;color:#7d5306}.sb h2 small{font-size:1.05rem;color:#8d6515;margin-left:.4rem}
+.s6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.75rem}
+.s6 div{background:#fff;border:2px solid #f0cf90;border-radius:.9rem;padding:.7rem .4rem;text-align:center}
+.s6 .k{font-size:1.2rem;color:#7d5306;white-space:nowrap}
+.s6 b{display:block;font-size:3.1rem;font-weight:900;line-height:1.2;color:#6b4400;white-space:nowrap}.s6 b small{font-size:1.2rem;color:#8d6515}
+.s6 .p{display:inline-block;font-size:1.12rem;font-weight:900;border-radius:.5rem;padding:.18rem .7rem;background:var(--soft);color:var(--mut);white-space:nowrap}
+.s6 .p.ok{background:var(--okbg);color:var(--ok)}.s6 .p.mid{background:var(--warnbg);color:var(--warn)}.s6 .p.no{background:var(--bad);color:#fff}
+.s6 div.no{border-color:var(--bad);background:var(--badbg)}.s6 div.no b{color:var(--bad)}
+.br{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.bp{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.8rem;font-size:1.35rem;font-weight:900;margin-bottom:.6rem}
+.ms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem 1rem;font-size:1.08rem;color:var(--mut)}.ms b{display:block;font-size:1.75rem;font-weight:900;color:var(--ink);white-space:nowrap}
+/* 추세 */
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.g4 div{border:2px solid var(--okln);background:var(--okbg);border-radius:.85rem;padding:.55rem .95rem;font-size:1.08rem;color:var(--sec)}
+.g4 b{display:block;font-size:2.1rem;font-weight:900;line-height:1.2;color:var(--ink);white-space:nowrap}.g4 em{font-style:normal;font-weight:900;color:var(--ok)}
+.g4 .mid{border-color:#f0cf9f;background:var(--warnbg)}.g4 .mid em{color:var(--warn)}.g4 .na{border-color:var(--line);background:var(--soft)}.g4 .na em{color:var(--mut)}
+/* 몇 장째: 멀리서 보는 화면. 숫자는 남은 칸 크기에 맞춰 최대한 크게 */
+.cw{flex:1 1 16rem;min-height:14rem;display:flex;flex-direction:column;padding:.8rem 1.4rem}
+.cw .bar{flex:none}
+.cw .h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-size:2.3rem;font-weight:900;color:var(--navy);line-height:1.2}
+.cw .h span:last-child{color:var(--sec);font-size:1.8rem}
+.cw .z{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;gap:.12em;white-space:nowrap}
+.cw .z b{font-size:min(108cqh,calc(88cqw / (var(--d) * .62 + .75)));font-weight:900;line-height:.86;letter-spacing:-.04em;color:var(--navy)}
+.cw .z b small{font-size:.3em;letter-spacing:0;color:var(--sec);margin-left:.15em}
+.cw.full .z b{color:var(--ok)}.cw.off .z b{color:var(--bad)}
+.cw .bar{height:1.9rem;border-radius:1rem;flex:none}
+.cs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;flex:none}
+.cs div{background:#fff;border:1px solid var(--line);border-radius:1rem;padding:.5rem 1.1rem;font-size:1.25rem;color:var(--sec)}
+.cs b{display:block;font-size:2.7rem;font-weight:900;line-height:1.15;color:var(--ink);white-space:nowrap}
+.cb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.6rem;flex:none}
+.cb div{border:.16rem solid var(--line);background:#fff;border-radius:.9rem;padding:.4rem .8rem;font-size:1.1rem;color:var(--sec);white-space:nowrap;overflow:hidden}
+.cb b{display:block;font-size:1.6rem;font-weight:900;color:var(--ink)}
+.cb .on{border-color:var(--navy);background:#e9f0fc}.cb .on,.cb .on b{color:var(--navy)}.cb .done{background:var(--soft)}
+.cx{display:flex;align-items:center;gap:1rem;flex:none;border-radius:1rem;border:.16rem solid var(--amber);padding:.5rem 1.1rem;font-size:1.6rem;font-weight:900;background:var(--ambbg);color:var(--ambtx)}
+.cx span{flex:1;line-height:1.25}.cx small{display:block;font-size:1.12rem;font-weight:700;color:var(--sec)}.cx .btn{min-height:3.4rem}.cx.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
 /* 작업 선택 */
 .hint{font-size:1.15rem;color:var(--sec)}
 .jobs{display:grid;gap:.8rem}
 .job{background:#fff;border:.16rem solid var(--line);border-radius:1rem;padding:.9rem 1.1rem;text-align:left;display:flex;flex-direction:column;gap:.35rem;text-align:left}
 .job .c{display:flex;justify-content:space-between;gap:.5rem;font-size:1.6rem;font-weight:900}
 .job .c span{font-size:1rem;border-radius:.5rem;padding:.25rem .7rem;background:var(--soft);color:var(--sec);white-space:nowrap;align-self:flex-start}
-.job.run{border-color:var(--navy);background:#f3f7ff}.job.run .c span{background:var(--ok);color:#fff}
+.job.run{border-color:var(--amber);background:#fffdf5;box-shadow:0 .3rem 1.1rem rgba(245,166,35,.16)}.job.run .c span{background:var(--ok);color:#fff}
 .job.done{background:var(--soft)}
 .job .s{font-size:1.25rem;color:var(--sec)}.job .m{font-size:1.05rem;color:var(--mut)}
 .job .boxes{margin-top:.5rem}
@@ -165,24 +201,26 @@ input[type=range]{width:100%;height:2.6rem;accent-color:var(--navy);margin:0}
  html{font-size:clamp(11px,2.05vw,22px)}
  .app{flex-direction:column;height:auto;min-height:100%}
  .side{width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}
- .side .sp{display:none}.brand{flex:1}.nav{order:9;flex-direction:row;width:100%}.nav button{flex:1;padding:.5rem .6rem;min-height:3.6rem}.nav small{display:none}.nav i{position:static;margin-left:.3rem}.nav b{font-size:1.15rem;word-break:keep-all}
+ .side .sp{display:none}.brand{flex:1}.nav{order:9;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}.nav button{padding:.5rem .6rem;min-height:3.6rem}.nav small{display:none}.nav i{position:static;margin-left:.3rem}.nav b{font-size:1.15rem;word-break:keep-all}
  .two{width:11rem}.snd{padding:0 .8rem}
  .top{flex-wrap:wrap}.top h1{flex-basis:100%}
- main{overflow:visible}.r1,.r2,.spl{grid-template-columns:minmax(0,1fr);flex:none}.line svg{flex:none;height:16rem}.boxes{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cw{flex:none;height:34rem}.cs{grid-template-columns:repeat(2,minmax(0,1fr))}.cb{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{overflow:visible}.spl,.br{grid-template-columns:minmax(0,1fr);flex:none}.line{flex:none}.line .ct{position:static;max-width:none}.line svg{flex:none;height:18rem}.nf{flex-wrap:wrap}.gd{flex-basis:100%;order:9}.s6{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.foot{display:none}.pg{flex-wrap:wrap}.pg .bar{flex-basis:100%;order:9}.am{margin-left:auto}.boxes{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
  .kp,.rd{grid-template-columns:repeat(3,minmax(0,1fr))}.tw{overflow-x:auto}
 }
-@media (max-width:560px){html{font-size:12.5px}.pop .act{grid-template-columns:1fr}.r1 .cnt{gap:.6rem}}
+@media (max-width:560px){html{font-size:12.5px}.pop .act{grid-template-columns:1fr}.bx .m{font-size:1.05rem}}
 @media (prefers-reduced-motion:reduce){.mv .flow{animation:none}.bar i{transition:none}}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
- <div class="brand"><b id="b-name"></b><span id="b-tag"></span></div>
+ <div class="brand"><div class="logo">오성</div><b id="b-name"></b><span id="b-tag"></span></div>
  <nav class="nav" id="nav"></nav>
  <div class="sp"></div>
  <button class="snd" id="snd" type="button"></button>
  <div class="two"><button type="button" data-l="ko">한국어</button><button type="button" data-l="en">English</button></div>
+ <div class="foot num" id="foot"></div>
 </aside>
 <main>
  <div class="top"><h1 id="title"></h1><span class="chip" id="c-plc"></span><span class="chip" id="c-insp"></span><span class="chip" id="c-ten"></span><span class="clk num" id="clk"></span></div>
@@ -221,7 +259,7 @@ async function post(body){const r=await fetch(FN+'leveler-pad-v3',{method:'POST'
 const okCoil=c=>/^[A-Za-z0-9_\-]{3,40}$/.test(c||'')&&!/^0+$/.test(c);
 
 /* ── 상태 ── */
-const D={pad:null,padAt:0,st:null,cuts:[],cutsDay:null,lastId:0,lastRow:null,recent:[],plcErr:0,segs:null,segAt:0,det:[],detAt:0,rec:{},thr:null,ack:{}};
+const D={pad:null,padAt:0,st:null,cuts:[],cutsDay:null,lastId:0,lastRow:null,recent:[],plcErr:0,segs:null,segAt:0,det:[],detAt:0,rec:{},prev:{},thr:null,ack:{}};
 
 /* 가공규격 "4X3000=138, 4X3000=(138), 메모" → 박스 목록 + 메모 */
 function rule(s){const boxes=[],memo=[];String(s||'').split(',').forEach(p=>{p=p.trim();if(!p)return;const m=/^([\d.]+)\s*[xX×*]\s*(\d{2,5})\s*=\s*(.*)$/.exec(p);if(!m){memo.push(p);return}const n=/(\d+)/.exec(m[3]);boxes.push({len:+m[2],plan:n?+n[1]:null,rest:!n||/[(나]/.test(m[3])})});return{boxes,memo:memo.join(', ')}}
@@ -263,7 +301,7 @@ function model(){
  m.n={};m.un=0;m.cutBox=[];
  const mine=D.cuts.filter(x=>x.coil===c);
  mine.forEach(x=>{const s=sec(x.t);let h=[...ws].reverse().find(q=>s>=q.a&&s<=q.e)||ws.find(q=>q.a>s);const b=h?h.b:null;if(b)m.n[b]=(m.n[b]||0)+1;else m.un++;m.cutBox.push({t:s,b,k:b?m.n[b]:m.un})});
- m.total=mine.length;
+ m.total=mine.length;m.prev=D.prev[c]||0;m.sum=m.total+m.prev;m.all=m.boxes.every(b=>b.plan!=null)?m.boxes.reduce((a,b)=>a+b.plan,0):null;
  m.bi=m.cur||m.next;m.bx=m.bi?m.boxes[m.bi-1]||{}:{};
  m.cnt=m.cur?(m.n[m.cur]||0):m.un;
  m.insp=!!(m.seg&&m.seg.coil===c&&(!m.cur||+m.seg.box===m.cur));
@@ -314,6 +352,9 @@ async function pullDet(){try{if(!D.thr){const a=await sql('SELECT feature_thresh
  D.det=group(await sql(DETQ(today())));D.detAt=Date.now()}catch(e){}}
 async function pullRec(c,len){if(!okCoil(c)||D.rec[c])return;D.rec[c]={};try{const j=await get('leveling-rec?coil='+encodeURIComponent(c)+(len?'&cutlen='+len:''));D.rec[c]=j&&j.ok?j:{none:true}}catch(e){delete D.rec[c]}}
 
+/* 어제 이전에 자른 장수: 서버가 센 코일 전체 장수에서 오늘 장수를 뺀다(코일마다 한 번) */
+async function pullPrev(c){if(!okCoil(c)||D.prev[c]!=null||!D.lastRow)return;try{const j=await get('leveler-pad-v3?action=state'),k=j&&j.counts;if(k&&k.coil===c&&k.total!=null)D.prev[c]=String(k.from||'').slice(0,10)<today()?Math.max(0,k.total-D.cuts.filter(x=>x.coil===c&&x.t<=String(k.lastCut||'').slice(11)).length):0;else if(j&&j.ok)D.prev[c]=0}catch(e){}}
+
 /* ── 지금 할 일: 위에서부터 먼저 걸리는 것 하나만 ── */
 function todo(m){
  if(D.pad===null||D.lastRow===null&&D.plcErr<3)return{c:'idle',a:t('불러오는 중입니다','Loading')};
@@ -330,26 +371,27 @@ function todo(m){
  const last=m.cur>=m.boxes.length,nb=last?{x:t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`),f:()=>openEnd(m.cur)}:{x:t(`박스 ${jo(m.cur+1,'로')} 넘기기`,`Go to box ${m.cur+1}`),f:()=>tapBox(m.coil,m.cur+1)};
  if(m.left===0)return{c:'warn',id:'full'+m.cur,a:t(`박스 ${m.cur} 계획 장수를 채웠습니다`,`Box ${m.cur} reached its plan`),w:t(`${m.cnt}장 잘림, 계획 ${m.bx.plan}장`,`${m.cnt} cut, plan ${m.bx.plan}`),b:[nb]};
  const set=D.lastRow&&D.lastRow.c;
- if(m.bx.len&&set&&Math.abs(set-m.bx.len)>10)return{c:'bad',id:'len',a:t('절단 길이가 지시와 다릅니다','Cut length differs from the order'),w:t(`지시 ${nf(m.bx.len)}mm, 장비 ${nf(set)}mm`,`Order ${nf(m.bx.len)} mm, machine ${nf(set)} mm`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ if(m.bx.len&&set&&Math.abs(set-m.bx.len)>10)return{c:'bad',id:'len',a:t('절단 길이가 지시와 다릅니다','Cut length differs from the order'),w:t(`지시 ${nf(m.bx.len)}mm, 장비 ${nf(set)}mm`,`Order ${nf(m.bx.len)} mm, machine ${nf(set)} mm`),b:[{x:t('셋팅값 보기','See settings'),f:()=>show('set')}]};
  const th=specThk(m),tk=m.ten&&m.ten.ageMin<15&&m.ten.thkUm;
- if(th&&tk&&Math.abs(tk/1000-th)>.06)return{c:'warn',id:'thk',a:t('텐션 장치의 두께 값이 다릅니다','Tension unit thickness differs'),w:t(`지시 ${th}mm, 텐션 장치 ${tk/1000}mm`,`Order ${th} mm, tension unit ${tk/1000} mm`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ if(th&&tk&&Math.abs(tk/1000-th)>.06)return{c:'warn',id:'thk',a:t('텐션 장치의 두께 값이 다릅니다','Tension unit thickness differs'),w:t(`지시 ${th}mm, 텐션 장치 ${tk/1000}mm`,`Order ${th} mm, tension unit ${tk/1000} mm`),b:[{x:t('셋팅값 보기','See settings'),f:()=>show('set')}]};
  if(m.left!=null&&m.left<=5)return{c:'warn',id:'near'+m.cur,a:t(`${m.left}장 남았습니다`,`${m.left} sheets left`),w:t('다음 박스를 준비하세요.','Get the next box ready.'),b:[nb]};
  const rc=D.det.filter(d=>d.coil===m.coil&&d.k.real&&!verdict(d)&&m.now-sec(d.t)<600);
  if(rc.length)return{c:rc.length>=3?'bad':'warn',id:'det'+rc[rc.length-1].id,a:rc.length>=3?t(`최근 10분에 의심 판이 ${rc.length}장입니다`,`${rc.length} suspect sheets in 10 min`):t('판을 직접 확인하세요','Check the sheet'),w:rc.length>=3?t('라인을 멈추고 판을 확인하는 것이 좋습니다.','Consider stopping the line to check.'):t(rc[0].k.ko,rc[0].k.en)+' · '+rc[rc.length-1].t.slice(0,5),b:[{x:t('사진 보기','See photo'),f:()=>{SEL=rc[rc.length-1].id;FIL='coil';show('bad')}}]};
  const u=usual(m),l=load(m);
- if(m.moving&&u&&l>20&&(l<u.a-1||l>u.b+1))return{c:'warn',a:l>u.b?t('모터 부하가 평소보다 높습니다','Motor load is above usual'):t('모터 부하가 평소보다 낮습니다','Motor load is below usual'),w:t(`지금 ${nf(l)}%, 같은 규격 평소 ${nf(u.a)}~${nf(u.b)}%`,`Now ${nf(l)}%, usual ${nf(u.a)}–${nf(u.b)}%`),b:[{x:t('설정값 보기','See settings'),f:()=>show('set')}]};
+ if(m.moving&&u&&l>20&&(l<u.a-1||l>u.b+1))return{c:'warn',a:l>u.b?t('모터 부하가 평소보다 높습니다','Motor load is above usual'):t('모터 부하가 평소보다 낮습니다','Motor load is below usual'),w:t(`지금 ${nf(l)}%, 같은 규격 평소 ${nf(u.a)}~${nf(u.b)}%`,`Now ${nf(l)}%, usual ${nf(u.a)}–${nf(u.b)}%`),b:[{x:t('셋팅값 보기','See settings'),f:()=>show('set')}]};
  if(!m.moving&&m.stopSec>90)return{c:'idle',a:t(`${Math.round(m.stopSec/60)}분째 멈춰 있습니다`,`Stopped for ${Math.round(m.stopSec/60)} min`),w:t('다시 움직이면 이어서 셉니다.','Counting resumes when the line moves.')};
  return{c:'ok',a:t('이대로 작업하세요','Keep going'),w:u?t('설정과 부하가 같은 규격의 평소 범위 안입니다.','Settings and load are in the usual range.'):t('설정이 작업지시와 맞습니다.','Settings match the order.')}}
 
 /* ── 화면 ── */
-const NAV=[['select','작업 선택','Jobs'],['now','지금 작업','Now'],['set','설정값 확인','Settings'],['bad','불량 확인','Defects'],['past','지난 작업','History']];
+const NAV=[['select','작업 선택','Jobs'],['now','현재 상태','Status'],['count','몇 장째','Count'],['set','장비 셋팅값','Settings'],['bad','불량 확인','Defects'],['trend','추세·분석','Trend'],['past','지난 작업','History']];
 let M={},SEL=null,FIL='coil',PD=null,PJ=null,PDAY=null,PERR=false,DAYS=null,CUR=0,PDET=[];
 function show(v){VIEW=v;if(v==='past'&&!PD)loadDays();draw(true)}
 function chip(id,c,x){const e=$(id);e.className='chip '+c;e.textContent=x}
 function frame(){
- $('b-name').textContent=t('레벨러 AI 헬퍼','Leveler AI Helper');$('b-tag').textContent=t('상용 · 실제 작업','LIVE · real jobs');
+ $('b-name').innerHTML=t('레벨러 AI 헬퍼<small>Leveler AI Helper</small>','AI Helper<small>Leveler AI Helper</small>');
+ $('foot').innerHTML=D.lastRow?t(`장비 값 ${D.lastRow.t}<br>5초마다 갱신`,`Machine ${D.lastRow.t}<br>updates every 5 s`):'';$('b-tag').textContent=t('상용 · 실제 작업','LIVE · real jobs');
  const nd=D.det.filter(d=>d.coil===M.coil&&d.k.real&&!verdict(d)).length;
- const sub={select:t(`오늘 ${rows().length}건`,`${rows().length} today`),now:M.r?(M.cu||'')+(M.cur?t(` · 박스 ${M.cur}`,` · Box ${M.cur}`):''):t('작업 없음','No job'),set:t('지시·추천과 비교','vs. order'),bad:t('사진 보고 확인','Check photos'),past:t('날짜별 기록','By date')};
+ const sub={select:t(`오늘 ${rows().length}건`,`${rows().length} today`),now:M.r?(M.cu||'')+(M.cur?t(` · 박스 ${M.cur}`,` · Box ${M.cur}`):''):t('작업 없음','No job'),count:M.r&&M.bi?t(`박스 ${M.bi} · ${nf(M.cnt)}장`,`Box ${M.bi} · ${nf(M.cnt)}`):t('크게 보기','Large view'),set:t('지시·추천과 비교','vs. order'),bad:t('사진 보고 확인','Check photos'),trend:t('그래프','Graphs'),past:t('날짜별 기록','By date')};
  $('nav').innerHTML=NAV.map(([k,a,b])=>`<button type="button" data-v="${k}"${k===VIEW?' aria-current="page"':''}><b>${t(a,b)}</b><small>${esc(sub[k])}</small>${k==='bad'&&nd?`<i>${nd}</i>`:''}</button>`).join('');
  $('title').textContent=t(...NAV.find(n=>n[0]===VIEW).slice(1));
  document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===LANG));
@@ -364,55 +406,77 @@ function frame(){
 let TD=null;
 function boxCards(m,k){const many=m.boxes.length>5;return `<div class="boxes${many?' many':''}">`+m.boxes.map((b,i)=>{const n=i+1,dn=m.done.has(n),on=n===m.cur,need=!m.cur&&n===m.next&&!k;
   const c=n===m.cur?m.n[n]||0:need?m.un:m.n[n];
-  const tag=on?t('작업 중','Running'):need?t('눌러서 시작','Tap to start'):dn?t('완료','Done'):k?t('누르면 시작','Tap to start'):t('대기','Waiting');
-  return `<button type="button" class="bx${on?' on':need?' need':dn?' done':''}" data-b="${n}"${k?` data-k="${esc(k)}"`:''}><span class="n">${n}</span><span class="m"><b class="num">${c!=null?nf(c)+' / ':''}${b.plan==null?t('나머지','rest'):nf(b.plan)+t('장','')}</b>${b.len?nf(b.len)+'mm':''} <span class="t">${tag}</span></span></button>`}).join('')+'</div>'}
+  const tag=on?t('진행 중','Running'):need?t('눌러서 시작','Tap to start'):dn?t('완료','Done'):k?t('누르면 시작','Tap to start'):t('대기','Waiting');
+  const q=b.plan==null?(c!=null?nf(c)+t('장 · 나머지',' · rest'):t('나머지','rest')):(c!=null?nf(c)+'/':'')+nf(b.plan)+t('장','');
+  return `<button type="button" class="bx${on?' on':need?' need':dn?' done':''}" data-b="${n}"${k?` data-k="${esc(k)}"`:''}><span class="n num">${n}</span><span class="m num">${b.len&&!many?nf(b.len)+'mm · ':''}<b>${q}</b></span><span class="t">${tag}</span></button>`}).join('')+'</div>'}
 function lineSvg(m){
  const u=usual(m),l=load(m),lo=u&&l>20&&(l<u.a-1||l>u.b+1),tn=m.ten,old=!tn||tn.ageMin==null||tn.ageMin>=15,set=D.lastRow&&D.lastRow.c,lb=m.bx&&m.bx.len&&set&&Math.abs(set-m.bx.len)>10;
- const v=(x,k,val,un,s,c)=>`<g text-anchor="middle"><text x="${x}" y="20" font-size="18" font-weight="800" fill="#46556f">${k}</text><text x="${x}" y="68" font-size="46" font-weight="900" fill="${c}">${val}<tspan font-size="20" fill="#66748c"> ${un}</tspan></text><text x="${x}" y="94" font-size="17" font-weight="800" fill="${c==='#1a7f46'?'#46556f':c}">${s}</text></g>`;
- const G='#1a7f46',W='#b35a05',X='#8a96aa';let r='';for(let i=0;i<7;i++)r+=`<circle cx="${264+i*22}" cy="${i%2?186:150}" r="17" fill="#fff" stroke="#1a3a6b" stroke-width="4"/>`;
- const dia=m.lv&&m.lv.dia,R=dia?Math.max(22,Math.min(48,dia/1500*52)):40,h=Math.min(9,Math.max(1,Math.ceil((m.bx&&m.bx.plan?m.cnt/m.bx.plan:.4)*9)));
- let s='';for(let i=0;i<h;i++)s+=`<rect x="670" y="${206-i*9}" width="110" height="7" rx="1.5" fill="${i%2?'#2451a0':'#4470bd'}"/>`;
- const fd=m.cyc&&m.moving&&set?set/1000/m.cyc*60:0;
- return `<svg viewBox="0 0 800 250" class="${m.moving?'mv':''}" role="img" aria-label="${t('장비 상태','Machine status')}">
- ${v(105,t('텐션 출력','Tension'),tn&&tn.out!=null?nf(tn.out):'—','%',old?(tn&&tn.at?t(tn.at.slice(0,5)+' 값, 장비 확인',tn.at.slice(0,5)+' value'):t('판독 없음','no reading')):t(tn.at.slice(0,5)+' 판독','read '+tn.at.slice(0,5)),old?X:G)}
- ${v(330,t('모터 부하','Motor load'),l!=null&&m.plcOk?nf(l):'—','%',u?t(`평소 ${nf(u.a)}~${nf(u.b)}`,`usual ${nf(u.a)}–${nf(u.b)}`):t('평소 값 없음','no history'),!m.plcOk?X:lo&&m.moving?W:G)}
- ${v(545,t('절단 길이','Cut length'),nf(set),'mm',m.bx&&m.bx.len?t('지시 ','order ')+nf(m.bx.len):'',lb?'#cf2f1c':G)}
- ${v(725,t('실제 속도','Speed'),fd?f1(fd):'0','m/min',D.lastRow?t('설정 ','set ')+f1(D.lastRow.ss):'',fd?G:X)}
- <line class="flow" x1="${105+R}" y1="168" x2="670" y2="168" stroke="#7e95bd" stroke-width="5"/>
- <circle cx="105" cy="168" r="${R}" fill="#dfe7f5" stroke="#1a3a6b" stroke-width="5"/><circle cx="105" cy="168" r="${R*.62}" fill="none" stroke="#9db2d6" stroke-width="3"/><circle cx="105" cy="168" r="9" fill="#1a3a6b"/>
- ${r}<rect x="534" y="126" width="22" height="46" rx="3" fill="#cf2f1c"/><rect x="534" y="176" width="22" height="34" rx="3" fill="#8d98ab"/>
- <rect x="660" y="214" width="130" height="6" fill="#1a3a6b"/>${s}
- <g font-size="18" font-weight="800" fill="#17233b" text-anchor="middle"><text x="105" y="243">${t('언코일러','Uncoiler')}${dia?` <tspan fill="#66748c">≈${nf(dia)}mm</tspan>`:''}</text><text x="330" y="243">${t('레벨러','Leveler')}</text><text x="545" y="243">${t('절단','Shear')}</text><text x="725" y="243">${t('적재','Stack')}</text></g></svg>`}
+ const C={ok:['#e9f8f0','#bfe6cf','#17864a'],warn:['#fdf3e6','#f0cf9f','#b35a05'],bad:['#fdecea','#f3b6ad','#cf2f1c'],na:['#f4f6fb','#dbe2ee','#7b879c']};
+ const box=(x,y,w,c,k,val,un,sub)=>`<g text-anchor="middle"><rect x="${x-w/2}" y="${y}" width="${w}" height="122" rx="16" fill="${C[c][0]}" stroke="${C[c][1]}" stroke-width="3"/><text x="${x}" y="${y+29}" font-size="25" font-weight="800" fill="#4a5973">${k}</text><text x="${x}" y="${y+82}" font-size="58" font-weight="900" fill="${C[c][2]}">${val}<tspan font-size="27" fill="#4a5973"> ${un}</tspan></text><text x="${x}" y="${y+111}" font-size="24" font-weight="900" fill="${c==='na'?'#5d6a81':C[c][2]}">${sub}</text></g>`;
+ const lab=(x,a,b,bc)=>`<text x="${x}" y="322" text-anchor="middle" font-size="27" font-weight="900" fill="#17233b">${a}</text>${b?`<text x="${x}" y="352" text-anchor="middle" font-size="25" font-weight="900" fill="${bc||'#6d7a92'}">${b}</text>`:''}`;
+ let r='';for(let i=0;i<7;i++)r+=`<circle cx="${520+i*38}" cy="${i%2?250:212}" r="22" fill="#fff" stroke="#1a3a6b" stroke-width="5"/>`;
+ const dia=m.lv&&m.lv.dia,R=dia?Math.max(28,Math.min(58,dia/1500*62)):48,pl=m.bx&&m.bx.plan,h=m.r?Math.min(9,Math.max(1,Math.ceil((pl?m.cnt/pl:.4)*9))):1;
+ let s='';for(let i=0;i<h;i++)s+=`<rect x="1090" y="${266-i*12}" width="156" height="10" rx="2" fill="${i%2?'#3a66b8':'#2451a0'}"/>`;
+ const fd=m.cyc&&m.moving&&set?set/1000/m.cyc*60:0,ln=(x,y)=>`<line x1="${x}" x2="${x}" y1="${y}" y2="${x===634?186:228}" stroke="#bfcbe0" stroke-width="4"/>`;
+ return `<svg viewBox="0 26 1300 338" class="${m.moving?'mv':''}" role="img" aria-label="${t('장비 운행 상태','Machine status')}">
+ <line class="flow" x1="${120+R}" y1="231" x2="1090" y2="231" stroke="#9fb4d6" stroke-width="5"/>${ln(330,150)}${ln(634,150)}
+ <circle cx="120" cy="231" r="${R}" fill="#eef2fa" stroke="#1a3a6b" stroke-width="6"/><circle cx="120" cy="231" r="${R*.58}" fill="#fff" stroke="#9fb4d6" stroke-width="4"/><circle cx="120" cy="231" r="10" fill="#1a3a6b"/>
+ ${r}<rect x="923" y="150" width="28" height="126" rx="7" fill="#d5331f"/><rect x="1078" y="280" width="180" height="7" rx="3" fill="#1a3a6b"/>${s}
+ ${box(330,30,276,old?'na':'ok',t('텐션 출력','Tension'),tn&&tn.out!=null?nf(tn.out):'—','%',tn&&tn.at?(old?t(tn.at.slice(0,5)+' 값, 장비 확인',tn.at.slice(0,5)+' value'):t(tn.at.slice(0,5)+' 판독','read '+tn.at.slice(0,5))):t('판독 없음','no reading'))}
+ ${box(634,30,276,!m.plcOk||!m.moving?'na':lo?'warn':'ok',t('인버터 부하','Inverter load'),l!=null&&m.plcOk?nf(l):'—','%',!m.moving?t('멈춤','stopped'):u?(lo?(l>u.b?t('높음','high'):t('낮음','low')):t('적정','normal'))+` · ${t('평소','usual')} ${nf(u.a)}~${nf(u.b)}`:t('평소 기록 없음','no history'))}
+ ${box(937,30,276,lb?'bad':fd?'ok':'na',t('이송 속도 · 절단','Speed · Cut'),fd?f1(fd):'0','m/min',t('절단 길이 ','Cut ')+nf(set)+'mm')}
+ ${lab(120,t('언코일러','Uncoiler'),dia?t(`남은 지름 약 ${nf(dia)}mm`,`dia. ~${nf(dia)}mm`):'')}${lab(634,t('레벨러 (7롤)','Leveler (7 rolls)'),'')}${lab(937,t('이송·절단','Feed · Cut'),'')}${lab(1168,t('적재','Stack'),m.r&&m.bi?t(`박스 ${m.bi} · ${nf(m.cnt)}${pl?'/'+nf(pl):''}장`,`Box ${m.bi} · ${nf(m.cnt)}${pl?'/'+nf(pl):''}`):'','#2451a0')}</svg>`}
+/* 모든 화면이 같이 쓰는 위쪽 작업 정보 */
+const hm=s=>{s=((Math.round(s)%86400)+86400)%86400;return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')};
+function vd(m,x){const c=x.c==='idle'||x.c==='ok'&&!m.moving?'idle':x.c;return `<span class="vd ${c==='ok'?'':c}">${c==='bad'?t('조치 필요','Action needed'):c==='warn'?t('확인 필요','Check'):c==='idle'?t('멈춤','Stopped'):t('정상','Normal')}</span>`}
+function headCard(m,x,full){
+ const st=m.r.started_at&&String(m.r.started_at).slice(11,16),pc=m.all?Math.min(100,m.sum/m.all*100):null,left=m.all?Math.max(0,m.all-m.sum):null,min=left&&m.cyc?Math.max(1,Math.round(left*m.cyc/60)):null,len=m.boxes[0]&&m.boxes[0].len;
+ return `<div class="card chead"><span class="cu">${esc(m.cu)}</span><span class="sp">${esc(m.spec)}${m.kg?' · '+nf(m.kg)+'kg':''} · ${t('코일','Coil')} ${esc(m.coil)}${st?' · '+t('시작 ','started ')+st:''}</span>${m.bi?`<span class="box num">${t('박스','Box')} ${m.bi} / ${m.boxes.length}</span>`:''}${vd(m,x)}
+ ${full?`<div class="pg num"><span>${pc!=null?Math.round(pc)+'% · ':''}${nf(m.sum)}${m.all?'/'+nf(m.all):''}${t('장',' sheets')}${m.prev?t(` (어제까지 ${nf(m.prev)}장 포함)`,` (incl. ${nf(m.prev)} earlier)`):''}</span><div class="bar"><i class="${pc>=100?'full':''}" style="width:${pc||0}%"></i></div><span>${min?t(`남음 약 ${min}분 · 종료 ${hm(m.now+min*60)}쯤`,`~${min} min left · ends ~${hm(m.now+min*60)}`):left===0?t('계획 장수를 채움','Plan reached'):''}${len&&m.sum?(min||left===0?' · ':'')+nf(m.sum*len/1000)+'m':''}</span></div>`:''}${m.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(m.memo)}</div>`:''}</div>`}
+/* 할 일이 있을 때만 나오는 띠 */
+function strip(x){return x.c==='bad'||x.c==='warn'||x.b?`<div class="cx ${x.c==='bad'?'bad':''}" aria-live="polite"><span>${esc(x.a)}${x.w?`<small>${esc(x.w)}</small>`:''}</span>${(x.b||[]).map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div>`:''}
+function guide(m){
+ const u=usual(m),l=load(m),rs=m.rec&&+m.rec.ss,ss=D.lastRow&&D.lastRow.ss,sp=rs?t(` · 추천 속도 ${f1(rs)}`,` · suggested speed ${f1(rs)}`):'';
+ if(!u)return['idle',t('같은 규격의 지난 기록이 없어 비교하지 못합니다','No same-spec history to compare')];
+ if(!m.moving)return['idle',t(`같은 규격 평소 부하 ${nf(u.a)}~${nf(u.b)}%`,`Usual load ${nf(u.a)}–${nf(u.b)}%`)+sp];
+ if(l>u.b+1)return['warn',t(`부하 ${nf(l)}%, 평소 ${nf(u.a)}~${nf(u.b)}%보다 높음`,`Load ${nf(l)}%, above usual ${nf(u.a)}–${nf(u.b)}%`)+sp];
+ if(l<u.a-1)return['warn',t(`부하 ${nf(l)}%, 평소 ${nf(u.a)}~${nf(u.b)}%보다 낮음`,`Load ${nf(l)}%, below usual ${nf(u.a)}–${nf(u.b)}%`)+sp];
+ if(rs&&ss&&Math.abs(rs-ss)>Math.max(.5,rs*.05))return['warn',t(`부하는 적정, 속도 설정 ${f1(ss)}이 추천 ${f1(rs)}과 다름`,`Load normal, speed ${f1(ss)} differs from suggested ${f1(rs)}`)];
+ return['',t(`지금 속도·부하 적정 (평소 ${nf(u.a)}~${nf(u.b)}%), 설정 유지`,`Speed and load normal (${nf(u.a)}–${nf(u.b)}%), keep settings`)+sp]}
 function vNow(){
+ const m=M,x=TD=todo(m),card=q=>`<div class="card line"><div class="ct">${t('장비 운행 상태','Machine status')} <small>${t('그림 위 실시간 값, 평소와 비교한 색','live values, colored vs. usual')}</small></div>${lineSvg(q)}</div>`;
+ if(!m.r)return (strip(x)||`<div class="cx"><span>${esc(x.a)}</span></div>`)+card({...m,bx:{},ten:D.st&&D.st.tension});
+ const ds=D.det.filter(d=>d.coil===m.coil&&verdict(d)!=='ok'),sf=ds.filter(d=>+d.cam===1).length,fl=ds.filter(d=>+d.cam===2&&d.k.real).length,off=!m.insp,g=guide(m);
+ const chip=(n,k)=>`<button type="button" class="c ${n?'bad':off?'off':''}" data-go="bad">${k} ${n?t(`의심 ${n}`,`suspect ${n}`):off?t('검사 안 함','off'):t('의심 0','0 suspect')} <small>${t('사진 →','photos →')}</small></button>`;
+ return headCard(m,x,true)+strip(x)+`
+ <div class="bs"><div class="bt"><span>📦 ${t('현재 박스','Current box')}</span><small>${t('· 누르면 바로 시작하거나 바뀝니다','· tap to start or switch')}</small>${m.cur?`<button type="button" class="btn g" data-end>${t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`)}</button>`:''}</div>${boxCards(m)}</div>
+ ${card(m)}
+ <div class="card nf">${chip(fl,t('평탄도','Flatness'))}${chip(sf,t('흠집','Marks'))}<div class="gd ${g[0]}">🤖 ${esc(g[1])}</div><button type="button" class="am" data-go="set">⚙ ${t('장비 셋팅값 확인 →','Check settings →')}</button></div>`}
+/* 몇 장째: 장비가 자른 장수를 크게. 여기서는 박스를 눌러도 시작되지 않는다(보기만) */
+function vCount(){
  const m=M,x=TD=todo(m);
- const td=`<div class="todo ${x.c==='ok'?'':x.c}" aria-live="polite"><div><div class="k">${t('지금 할 일','Do this now')}</div><div class="a">${esc(x.a)}</div></div>${x.w?`<div class="w">${esc(x.w)}</div>`:''}${x.b?`<div class="b">${x.b.map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div>`:''}</div>`;
- if(!m.r)return `<div class="r1" style="grid-template-columns:1fr;flex:none">${td}</div><div class="card line" style="flex:1"><div class="ct">${t('장비 상태','Machine')}</div>${lineSvg({...m,bx:{},ten:D.st&&D.st.tension})}</div>`;
- const p=m.bx.plan,pc=p?Math.min(100,m.cnt/p*100):0,ds=D.det.filter(d=>d.coil===m.coil&&verdict(d)!=='ok'),sf=ds.filter(d=>+d.cam===1).length,fl=ds.filter(d=>+d.cam===2&&d.k.real).length,gp=ds.filter(d=>!d.k.real).length;
- const eta=m.left&&m.cyc?Math.round(m.left*m.cyc/60):null;
- const off=!m.insp&&!sf&&!fl;
- return `<div class="card jh"><span class="cu">${esc(m.cu)}</span><span class="sp">${esc(m.spec)}${m.kg?' · '+nf(m.kg)+'kg':''} · ${t('코일','Coil')} ${esc(m.coil)}</span><span class="st ${m.moving?'run':'stop'}">${m.moving?t('가동 중','Running'):t('멈춤','Stopped')}</span>${m.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(m.memo)}</div>`:''}</div>
- <div class="r1"><div class="card cnt"><div class="h"><span>${m.cur?t(`박스 ${m.cur} 작업 중`,`Box ${m.cur} running`):m.next?t(`박스 ${m.next} 시작 전`,`Box ${m.next} not started`):t('박스 모두 완료','All boxes done')}</span><small>${t(`오늘 이 코일 ${nf(m.total)}장`,`${nf(m.total)} from this coil today`)}</small></div>
- <div class="n num">${nf(m.cnt)}<small>/ ${p==null?t('나머지','rest'):nf(p)+t('장',' sheets')}</small></div>
- <div class="bar"><i class="${pc>=100?'full':''}" style="width:${pc}%"></i></div>
- <div class="f"><span>${m.left!=null?t(`남은 ${nf(m.left)}장`,`${nf(m.left)} left`):''}${eta?t(` · 약 ${eta}분`,` · about ${eta} min`):''}</span><span>${m.cyc?t(`1장에 ${f1(m.cyc)}초`,`${f1(m.cyc)} s per sheet`):''}</span></div></div>${td}</div>
- ${boxCards(m)}
- <div class="r2"><div class="card line"><div class="ct">${t('장비 상태','Machine')}</div>${lineSvg(m)}</div>
- <div class="card q"><div class="ct" style="margin:0">${t('AI 카메라','AI cameras')} <small>${t('사람 확인 전','before checking')}</small></div>
- <button type="button" data-go="bad" class="${sf?'bad':off?'off':''}">${t('표면 흠집 의심','Surface marks')}<b class="num">${off?t('검사 안 함','off'):sf}</b></button>
- <button type="button" data-go="bad" class="${fl?'bad':off?'off':''}">${t('평탄도 의심','Flatness')}<b class="num">${off?t('검사 안 함','off'):fl}</b></button>
- <button type="button" class="btn g" style="flex:none;justify-content:center;min-height:3.4rem;font-size:1.2rem" data-end ${m.cur?'':'disabled'}>${m.cur?t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`):t('박스 완료','Finish box')}</button></div></div>`}
+ const al=strip(x);
+ if(!m.r)return al+`<div class="empty" style="font-size:2rem">${D.pad?t('진행 중인 작업이 없습니다','No job is running'):t('불러오는 중입니다','Loading')}</div>`;
+ const p=m.bx.plan,pc=p?Math.min(100,m.cnt/p*100):0,s=nf(m.cnt),eta=m.left&&m.cyc?Math.max(1,Math.round(m.left*m.cyc/60)):null;
+ const un=k=>`<small style="font-size:.5em;color:var(--mut)"> ${k}</small>`;
+ return headCard(m,x,false)+al+`
+ <div class="card cw ${p&&m.cnt>=p?'full':!m.cur&&m.un?'off':''}"><div class="h"><span>${m.cur?t(`박스 ${m.cur}`,`Box ${m.cur}`):m.next?t(`박스 ${m.next} 시작 전`,`Box ${m.next} not started`):t('박스 모두 완료','All boxes done')}</span><span class="num">${p==null?t('계획 장수 없음 (나머지)','No plan (rest)'):t(`계획 ${nf(p)}장`,`Plan ${nf(p)}`)}</span></div>
+ <div class="z num" style="--d:${s.length}"><b>${s}<small>${m.cnt?t('장째',m.cnt===1?'sheet':'sheets'):t('장','sheets')}</small></b></div>
+ ${p?`<div class="bar"><i class="${pc>=100?'full':''}" style="width:${pc}%"></i></div>`:''}</div>
+ <div class="cs num"><div>${p&&m.cnt>p?t('계획보다 더 자름','Over plan'):t('남은 장수','Left')}<b>${p==null?'—':nf(Math.abs(p-m.cnt))+un(t('장',''))}</b></div><div>${t('이 박스 끝까지','Box done in')}<b>${eta?t('약 ','~')+eta+un(t('분','min')):'—'}</b></div><div>${t('1장에 걸리는 시간','Per sheet')}<b>${m.cyc?f1(m.cyc)+un(t('초','s')):'—'}</b></div><div>${t('이 코일 전체','Whole coil')}<b>${nf(m.sum)}${un(m.all?'/ '+nf(m.all)+t('장',''):t('장',''))}</b></div></div>
+ ${m.boxes.length>1?`<div class="cb num">${m.boxes.map((b,i)=>{const n=i+1,on=n===m.cur,c=on?m.cnt:m.n[n];return `<div class="${on?'on':m.done.has(n)?'done':''}">${t('박스','Box')} ${n} ${on?t('작업 중','running'):m.done.has(n)?t('완료','done'):t('대기','waiting')}<b>${c!=null?nf(c)+' / ':''}${b.plan==null?t('나머지','rest'):nf(b.plan)}</b></div>`}).join('')}</div>`:''}`}
 function vSelect(){
  if(!D.pad)return`<div class="empty">${t('불러오는 중입니다','Loading')}</div>`;
  const a=[...rows()].sort((x,y)=>({'진행중':0,'준비':1}[x.status]??2)-({'진행중':0,'준비':1}[y.status]??2));
  if(!a.length)return`<div class="empty">${t('오늘 레벨링 작업지시가 없습니다.<br>그린ERP에 등록되면 여기에 나타납니다.','No leveling orders today.<br>They appear here once registered in the ERP.')}</div>`;
  return `<div class="hint">${t('자를 박스를 누르면 바로 작업과 AI 검사가 시작됩니다.','Tap a box to start the job and AI inspection right away.')}</div><div class="jobs">`+a.map(r=>{const u=rule(r.process_rule),f=fjob(r.product_name),run=r.status==='진행중',dn=r.status==='완료';
   const bm={boxes:u.boxes.length?u.boxes:[{len:null,plan:null}],done:doneOf(r),n:run?M.n:{},cur:run?M.cur:null,next:null};
-  return `<div class="job ${run?'run':dn?'done':''}"><div class="c">${esc(r.company_name)}<span>${run?t('진행 중','Running'):dn?t('완료','Done'):t('준비','Ready')}</span></div><div class="s">${esc(r.specification)}${f&&f.kg?' · '+nf(f.kg)+'kg':''} · ${t('코일','Coil')} ${esc(r.product_name)}</div>${u.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(u.memo)}</div>`:''}${boxCards(bm,r.product_name)}${run?`<button type="button" class="btn" data-open>${t('지금 작업 보기','Open')}</button>`:''}</div>`}).join('')+'</div>'}
+  return `<div class="job ${run?'run':dn?'done':''}"><div class="c">${esc(r.company_name)}<span>${run?t('진행 중','Running'):dn?t('완료','Done'):t('준비','Ready')}</span></div><div class="s">${esc(r.specification)}${f&&f.kg?' · '+nf(f.kg)+'kg':''} · ${t('코일','Coil')} ${esc(r.product_name)}</div>${u.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(u.memo)}</div>`:''}${boxCards(bm,r.product_name)}${run?`<button type="button" class="btn" data-open>${t('현재 상태 보기 →','Open status →')}</button>`:''}</div>`}).join('')+'</div>'}
 /* 설정값 비교: 지시(작업지시서) 또는 추천(같은 규격 잘 된 작업 평균) 대 지금 장비 */
 function checks(c,box){
  const r=row(c),u=r?rule(r.process_rule):{boxes:[]},b=u.boxes[box-1]||{},ma=(D.st&&D.st.machine)||{},L=D.lastRow,rc=(D.rec[c]&&D.rec[c].rec)||{},tn=D.st&&D.st.tension,o=[];
  const add=(k,want,src,have,un,tol,hard)=>{let j='na';if(want!=null&&have!=null&&isFinite(want)&&isFinite(have))j=Math.abs(have-want)<=tol?'ok':hard?'no':'mid';o.push({k,want,src,have,un,j,d:have-want})};
- add(t('절단 길이','Cut length'),b.len,t('작업지시','order'),L?L.c:null,'mm',10,true);
+ add(t('절단 길이','Cut length'),b.len,t('작업지시','order'),L?Math.round(L.c):null,'mm',10,true);
  add(t('텐션 장치 두께','Tension unit thickness'),r?Math.round(parseFloat(r.specification)*1000):null,t('작업지시','order'),tn&&tn.ageMin<15?tn.thkUm:null,'µm',60,true);
  const R=t('같은 규격 평균','same-spec avg'),n=x=>x==null?null:+x;
  add(t('속도 설정','Speed set'),n(rc.ss),R,L&&L.ss?L.ss:n(ma.ss),'',Math.max(.5,(+rc.ss||0)*.05));
@@ -421,23 +485,44 @@ function checks(c,box){
  add(t('저속 구간','Slow zone'),n(rc.slow),R,n(ma.slow),'mm',10);
  add(t('인버터 계수','Inverter coeff.'),n(rc.coef),R,n(ma.coef),'',Math.max(.5,(+rc.coef||0)*.05));
  return o}
-function checkTable(a){return `<div class="tw"><table><thead><tr><th>${t('항목','Item')}</th><th>${t('맞춰야 할 값','Should be')}</th><th>${t('지금 장비','Machine now')}</th><th>${t('판정','Result')}</th></tr></thead><tbody>`+a.map(x=>`<tr class="${x.j==='no'?'no':x.j==='mid'?'mid':''}"><td>${x.k}</td><td><span class="big num">${x.want==null?'—':(+x.want).toLocaleString('en-US',{maximumFractionDigits:1})}</span> ${x.want==null?'':x.un} <small style="color:var(--mut)">${x.want==null?'':x.src}</small></td><td><span class="big num">${x.have==null?'—':(+x.have).toLocaleString('en-US',{maximumFractionDigits:1})}</span> ${x.have==null?'':x.un}</td><td class="jd ${x.j}">${x.j==='ok'?t('맞음','OK'):x.j==='na'?t('비교할 값 없음','No data'):x.j==='no'?t('다름, 맞추세요','Wrong, fix it'):x.d>0?t('평소보다 높음','Above usual'):t('평소보다 낮음','Below usual')}</td></tr>`).join('')+'</tbody></table></div>'}
 function trend(p,o={}){ // 코일 길이별 부하·속도
  if(!p||!p.x||p.x.length<2)return`<div class="empty">${t('그래프로 볼 기록이 아직 없습니다','No data to chart yet')}</div>`;
- const W=o.w||1000,H=o.h||260,X0=46,X1=W-14,Y0=14,Y1=H-32,mx=Math.max(p.x[p.x.length-1],o.L||0),top=Math.max(40,...p.ld.filter(v=>v!=null),...((p.spd||[]).filter(v=>v!=null)))*1.12,xx=v=>X0+v/mx*(X1-X0),yy=v=>Y1-v/top*(Y1-Y0);
+ const W=o.w||1000,H=o.h||260,X0=46,X1=W-14,Y0=14,Y1=H-32,mx=Math.max(p.x[p.x.length-1],o.L||0),one=o.one,vs=(one?one:[...p.ld,...(p.spd||[])]).filter(v=>v!=null).concat(o.band||[]),top=one?Math.max(...vs,1)*1.12:Math.max(40,...vs)*1.12,xx=v=>X0+v/mx*(X1-X0),yy=v=>Y1-v/top*(Y1-Y0);
  const path=a=>{let s='',pen=false;(a||[]).forEach((v,i)=>{if(v==null){pen=false;return}s+=(pen?'L':'M')+xx(p.x[i]).toFixed(1)+' '+yy(v).toFixed(1);pen=true});return s};
- let g='';for(let i=0;i<=4;i++){const v=top/4*i;g+=`<line x1="${X0}" x2="${X1}" y1="${yy(v)}" y2="${yy(v)}" stroke="#e4e9f2"/><text x="${X0-6}" y="${yy(v)+5}" text-anchor="end" font-size="14" fill="#66748c">${Math.round(v)}</text>`}
+ let g='';if(o.band)g+=`<rect x="${X0}" width="${X1-X0}" y="${yy(o.band[1])}" height="${yy(o.band[0])-yy(o.band[1])}" fill="#17864a" fill-opacity=".17"/><text x="${X0+8}" y="${yy(o.band[1])-7}" font-size="15" font-weight="900" fill="#17864a">${t('평소 범위','Usual')} ${f1(o.band[0])}~${f1(o.band[1])}</text>`;
+ for(let i=0;i<=4;i++){const v=top/4*i;g+=`<line x1="${X0}" x2="${X1}" y1="${yy(v)}" y2="${yy(v)}" stroke="#e4e9f2"/><text x="${X0-6}" y="${yy(v)+5}" text-anchor="end" font-size="14" fill="#66748c">${top<20?f1(v):Math.round(v)}</text>`}
  for(let i=0;i<=5;i++)g+=`<text x="${xx(mx/5*i)}" y="${H-9}" text-anchor="${i?i===5?'end':'middle':'start'}" font-size="14" fill="#66748c">${Math.round(mx/5*i)}m</text>`;
  const st=(o.stops||[]).map(s=>`<line x1="${xx(s.l)}" x2="${xx(s.l)}" y1="${Y0}" y2="${Y1}" stroke="#e08a1e" stroke-width="2" stroke-dasharray="5 4"/>`).join('');
  const df=(o.def||[]).map(d=>`<circle cx="${xx(d)}" cy="${Y0+5}" r="6" fill="#cf2f1c"/>`).join('');
- return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}${st}<path d="${path(p.spd)}" fill="none" stroke="#7a8fb5" stroke-width="2.5"/><path d="${path(p.ld)}" fill="none" stroke="#1a3a6b" stroke-width="3.5"/>${df}${o.cur!=null?`<line x1="${xx(o.cur)}" x2="${xx(o.cur)}" y1="${Y0}" y2="${Y1}" stroke="#17233b" stroke-width="3"/>`:''}</svg>`}
+ return `<svg class="chart" viewBox="0 0 ${W} ${H}">${g}${st}${one?`<path d="${path(one)}" fill="none" stroke="#1a3a6b" stroke-width="4"/>`:`<path d="${path(p.spd)}" fill="none" stroke="#7a8fb5" stroke-width="2.5"/><path d="${path(p.ld)}" fill="none" stroke="#1a3a6b" stroke-width="3.5"/>`}${df}${o.cur!=null?`<line x1="${xx(o.cur)}" x2="${xx(o.cur)}" y1="${Y0}" y2="${Y1}" stroke="#17233b" stroke-width="3"/>`:''}</svg>`}
 const legend=full=>`<small><span style="color:#1a3a6b">━</span> ${t('부하 %','Load %')} &nbsp;<span style="color:#7a8fb5">━</span> ${t('속도 m/min','Speed m/min')}${full?` &nbsp;<span style="color:#e08a1e">┆</span> ${t('멈춤','Stop')} &nbsp;<span style="color:#cf2f1c">●</span> ${t('AI 의심','AI suspect')}`:''}</small>`;
 function vSet(){
  if(!M.r)return`<div class="empty">${t('작업을 시작하면 지시와 장비 값을 비교해 보여 줍니다.','Start a job to compare the order with the machine.')}</div>`;
- const a=checks(M.coil,M.bi||1),bad=a.filter(x=>x.j==='no'||x.j==='mid'),q=D.rec[M.coil]||{},j=fjob(M.coil),tn=M.ten;
- return `<div class="spl"><div class="card"><div class="ct">${t(`박스 ${M.bi||1} 설정`,`Box ${M.bi||1} settings`)} <small>${q.goodCount?t(`같은 규격 코일 ${q.goodCount}개 평균과 비교`,`vs. ${q.goodCount} same-spec coils`):q.none?t('같은 규격 지난 작업이 부족해 추천값이 없습니다','Not enough same-spec history'):''}</small></div>${checkTable(a)}<button type="button" class="btn ${bad.length?'':'l'}" style="width:100%;margin-top:.8rem" data-ack>${t('설정 확인했음','Settings checked')}</button></div>
- <div class="card"><div class="ct">${t('텐션 장치','Tension unit')}</div><div class="kp s" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div>${t('출력','Output')}<b>${tn&&tn.out!=null?f1(tn.out)+'%':'—'}</b></div><div>${t('시작 지름','Start dia.')}<b>${tn&&tn.dia?nf(tn.dia)+'mm':'—'}</b></div><div>${t('읽은 시각','Read at')}<b>${tn&&tn.at?tn.at.slice(0,5):'—'}</b></div></div>
- <div class="ct" style="margin-top:1rem">${t('이 코일 흐름','This coil')} ${legend()}</div>${trend(j&&j.prof,{h:360,w:620})}</div></div>`}
+ const m=M,a=checks(m.coil,m.bi||1),q=D.rec[m.coil]||{},tn=m.ten,no=a.filter(x=>x.j==='no'),mid=a.filter(x=>x.j==='mid'),v=x=>x==null||!isFinite(x)?'—':(+x).toLocaleString('en-US',{maximumFractionDigits:1});
+ const pill=x=>x.want==null?`<span class="p">${t('비교할 값 없음','No data')}</span>`:`<span class="p ${x.j}">${x.src===t('작업지시','order')?t('지시','Order'):t('추천','Rec.')} ${v(x.want)} ${x.j==='ok'?'✓':x.have==null?'':x.d>0?'↓':'↑'}</span>`;
+ const names=z=>z.map(x=>x.k).join(', ');
+ return `<div class="sb"><h2>⚙ ${t(`장비 셋팅값 — 박스 ${m.bi||1}, 이 값이 맞는지 확인하세요`,`Machine settings — box ${m.bi||1}, check these values`)} <small>${q.goodCount?t(`추천은 같은 규격 코일 ${q.goodCount}개 평균`,`suggested = average of ${q.goodCount} same-spec coils`):q.none?t('같은 규격 지난 작업이 부족해 추천값이 없습니다','Not enough same-spec history'):''}</small></h2>
+ <div class="s6 num">${a.filter((_,i)=>i<6).map(x=>`<div class="${x.j==='no'?'no':''}"><span class="k">${x.k}</span><b>${v(x.have)}<small>${x.have==null?'':x.un}</small></b>${pill(x)}</div>`).join('')}</div>
+ <div class="note ${no.length?'bad':''}" style="${no.length||mid.length?'':'background:var(--okbg);color:var(--ok)'};font-weight:900;font-size:1.3rem">${no.length?t(`작업지시와 다릅니다: ${names(no)}. 장비를 맞추세요.`,`Differs from the order: ${names(no)}. Fix the machine.`):mid.length?t(`추천값과 다릅니다: ${names(mid)}. 이유가 있으면 그대로 두셔도 됩니다.`,`Differs from suggested: ${names(mid)}. Fine if intended.`):a.some(x=>x.j==='ok')?t('✓ 작업지시, 추천값과 맞습니다.','✓ Matches the order and suggested values.'):t('비교할 장비 값을 아직 받지 못했습니다.','No machine values yet.')}</div>
+ <button type="button" class="btn" data-ack>${t('셋팅값 확인했음','Settings checked')}</button></div>
+ <div class="br num"><div class="card"><div class="ct" style="font-size:1.35rem">${t('박스별 장수','Box progress')}</div>${m.boxes.map((b,i)=>{const n=i+1,c=n===m.bi?m.cnt:m.n[n]||0,w=b.plan?Math.min(100,c/b.plan*100):0;return `<div class="bp" style="${m.boxes.length>5?'margin-bottom:.15rem;font-size:1.15rem':''}"><span>${n}. ${b.len?nf(b.len):'—'}</span><div class="bar"><i class="${m.done.has(n)?'full':''}" style="width:${w}%"></i></div><span>${nf(c)}/${b.plan==null?t('나머지','rest'):nf(b.plan)}</span></div>`}).join('')}</div>
+ <div class="card"><div class="ct" style="font-size:1.35rem">${t('측정값','Measured')}</div><div class="ms"><div>${t('텐션 출력','Tension')}<b>${tn&&tn.out!=null?f1(tn.out)+' %':'—'}</b></div><div>${t('텐션 읽은 시각','Read at')}<b>${tn&&tn.at?tn.at.slice(0,5):'—'}</b></div><div>${t('인버터 부하','Load')}<b>${m.plcOk?nf(load(m))+' %':'—'}</b></div><div>${t('1장 시간','Per sheet')}<b>${m.cyc?f1(m.cyc)+t(' 초',' s'):'—'}</b></div><div>${t('생산 속도','Output')}<b>${m.cyc&&m.moving?f1(60/m.cyc)+t(' 장/분','/min'):'—'}</b></div><div>${t('인버터 계수','Inv. coeff.')}<b>${m.ma.coef!=null?f1(m.ma.coef):'—'}</b></div></div></div></div>`}
+let TT='ld';
+function vTrend(){
+ const m=M;if(!m.r)return`<div class="empty">${t('작업을 시작하면 추세가 표시됩니다.','Trend shows during a job.')}</div>`;
+ const j=fjob(m.coil),p=j&&j.prof,u=usual(m),rc=m.rec||{},l=load(m),cy=parseFloat(rc.cyc),T={ld:[t('인버터 부하','Load'),'%'],spd:[t('이송 속도','Speed'),'m/min'],cyc:[t('1장 시간','Per sheet'),t('초','s')]},one=p&&(p[TT]||[]);
+ const last=k=>{const a=p&&p[k]||[];for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return a[i];return null};
+ const c=(k,v,un,sub,s)=>`<div class="${s}">${k}<b class="num">${v}<small style="font-size:.5em"> ${v==='—'?'':un}</small></b>${sub}${s==='na'?'':`<br><em>${s==='mid'?t('확인 필요','Check'):t('적정','Normal')}</em>`}</div>`;
+ const g=guide(m),ss=D.lastRow&&D.lastRow.ss,tn=m.ten,sOff=rc.ss&&ss&&Math.abs(+rc.ss-ss)>Math.max(.5,rc.ss*.05);
+ return `<div class="card"><div class="ct" style="font-size:1.45rem;margin:0 0 .5rem">📈 ${t('추세·분석','Trend')} <small>${t('이 코일을 자른 길이에 따른 변화','along the coil length')}</small></div>
+ <div class="fil" style="margin-bottom:.4rem">${Object.keys(T).map(k=>`<button type="button" data-tt="${k}" aria-pressed="${k===TT}">${T[k][0]} ${T[k][1]}</button>`).join('')}</div>
+ ${one&&one.filter(v=>v!=null).length>1?trend(p,{one,h:330,w:1100,band:TT==='ld'&&u?[u.a,u.b]:null}):`<div class="empty">${t('그래프로 볼 기록이 아직 없습니다','No data to chart yet')}</div>`}</div>
+ <div class="card"><div class="ct" style="font-size:1.45rem">🤖 ${t('AI 가이드','AI guide')} <small>${t('지난 같은 규격 작업과 비교','vs. past same-spec jobs')}</small></div><div class="g4">
+ ${c(t('인버터 부하','Load'),m.plcOk&&m.moving?nf(l):'—','%',u?t(`평소 ${nf(u.a)}~${nf(u.b)}%`,`usual ${nf(u.a)}–${nf(u.b)}%`):'—',!u||!m.moving?'na':l>u.b+1||l<u.a-1?'mid':'')}
+ ${c(t('속도 설정','Speed set'),ss?f1(ss):'—','',rc.ss?t(`추천 ${f1(+rc.ss)}`,`suggested ${f1(+rc.ss)}`):'—',!rc.ss||!ss?'na':sOff?'mid':'')}
+ ${c(t('1장 시간','Per sheet'),m.cyc?f1(m.cyc):'—',t('초','s'),t(`그래프 마지막 값 ${f1(last('cyc'))}초`,`latest logged ${f1(last('cyc'))} s`),'na')}
+ ${c(t('텐션 출력','Tension'),tn&&tn.out!=null&&tn.ageMin<15?f1(tn.out):'—','%',tn&&tn.at?t(tn.at.slice(0,5)+' 판독','read '+tn.at.slice(0,5)):'—','na')}
+ </div><div class="gd ${g[0]}" style="margin-top:.7rem">${esc(g[1])}</div></div>`}
 function detName(d){return t(d.k.ko,d.k.en)}
 function vBad(){
  const m=M,gp=D.det.filter(d=>!d.k.real&&d.coil===m.coil),a=(FIL==='gap'?gp:D.det.filter(d=>d.k.real&&(FIL==='all'||d.coil===m.coil))).slice().reverse();
@@ -475,13 +560,13 @@ const rd=n=>[[t('위치','Position'),nf(CUR)+'m'],[t('시각','Time'),n.hm],[t('
 
 let LAST='';
 function draw(force){
- M=model();frame();const h={now:vNow,select:vSelect,set:vSet,bad:vBad,past:vPast}[VIEW]();
+ M=model();frame();const h={now:vNow,count:vCount,select:vSelect,set:vSet,trend:vTrend,bad:vBad,past:vPast}[VIEW]();
  if(!force&&h===LAST)return;                       // 달라진 것이 없으면 다시 그리지 않음(누르는 중 화면이 바뀌지 않게)
  if(!force&&VIEW==='past'&&document.activeElement&&document.activeElement.id==='pday')return;
  const v=$('view'),sc=[v.scrollTop,...[...v.querySelectorAll('.spl>*')].map(e=>e.scrollTop)],img=v.querySelector('.ph img'),src=img&&img.getAttribute('src');
  v.innerHTML=h;LAST=h;v.scrollTop=sc[0];v.querySelectorAll('.spl>*').forEach((e,i)=>e.scrollTop=sc[i+1]||0);
  const ni=v.querySelector('.ph img');if(ni){if(img&&src===ni.getAttribute('src'))ni.replaceWith(img);else ni.onerror=()=>{ni.parentNode.textContent=t('사진을 불러오지 못했습니다','Photo not available')}}
- if(VIEW==='now')alarm()}
+ if(VIEW==='now'||VIEW==='count')alarm()}
 /* 알림음: 새로 생긴 '빨강' 할 일과 박스 채움에 한 번 */
 let AID=null,AC=null;
 function beep(){if(!SOUND||!AC)return;[0,.28,.56].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);const s=AC.currentTime+d;g.gain.setValueAtTime(.35,s);g.gain.exponentialRampToValueAtTime(.001,s+.22);o.start(s);o.stop(s+.24)})}
@@ -554,6 +639,7 @@ document.addEventListener('click',async e=>{
  if(b=q('.bx[data-b]')){return tapBox(b.dataset.k||M.coil,+b.dataset.b)}
  if(q('[data-open]'))return show('now');
  if(b=q('[data-f]')){FIL=b.dataset.f;SEL=null;return draw(true)}
+ if(b=q('[data-tt]')){TT=b.dataset.tt;return draw(true)}
  if(b=q('[data-d]')){SEL=+b.dataset.d;return draw(true)}
  if(b=q('[data-ng],[data-ok]')){const id=+(b.dataset.ng||b.dataset.ok),v=b.dataset.ng?'ng':'ok',d=D.det.find(x=>x.id===id);const old=D.ack[id];D.ack[id]=v;draw(true);
   let r;try{r=await post({action:'ack',kind:'alarm_ack',coil:d.coil,box:+d.box||null,data:{id,result:v==='ng'?'defect_removed':'ok',metric:d.k.ko}})}catch(x){}
@@ -570,7 +656,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&POP)close();if(e.ke
 /* ── 갱신: PLC 5초 · 작업/검사 10초 · 전체 상태 30초 · 검출 15초. 화면이 가려지면 쉼 ── */
 const every=(f,s)=>{let run=false;const go=async()=>{if(document.hidden||run)return;run=true;try{await f()}finally{run=false}if(!POP&&!(VIEW==='past'&&PD))draw();else{M=model();frame()}};go();setInterval(go,s*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()})};
 draw(true);
-every(pullPlc,5);every(async()=>{await Promise.all([pullPad(),pullSeg()]);const m=model();if(m.coil)pullRec(m.coil,m.bx.len)},10);every(pullDet,15);every(pullState,30);
+every(pullPlc,5);every(async()=>{await Promise.all([pullPad(),pullSeg()]);const m=model();if(m.coil){pullRec(m.coil,m.bx.len);pullPrev(m.coil)}},10);every(pullDet,15);every(pullState,30);
 let WL=null;const wake=async()=>{try{if(!document.hidden&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}catch(e){}};wake();document.addEventListener('visibilitychange',wake);
 </script>
 </body>
