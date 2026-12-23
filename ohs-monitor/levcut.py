@@ -523,7 +523,7 @@ def laser_pos(tr, tp, cam_mm, cut_t2=None, vc=None):
 EDGE_TRIM = 14   # px — 판 끝에서 선이 끝나는 자리(가장자리 몇 열은 선 끝 번짐·판 끝 단면)라 판정에 쓰지 않음(약 30mm)
 
 
-def _belt_split(P):
+def _belt_split(P, kinds=None):
     """판 사이 빈 벨트 장면 골라내기. 12/23 확인: 레이저가 나이프 뒤 컨베이어 위라 잘린 판이 빠져나간 뒤 다음 판 앞 끝이
     올 때까지(한 주기 10초 중 약 3초) 레이저가 빈 파란 벨트를 비춤. 벨트는 판보다 넓고(712px vs 572px) 무늬 없이 고르게 보여
     선이 벨트 폭 끝까지 잡힘 → 이 장면을 판으로 넣으면 판 앞쪽에 벨트 모양(끝 꺼짐)이 들어가고, 판 폭 칸도 벨트 폭으로 잡힘.
@@ -534,10 +534,18 @@ def _belt_split(P):
     bw = _pct(ws, 0.95)
     if not bw or bw <= 0:
         return P, [], None
-    belt = [w >= bw * 0.88 for w in ws]     # 판(벨트의 약 80%)과 벨트 사이 — 판 뒤 끝이 지나가는 순간처럼 섞인 장면도 뺌
+    how = "width"
+    if kinds and sum(1 for p in P if round(p[0], 2) in kinds) >= len(P) * 0.5:
+        # 12/23 정정: 판 끝 약한 선까지 읽게 된 뒤(levprofile 이어 읽기)에는 판과 벨트 선 폭이 같아짐 → 폭 대신
+        # 선 밝기 모양(er = 양끝 대비 ÷ 가운데 대비: 벨트 0.43~0.64 고르게 밝음, 철판 0.12~0.25 가운데만 밝음)으로 가름
+        thr = _env_f("OHS_BELT_ER", 0.33)
+        belt = [kinds.get(round(p[0], 2), 0) >= thr for p in P]
+        how = "er"
+    else:
+        belt = [w >= bw * 0.88 for w in ws]     # 예전 기록(er 없음): 판(벨트의 약 80%)과 벨트 사이 — 섞인 장면도 뺌
     frac = sum(belt) / len(belt)
     rest = [w for w, b in zip(ws, belt) if not b]
-    if not rest or not (0.05 <= frac <= 0.6) or _med(rest) > bw * 0.9:
+    if not rest or not (0.05 <= frac <= 0.6) or (how == "width" and _med(rest) > bw * 0.9):
         return P, [], None
     gaps, cur = [], None
     for p, b in zip(P, belt):
@@ -552,7 +560,7 @@ def _belt_split(P):
     if cur:
         gaps.append(tuple(cur))
     gaps = [g for g in gaps if g[2] >= 2]
-    return [p for p, b in zip(P, belt) if not b], gaps, {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)), "gaps": len(gaps)}
+    return [p for p, b in zip(P, belt) if not b], gaps, {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)), "gaps": len(gaps), "by": how}
 
 
 def _arrive_times(tr, cam_mm):
@@ -737,7 +745,8 @@ def coil_calc(coil, day, live=False):
     cam_mm = _env_f("OHS_CUT_CAM_MM", -2000)  # 나이프 ~ 레이저 2m, 레이저가 나이프 뒤(적재 쪽) — 12/22 사용자 확인(음수 = 나이프 뒤)
     sheets, boxes = sheets_of(tr, erp, live, cam_mm)
     Pall = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
-    P, gaps, binfo = _belt_split(Pall) if cam_mm < 0 else (Pall, [], None)
+    kinds = C["prof"].kinds(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "kinds") else None
+    P, gaps, binfo = _belt_split(Pall, kinds) if cam_mm < 0 else (Pall, [], None)
     Pplate = P
     ga = gap_anchor(tr, gaps, cam_mm) if gaps else None
     if ga and ga[2] and not _env_f("OHS_CONV_MM_S", 0):
@@ -1277,7 +1286,7 @@ def meta(res):
         acc.append({"k": "cam", "ok": True, "text": f"레이저 = 나이프 뒤 {-res['camMm']:,.0f} mm(12/22 사용자 확인): 판 앞쪽은 레벨러 이송, 잘린 뒤 나머지는 컨베이어로 지나감"})
         bl = res.get("belt")
         if bl:
-            acc.append({"k": "belt", "ok": True, "text": f"판 사이 빈 벨트 장면 {round(bl['frac'] * 100)}% 빼고 계산(벨트 위 선 {bl['beltW']}px, 판 위 선 {bl['plateW']}px로 구분)"})
+            acc.append({"k": "belt", "ok": True, "text": (f"판 사이 빈 벨트 장면 {round(bl['frac'] * 100)}% 빼고 계산(선 밝기 모양으로 구분: 벨트는 폭 전체가 고르게 밝고 철판은 가운데만 밝음)" if bl.get("by") == "er" else f"판 사이 빈 벨트 장면 {round(bl['frac'] * 100)}% 빼고 계산(벨트 위 선 {bl['beltW']}px, 판 위 선 {bl['plateW']}px로 구분)")})
         acc.append({"k": "conv", "ok": bool(cv.get("set")), "text": (f"컨베이어 속도 약 {cv.get('v')} mm/s (빈 벨트 시작 시각으로 잰 값)" if cv.get("set") == "est" else f"컨베이어 속도 {cv.get('v')} mm/s (설정값)" if cv.get("set")
                     else f"컨베이어 속도 PLC에 없음 → 레벨러 이송 속도 {cv.get('v')} mm/s로 가정 — 판 뒤쪽 2m 위치는 추정")})
     else:
