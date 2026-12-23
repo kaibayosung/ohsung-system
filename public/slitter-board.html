@@ -107,14 +107,18 @@ function rule(r){return String(r||'').split(/,\s*/).map(p=>p.trim()).map(p=>{let
 const kstToday=()=>new Date(Date.now()+9*3600000).toISOString().slice(0,10);
 const shift=(d,n)=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const S={date:kstToday(),rows:[],live:false,showDone:{SLITING:false,SLITING2:false},busy:false};
+const S={date:kstToday(),follow:true,rows:[],live:false,showDone:{SLITING:false,SLITING2:false},busy:false};
 function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3200)}
 function msg(text,cls){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg '+(cls||'')}
 async function getJson(url,ms){const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),ms||8000);try{const r=await fetch(url,{signal:ac.signal});return await r.json()}finally{clearTimeout(tm)}}
 
+// follow = 오늘을 보는 중. 켜 둔 채 자정이 지나면 새 날짜로 넘어간다. 지난 날짜를 직접 고르면 그대로 둔다.
+function pick(d){S.date=d;S.follow=d===kstToday();load()}
 async function load(){
+if(S.follow)S.date=kstToday();
 const d=S.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;
 const isToday=d===kstToday();
+if(isToday)S.follow=true;
 $('date').value=d;$('dow').textContent=DOW[new Date(d+'T00:00:00Z').getUTCDay()];$('today').setAttribute('aria-pressed',String(isToday));
 $('upd').textContent='Loading…';
 const where=isToday?`(work_date='${d}' OR (status<>'완료' AND work_date>='${shift(d,-7)}' AND work_date<'${d}'))`:`work_date='${d}'`;
@@ -153,10 +157,10 @@ S.busy=false;
 if(!res||!res.ok){openMove(r,(res&&res.error)?'Not moved: '+res.error:'Not moved: no answer from the plant system. Try again.');return}
 $('modal').innerHTML='';toast(`${r.product_name} moved to ${LN[to]}`);load()}
 
-$('date').onchange=e=>{if(e.target.value){S.date=e.target.value;load()}};
-$('prev').onclick=()=>{S.date=shift(S.date,-1);load()};
-$('next').onclick=()=>{S.date=shift(S.date,1);load()};
-$('today').onclick=()=>{S.date=kstToday();load()};
+$('date').onchange=e=>{if(e.target.value)pick(e.target.value)};
+$('prev').onclick=()=>pick(shift(S.date,-1));
+$('next').onclick=()=>pick(shift(S.date,1));
+$('today').onclick=()=>pick(kstToday());
 $('reload').onclick=load;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 setInterval(()=>{if(!document.hidden&&!$('modal').innerHTML)load()},60000);
