@@ -687,10 +687,11 @@ function estLen(kg,spec,wmm){const m=String(spec).match(/^([\d.]+)X(\d+)/i);if(!
 function renderList(){
   const tot=COILS.reduce((s,g)=>s+((META[g.c]||{}).w||0),0),amt=COILS.reduce((s,g)=>s+((META[g.c]||{}).amt||0),0);
   $('list').innerHTML='<div class="h"><span>'+esc(DAY)+' 작업 코일 '+COILS.length+'개 · '+fmt(tot/1000,1)+'t'+(MONEY&&amt?' · '+man(amt):'')+'</span></div>'+
-    (COILS.map(g=>{const m=META[g.c]||{};const r=IS2?((g.j&&g.j.c!=='na'?'<span class="chip '+g.j.c+'" style="margin:0 4px 0 0;vertical-align:0;font-size:11.5px">'+(g.j.c==='fast'?'빠름':g.j.c==='slow'?'느림':'보통')+'</span>':'')+(m.ng!=null?'<span class="'+(m.ng?'bad':'')+'">검출 '+m.ng+'</span>':'')):('판 '+fmt(g.sheets)+'장');
+    (COILS.map(g=>{const m=META[g.c]||{};const r=IS2?((g.j&&g.j.c!=='na'?'<span class="chip '+g.j.c+'" style="margin:0 4px 0 0;vertical-align:0;font-size:11.5px">'+(g.j.c==='fast'?'빠름':g.j.c==='slow'?'느림':'보통')+'</span>':'')+(m.ng!=null?'<span class="'+(m.ng?'bad dlk':'')+'"'+(m.ng?' data-dc="'+esc(g.c)+'" title="검출 사진 보기" style="cursor:pointer;text-decoration:underline"':'')+'>검출 '+m.ng+(m.ng?' 🖼':'')+'</span>':'')):('판 '+fmt(g.sheets)+'장');
       return '<div class="ci" data-c="'+esc(g.c)+'"><span class="tm">'+hm(g.a)+'</span><span>'+esc(co(m.company))+' <span style="color:var(--mute);font-weight:600">'+esc(m.spec||g.c)+'</span></span><span class="r">'+r+'</span></div>';}).join('')||'<div class="ci">작업 기록 없음</div>')+
     NOCOIL.map((g,i)=>{const q=guessNoCoil(g);return '<div class="ci" data-nc="'+i+'" style="border:1.5px dashed #64748b;color:#cbd5e1"><span class="tm">'+hm(g.a)+'</span><span>❔ 코일 번호 없는 작업 <span style="color:var(--mute);font-weight:600">'+(q?esc(q.p)+'?(추정)':g.b>T-90e3?'지금 돌고 있음':'코일 모름')+'</span></span><span class="r">'+fmt(g.len)+'m</span></div>';}).join('')+
     (yardLists(T,SNAP&&SNAP.cur).erpdone.map(x=>'<div class="ci" style="border:1.5px dashed #3b82f6;color:#bfdbfe"><span class="tm">'+hm(x.at)+'</span><span>Ⓔ '+esc(co(x.co))+' <span style="color:var(--mute);font-weight:600">'+esc(x.s||'')+' · '+esc(x.p)+' · ERP 완료, 장비 기록 없음</span></span><span class="r">'+fmt(x.w/1000,1)+'t</span></div>').join(''));
+  $('list').querySelectorAll('[data-dc]').forEach(e=>e.addEventListener('click',ev=>{ev.stopPropagation();camView(e.dataset.dc,0);}));
   $('list').querySelectorAll('.ci[data-nc]').forEach(e=>e.addEventListener('click',()=>{const g=NOCOIL[+e.dataset.nc];if(!g)return;goReplay();T=g.a+30e3;paint();}));
   $('list').querySelectorAll('.ci[data-c]').forEach(e=>e.addEventListener('click',()=>{const g=COILS.find(x=>x.c===e.dataset.c);if(!g)return;goReplay();T=firstRun(g);paint();}));
 }
@@ -754,13 +755,13 @@ function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').class
   $('pb').innerHTML='<div class="lead">'+esc(e.desc)+'</div><table><thead><tr><th>값</th><th class="n">지금</th><th class="n">이 코일 최소</th><th class="n">평균</th><th class="n">최대</th></tr></thead><tbody>'+
     e.vals.map(v=>{const raw=['upct','rpct','kn','t34','ng','unrev','dlast','tp','thk','tat','surf','fpn','fng','flast','sheets','bsheets','cyc','pps'].includes(v[1]);const st=raw?['','','']:stat(v[1]);
       return '<tr><td>'+esc(v[0])+(v[3]?' <span class="unk">단위 미확인 · PLC 원값</span>':'')+'</td><td class="n">'+(s.fresh?fv(v[1],s.v[v[1]]):'-')+'</td><td class="n">'+st[0]+'</td><td class="n">'+st[1]+'</td><td class="n">'+st[2]+'</td></tr>';}).join('')+'</tbody></table>'+
-    (id==='cam'?(()=>{const cc=cur||coilAt(T);if(!cc)return '<div class="lead">이날 작업한 코일이 없습니다.</div>';const ds=(EXTRA.det||[]).filter(x=>x.c===cc.c&&x.ts<=T).slice().reverse();
-      return '<div class="camact"><button class="cvb" data-cv="video">📹 '+(cur?'이 코일':'마지막 코일')+' 전체 영상</button>'+(ds.length?'<button class="cvb" data-cv="0">🖼 사진 크게 보기 ('+ds.length+'장)</button>':'')+'</div>'
+    (id==='cam'?(()=>{const cc=cur||coilAt(T);if(!cc)return '<div class="lead">이날 작업한 코일이 없습니다.</div>';const ds=(EXTRA.det||[]).filter(x=>x.c===cc.c&&(!LIVE||x.ts<=T)).slice().reverse();const dayN=(EXTRA.det||[]).length;
+      return '<div class="camact"><button class="cvb" data-cv="video">📹 '+(cur?'이 코일':'마지막 코일')+' 전체 영상</button>'+(ds.length?'<button class="cvb" data-cv="0">🖼 사진 크게 보기 ('+ds.length+'장)</button>':'')+(dayN>ds.length?'<button class="cvb" data-cv="day">🗂 이날 전체 검출 사진 ('+dayN+'장)</button>':'')+'</div>'
         +'<div class="lead"><b>'+(cur?'이 코일':'마지막 코일')+' 검출 사진</b> (AI 의심 · 사람 확인 전 · 누르면 크게)</div>'+(ds.length?'<div class="dets">'+ds.slice(0,24).map((x,i)=>'<a href="#" data-cv="'+i+'">'+(x.img?'<img loading="lazy" src="'+esc(x.img)+'" alt="">':'')+hms(x.ts)+' · '+esc(x.cls)+(camLen(x.ts)!=null?' · '+fmt(camLen(x.ts))+'m':'')+'</a>').join('')+'</div>':'<div class="lead">검출 없음</div>');})():'')+
     '<div class="lead" style="font-size:13px;color:var(--mute)">'+(cur?'통계는 이 코일에서 라인이 움직인 기록만 ('+fmt(rows.length)+'개, '+hm(cur.a)+'부터 지금 시각까지).':'작업 중인 코일이 없어 통계 없음.')+' 출처: '+(IS2?'슬리터2 PLC(plc_data)':'레벨링 PLC(LEVELING_DATA)')+(id==='cam'?' · AI 검사 서버(vims)':'')+(id==='unc'&&!IS2?' · 텐션 화면 판독(ai_tension_readings)':'')+(id==='laser'?' · 평탄도 장비(flatness_plate), 라인 정지 중 기록 제외. 측정 기록 수는 PLC 절단 판 수('+fmt(s.v.sheets)+'장)와 1:1이 아닙니다(레이저가 못 본 판·한 판에 여러 기록).':'')+'</div>';
 }
 $('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');});
-$('pb').addEventListener('click',ev=>{const el=ev.target.closest('[data-cv]');if(!el)return;ev.preventDefault();const s=SNAP||snapshot(T);const cc=s.cur||coilAt(T);if(!cc)return;camView(cc.c,el.dataset.cv);});
+$('pb').addEventListener('click',ev=>{const el=ev.target.closest('[data-cv]');if(!el)return;ev.preventDefault();if(el.dataset.cv==='day'){camView(null,0);return;}const s=SNAP||snapshot(T);const cc=s.cur||coilAt(T);if(!cc)return;camView(cc.c,el.dataset.cv);});
 /* ===================== AI 외관 카메라: 사진 크게 보기 · 전체 영상 (12/23) =====================
    사진·검출 클립 = AI 검사 서버(vims) 함수로 받음. 전체 영상 = 코일마다 카메라별 병합본(작업 완료 후 생성, 약 1GB) —
    연구실(https)에서는 함수로 받으면 너무 느려서 검사 서버 주소(http)를 새 창으로 열고, 사내 http 화면에서는 이 창 안에서 재생 */
@@ -772,11 +773,12 @@ const todSec=ms=>{const d=new Date(ms);return d.getUTCHours()*3600+d.getUTCMinut
 function vidInfo(v){const m=String(v.name).match(/_(\[[^\]]*\][^_]*?)_(\d{6}_\d+)-(\d{6}_\d+)\.mp4$/);return {cam:m?m[1].trim():v.name,a:m?kstHms(m[2]):null,b:m?kstHms(m[3]):null};}
 const camShort=c=>String(c||'').replace('[실시간] ','');
 async function loadVids(coil){if(CV.vids&&CV.vids.coil===coil)return CV.vids;try{const r=await J(FN+'/vims?mode=coilvideos&coil='+encodeURIComponent(coil));CV.vids={coil,list:(r.videos||[]).map(v=>Object.assign({},v,vidInfo(v))),err:r.ok===false?(r.error||'오류'):null};}catch(e){CV.vids={coil,list:[],err:e.message};}return CV.vids;}
-function camView(coil,what){CV.coil=coil;CV.ds=(EXTRA.det||[]).filter(x=>x.c===coil).slice().reverse();if(what==='video')CV.tab='video';else{CV.tab='photo';CV.i=Math.max(0,Math.min(CV.ds.length-1,+what||0));}
+function camView(coil,what){CV.coil=coil;CV.ds=(EXTRA.det||[]).filter(x=>coil==null||x.c===coil).slice().reverse();if(what==='video')CV.tab='video';else{CV.tab='photo';CV.i=Math.max(0,Math.min(CV.ds.length-1,+what||0));}
   cvEl.classList.add('on');drawCam();}
-function fullAt(x){/* 같은 카메라 전체 영상에서 이 검출 시각 */const L=(CV.vids&&CV.vids.coil===CV.coil)?CV.vids.list:[];const v=L.find(v=>v.cam===camShort(x.cam)||v.cam===x.cam||x.cam.includes(v.cam));if(!v||v.a==null)return null;const off=Math.max(0,todSec(x.ts)-v.a-3);return {v,off};}
+function fullAt(x){/* 같은 카메라 전체 영상에서 이 검출 시각 */const L=(CV.vids&&CV.vids.coil===x.c)?CV.vids.list:[];const v=L.find(v=>v.cam===camShort(x.cam)||v.cam===x.cam||x.cam.includes(v.cam));if(!v||v.a==null)return null;const off=Math.max(0,todSec(x.ts)-v.a-3);return {v,off};}
 function vidLink(v,off){return v.direct+(off!=null?'#t='+Math.round(off):'');}
-async function drawCam(){const m=META[CV.coil]||{};$('cvt').textContent=(co(m.company)||'')+' '+(m.spec||'')+' · '+CV.coil;
+async function drawCam(){const x0=CV.ds[CV.i];const vc=CV.coil||(x0&&x0.c);const m=META[vc]||{};$('cvt').textContent=CV.coil?(co(m.company)||'')+' '+(m.spec||'')+' · '+CV.coil:esc(DAY)+' 이날 전체 검출 '+CV.ds.length+'장'+(x0?' · 지금 사진: '+(co(m.company)||'')+' '+x0.c:'');
+  const vcoil=vc;
   cvEl.querySelectorAll('.cvtabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===CV.tab));const box=$('cvb');
   if(CV.tab==='photo'){const x=CV.ds[CV.i];if(!x){box.innerHTML='<div class="cvnone">이 코일은 AI 검출 사진이 없습니다.</div>';return;}
     const fa=fullAt(x),L=camLen(x.ts);
@@ -786,16 +788,16 @@ async function drawCam(){const m=META[CV.coil]||{};$('cvt').textContent=(co(m.co
       +(x.vid?'<button class="cvb" id="cvplay">▶ 이 장면 영상 (약 9초)</button>':'')
       +'<button class="cvb" id="cvfull">📹 전체 영상에서 이 시각 보기</button><div class="cvnote" id="cvfn"></div>'
       +'<div class="cvnav"><button class="cvb" id="cvprev"'+(CV.i<=0?' disabled':'')+'>◀ 앞 사진</button><span>'+(CV.i+1)+' / '+CV.ds.length+'</span><button class="cvb" id="cvnext"'+(CV.i>=CV.ds.length-1?' disabled':'')+'>다음 사진 ▶</button></div></div></div>'
-      +'<div class="cvthumbs">'+CV.ds.map((d,i)=>'<button data-i="'+i+'" class="'+(i===CV.i?'on':'')+'">'+(d.img?'<img loading="lazy" src="'+esc(d.img)+'" alt="">':'')+'<span>'+hm(d.ts)+' '+esc(d.cls)+'</span></button>').join('')+'</div>';
+      +'<div class="cvthumbs">'+CV.ds.map((d,i)=>'<button data-i="'+i+'" class="'+(i===CV.i?'on':'')+'">'+(d.img?'<img loading="lazy" src="'+esc(d.img)+'" alt="">':'')+'<span>'+hm(d.ts)+' '+esc(d.cls)+(CV.coil?'':' · '+esc(String(d.c).slice(-5)))+'</span></button>').join('')+'</div>';
     const on=(id,f)=>{const e=$(id);if(e)e.addEventListener('click',f);};
     on('cvprev',()=>{CV.i--;drawCam();});on('cvnext',()=>{CV.i++;drawCam();});on('cvheat',()=>{CV.heat=!CV.heat;drawCam();});
     on('cvplay',()=>{const v=$('cvclip');const im=box.querySelector('.cvimg img');if(im)im.style.display='none';v.style.display='block';v.src=x.vid;v.play().catch(()=>{});$('cvfn').textContent='영상 받는 중… (몇 초~수십 초 걸릴 수 있음)';v.addEventListener('playing',()=>{$('cvfn').textContent='';},{once:true});});
-    on('cvfull',async()=>{$('cvfn').textContent='전체 영상 찾는 중…';await loadVids(CV.coil);const f=fullAt(x);if(!f){$('cvfn').textContent=CV.vids.list.length?'이 카메라의 전체 영상이 없습니다.':'전체 영상이 아직 없습니다(작업이 끝난 뒤 만들어짐).';return;}
+    on('cvfull',async()=>{$('cvfn').textContent='전체 영상 찾는 중…';await loadVids(x.c);const f=fullAt(x);if(!f){$('cvfn').textContent=CV.vids.list.length?'이 카메라의 전체 영상이 없습니다.':'전체 영상이 아직 없습니다(작업이 끝난 뒤 만들어짐).';return;}
       if(location.protocol==='http:'){CV.tab='video';CV.want={cam:f.v.cam,off:f.off};drawCam();}else{window.open(vidLink(f.v,f.off),'_blank','noopener');$('cvfn').textContent='새 창에서 '+Math.floor(f.off/60)+'분 '+Math.round(f.off%60)+'초부터 재생합니다(검사 서버 주소).';}});
     box.querySelectorAll('.cvthumbs button').forEach(b=>b.addEventListener('click',()=>{CV.i=+b.dataset.i;drawCam();}));
-    loadVids(CV.coil).catch(()=>{});
+    loadVids(x.c).catch(()=>{});
     const t=box.querySelector('.cvthumbs .on');if(t)t.scrollIntoView({block:'nearest',inline:'center'});return;}
-  box.innerHTML='<div class="cvnone">전체 영상 목록 받는 중…</div>';const V=await loadVids(CV.coil);if(CV.tab!=='video')return;
+  box.innerHTML='<div class="cvnone">전체 영상 목록 받는 중…</div>';if(!vcoil){box.innerHTML='<div class="cvnone">사진을 하나 고른 뒤 전체 영상을 보세요.</div>';return;}const V=await loadVids(vcoil);if(CV.tab!=='video')return;
   if(!V.list.length){box.innerHTML='<div class="cvnone">'+(V.err?'전체 영상 목록을 받지 못했습니다: '+esc(V.err):'이 코일의 전체 영상이 아직 없습니다.<br><small>작업이 끝나면 카메라별 병합 영상이 만들어집니다.</small>')+'</div>';return;}
   const inPage=location.protocol==='http:';const want=CV.want;CV.want=null;
   const sel=want?V.list.findIndex(v=>v.cam===want.cam):0;const k=Math.max(0,sel);
