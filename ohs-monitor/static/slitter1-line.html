@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>슬리터 1 라인 현황 (개발 PC) — 오성철강</title>
-<meta name="claude:search" content="슬리터1 라인 3D 디오라마. 그린ERP 작업 지시 시작·완료 시각으로 지금 코일·진행·작업할 코일·완료 코일, 날짜별 다시 보기.">
+<meta name="claude:search" content="슬리터1 라인 3D 디오라마. 그린ERP 작업 지시 시작·완료 시각으로 지금 코일·진행·기다리는 코일·완료 코일, 코일 정보 창, 두께·줄 수·감는 횟수로 본 작업 난이도, 추이, 날짜별 다시 보기.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/OrbitControls":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js","three/RoomEnvironment":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js"}}
@@ -135,13 +135,62 @@ body.m #strip{position:static;order:9;height:230px;margin:0 10px}
 body.m #foot{position:static;order:10;white-space:normal;padding:0 10px}
 body.m #panel{position:fixed;inset:0;width:auto;border-radius:0;z-index:30}
 @media (max-width:380px){body.m #eqm{grid-template-columns:1fr}}
+#trend{position:fixed;inset:0;z-index:50;background:rgba(3,7,15,.88);display:none;align-items:center;justify-content:center}
+#trend.on{display:flex}
+#trend .cvbox{width:min(1560px,97vw);height:min(960px,95vh);background:#0b1220;border:1px solid #334155;border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+#trend .cvh{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid #334155;font-size:24px}#trend .cvh b{flex:1}
+#trend .cvtabs{display:flex;gap:6px}#trend .cvtabs button{all:unset;cursor:pointer;padding:8px 16px;border-radius:10px;font-weight:800;font-size:18px;color:#94a3b8;border:1.5px solid #334155}#trend .cvtabs button.on{color:#0b1220;background:#38bdf8;border-color:#38bdf8}
+#trx{all:unset;cursor:pointer;font-size:26px;color:#94a3b8;padding:0 8px}
+#trb{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.ttiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.tt{background:#111827;border:1px solid #334155;border-top:4px solid var(--kc);border-radius:12px;padding:10px 14px}
+.tt .l{font-size:16px;color:#94a3b8;font-weight:700}.tt .v{font-size:34px;font-weight:900;color:#f1f5f9;margin:2px 0}.tt .v u{text-decoration:none;font-size:18px;color:#94a3b8;margin:0 6px 0 2px}.tt .s{font-size:14px;color:#94a3b8}
+.tcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px}
+.tch{background:#111827;border:1px solid #334155;border-radius:12px;padding:8px 10px}.tch canvas{width:100%;height:150px;display:block}
+.th{font-size:17px;font-weight:800;color:#e2e8f0;margin-bottom:4px}
+.tnote{font-size:13.5px;color:#94a3b8;line-height:1.5}
+.tgrid{display:grid;grid-template-columns:1.5fr 1fr;gap:14px}.tgrid table{font-size:15px}.tgrid td,.tgrid th{padding:5px 7px}.tgrid tr[data-d]{cursor:pointer}.tgrid tr[data-d]:hover td{background:#1e293b}.tgrid td.bad{color:#fca5a5}
+.tgrid .chip{font-size:12.5px;margin:0}
+#trtip{position:fixed;display:none;z-index:60;background:#0f172a;border:1px solid #475569;border-radius:10px;padding:8px 10px;font-size:14px;color:#e2e8f0;pointer-events:none;line-height:1.5;max-width:260px}
+#btrend{all:unset;cursor:pointer;font-weight:800;font-size:18px;padding:6px 12px;border-radius:10px;border:1.5px solid #a78bfa;color:#ede9fe;margin-right:6px}
+body.m .ttiles{grid-template-columns:1fr 1fr}body.m .tgrid{grid-template-columns:1fr}body.m #trend .cvbox{width:100vw;height:100vh;border-radius:0}
+#wq{position:fixed;left:432px;right:16px;bottom:264px;z-index:5;display:none}#wq.on{display:block}body.close #wq{display:none}
+#wq button{all:unset;cursor:pointer;box-sizing:border-box}#wq .wh{display:flex;align-items:baseline;gap:12px;font-weight:800;font-size:17px;color:#cbd5e1;margin:0 4px 5px;text-shadow:0 1px 4px #000}#wq .wh b{color:#fcd34d;font-size:21px;font-weight:900}#wq .wh em{font-style:normal;color:#cbd5e1;font-size:15px}#wq .wh button{margin-left:auto;padding:3px 12px;border-radius:9px;background:rgba(15,22,38,.95);border:1px solid #64748b;font-size:16px}
+#wq .wc{display:flex;gap:9px;align-items:stretch;overflow-x:auto}#wq .w{flex:1 1 0;min-width:215px;max-width:420px;background:rgba(11,17,30,.94);border:1px solid #475569;border-top:4px solid #fbbf24;border-radius:12px;padding:7px 12px 8px;color:#e2e8f0;font-weight:700;display:flex!important;flex-direction:column;justify-content:flex-start}
+#wq .w:hover{background:#17223a}#wq .w1{display:flex;gap:9px;align-items:baseline;white-space:nowrap;overflow:hidden}#wq .w1 b{font-size:21px;font-weight:900;color:#fff}#wq .w1 span{font-size:16px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis}
+#wq .w2{font-size:15px;color:#a9b4c6;white-space:nowrap}#wq .w2 b{color:#fcd34d}#wq .wr{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:16px;white-space:nowrap;line-height:1.35}#wq .wr b{font-weight:800}#wq .wr span{color:#fff;font-weight:900;overflow:hidden;text-overflow:ellipsis}
+#wq .wn{font-size:15px;font-weight:800;color:#fca5a5;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#wq .dup{flex:0 0 150px;min-width:150px;border-top-color:#64748b;opacity:.85}#wq .dup .w2{white-space:normal}#wq .dup .w1 b{font-size:17px}#wq .dup .w1 span{font-size:14px}#wq .w0{color:#cbd5e1;font-weight:800;font-size:17px;background:rgba(11,17,30,.9);border-radius:10px;padding:8px 14px}
+#jw{position:fixed;inset:5vh 8vw auto;max-height:90vh;box-sizing:border-box;z-index:38;background:#0b1220;border:2px solid #64748b;border-radius:16px;display:none;flex-direction:column;gap:12px;padding:16px 22px;box-shadow:0 20px 60px rgba(0,0,0,.7)}#jw.on{display:flex}#jw .hd{display:flex;align-items:baseline;gap:16px}#jw h2{margin:0;font-size:28px;font-weight:900;white-space:nowrap}#jwt{flex:1;font-size:18px;font-weight:700;color:#a9b4c6}
+#jw button{all:unset;cursor:pointer;box-sizing:border-box}#jwx,#jw .go{padding:8px 16px!important;border-radius:10px;background:#1e293b!important;border:1px solid #475569!important;font-size:17px;font-weight:800}#jw .go{background:#7c3aed!important;border-color:#a78bfa!important;margin-top:14px}
+#jw .bd{display:grid;grid-template-columns:minmax(300px,30%) 1fr;gap:20px;min-height:0;flex:1}#jwl{overflow:auto;display:flex;flex-direction:column;gap:6px}#jwl button{display:grid;grid-template-columns:auto 1fr;gap:0 11px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#111b30}#jwl button.on{outline:2px solid var(--ac);background:#17223a}#jwl .dim{opacity:.65}
+#jw i{font-style:normal;font-weight:900;color:#0b1220;border-radius:8px;padding:3px 9px;font-size:15px}#jwl i{grid-row:1/3}#jwl b{font-size:19px;font-weight:900}#jwl span{font-size:16px;color:#a9b4c6;font-weight:700}
+#jwd{overflow:auto;padding-right:6px}.jh{display:flex;align-items:center;gap:13px;flex-wrap:wrap}.jh b{font-size:31px;font-weight:900}.jh span{font-size:23px;font-weight:800;color:#cbd5e1}.jw1{margin-top:10px;padding:10px 14px;border-radius:10px;background:#3f1418;border:1px solid #f87171;color:#fecaca;font-size:20px;font-weight:900}.jn{margin-top:8px;font-size:17px;font-weight:700;color:#cbd5e1}
+.jg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px;margin-top:12px}.jr{background:#111b30;border:1px solid var(--line);border-radius:11px;padding:7px 13px}.jr span{display:block;font-size:15px;font-weight:700;color:#a9b4c6}.jr b{font-size:21px;font-weight:900}.jr em{font-style:normal;color:#fca5a5}#jw u{text-decoration:none;color:#94a3b8;font-size:.8em}
+#jwd h3{margin:18px 0 6px;font-size:19px;font-weight:900;color:#93c5fd}#jwd table{border-collapse:collapse;width:100%;font-size:19px;font-weight:700}#jwd th{font-size:15px;color:#a9b4c6;text-align:left;padding:4px 12px}#jwd td{padding:7px 12px;border-top:1px solid #1e293b}#jwd td b{font-weight:900;color:#fff}
+.lv{display:inline-block;font-style:normal;font-weight:900;font-size:16px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.lv.hard{background:#5b21b6;color:#f5f3ff}.lv.mid{background:#334155;color:#e2e8f0}.lv.easy{background:#115e59;color:#ccfbf1}.lv.na{background:none;color:#a9b4c6;border:1px dashed #64748b}
+#wq .w{max-width:360px}#wq .w1 em{font-style:normal;margin-left:auto;color:#fcd34d;font-weight:900;font-size:19px}#wq .w3{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-size:15px;color:#cbd5e1;white-space:nowrap}#wq .w2 b,#wq .wr b{color:#fff}#wq .wr{justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;display:block}
+#cur .rule{font-size:18px;font-weight:800;color:#fff;margin-top:2px;line-height:1.4}#cur .dl{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:16px;font-weight:700;color:#cbd5e1}
+.ci{align-items:start}.ci .q{display:block;color:#cbd5e1;font-weight:700;font-size:16px;line-height:1.35}.ci .lv{font-size:13px;padding:1px 8px}.ci .r>*{display:block;margin:0 0 3px auto!important;width:max-content}
+.lead2{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;padding:12px 16px;border-radius:12px;background:#111b30;border:1px solid var(--line);font-size:19px;font-weight:700;color:#dbe4f3}.lead2 .lv{font-size:24px;padding:4px 16px}
+.sb{display:grid;grid-template-columns:230px 1fr;gap:7px 14px;align-items:center;font-size:18px;font-weight:700;color:#cbd5e1;margin-top:8px}.sb div{position:relative;height:34px;background:#111b30;border-radius:8px}.sb div i{display:block;height:100%;border-radius:8px;padding:0!important}.sb div b{position:absolute;left:12px;top:4px;font-size:20px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
+#jw .lv{padding:2px 10px;border-radius:999px;font-size:16px}#jw .lv.hard{color:#f5f3ff}#jw .lv.mid{color:#e2e8f0}#jw .lv.easy{color:#ccfbf1}#jw .lv.na{color:#a9b4c6}#jw .lead2 .lv{font-size:24px;padding:4px 16px}#jw #jwx,#jw .go{border-radius:10px;font-size:17px;font-weight:800}#jw .go+.go{margin-left:10px}#jw .chip{margin-left:0;vertical-align:0}
+@media (max-height:900px){#views{top:196px;gap:4px}#views button{font-size:15px;padding:4px 11px}#views .vh{display:none}#wq{right:16px;bottom:210px}#wq .w{padding:4px 10px 5px}}
+body.m #wq .wh{flex-wrap:wrap}body.m #wq{position:static;order:5;margin:0 10px}body.m #wq .wc{flex-direction:column}body.m #wq .w{max-width:none;flex:none;width:100%}body.m .yard.w{display:none!important}
+body.m #jw{inset:0;max-height:none;border-radius:0;padding:10px}body.m #jw .bd{display:block;overflow:auto}body.m #jwl{flex-direction:row;overflow-x:auto;margin-bottom:12px}body.m #jwl button{flex:none}body.m #jwd td,body.m #jwd th{padding:6px 6px}body.m .sb{grid-template-columns:1fr;gap:3px}body.m #jwt{font-size:15px}body.m .jg{grid-template-columns:1fr 1fr}
+#wq .w1 b,#wq .w1 em{flex:none}#wq .w3 span{overflow:hidden;text-overflow:ellipsis}#wq .w3 .lv{flex:none}
+.cvnone{padding:60px;text-align:center;font-size:20px;font-weight:800;color:#94a3b8}
+#wq .w3 em{font-style:normal;color:#cbd5e1}
+#wq .w{min-width:262px}
+@media (max-width:1500px) and (min-width:900px){#clock{font-size:25px;min-width:100px}#ctl{gap:5px}#ctl button,#btrend{font-size:16px!important;padding:6px 8px!important}#ctl input[type=date]{font-size:17px}#state{font-size:21px;padding:6px 12px}h1{font-size:28px}.k{padding:7px 10px}.k .v{font-size:25px}.k .v u{font-size:15px}.k .l{font-size:13px}.k .s{font-size:13.5px}.k .l .chip{font-size:12px!important;padding:0 6px!important}}
+body.m .eq .v div{flex-wrap:wrap}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="top">
   <a class="back" href="https://ohsung-system.vercel.app/ohsung-services.html">← 서비스 지도</a>
-  <h1>슬리터 1 · 라인 현황<small>왼쪽 → 오른쪽 흐름 · 오늘 실적 · 작업할 코일 · 그린ERP 작업 지시 기준 (PLC 없음)</small></h1>
+  <h1>슬리터 1 · 라인 현황<small>왼쪽 → 오른쪽 흐름 · 오늘 실적 · 작업 난이도와 걸린 시간 · 기다리는 코일 · 그린ERP 기준 (PLC 없음)</small></h1>
   <div class="sp"></div>
   <div id="state" class="off">● -</div>
   <div id="ctl">
@@ -158,6 +207,8 @@ body.m #panel{position:fixed;inset:0;width:auto;border-radius:0;z-index:30}
 <div id="panel"><div class="hd"><h2 id="pt"></h2><button id="px" aria-label="닫기">✕</button></div><div id="pb"></div></div>
 <div id="views"></div>
 <div id="eqm"></div>
+<div id="wq"></div>
+<div id="jw" role="dialog" aria-label="코일 정보"><div class="hd"><h2>코일 정보</h2><span id="jwt"></span><button id="jwx">닫기</button></div><div class="bd"><div id="jwl"></div><div id="jwd"></div></div></div>
 <div id="strip"><div class="h" id="sh"></div><canvas id="sc"></canvas></div>
 <div id="foot"></div>
 <div id="load">불러오는 중…</div>
@@ -191,10 +242,10 @@ const SQL=async s=>{const d=await J(BASE+'/leveler-explore?sql='+encodeURICompon
 /* ===================== 장비 정의 ===================== */
 /* k: 값 열쇠, u: 단위, unk: 단위 미확인(PLC 원값) */
 const EQ2=[
- {id:'unc',name:'언코일러',x:-15,y:4.6,desc:'원판 코일을 풀어 주는 곳. 남은 양은 지난 시간 ÷ 평소 작업 시간으로 낸 추정입니다(PLC 없음).',vals:[['남은 양','upct',''],['코일 무게','cw',''],['두께','th','']]},
+ {id:'unc',name:'언코일러',x:-15,y:4.6,desc:'원판 코일을 풀어 주는 곳. 남은 양은 지난 시간 ÷ 비슷한 작업의 보통 시간으로 낸 추정입니다(PLC 없음).',vals:[['남은 양','upct',''],['코일 무게','cw',''],['두께','th','']]},
  {id:'sl',name:'슬리터 (칼날)',x:0,y:4.4,desc:'원판을 여러 줄로 자르는 칼날 축. 위·아래 축에 칼날이 한 쌍씩 맞물리고, 칼날 사이 파란 스페이서가 간격을 잡습니다. 칼날 수는 이 코일 그린ERP 가공 규칙(폭=개수) 합입니다.',vals:[['칼날','kn',''],['폭 × 줄','wds','']]},
  {id:'rec',name:'리코일러',x:12.5,y:4.6,desc:'자른 띠를 다시 감는 곳. 감긴 양은 추정입니다.',vals:[['감긴 양','rpct',''],['작업 시간','el','']]},
- {id:'all',name:'라인 전체',x:-7.5,y:5.7,desc:'작업 지시 상태로 본 라인 상태. 시작 = started_at, 끝 = 완료 시각(update_time).',vals:[['상태','stt',''],['시작','sta',''],['평소 작업 시간','avg','']]},
+ {id:'all',name:'라인 전체',x:-7.5,y:5.7,desc:'작업 지시 상태로 본 라인 상태. 시작 = started_at, 끝 = 완료 시각(update_time).',vals:[['상태','stt',''],['시작','sta',''],['예상 시간','avg','']]},
 ];
 const EQL=[
  {id:'unc',name:'언코일러 · 텐션',x:-15,y:4.6,desc:'코일을 풀고 텐션을 거는 곳. 옛 텐션 장비(PR-DTC-3100) 화면을 카메라+AI로 읽습니다(약 5분마다).',vals:[['텐션 출력','tp','%'],['두께','thk','μm'],['판독 시각','tat','']]},
@@ -211,38 +262,83 @@ const EQS=IS2?EQ2:EQL;
 let DAY=null, ROWS=[], COILS=[], META={}, EXTRA={}, LIVE=false, T=0, PLAY=false, SPD=60, lastId=0, lastRowT=0, AVG=25*60e3, AVGN=0;
 /* 슬리터 1은 PLC 기록이 없음 → 그린ERP 작업 지시(erp_data SLITING)의 시작(started_at)·완료(update_time) 시각만으로 그림 */
 const thkOf=spec=>{const m=String(spec||'').match(/^([\d.]+)X/i);return m?+m[1]:null;};
-function baseFor(){return null;}
-function judgeSpd(){return {c:'na',t:'비교 기준 없음'};}
-async function loadBaseline(){}
-async function loadDets(){}
-function coilStats(){}
+const med=a=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:null;};
+const qt=(a,p)=>{a=a.filter(v=>v!=null&&isFinite(v)).sort((x,y)=>x-y);return a.length?a[Math.min(a.length-1,Math.floor(a.length*p))]:null;};
+/* ===================== 가공 규격 읽기 · 작업 난이도 (12/24) =====================
+   가공 규격 'W=N, W=N, 로스=L, 메모' → 폭 W mm × N줄. 폭 합이 원판보다 넓으면 칼날 셋팅을 나눠 두 번 자르는 지시로 봄(줄 수는 많은 쪽). */
+function parseCut(r,spec){const sm=String(spec||'').match(/X\s*([\d.]+)/i),W=sm?(+sm[1]<=10?({3:914,4:1219,5:1524,6:1829}[+sm[1]]||+sm[1]*304.8):+sm[1]):1219;
+  const sets=[],note=[];let cur=null;
+  const add=(w,n,t)=>{w=+w;n=+n;if(!cur||cur.w+w*n>W*1.02)sets.push(cur={it:[],loss:null,w:0});cur.it.push({w,n,t:t.replace(/[.\s]+$/,'').trim()});cur.w+=w*n;};
+  for(let p of String(r||'').replace(/\([^()]*\)/g,q=>q.replace(/,/g,' ')).split(',')){p=p.trim();if(!p)continue;let m;
+    if((m=p.match(/^로스\s*=\s*([\d.]+)\s*(?:\(실어감\))?\s*(.*)$/))){if(cur)cur.loss=+m[1];if(m[2])note.push(m[2]);continue;}
+    while((m=p.match(/^\s*(\d+(?:\.\d+)?)\s*=\s*(?:(\d+)(?!\s*줄)|나머지\s*(\d*)\s*줄?)\s*(?:\.\s*(?=\d+(?:\.\d+)?\s*=))?(.*)$/))){const more=/^\d+(?:\.\d+)?\s*=/.test(m[4]);add(m[1],m[2]||m[3]||1,more?'':m[4]);p=more?m[4]:'';if(!p)break;}
+    if(p)note.push(p);}
+  const n=sets.length?Math.max(...sets.map(s=>s.it.reduce((q,x)=>q+x.n,0))):null;
+  return {sets,n,two:/(두|2)\s*번\s*(감|$)/.test(String(r||'').trim()),note:note.map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)};}
+/* 걸린 시간(분): 시작~완료. 12~13시에는 시작·완료를 누른 기록이 거의 없어 점심으로 보고 뺌(오전에 시작한 코일만) */
+function workMin(a,b){const n=a-a%864e5+12*36e5;return (b-a-(a<n?Math.max(0,Math.min(b,n+36e5)-n):0))/6e4;}
+/* 슬리터 1은 속도 기록이 없어 '걸린 시간'으로 난이도를 봄 (12/25). 비슷한 작업 = 슬리터 2와 같은 규칙(두께 ±10%, 줄 수 ±20%, 감는 횟수 같음, 최근 120일, 5코일 이상).
+   rel = 그 무렵(앞뒤 22일) 이 라인 보통 시간보다 얼마나 더 걸렸나. 지난 기록 시험: rel 20% 넘는 34코일은 실제로 보통의 1.4배 걸림. '수월한 작업'은 구별되지 않아 표시하지 않음. */
+function jobRel(L){for(const x of L){const v=L.filter(y=>Math.abs(y.a-x.a)<=22*864e5).map(y=>y.min);x.rel=v.length>=20?x.min/med(v)-1:null;}return L;}
+const SIMN=5,HARD=.2;
+function similar(L,j,t,not){if(!j||!j.thk||!j.n)return null;const d=Math.max(1,Math.round(j.n*.2));
+  return L.filter(y=>y.rel!=null&&y.c!==not&&y.a<t&&y.a>t-120*864e5&&Math.abs(y.thk-j.thk)<=j.thk*.1001&&Math.abs(y.n-j.n)<=d&&y.two===j.two).sort((p,q)=>q.a-p.a);}
+const lineMin=(L,t,not)=>med(L.filter(y=>y.a<t&&y.a>t-45*864e5&&y.c!==not).map(y=>y.min));
+function jobLevel(L,j,t,not){const S=similar(L,j,t,not),line=lineMin(L,t,not);if(!S)return {k:'na',t:'규격 모름',n:0,S:[],line};
+  if(S.length<SIMN||!line)return {k:'na',t:'기록 적음',n:S.length,S,line};
+  const q=p=>line*(1+qt(S.map(y=>y.rel),p)),rel=med(S.map(y=>y.rel)),k=rel>=HARD?'hard':'mid';
+  return {k,t:{hard:'어려운 작업',mid:'보통 작업'}[k],n:S.length,S,rel,line,exp:line*(1+rel),lo:q(.2),hi:q(.8)};}
+let JOBS=[],DONE=[],JOBST='지난 기록 받는 중',LVC=new Map();
+async function loadJobs(){clearTimeout(loadJobs.t);let again=10*60e3;try{DONE=R2O(await API('api/s1/jobs')).map(o=>{const P=parseCut(o.r,o.s),a=pms(o.sa),b=pms(o.ut),m=a&&b&&dayOf(a)===dayOf(b)?workMin(a,b):null;
+      return {id:o.id,c:o.p,co:o.co,s:o.s,r:o.r,w:+o.w||0,amt:+o.amt||0,a,b,thk:thkOf(o.s),n:P.n,two:P.two,min:m!=null&&m>=3&&m<=180?m:null};}).filter(x=>x.b);DONE=dedupe(DONE); /* 3분 미만 = 시작·완료를 같이 누른 기록, 180분 넘음 = 완료를 늦게 누른 기록 → 시간 비교에서 뺌 */
+    JOBS=jobRel(DONE.filter(x=>x.min!=null&&x.thk&&x.n).sort((p,q)=>p.a-q.a));JOBST='';LVC.clear();
+  }catch(e){if(!JOBS.length)JOBST='지난 기록을 못 받음';again=60e3;}
+  loadJobs.t=setTimeout(()=>loadJobs().then(refresh),again);}
+function dedupe(L){const by=new Map();for(const x of L){const d=dayOf(x.b);(by.get(d)||by.set(d,[]).get(d)).push({...x,p:x.c,sa:x.a&&dayOf(x.a)===d?x.a:null,ut:x.b,ids:[x.id]});}return [...by.values()].flatMap(oneEach).sort((p,q)=>p.b-q.b);}
+function refresh(){buildCoils();renderList();paint();}
+/* 이 작업(두께·줄 수·감는 횟수)의 난이도와 예상 시간. 그 코일 시작 전 기록만 씀 */
+function levelOf(spec,rule,t,not){const k=[spec,rule,Math.floor(t/36e5),not].join('|');let v=LVC.get(k);if(v)return v;const P=parseCut(rule,spec);
+  v=jobLevel(JOBS,{thk:thkOf(spec),n:P.n,two:P.two},t,not);v.P=P;if(v.k==='na'&&JOBST&&P.n)v.t=JOBST;LVC.set(k,v);return v;}
+const lvChip=v=>'<i class="lv '+v.k+'">'+v.t+'</i>';
+const wN=w=>fmt(w,w%1?1:0);
+const cutTxt=(P,max=3)=>{const q=P.sets.flatMap(s=>s.it);return q.length?q.slice(0,max).map(x=>wN(x.w)+'×'+x.n+'줄').join(' + ')+(q.length>max?' 외 '+(q.length-max):''):'가공 규격 없음';};
+const windTxt=P=>P.two?'두 번 감음':/한\s*번\s*감/.test(P.note.join(' '))?'한 번 감음':'';
+const thkT=t=>t?String(t)+'mm':'두께 -';
+/* 걸린 시간 비교: 비슷한 작업 10코일 중 가운데 6코일이 든 폭(lo~hi)을 벗어날 때만 표시 — 시간은 원래 들쭉날쭉해서 */
+function judgeMin(m,v,live,est){if(est)return {c:'na',t:'시작 시각 추정'};if(!live&&m>180)return {c:'na',t:'완료 늦게 누른 듯'};if(m==null||!v||!v.exp)return {c:'na',t:JOBST||'기록 적음'};const pct=Math.round((m/v.exp-1)*100);
+  return m>v.hi?{c:'slow',t:live?'오래 걸리는 중':'오래 걸림',pct}:live?{c:'ok',t:'보통 안'}:m<v.lo?{c:'fast',t:'빨리 끝남',pct}:{c:'ok',t:'보통 시간'};}
+const jTxt=j=>j.t+(j.pct!=null?' '+(j.pct>0?'+':'')+j.pct+'%':'');
 const pms=v=>v?Date.parse(String(v).slice(0,19).replace(' ','T')+'Z'):null;
-const widthsTxt=r=>{const o=[];for(const m of String(r||'').matchAll(/([\d.]+)\s*=\s*(\d+)/g))o.push(m[1]+'×'+m[2]);return o.join(' · ')||'-';};
+const widthsTxt=(r,sp)=>parseCut(r,sp).sets.flatMap(q=>q.it).map(x=>x.w+'×'+x.n).reduce((o,v,i,a)=>i<2?o+(i?' · ':'')+v:i===2?o+' 외 '+(a.length-2):o,'')||'-';
 let ERP=[];
 async function erpRows(d){const r=await API('api/s1/erp?date='+d);return R2O(r);}
 const dayEnd=()=>COILS.length?Math.max(...COILS.map(g=>g.b)):(T||0);
+/* 같은 코일이 지시 2건으로 완료된 날이 있음(한 건은 시작·완료를 같이 눌러 정리만 한 것, 또는 두 시간이 겹침) → 1코일로 세고 제대로 누른 쪽 시각을 씀.
+   'GI'처럼 번호가 같아도 무게·규격이 다르거나 따로 작업한 시간이 있으면 다른 코일 → 둘 다 셈. L: [{p,s,w,sa,ut,open,ids}] 하루치 */
+function oneEach(L){const out=[],ln=x=>x.sa&&x.ut?x.ut-x.sa:x.open?1/0:0,real=x=>ln(x)>=3*60e3;
+  for(const x of [...L].sort((p,q)=>real(q)-real(p)||(p.sa||p.ut)-(q.sa||q.ut))){const y=out.find(o=>o.p===x.p&&o.s===x.s&&o.w===x.w&&(!real(x)||(o.sa<(x.ut||1/0)&&x.sa<(o.ut||1/0))));
+    if(!y){out.push(x);continue;}const ids=y.ids.concat(x.ids);if(real(x)&&ln(x)<ln(y)&&!y.open)Object.assign(y,x);y.ids=ids;}
+  return out;}
 function buildCoils(){
-  META={};for(const r of ERP)META[r.p]={company:r.co,spec:r.s,w:+r.w||0,erp:r.st,rule:r.r};
-  const by=new Map();
-  for(const r of ERP){const ut=pms(r.ut),sa=pms(r.sa);
-    const doneToday=r.st==='완료'&&ut&&dayOf(ut)===DAY, runToday=r.st!=='완료'&&r.st!=='준비'&&sa&&dayOf(sa)===DAY;
-    if(!doneToday&&!runToday)continue;
-    let g=by.get(r.p);if(!g){g={c:r.p,id:r.id,sa:null,ut:null,open:true};by.set(r.p,g);}
-    if(sa&&dayOf(sa)===DAY&&(!g.sa||sa<g.sa))g.sa=sa;
-    if(doneToday){g.open=false;if(!g.ut||ut>g.ut)g.ut=ut;}}
-  for(const g of by.values())if(g.sa&&g.ut&&g.ut-g.sa<2*60e3)g.sa=null; /* 시작·완료를 같이 누른 기록(2분 미만) → 시작 시각 모름으로 */
-  const L=[...by.values()].sort((a,b)=>(a.sa||a.ut)-(b.sa||b.ut));
-  /* 평소 작업 시간 = 그날 시작·끝 시각이 다 있는 코일 작업 시간의 중간값 */
-  const durs=L.filter(g=>!g.open&&g.sa&&g.ut-g.sa>3*60e3&&g.ut-g.sa<3*3600e3).map(g=>g.ut-g.sa).sort((x,y)=>x-y);
-  AVGN=durs.length;if(durs.length)AVG=durs[durs.length>>1];
+  META={};for(const r of ERP)META[r.p]={company:r.co,spec:r.s,w:+r.w||0,amt:+r.amt||0,erp:r.st,rule:r.r};
+  const all=[];for(const r of ERP){const ut=pms(r.ut),sa=pms(r.sa);
+    const doneToday=r.st==='완료'&&ut&&dayOf(ut)===DAY,runToday=r.st!=='완료'&&r.st!=='준비'&&sa&&dayOf(sa)===DAY;if(!doneToday&&!runToday)continue;
+    all.push({p:r.p,s:r.s,w:+r.w||0,id:r.id,ids:[r.id],r,sa:sa&&dayOf(sa)===DAY?sa:null,ut:doneToday?ut:null,open:!doneToday});}
+  const L=oneEach(all).sort((a,b)=>(a.sa||a.ut)-(b.sa||b.ut)),nm={};
+  for(const g of L){const k=nm[g.p]=(nm[g.p]||0)+1;g.c=k>1?g.p+' ('+k+')':g.p;META[g.c]={company:g.r.co,spec:g.r.s,w:+g.r.w||0,amt:+g.r.amt||0,erp:g.r.st,rule:g.r.r};
+    if(g.sa&&g.ut&&g.ut-g.sa<3*60e3)g.sa=null;} /* 시작·완료를 같이 누른 기록(3분 미만) → 시작 시각 모름으로 */
+  /* 라인 보통 시간 = 이날 앞 45일 코일의 중간값. 기록을 못 받았으면 이날 끝난 코일의 중간값 */
+  {const t0=Date.parse(DAY+'T23:59:59Z'),q=JOBS.filter(y=>y.a<t0&&y.a>t0-45*864e5);const d=q.length?q.map(y=>y.min):L.filter(g=>!g.open&&g.sa).map(g=>workMin(g.sa,g.ut)).filter(m=>m>=3&&m<=180);AVGN=d.length;AVG=(med(d)||25)*60e3;}
   let prev=null;COILS=L.map(g=>{let a=g.sa,est=false;
     if(!a||(g.ut&&g.ut<a)){a=prev&&(!g.ut||prev<g.ut)&&(!g.ut||g.ut-prev<=2*AVG)?prev:(g.ut?g.ut-AVG:null);est=true;} /* 앞 코일 끝과 너무 멀면(점심 등) 평소 시간만큼 앞으로 */ /* 시작 기록 없음 → 앞 코일 끝(또는 평소 시간)으로 추정 */
     const b=g.open?(LIVE?Math.max(NOWK(),a+60e3):a+AVG):g.ut;if(!g.open)prev=g.ut;
-    return Object.assign(g,{a,b,est,n:stripsOf(((ERP.filter(r=>r.p===g.c).pop())||{}).r)});}).filter(g=>g.a);
+    const r=rowFor(g)||{},lv=levelOf(r.s,r.r,a||T,g.c),live=g.open&&LIVE,min=a?workMin(a,b):null;
+    return Object.assign(g,{a,b,est,n:stripsOf(r.r,r.s),lv,min,j:judgeMin(min,lv,live,est)});}).filter(g=>g.a);
   COILS.sort((x,y)=>x.a-y.a);
   lastRowT=0;for(const r of ERP){for(const v of [pms(r.sa),pms(r.ut)])if(v&&dayOf(v)===DAY&&v>lastRowT)lastRowT=v;}
 }
-async function loadDay(d){DAY=d;$('dt').value=d;EXTRA={};ERP=await erpRows(d);buildCoils();}
+async function loadDay(d){DAY=d;$('dt').value=d;EXTRA={};ERP=await erpRows(d);buildCoils();
+  if(!loadDay.j){loadDay.j=1;loadJobs().then(refresh);}} /* 지난 기록은 화면을 먼저 띄운 뒤 받음 */
 function rowAt(){return -1;}
 async function pollLive(){
   if(!LIVE)return;T=NOWK();
@@ -251,20 +347,21 @@ async function pollLive(){
   buildCoils();
 }
 /* ===================== 그 순간의 상태 (작업 지시 시각 기준) ===================== */
+const expMin=g=>g&&g.lv&&g.lv.exp||AVG/60e3; /* 이 코일 예상 시간(분): 비슷한 작업 → 없으면 라인 보통 */
 function snapshot(t){
   const cur=COILS.find(g=>g.a<=t&&t<=g.b)||null;
   const f=COILS.length?COILS[0].a:null,l=COILS.length?dayEnd():null;
   const st=cur?'run':(f!=null&&t>f&&t<l)?'stop':(LIVE&&f!=null&&t>=l&&t-l<90*60e3&&dayOf(t)===DAY)?'stop':'off';
   const v={};
-  if(cur){const span=Math.max(60e3,cur.open?AVG:cur.b-cur.a);v.prog=Math.max(0,Math.min(cur.open?.97:1,(t-cur.a)/span));}
+  if(cur){const el=workMin(cur.a,t);v.prog=Math.max(0,Math.min(cur.open?.97:1,el/Math.max(1,cur.open?expMin(cur):workMin(cur.a,cur.b))));}
   else v.prog=null;
   v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'% (추정)';v.rpct=v.prog==null?'-':Math.round(v.prog*100)+'% (추정)';
   const mm=cur?META[cur.c]||{}:{};
-  v.kn=cur?(CUTN+1)+'쌍 · '+CUTN+'줄':'-';v.wds=cur?widthsTxt(mm.rule):'-';v.cw=cur&&mm.w?fmt(mm.w/1000,1)+' t':'-';v.th=cur?thkTxt(mm.spec):'-';
-  v.el=cur?Math.round((t-cur.a)/60e3)+'분'+(cur.est?' (시작 추정)':''):'-';
+  v.kn=cur?(CUTN+1)+'쌍 · '+CUTN+'줄':'-';v.wds=cur?widthsTxt(mm.rule,mm.spec):'-';v.cw=cur&&mm.w?fmt(mm.w/1000,1)+' t':'-';v.th=cur?thkTxt(mm.spec):'-';
+  v.el=cur?Math.round(workMin(cur.a,t))+'분'+(cur.est?' (시작 추정)':''):'-';
   v.stt=st==='run'?'작업 중':st==='stop'?'교체·셋팅 / 대기':'작업 없음';
   v.sta=cur?hm(cur.a)+(cur.est?' (추정)':''):'-';
-  v.avg=Math.round(AVG/60e3)+'분'+(AVGN?' ('+AVGN+'코일)':' (기본)');
+  v.avg=Math.round(cur?expMin(cur):AVG/60e3)+'분'+(cur&&cur.lv&&cur.lv.exp?'':' (라인 보통)');
   return {t,r:null,fresh:true,gap:0,cur,st,v};
 }
 
@@ -402,7 +499,7 @@ const YZ=5.4, YMAX=5;
 const gBand=new THREE.TorusGeometry(.73,.025,6,48), gEye=new THREE.BoxGeometry(.07,.02,.97);
 const gMother=new THREE.CylinderGeometry(.72,.72,.95,48), gSaddle=new THREE.BoxGeometry(1.2,.22,1.1);
 const matDone=new THREE.MeshStandardMaterial({color:0xc9e8d3,metalness:.85,roughness:.28,map:coilSide.map});
-const stripsOf=r=>{let n=0;for(const m of String(r||'').matchAll(/(\d+(?:\.\d+)?)\s*=\s*(\d+)/g))n+=+m[2];return n||null;};
+const stripsOf=(r,sp)=>parseCut(r,sp).n;
 const wallMs=v=>v?Date.parse(String(v).slice(0,19).replace(' ','T')+'Z'):null;
 function labelSprite(lines,col,h=.66){const F=['800 46px','700 38px','800 38px'],ff=' Pretendard,"Malgun Gothic",sans-serif';
   lines=lines.map(x=>typeof x==='string'?{t:x}:x);
@@ -414,18 +511,19 @@ function labelSprite(lines,col,h=.66){const F=['800 46px','700 38px','800 38px']
   const H=h*c.height/124;sp.scale.set(H*c.width/c.height,H,1);sp.renderOrder=5;return sp;}
 const shortCo=n=>String(co(n)).replace(/\(주\)|주식회사|\(유\)/g,'').trim();
 const thkTxt=sp=>{const t=thkOf(sp);return t?t.toFixed(2)+'mm':(sp||'');};
+const rowFor=g=>ERP.find(r=>r.id===g.id)||ERP.filter(r=>r.p===g.c).pop()||null;
+const sameJob=r=>[r.co,r.p,r.s,+r.w,String(r.r||'').replace(/[\s.,]/g,'')].join('|');
+/* 기다리는 코일 = 아직 안 한 지시 중 지시 날짜가 3일 안인 것(주말·쉬는 날을 넘겨 이어 하는 것 포함). 더 오래된 것은 '지난 날짜 지시'로 따로 */
 function yardLists(t,cur){
   const by=new Map();for(const r of ERP){(by.get(r.p)||by.set(r.p,[]).get(r.p)).push(r);}
-  const done=COILS.filter(g=>g.b<t-60e3&&g.a<=t&&(!cur||g.c!==cur.c)).map(g=>{const rs=by.get(g.c)||[];const r=rs[rs.length-1]||{};const m=META[g.c]||{};
-    return {p:g.c,co:m.company||r.co,s:m.spec||r.s,w:m.w||+r.w||0,n:stripsOf(r.r),at:g.b,ng:m.ng!=null?+m.ng:null};});
-  const started=new Set(COILS.filter(g=>g.a<=t).map(g=>g.c));if(cur)started.add(cur.c);
-  const wait=[];for(const [p,rs] of by){if(started.has(p))continue;
-    if(rs.some(r=>r.st==='완료'&&(wallMs(r.ut)||0)<=t))continue;      /* 이미 끝난 코일 */
-    const last=rs[rs.length-1];if(last.wd>DAY)continue;
-    if(rs.some(r=>r.sa&&wallMs(r.sa)<=t&&r.st!=='준비'))continue;      /* 이미 시작한 코일 */
-    wait.push({p,co:last.co,s:last.s,w:+last.w||0,n:stripsOf(last.r),wd:last.wd,id:last.id});}
+  const used=new Set(COILS.filter(g=>g.a<=t||(cur&&g.c===cur.c)).flatMap(g=>g.ids));
+  const done=COILS.filter(g=>g.b<=t&&(!cur||g.c!==cur.c)&&!(g.open&&LIVE)).map(g=>{const r=rowFor(g)||{};return {p:g.c,g,r,id:g.id,co:r.co,s:r.s,w:+r.w||0,n:g.n,at:g.b,ng:null};});
+  const wait=[],dup=[],old=[],fin=r=>used.has(r.id)||(r.st==='완료'&&(wallMs(r.ut)||0)<=t),lim=addDays(DAY,-3);
+  for(const r of ERP){if(r.wd>DAY||fin(r))continue;if(r.st!=='준비'&&r.sa&&wallMs(r.sa)<=t)continue;
+    const o={p:r.p,co:r.co,s:r.s,w:+r.w||0,n:stripsOf(r.r,r.s),wd:r.wd,id:r.id,r};
+    if(r.st==='준비'&&by.get(r.p).some(q=>q.id!==r.id&&sameJob(q)===sameJob(r)&&(fin(q)||(q.id<r.id&&q.wd===r.wd))))dup.push(o);else(r.wd<lim?old:wait).push(o);}
   wait.sort((a,b)=>a.wd<b.wd?-1:a.wd>b.wd?1:a.id-b.id);
-  return {wait,done};}
+  return {wait,done,dup,old};}
 function badge(n,col){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.fillStyle=col;g.beginPath();g.arc(48,48,44,0,7);g.fill();g.lineWidth=6;g.strokeStyle='#0b1220';g.stroke();
   g.fillStyle='#0b1220';g.font='900 54px Pretendard,"Malgun Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(n),48,52);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(.62,.62,1);sp.renderOrder=6;return sp;}
@@ -456,21 +554,21 @@ let PBAR=null,YNEXT=false;
   PBAR={f,h,x0,L,t:null,draw};}
 
 function updateYard(s){
-  const {wait,done}=yardLists(T,s.cur);YNEXT=wait.length>0;
-  const key=document.body.classList.contains('m')+'|'+wait.map(x=>x.p).join()+'|'+done.map(x=>x.p+':'+x.ng).join()+'|'+NAMES;if(key===yardKey)return;yardKey=key;
+  const Y=yardLists(T,s.cur),{wait,done}=Y;YNEXT=wait.length>0;renderWait(Y);
+  const key=document.body.classList.contains('m')+'|'+wait.map(x=>x.id).join()+'|'+done.map(x=>x.p+':'+x.ng).join()+'|'+NAMES;if(key===yardKey)return;yardKey=key;
   for(const o of [...YARD.children]){YARD.remove(o);if(o.isSprite){o.material.map.dispose();o.material.dispose();}}
   const ton=a=>fmt(a.reduce((q,x)=>q+(x.w||0),0)/1000,1);
   /* 작업할 코일: 언코일러 옆에 쌓기 — 1번이 다음 차례 */
   const W=wait.slice(0,WSLOT.length);
   W.forEach((x,i)=>{const [gx,gy,gz]=WSLOT[i];
-    const k=WR/.72;const m=new THREE.Mesh(gMother,[coilSide,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.scale.set(k,1.3,k);m.position.set(gx,gy,gz);m.castShadow=true;YARD.add(m);
+    const k=WR/.72;const m=new THREE.Mesh(gMother,[coilSide,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.scale.set(k,1.3,k);m.position.set(gx,gy,gz);m.castShadow=true;m.userData.job={id:x.id,p:x.p};YARD.add(m);
     for(const dz of [-.4,.4]){const b=new THREE.Mesh(gBand,M.dark);b.scale.set(k,k,1);b.position.set(gx,gy,gz+dz);YARD.add(b);}
     const bd=badge(i+1,i===0?'#fbbf24':'#cbd5e1');bd.scale.setScalar(1.05*(document.body.classList.contains('m')?1.4:1));bd.visible=VIEW==='all';bd.position.set(gx,gy+WR+.55,gz);YARD.add(bd);});
   W.forEach((x,i)=>{const [gx,,gz]=WSLOT[i];const sd=new THREE.Mesh(new THREE.BoxGeometry(1.8,.14,1.4),M.dark);sd.position.set(gx,.07,gz);YARD.add(sd);});
   /* 작업 완료 코일: 리코일러 뒤에 쌓기 — 1번이 방금 끝난 것 */
   const D=done.slice().reverse().slice(0,DSLOT.length);
   D.forEach((x,i)=>{const [gx,gy,gz]=DSLOT[i];const n=Math.min(x.n||6,16), wid=1.3, t=wid/n*.74;
-    for(let j=0;j<n;j++){const m=new THREE.Mesh(new THREE.CylinderGeometry(DR,DR,t,32),[matDone,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,gy,gz-wid/2+(j+.5)*wid/n);m.castShadow=true;YARD.add(m);}
+    for(let j=0;j<n;j++){const m=new THREE.Mesh(new THREE.CylinderGeometry(DR,DR,t,32),[matDone,coilCap,coilCap]);m.rotation.x=Math.PI/2;m.position.set(gx,gy,gz-wid/2+(j+.5)*wid/n);m.castShadow=true;m.userData.job={id:x.id,p:x.p};YARD.add(m);}
     const bd=badge(i+1,ngCol(x.ng));bd.scale.setScalar(document.body.classList.contains('m')?1.4:1);bd.visible=VIEW==='all';bd.position.set(gx,gy+DR+.5,gz);YARD.add(bd);});
   D.forEach((x,i)=>{const [gx,,gz]=DSLOT[i];const sd=new THREE.Mesh(new THREE.BoxGeometry(1.7,.14,1.5),M.dark);sd.position.set(gx,.07,gz);YARD.add(sd);});
   zoneFloor(ZONE.w);zoneFloor(ZONE.d);
@@ -487,6 +585,54 @@ function updateYard(s){
     +(wait.length>2?'<div class="ym">+ '+(wait.length-2)+'코일 더</div>':'');
 }
 function placeYard(){}
+/* ===================== 기다리는 코일 줄 · 코일 정보 창 (12/24, 레벨링 화면과 같은 모양) ===================== */
+const cutKey=r=>String(r.r||'').replace(/\s/g,'');let WQH='';
+function renderWait(Y){const el=$('wq'),G=new Map(),ds=[...new Set(Y.wait.map(x=>x.wd))],one=ds.length===1,md=d=>d.slice(5).replace('-','/')+' 지시';
+  for(const x of Y.wait){const k=[x.co,x.s,cutKey(x.r),x.wd].join('|');(G.get(k)||G.set(k,[]).get(k)).push(x);} /* 회사·두께·가공 규격·지시 날짜가 같은 코일은 한 칸으로 */
+  const h='<div class="wh"><b>⏳ 기다리는 코일 '+Y.wait.length+'</b><span>'+(Y.wait.length?fmt(Y.wait.reduce((q,x)=>q+x.w,0)/1000,1)+'t':'')+'</span>'+(one&&ds[0]!==DAY?'<em>'+md(ds[0])+'</em>':'')+(Y.old.length?'<em>3일 넘은 지시 '+Y.old.length+'건</em>':'')+'<button data-id="">전체 목록</button></div><div class="wc">'+
+    ([...G.values()].map(a=>{const x=a[0],v=levelOf(x.s,x.r.r,T,x.p),P=v.P,w=warnOf(P);return '<button class="w" data-id="'+x.id+'"><div class="w1"><b>'+esc(shortCo(x.co))+'</b><em>'+a.length+'코일</em></div><div class="wr"><b>'+thkT(thkOf(x.s))+' · '+esc(cutTxt(P,2))+'</b></div><div class="w3"><span>'+(P.n?'모두 '+P.n+'줄':'')+(windTxt(P)?' · '+windTxt(P):'')+(!one&&x.wd!==DAY?' · '+md(x.wd):'')+'</span>'+lvChip(v)+'</div>'+(w.length?'<div class="wn">⚠ '+esc(w.join(' · '))+'</div>':'')+'</button>';}).join('')||'<div class="w0">기다리는 코일이 없습니다</div>')+'</div>';
+  if(h===WQH)return;WQH=h;const y0=el.offsetHeight,sx=el.querySelector('.wc')?.scrollLeft||0;el.innerHTML=h;el.classList.add('on');el.querySelector('.wc').scrollLeft=sx;if(el.offsetHeight!==y0)requestAnimationFrame(onSize);}
+const warnOf=P=>P.note.concat(P.sets.flatMap(s=>s.it.map(x=>x.t))).filter(t=>/주의|절대|꼭|체크|묻지|단단히/.test(t));
+$('wq').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openJob(b.dataset.id?+b.dataset.id:null);});
+const JW={id:null,coil:null,L:[],x:null};
+function openJob(id,coil){JW.id=id==null?null:id;JW.coil=coil||null;$('jw').classList.add('on');renderJob();$('jwd').scrollTop=0;const o=$('jwl').querySelector('.on');if(o)o.scrollIntoView({block:'nearest'});}
+function jobList(){const cur=SNAP&&SNAP.cur,Y=yardLists(T,cur),o=[];
+  if(cur){const r=rowFor(cur)||{},m=META[cur.c]||{};o.push({k:'지금',col:'#38bdf8',id:r.id,p:cur.c,co:r.co||m.company,s:r.s||m.spec,w:+r.w||m.w||0,r,g:cur});}
+  Y.done.slice().reverse().forEach(x=>o.push(Object.assign({k:'완료',col:'#34d399'},x)));
+  Y.wait.forEach(x=>o.push(Object.assign({k:'대기',col:'#fbbf24'},x)));
+  Y.dup.filter(x=>x.wd===DAY).forEach(x=>o.push(Object.assign({k:'중복',col:'#64748b',dim:1},x)));
+  Y.old.forEach(x=>o.push(Object.assign({k:'지난',col:'#64748b',dim:1,old:1},x)));return o;}
+/* 그 코일의 시작·끝·걸린 시간 (보고 있는 시각까지) */
+function runOf(g){const z=Math.min(g.b,T);return {min:workMin(g.a,z),lunch:(z-g.a)/6e4-workMin(g.a,z)>30,a:g.a,b:z,est:g.est};}
+const mins=m=>m==null?'-':m>=60?Math.floor(m/60)+'시간 '+Math.round(m%60)+'분':Math.round(m)+'분';
+const jobTxt=v=>(v.P.n?v.P.n+'줄':'줄 수 모름')+(v.P.two?' · 두 번 감음':'');
+const lvWhy=v=>v.k==='na'?(!v.P.n?'가공 규격이 없어 비교하지 못합니다.':JOBST?JOBST+'입니다.':(v.n?'비슷한 작업 기록이 '+v.n+'코일뿐이라':'비슷한 작업 기록이 없어')+' 난이도를 정하지 않았습니다.')
+  :'비슷한 작업 '+v.n+'코일은 이 라인의 보통 시간'+(Math.abs(v.rel)<.05?'과 거의 같았습니다.':'보다 <b>'+Math.round(Math.abs(v.rel)*100)+'% '+(v.rel>0?'오래':'짧게')+' 걸렸습니다.</b>');
+function renderJob(){const L=jobList();JW.L=L;if(!L.length){$('jwl').innerHTML='';$('jwl')._h='';$('jwd')._h='';$('jwd').innerHTML='<div class="jn">이날 작업 지시가 없습니다</div>';JW.x=null;return;}
+  const x=L.find(q=>JW.id!=null&&q.id===JW.id)||L.find(q=>JW.coil&&q.p===JW.coil)||L[0];JW.x=x;
+  const N=k=>L.filter(q=>q.k===k).length;$('jwt').textContent='지금 '+N('지금')+' · 완료 '+N('완료')+' · 대기 '+N('대기')+(N('중복')?' · 한 번 더 올라온 것 '+N('중복'):'');
+  const hl=L.map((q,i)=>'<button data-i="'+i+'" class="'+(q===x?'on':'')+(q.dim?' dim':'')+'"><i style="background:'+q.col+'">'+q.k+'</i><b>'+esc(shortCo(q.co)||'-')+' <span>'+esc(q.p)+'</span></b><span>'+thkT(thkOf(q.s))+' · '+esc(cutTxt(parseCut(q.r.r,q.s),2))+'</span></button>').join('');
+  const t0=x.g?x.g.a:T,v=levelOf(x.s,x.r.r,t0,x.p),P=v.P,th=thkOf(x.s),m=META[x.p]||{},R=x.g?runOf(x.g):null,est=x.w&&x.s?estLen(x.w,x.s,null):null,w=warnOf(P),etc=P.note.filter(t=>!w.includes(t)&&!/^(한|두|2)\s*번\s*감음?$/.test(t));
+  const row=(a,b)=>b?'<div class="jr"><span>'+a+'</span><b>'+b+'</b></div>':'';
+  const live=x.k==='지금'&&x.g&&x.g.open&&LIVE,j=R?judgeMin(R.min,v,x.k==='지금',R.est):null,mx=Math.max(R&&!R.est?R.min:0,v.exp||0,v.line||0)*1.08;
+  const bar=(a,b,c)=>b?'<span>'+a+'</span><div><i style="width:'+(b/mx*100).toFixed(1)+'%;background:'+c+'"></i><b>'+mins(b)+'</b></div>':'';
+  const hd='<div class="jh"><i style="background:'+x.col+'">'+x.k+'</i><b>'+esc(co(x.co)||'-')+'</b><span>'+esc(x.p)+'</span></div>'+
+    (x.k==='중복'?'<div class="jn">같은 작업이 한 번 더 올라온 것이라 기다리는 수에 넣지 않았습니다.</div>':'')+(x.old?'<div class="jn">'+esc(x.wd)+' 날짜의 지시입니다.</div>':'')+(w.length?'<div class="jw1">⚠ '+esc(w.join(' · '))+'</div>':'')+
+    '<div class="lead2">'+lvChip(v)+'<span><b style="color:#fff">'+thkT(th)+' · '+jobTxt(v)+'</b><br>'+lvWhy(v)+'</span></div>'+
+    '<div class="jg">'+row('두께',th?th+'mm':'')+row('원판 폭',(sm=>sm?(+sm[1]<=10?sm[1]+'자 <u>'+fmt({3:914,4:1219,5:1524,6:1829}[+sm[1]]||+sm[1]*304.8)+'mm</u>':fmt(+sm[1])+'mm'):'')(String(x.s||'').match(/X\s*([\d.]+)/i)))+row('무게',x.w?fmt(x.w)+'kg':'기록 없음')+row('자르는 줄 수',P.n?P.n+'줄':'')+row('감는 방법',windTxt(P))+row('길이',est?'약 '+fmt(est)+'m <u>무게로 계산</u>':'')+row('작업 날짜',esc(x.r.wd||x.wd||''))+'</div>'+
+    '<h3>가공 규격</h3><table><tr><th>자르는 폭</th><th>줄 수</th><th>메모</th></tr>'+(P.sets.map((q,i)=>(P.sets.length>1?'<tr><td colspan="3" style="color:#fcd34d">칼날 셋팅 '+(i+1)+'번째</td></tr>':'')+q.it.map(y=>'<tr><td><b>'+wN(y.w)+'mm</b></td><td><b>'+y.n+'줄</b></td><td>'+esc(y.t)+'</td></tr>').join('')+(q.loss!=null?'<tr><td>양 끝 로스 '+wN(q.loss)+'mm</td><td></td><td></td></tr>':'')).join('')||'<tr><td colspan="3">가공 규격 없음</td></tr>')+'</table>'+
+    (P.sets.length>1?'<div class="jn">폭을 모두 더하면 원판보다 넓어서 칼날을 바꿔 '+P.sets.length+'번에 나눠 자르는 지시로 보았습니다.</div>':'')+(etc.length?'<div class="jn">현장 메모: '+esc(etc.join(' · '))+'</div>':'')+
+    (mx?'<h3>걸린 시간'+(j&&(j.c!=='na'||R.min>180&&!R.est)?' <span class="chip '+j.c+'">'+jTxt(j)+'</span>':'')+'</h3><div class="sb">'+(R&&!R.est?bar(x.k==='지금'?'이 코일 지금까지':'이 코일',R.min,'#38bdf8'):'')+bar('비슷한 작업이면',v.exp,'#8b5cf6')+bar('라인 전체 보통',v.line,'#475569')+'</div>'+(v.exp?'<div class="jn">비슷한 작업은 대개 '+mins(v.lo)+' ~ '+mins(v.hi)+' 사이에 끝났습니다.</div>':''):'')+
+    (R?'<h3>작업 결과</h3><div class="jg">'+row(x.k==='지금'?'시작':'작업 시각',(R.est?'약 ':'')+hm(R.a)+(x.k==='지금'?'':' ~ '+hm(R.b))+(R.est?' <u>시작 추정</u>':''))+row('걸린 시간',R.est?'모름':mins(R.min)+(R.lunch?' <u>점심 1시간 뺌</u>':''))+(MONEY?row('가공 금액',m.amt?man(m.amt):''):'')+'</div>'+
+      (R.est?'<div class="jn">시작을 누른 기록이 없거나 시작과 완료를 같이 눌러서, 앞 코일이 끝난 시각으로 추정했습니다. 빠르기는 비교하지 않습니다.</div>':'')+
+      (live?'':'<button class="go" data-go="1">▶ 이 코일 작업 장면 보기</button>'):'')+
+    (v.S.length?'<h3>비슷한 작업 '+(v.n>5?'최근 5코일':v.n+'코일')+'</h3><table><tr><th>날짜</th><th>회사</th><th>두께 · 줄 수</th><th>무게</th><th>걸린 시간</th></tr>'+v.S.slice(0,5).map(y=>'<tr><td>'+dayOf(y.a).slice(5).replace('-','/')+'</td><td>'+esc(shortCo(y.co))+'</td><td>'+y.thk+'mm · '+y.n+'줄</td><td>'+fmt(y.w/1000,1)+'t</td><td><b>'+mins(y.min)+'</b></td></tr>').join('')+'</table>':'')+
+    '<div class="jn" style="font-size:15px;color:#94a3b8">슬리터 1은 장비 기록(PLC)이 없어 속도 대신 작업 지시의 시작을 누른 때부터 완료를 누른 때까지의 시간으로 비교합니다. 비슷한 작업 = 두께 ±10%, 줄 수 ±20%, 감는 횟수가 같은 최근 120일 코일. 라인 보통 시간보다 20% 넘게 오래 걸리면 어려운 작업으로 봅니다.</div>';
+  if($('jwl')._h!==hl){$('jwl')._h=hl;$('jwl').innerHTML=hl;}if($('jwd')._h!==hd){$('jwd')._h=hd;$('jwd').innerHTML=hd;}}
+$('jwl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=JW.L[+b.dataset.i];JW.id=q.id==null?null:q.id;JW.coil=q.p;renderJob();$('jwd').scrollTop=0;});
+$('jwd').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||!JW.x||!JW.x.g)return;$('jw').classList.remove('on');const g=JW.x.g;goReplay();T=firstRun(g);paint();});
+$('jwx').addEventListener('click',()=>$('jw').classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('jw').classList.remove('on');});
 const KPIB=()=>{const k=$('kpi');return k&&k.classList.contains('on')?k.getBoundingClientRect().bottom:90;};
 if(!IS2)YARD.visible=false;
 const lineStrips=LG.children.filter(o=>o.material===stripMat);
@@ -526,7 +672,7 @@ const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')re
 /* ===================== 화면 갱신 ===================== */
 let SNAP=null,OPEN=null;
 function paint(){
-  let s=SNAP=snapshot(T);if(IS2){updateYard(s);const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const rs=ERP.filter(r=>r.p===cc);if(rs.length)n=stripsOf(rs[rs.length-1].r);}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
+  let s=SNAP=snapshot(T);if(IS2){updateYard(s);const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const g=COILS.find(q=>q.c===cc);if(g)n=g.n;}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
   const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'작업 중':s.st==='stop'?'교체·셋팅 / 대기':'작업 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
   $('age').textContent=LIVE?(lastRowT?'마지막 지시 변경 '+hm(lastRowT):'오늘 기록 없음'):(PLAY&&s.st!=='run'?'멈춘 구간 ×'+(SPD*10)+' 빨리':(DAY||'')+' 다시 보기');
@@ -538,10 +684,12 @@ function paint(){
   /* 현재 코일 */
   const cur=s.cur,mm=cur?META[cur.c]||{}:null;
   if(cur){let prog='',pct=null;
-    {pct=s.v.prog!=null?s.v.prog*100:null;const el=Math.round((T-cur.a)/60e3);prog='<div class="pl"><span>경과 '+el+'분 / 평소 '+Math.round(AVG/60e3)+'분 (추정)</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
-    $('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span><span>'+(cur.est?'~':'')+hm(cur.a)+' 시작'+(cur.est?' (추정)':'')+'</span></div><div class="nm">'+esc(co(mm.company))+'</div><div class="meta">'+esc(mm.spec||'규격 -')+' · '+esc(cur.c)+(mm.w?' · '+fmt(mm.w/1000,1)+'t':'')+(MONEY&&mm.amt?' · '+man(mm.amt):'')+'</div>'+(pct!=null?'<div class="pbar"><b style="width:'+pct+'%"></b></div>':'')+prog;}
-  else $('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span></div><div class="nm" style="color:var(--mute)">'+(s.st==='stop'?'코일 교체·셋팅 / 대기':'작업 없음')+'</div><div class="meta">'+(COILS.length?'이날 '+COILS.length+'코일 작업':'이날 작업 기록 없음')+'</div>';
-  document.querySelectorAll('.ci').forEach(e=>e.classList.toggle('on',cur&&e.dataset.c===cur.c));
+    {pct=s.v.prog!=null?s.v.prog*100:null;prog='<div class="pl"><span>'+Math.round(workMin(cur.a,T))+'분 지남 / '+(cur.open?'예상 '+Math.round(expMin(cur))+'분 (추정)':'걸린 시간 '+Math.round(workMin(cur.a,cur.b))+'분')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
+    const v=cur.lv,r=rowFor(cur)||{};
+    $('cur').dataset.c=cur.c;$('cur').style.cursor='pointer';$('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span><span>'+(cur.est?'~':'')+hm(cur.a)+' 시작'+(cur.est?' (추정)':'')+'</span></div><div class="nm">'+esc(co(mm.company))+'</div><div class="meta">'+esc(mm.spec||'규격 -')+' · '+esc(cur.c)+(mm.w?' · '+fmt(mm.w/1000,1)+'t':'')+(MONEY&&mm.amt?' · '+man(mm.amt):'')+'</div><div class="rule">'+esc(cutTxt(v.P,3))+'</div><div class="dl">'+lvChip(v)+'<span>'+thkT(thkOf(r.s||mm.spec))+' · '+jobTxt(v)+'</span></div>'+(pct!=null?'<div class="pbar"><b style="width:'+pct+'%"></b></div>':'')+prog;}
+  else $('cur').dataset.c='',$('cur').style.cursor='',$('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span></div><div class="nm" style="color:var(--mute)">'+(s.st==='stop'?'코일 교체·셋팅 / 대기':'작업 없음')+'</div><div class="meta">'+(COILS.length?'이날 '+COILS.length+'코일 작업':'이날 작업 기록 없음')+'</div>';
+  document.querySelectorAll('.ci').forEach(e=>e.classList.toggle('on',!!cur&&e.dataset.c===cur.c));
+  if($('jw').classList.contains('on')&&Date.now()-(paint.jt||0)>1500){paint.jt=Date.now();renderJob();}
   if(OPEN)openEq(OPEN,true);
   drawStrip();
 }
@@ -552,30 +700,24 @@ function paintKpi(s){const el=$('kpi');el.classList.add('on');
   let workS=0;for(const g of COILS){const a=g.a,b=Math.min(g.b,t);if(b>a)workS+=(b-a)/1000;}
   const f=COILS.length?COILS[0].a:null;const spanS=f!=null&&t>f?(Math.min(t,Math.max(dayEnd(),LIVE?t:0))-f)/1000:0;
   const stc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#64748b';
-  /* 빠르기 = 작업 시간 ÷ 평소(그날 중간값). ±20%는 내 가정 */
-  const last=cur||[...COILS].reverse().find(g=>g.b<=t);let j={c:'na',t:'비교 기준 없음'},dm=null;
-  if(last&&AVGN>=2){dm=(Math.min(t,last.b)-last.a)/60e3;const r=(dm*60e3-AVG)/AVG;
-    if(cur){j=r>.2?{c:'slow',t:'평소보다 오래 걸리는 중',pct:Math.round(r*100)}:{c:'ok',t:'평소 안',pct:null};}
-    else j=last.est?{c:'na',t:'시작 시각 추정'}:{c:r>=.2?'slow':r<=-.2?'fast':'ok',t:r>=.2?'평소보다 오래':r<=-.2?'평소보다 빨리':'평소 시간',pct:Math.round(r*100)};}
-  else if(last)dm=(Math.min(t,last.b)-last.a)/60e3;
-  const {wait}=yardLists(t,cur);const nx=wait[0];
+  /* 걸린 시간 = 이 코일(없으면 마지막 코일)을 비슷한 작업과 비교 */
+  const last=cur||[...COILS].reverse().find(g=>g.b<=t),lv=last&&last.lv,lr=last&&rowFor(last)||{};const dm=last?workMin(last.a,Math.min(t,last.b)):null,j=last?judgeMin(dm,lv,!!cur,last.est):{c:'na',t:'끝난 코일 없음'};
+  const {wait}=yardLists(t,cur),nx=wait[0];const left=wait.reduce((q,x)=>q+(levelOf(x.s,x.r.r,t,x.p).exp||AVG/60e3),0);
   el.innerHTML=
-   '<div class="k" style="--kc:#60a5fa"><div class="l"><span>'+(isToday?'오늘 실적':esc(DAY.slice(5).replace('-','/'))+' 실적')+'</span><span>'+hm(t)+'까지</span></div><div class="v">'+done.length+'<u>코일</u> '+fmt(sw(done)/1000,1)+'<u>t</u></div><div class="s">진행 중 '+(cur?1:0)+'코일 · 그린ERP 완료 기준</div></div>'+
+   '<div class="k" style="--kc:#60a5fa"><div class="l"><span>'+(isToday?'오늘 실적':esc(DAY.slice(5).replace('-','/'))+' 실적')+'</span><span>'+hm(t)+'까지</span></div><div class="v">'+done.length+'<u>코일</u> '+fmt(sw(done)/1000,1)+'<u>t</u></div><div class="s">'+(MONEY?'가공 금액 '+man(done.reduce((q,g)=>q+((META[g.c]||{}).amt||0),0))+' · ':'')+'진행 중 '+(cur?1:0)+'코일</div></div>'+
    '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>비율 '+(spanS?Math.round(workS/spanS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.st==='run'?'작업 중':s.st==='stop'?'교체·대기':'작업 없음')+'</div><div class="s">작업 '+Math.round(workS/60)+'분 / 첫 시작부터 '+Math.round(spanS/60)+'분</div></div>'+
-   '<div class="k" style="--kc:'+({fast:'#22d3ee',ok:'#22c55e',slow:'#f59e0b',na:'#64748b'}[j.c])+'"><div class="l"><span>작업 시간 ('+(cur?'이 코일':last?'마지막 코일':'코일')+')</span><span>평소 '+Math.round(AVG/60e3)+'분</span></div><div class="v">'+(dm!=null?fmt(dm)+'<u>분</u>':'-')+'<span class="chip '+j.c+'">'+j.t+(j.pct!=null?' '+(j.pct>0?'+':'')+j.pct+'%':'')+'</span></div><div class="s">평소 = 이날 끝난 코일 작업 시간 중간값'+(AVGN?' ('+AVGN+'코일)':' (끝난 코일 없음 · 기본 25분)')+' · ±20% 기준</div></div>'+
-   '<div class="k" style="--kc:#fbbf24"><div class="l"><span>작업할 코일</span><span>'+wait.length+'코일 · '+fmt(wait.reduce((q,x)=>q+(x.w||0),0)/1000,1)+'t</span></div><div class="v" style="font-size:27px">'+(nx?'다음 · '+esc(shortCo(nx.co)):'없음')+'</div><div class="s">'+(nx?esc(thkTxt(nx.s))+' '+fmt((nx.w||0)/1000,1)+'t · '+esc((nx.wd||'').slice(5).replace('-','/'))+' 지시':'남은 작업 지시 없음')+'</div></div>'+
+   '<div class="k" style="--kc:'+({fast:'#22d3ee',ok:'#22c55e',slow:'#f59e0b',na:'#64748b'}[j.c])+'"><div class="l"><span>걸린 시간 ('+(cur?'이 코일':'마지막 코일')+')</span><span class="chip '+j.c+'" style="margin:0;font-size:15px;padding:0 9px">'+jTxt(j)+'</span></div><div class="v">'+(dm==null?'-':last.est&&!cur?'모름':(last.est?'약 ':'')+fmt(dm))+'<u>'+(dm==null||last.est&&!cur?'':'분')+(lv&&lv.exp?' · 비슷한 작업 '+fmt(lv.exp)+'분':'')+'</u></div><div class="s" style="color:#e2e8f0">'+(lv?lvChip(lv).replace('class="lv','style="font-size:14px;padding:1px 8px" class="lv')+' '+thkT(thkOf(lr.s))+' · '+jobTxt(lv):'')+'</div></div>'+
+   '<div class="k" style="--kc:#fbbf24"><div class="l"><span>남은 일 (추정)</span><span>'+wait.length+'코일 · '+fmt(wait.reduce((q,x)=>q+(x.w||0),0)/1000,1)+'t</span></div><div class="v">'+(wait.length?'<u>약 </u>'+mins(Math.round(left/10)*10):'없음')+'</div><div class="s">'+(nx?'다음 '+esc(shortCo(nx.co))+' '+thkT(thkOf(nx.s))+' · 비슷한 작업 시간의 합':'남은 작업 지시 없음')+'</div></div>'+
    '<div class="k" style="--kc:#94a3b8"><div class="l"><span>기록</span></div><div class="v" style="font-size:20px">'+(LIVE?'● 실시간':'다시 보기')+'</div><div class="s">그린ERP 작업 지시'+(LIVE?' · 20초마다':'')+' · PLC 없음</div></div>';
 }
 function estLen(kg,spec,wmm){const m=String(spec).match(/^([\d.]+)X(\d+)/i);if(!m)return null;const t=+m[1]/1000;let w=wmm>300?wmm/1000:(+m[2]<=10?{3:.914,4:1.219,5:1.524,6:1.829}[+m[2]]:+m[2]/1000);if(!(t>0&&w>.3))return null;return kg/(t*w*7850);}
 function renderList(){
-  const tot=COILS.reduce((s,g)=>s+((META[g.c]||{}).w||0),0);
-  const stale=ERP.filter(r=>r.st==='준비'&&r.wd&&r.wd<addDays(DAY,-3));
-  $('list').innerHTML='<div class="h"><span>'+esc(DAY)+' 작업 코일 '+COILS.length+'개 · '+fmt(tot/1000,1)+'t</span></div>'+
-    (COILS.map(g=>{const m=META[g.c]||{};const r=g.open&&LIVE?'<span style="color:#86efac">진행 중</span>':((g.b-g.a)<60e3?'1분 미만':Math.round((g.b-g.a)/60e3)+'분')+(g.est?'<span style="color:var(--mute)">*</span>':'');
-      return '<div class="ci" data-c="'+esc(g.c)+'"><span class="tm">'+(g.est?'~':'')+hm(g.a)+'</span><span>'+esc(co(m.company))+' <span style="color:var(--mute);font-weight:600">'+esc(m.spec||g.c)+'</span></span><span class="r">'+r+'</span></div>';}).join('')||'<div class="ci">작업 기록 없음</div>')+
-    (COILS.some(g=>g.est)?'<div class="ci" style="color:var(--mute);font-size:14px">~ · * = 시작 기록이 없어 앞 코일 끝난 시각으로 추정</div>':'')+
-    (stale.length?'<div class="ci" style="color:#fcd34d;font-size:14px">3일 넘은 「준비」 지시 '+stale.length+'건 (작업 대기에 포함 · 오래된 지시일 수 있음)</div>':'');
-  $('list').querySelectorAll('.ci[data-c]').forEach(e=>e.addEventListener('click',()=>{const g=COILS.find(x=>x.c===e.dataset.c);if(!g)return;goReplay();T=firstRun(g);paint();}));
+  const tot=COILS.reduce((s,g)=>s+((META[g.c]||{}).w||0),0),amt=COILS.reduce((s,g)=>s+((META[g.c]||{}).amt||0),0);
+  $('list').innerHTML='<div class="h"><span>'+esc(DAY)+' 작업 코일 '+COILS.length+'개 · '+fmt(tot/1000,1)+'t'+(MONEY&&amt?' · '+man(amt):'')+'</span></div>'+
+    (COILS.map(g=>{const m=META[g.c]||{},live=g.open&&LIVE;const r=live?'<span style="color:#86efac">진행 중</span>':'<span>'+(g.est?'시간 모름':mins(g.min))+'</span>'+(g.j.c!=='na'||g.min>180&&!g.est?'<span class="chip '+g.j.c+'" style="font-size:13px">'+g.j.t+'</span>':g.est?'':'');
+      return '<div class="ci" data-c="'+esc(g.c)+'"><span class="tm">'+(g.est?'~':'')+hm(g.a)+'</span><span>'+esc(co(m.company))+' '+lvChip(g.lv)+'<span class="q">'+thkT(thkOf(m.spec))+' · '+(g.lv.P.n?esc(cutTxt(g.lv.P,2)):esc(g.c))+'</span></span><span class="r">'+r+'</span></div>';}).join('')||'<div class="ci">작업 기록 없음</div>')+
+    (COILS.some(g=>g.est)?'<div class="ci" style="color:var(--mute);font-size:14px;display:block;cursor:default">~ 시간 모름 = 시작 기록이 없거나 시작·완료를 같이 누른 코일</div>':'');
+  $('list').querySelectorAll('.ci[data-c]').forEach(e=>e.addEventListener('click',()=>openJob(null,e.dataset.c)));
 }
 function midRun(g){return g.a+(g.b-g.a)*.6;}
 function firstRun(g){return g.a+5e3;}
@@ -597,12 +739,12 @@ function drawStrip(){
   for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);g.fillStyle='#94a3b8';g.textAlign='center';g.fillText(hm(t),x,H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
   if(!COILS.length){g.fillStyle='#94a3b8';g.textAlign='center';g.font='800 18px Pretendard,sans-serif';g.fillText('이날 작업한 코일 없음 (그린ERP)',PL+pw/2,PT+ph/2);}
   COILS.forEach((c,i)=>{const live=c.open&&LIVE;const e=live?Math.min(c.b,T):c.b;const x0=X(c.a),x1=X(e);const w=((META[c.c]||{}).w||0)/1000;const y=Y(w);
-    if(live){g.setLineDash([5,4]);g.strokeStyle='rgba(34,197,94,.7)';g.strokeRect(x0,y,Math.max(2,X(c.a+AVG)-x0),PT+ph-y);g.setLineDash([]);}
+    if(live){g.setLineDash([5,4]);g.strokeStyle='rgba(34,197,94,.7)';g.strokeRect(x0,y,Math.max(2,X(c.a+expMin(c)*60e3)-x0),PT+ph-y);g.setLineDash([]);}
     g.fillStyle=live?'rgba(34,197,94,.75)':i%2?'rgba(56,189,248,.62)':'rgba(56,189,248,.8)';g.fillRect(x0,y,Math.max(2,x1-x0),PT+ph-y);
     if(c.est){g.save();g.beginPath();g.rect(x0,y,Math.max(2,x1-x0),PT+ph-y);g.clip();g.strokeStyle='rgba(11,18,32,.55)';g.lineWidth=3;for(let k=x0-ph;k<x1;k+=8){g.beginPath();g.moveTo(k,PT+ph);g.lineTo(k+ph,PT);g.stroke();}g.restore();}
     const m=META[c.c]||{};const tt=(i+1)+' '+shortCo(m.company||'');g.fillStyle='#e2e8f0';g.font='800 13px Pretendard,sans-serif';g.textAlign='left';if(x1-x0>22)g.fillText(x1-x0>110?tt:String(i+1),x0+3,Math.max(PT-11,y-10));
     const nx=COILS[i+1];if(nx&&nx.a>c.b+60e3){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.2)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round((nx.a-c.b)/60e3);
-      if(gx1-gx0>52){g.fillStyle='#cbd5e1';g.textAlign='center';g.font='800 13px Pretendard,sans-serif';g.fillText('교체 '+mn+'분',(gx0+gx1)/2,PT+ph*.35);}}});
+      if(gx1-gx0>52){g.fillStyle='#cbd5e1';g.textAlign='center';g.font='800 13px Pretendard,sans-serif';g.fillText((hm(c.b)<='12:10'&&hm(nx.a)>='12:50'?'점심·교체 ':'교체 ')+mn+'분',(gx0+gx1)/2,PT+ph*.35);}}});
   if(T&&T>=a&&T<=b){const x=X(T);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(x,PT-4);g.lineTo(x,PT+ph);g.stroke();
     const s=SNAP;const tx=hms(T)+'  '+(s&&s.cur?'작업 중 '+Math.round((s.v.prog||0)*100)+'%':s&&s.st==='stop'?'교체·대기':'작업 없음');g.font='900 14px Pretendard,sans-serif';const tw=g.measureText(tx).width+16;
     const bx=Math.min(W-PR-tw,Math.max(PL,x-tw/2));g.fillStyle='#f8fafc';g.beginPath();g.roundRect(bx,PT+2,tw,22,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.fillText(tx,bx+8,PT+13);}
@@ -614,9 +756,10 @@ function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').class
   const s=SNAP||snapshot(T);
   $('pb').innerHTML='<div class="lead">'+esc(e.desc)+'</div><table><thead><tr><th>값</th><th class="n">지금</th></tr></thead><tbody>'+
     e.vals.map(v=>'<tr><td>'+esc(v[0])+'</td><td class="n">'+fv(v[1],s.v[v[1]])+'</td></tr>').join('')+'</tbody></table>'+
-    (id==='all'?'<div class="lead"><b>이날 작업 코일</b></div><table><thead><tr><th>#</th><th>고객사 · 규격</th><th class="n">시작</th><th class="n">끝</th><th class="n">시간</th></tr></thead><tbody>'+COILS.map((g,i)=>{const m=META[g.c]||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(co(m.company))+' · '+esc(m.spec||'')+'</td><td class="n">'+(g.est?'~':'')+hm(g.a)+'</td><td class="n">'+(g.open&&LIVE?'진행 중':hm(g.b))+'</td><td class="n">'+(g.open&&LIVE?'-':Math.round((g.b-g.a)/60e3)+'분')+'</td></tr>';}).join('')+'</tbody></table>':'')+
-    '<div class="lead" style="font-size:14px;color:var(--mute)">슬리터 1에는 PLC(장비 기록)가 없어 속도·텐션 같은 장비 값은 없습니다. 상태·진행은 그린ERP 작업 지시(erp_data)의 시작·완료 시각으로 계산하며, 진행 %는 지난 시간 ÷ 평소 작업 시간(추정)입니다. 칼날 수는 가공 규칙(폭=개수) 합입니다.</div>';
+    (id==='all'?'<div class="lead"><b>이날 작업 코일</b></div><table><thead><tr><th>#</th><th>고객사 · 규격</th><th class="n">시작</th><th class="n">끝</th><th class="n">시간</th></tr></thead><tbody>'+COILS.map((g,i)=>{const m=META[g.c]||{};return '<tr><td>'+(i+1)+'</td><td>'+esc(co(m.company))+' · '+esc(m.spec||'')+'</td><td class="n">'+(g.est?'~':'')+hm(g.a)+'</td><td class="n">'+(g.open&&LIVE?'진행 중':hm(g.b))+'</td><td class="n">'+(g.open&&LIVE?'-':g.est?'모름':mins(g.min))+'</td></tr>';}).join('')+'</tbody></table>':'')+
+    '<div class="lead" style="font-size:14px;color:var(--mute)">슬리터 1에는 PLC(장비 기록)가 없어 속도·텐션 같은 장비 값은 없습니다. 상태·진행은 그린ERP 작업 지시(erp_data)의 시작·완료 시각으로 계산하며, 진행 %는 지난 시간 ÷ 비슷한 작업의 보통 시간(추정)입니다. 칼날 수는 가공 규칙(폭=개수) 합입니다.</div>';
 }
+$('cur').addEventListener('click',()=>{if($('cur').dataset.c)openJob(null,$('cur').dataset.c);});
 $('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');});
 /* ===================== 조작 ===================== */
 let liveTimer=null;
@@ -627,9 +770,9 @@ async function goLive(){const today=dayOf(NOWK());PLAY=false;LIVE=true;
   T=NOWK();clearInterval(liveTimer);if(!goLive.vis){goLive.vis=1;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LIVE){pollLive().then(()=>{renderList();paint();});}});}
   liveTimer=setInterval(async()=>{const n=COILS.length;await pollLive();if(COILS.length!==n)renderList();paint();},3000);setMode();paint();
   $('foot').innerHTML=FOOT;
-  if(!COILS.length){/* 오늘 작업한 코일이 없으면 최근 작업일 다시 보기 */for(let k=1;k<=10;k++){const d=addDays(today,-k);try{const r=await erpRows(d);if(r.some(x=>x.st==='완료'&&x.ut&&x.ut.slice(0,10)===d)){LIVE=false;clearInterval(liveTimer);await openDay(d,true);return;}}catch(e){break;}}}
+  if(!COILS.length&&!yardLists(T,null).wait.length){/* 오늘 작업한 코일도 기다리는 코일도 없으면 최근 작업일 다시 보기 */for(let k=1;k<=10;k++){const d=addDays(today,-k);try{const r=await erpRows(d);if(r.some(x=>x.st==='완료'&&x.ut&&x.ut.slice(0,10)===d)){LIVE=false;clearInterval(liveTimer);await openDay(d,true);return;}}catch(e){break;}}}
 }
-const FOOT='슬리터 1은 PLC가 없어 그린ERP 작업 지시의 시작·완료 시각으로 그립니다. 진행 %·남은 양은 지난 시간 ÷ 평소 작업 시간으로 낸 추정이고, 3D 움직임은 작업 중인지만 나타냅니다(실제 속도 아님). 작업할 코일 = 「준비」 지시(최근 14일).';
+const FOOT='슬리터 1은 PLC가 없어 그린ERP 작업 지시의 시작·완료 시각으로 그립니다. 진행 %·남은 양은 지난 시간 ÷ 비슷한 작업의 보통 시간으로 낸 추정이고, 3D 움직임은 작업 중인지만 나타냅니다(실제 속도 아님). 기다리는 코일 = 3일 안의 「준비」 지시.';
 async function openDay(d,auto){$('load').style.display='flex';$('load').textContent=d+' 작업 지시 불러오는 중…';
   LIVE=false;clearInterval(liveTimer);
   try{await loadDay(d);}catch(e){$('load').innerHTML='작업 지시를 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
@@ -639,6 +782,60 @@ async function openDay(d,auto){$('load').style.display='flex';$('load').textCont
   $('foot').innerHTML=(auto?'오늘은 끝난 코일이 없어 최근 작업일('+esc(d)+')을 보여 줍니다. · ':'')+FOOT;}
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
+/* ===================== 추이 (12/25) — 날짜별 생산 금액·작업량·걸린 시간 =====================
+   걸린 시간 비교 = 코일마다 '비슷한 작업의 보통 시간'과의 차이, 날짜·기간은 그 중간값. 시작·완료를 같이 누른 코일은 시간 비교에서만 빠짐. */
+const TRD={days:30};
+const trEl=document.createElement('div');trEl.id='trend';trEl.innerHTML='<div class="cvbox"><div class="cvh"><b>📈 슬리터 1 추이</b><span class="cvtabs" id="trr"><button data-d="7">7일</button><button data-d="30">30일</button><button data-d="90">90일</button></span><button id="trx" aria-label="닫기">✕</button></div><div id="trb"></div></div><div id="trtip"></div>';document.body.appendChild(trEl);
+function trendCalc(days){const to=dayOf(NOWK()),from=addDays(to,-days+1),sum=(a,k)=>a.reduce((p,x)=>p+(x[k]||0),0);
+  const coils=DONE.map(x=>({...x,d:dayOf(x.b)})).filter(x=>x.d>=from&&x.d<=to);
+  for(const x of coils){const v=x.min!=null&&x.thk&&x.n?levelOf(x.s,x.r,x.a,x.c):null;x.ti=v&&v.exp?x.min/v.exp-1:null;x.k=v?v.k:'na';}
+  const day=[];for(let d=from;d<=to;d=addDays(d,1)){const cs=coils.filter(x=>x.d===d);day.push({d,n:cs.length,t:sum(cs,'w')/1000,amt:sum(cs,'amt'),runh:sum(cs,'min')/60,ti:med(cs.map(x=>x.ti)),mid:med(cs.map(x=>x.min)),nt:cs.filter(x=>x.min==null).length});}
+  const thk=[...new Set(coils.map(x=>x.thk).filter(Boolean))].sort((a,b)=>a-b).map(t=>{const cs=coils.filter(x=>x.thk===t);return {t,n:cs.length,tn:sum(cs,'w')/1000,mid:med(cs.map(x=>x.min)),mpt:med(cs.map(x=>x.min!=null&&x.w?x.min/(x.w/1000):null)),hard:cs.filter(x=>x.k==='hard').length};});
+  const mins_=coils.filter(x=>x.min!=null);
+  return {day,thk,tot:{n:coils.length,t:sum(coils,'w')/1000,amt:sum(coils,'amt'),wd:day.filter(x=>x.n).length,ti:med(coils.map(x=>x.ti)),mid:med(mins_.map(x=>x.min)),nm:mins_.length,nt:coils.length-mins_.length}};}
+const pct=v=>v==null?'-':(v>0?'+':'')+Math.round(v*100)+'%';
+const timeTag=v=>v==null?'<span class="chip na">비교 못 함</span>':v<=-.2?'<span class="chip fast">빨리 끝남 '+pct(v)+'</span>':v>=.2?'<span class="chip slow">오래 걸림 '+pct(v)+'</span>':'<span class="chip ok">보통 '+pct(v)+'</span>';
+function trBars(cv,day,key,o){const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+  const pl=56,pr=8,pt=10,pb=24,iw=W-pl-pr,ih=H-pt-pb;const vals=day.map(x=>x[key]);const fin=vals.filter(v=>v!=null&&isFinite(v));
+  let mx=Math.max(o.div?.2:1e-9,...fin.map(v=>o.div?Math.abs(v):v));if(o.div)mx=Math.max(mx,.2);const nice=v=>{const p=Math.pow(10,Math.floor(Math.log10(v)));return Math.ceil(v/p)*p;};mx=o.div?Math.ceil(mx*10)/10:nice(mx);
+  const y0=o.div?pt+ih/2:pt+ih,ys=o.div?ih/2/mx:ih/mx;
+  g.font='600 12px Pretendard,"Malgun Gothic",sans-serif';g.fillStyle='#94a3b8';g.strokeStyle='#1e293b';g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+  const ticks=o.div?[-mx,0,mx]:[0,mx/2,mx];for(const tv of ticks){const y=y0-tv*ys;g.beginPath();g.moveTo(pl,y);g.lineTo(W-pr,y);g.stroke();g.fillText(o.div?pct(tv):o.fmt(tv),pl-6,y);}
+  if(o.div){g.strokeStyle='#64748b';g.beginPath();g.moveTo(pl,y0);g.lineTo(W-pr,y0);g.stroke();}
+  const bw=iw/day.length,gap=Math.min(2,bw*.2);const hit=[];
+  day.forEach((x,i)=>{const v=vals[i];const x0=pl+i*bw+gap/2,w=Math.max(1,bw-gap);if(v!=null&&isFinite(v)&&(o.div||v>0)){const h=Math.max(1,Math.abs(v)*ys);const up=!o.div||v>=0;const y=up?y0-h:y0;
+      g.fillStyle=o.col(v);const r=Math.min(4,w/2,h);g.beginPath();if(up)g.roundRect(x0,y,w,h,[r,r,0,0]);else g.roundRect(x0,y,w,h,[0,0,r,r]);g.fill();}
+    else if(!x.n){g.fillStyle='#334155';g.fillRect(x0,y0-1,w,2);}
+    hit.push({x0:pl+i*bw,x1:pl+(i+1)*bw,x});});
+  g.fillStyle='#94a3b8';g.textAlign='center';g.textBaseline='top';const step=Math.ceil(day.length/8);day.forEach((x,i)=>{if((day.length-1-i)%step)return;g.fillText(x.d.slice(5).replace('-','/'),pl+(i+.5)*bw,H-pb+6);});
+  cv._hit=hit;}
+const TRO=k=>({fmt:k==='amt'?v=>fmt(v/1e4)+'만':v=>fmt(v),col:{amt:()=>'#60a5fa',t:()=>'#a78bfa',ti:v=>v>=.2?'#f59e0b':v<=-.2?'#22d3ee':'#22c55e',n:()=>'#34d399'}[k],div:k==='ti'});
+function openTrend(days){if(days)TRD.days=days;trEl.classList.add('on');trEl.querySelectorAll('#trr button').forEach(b=>b.classList.toggle('on',+b.dataset.d===TRD.days));
+  const box=$('trb');if(!DONE.length){box.innerHTML='<div class="cvnone">'+(JOBST||'끝난 코일 기록이 없습니다')+'</div>';if(JOBST)setTimeout(()=>{if(trEl.classList.contains('on')&&!TRD.R)openTrend();},1500);return;}
+  const R=TRD.R=trendCalc(TRD.days),T0=R.tot;const tile=(l,v,s,c)=>'<div class="tt" style="--kc:'+c+'"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';
+  box.innerHTML='<div class="ttiles">'
+    +tile('생산 금액',MONEY?man(T0.amt):'(가림)',MONEY?'하루 평균 '+man(T0.wd?T0.amt/T0.wd:0)+' · 작업한 날 '+T0.wd+'일':'','#60a5fa')
+    +tile('작업량',fmt(T0.n)+'<u>코일</u> '+fmt(T0.t,1)+'<u>t</u>','하루 평균 '+fmt(T0.wd?T0.n/T0.wd:0,1)+'코일 · '+fmt(T0.wd?T0.t/T0.wd:0,1)+'t','#a78bfa')
+    +tile('코일 1개 보통 시간',T0.mid==null?'-':fmt(T0.mid)+'<u>분</u>','시작~완료, 점심 뺌 · '+T0.nm+'코일의 중간값','#34d399')
+    +tile('걸린 시간 (비슷한 작업 대비)',pct(T0.ti),T0.ti==null?'비교할 기록 없음':T0.ti>=.2?'오래 걸림':T0.ti<=-.2?'빨리 끝남':'보통 수준',T0.ti==null?'#64748b':T0.ti>=.2?'#f59e0b':T0.ti<=-.2?'#22d3ee':'#22c55e')
+    +tile('시간을 알 수 없는 코일',fmt(T0.nt)+'<u>코일</u>','시작·완료를 같이 누름 등 · 전체의 '+(T0.n?Math.round(T0.nt/T0.n*100):0)+'%',T0.nt?'#f59e0b':'#22c55e')
+    +'</div><div class="tcharts">'+[['amt','일별 생산 금액'],['t','일별 작업량 (t)'],['n','일별 코일 수'],['ti','걸린 시간 — 비슷한 작업 대비']].filter(c=>c[0]!=='amt'||MONEY).map(c=>'<div class="tch"><div class="th">'+c[1]+'</div><canvas data-k="'+c[0]+'"></canvas></div>').join('')
+    +'</div><div class="tnote">막대를 누르면 그날 라인 화면으로 갑니다 · 날짜 = 완료를 누른 날 · 금액 = 그린ERP 작업 지시 금액 · 슬리터 1은 장비 기록(PLC)이 없어 속도와 불량 수는 없습니다</div>'
+    +'<div class="tgrid"><div><div class="th">날짜별</div><table><thead><tr><th>날짜</th><th class="n">코일</th><th class="n">t</th>'+(MONEY?'<th class="n">금액</th>':'')+'<th class="n">코일 1개</th><th>비슷한 작업 대비</th><th class="n">시간 모름</th></tr></thead><tbody>'
+    +R.day.slice().reverse().filter(x=>x.n).map(x=>'<tr data-d="'+x.d+'"><td>'+x.d.slice(5).replace('-','/')+'</td><td class="n">'+x.n+'</td><td class="n">'+fmt(x.t,1)+'</td>'+(MONEY?'<td class="n">'+man(x.amt)+'</td>':'')+'<td class="n">'+(x.mid==null?'-':fmt(x.mid)+'분')+'</td><td>'+timeTag(x.ti)+'</td><td class="n">'+(x.nt||'-')+'</td></tr>').join('')+'</tbody></table></div>'
+    +'<div><div class="th">두께별</div><table><thead><tr><th>두께</th><th class="n">코일</th><th class="n">t</th><th class="n">코일 1개</th><th class="n">톤당</th><th class="n">어려운 작업</th></tr></thead><tbody>'
+    +R.thk.map(x=>'<tr><td>'+x.t+'mm</td><td class="n">'+x.n+'</td><td class="n">'+fmt(x.tn,1)+'</td><td class="n">'+(x.mid==null?'-':fmt(x.mid)+'분')+'</td><td class="n">'+(x.mpt==null?'-':fmt(x.mpt,1)+'분')+'</td><td class="n">'+(x.hard||'-')+'</td></tr>').join('')+'</tbody></table></div></div>';
+  box.querySelectorAll('canvas[data-k]').forEach(cv=>{trBars(cv,R.day,cv.dataset.k,TRO(cv.dataset.k));const at=e=>{const m=e.clientX-cv.getBoundingClientRect().left;return ((cv._hit||[]).find(q=>m>=q.x0&&m<q.x1)||{}).x;};
+    cv.addEventListener('mousemove',e=>{const x=at(e),tip=$('trtip');if(!x){tip.style.display='none';return;}tip.innerHTML='<b>'+x.d+'</b><br>'+(x.n?x.n+'코일 · '+fmt(x.t,1)+'t'+(MONEY?' · '+man(x.amt):'')+'<br>코일 1개 '+(x.mid==null?'-':fmt(x.mid)+'분')+' · 비슷한 작업 대비 '+pct(x.ti):'작업 없음');tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px';cv.style.cursor=x.n?'pointer':'default';});
+    cv.addEventListener('mouseleave',()=>{$('trtip').style.display='none';});
+    cv.addEventListener('click',e=>{const x=at(e);if(x&&x.n)trGo(x.d);});});
+  box.querySelectorAll('tr[data-d]').forEach(tr=>tr.addEventListener('click',()=>trGo(tr.dataset.d)));}
+function trGo(d){trEl.classList.remove('on');$('trtip').style.display='none';PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);}
+$('trx').addEventListener('click',()=>trEl.classList.remove('on'));
+trEl.querySelectorAll('#trr button').forEach(b=>b.addEventListener('click',()=>openTrend(+b.dataset.d)));
+addEventListener('resize',()=>{if(trEl.classList.contains('on')&&TRD.R)$('trb').querySelectorAll('canvas[data-k]').forEach(cv=>trBars(cv,TRD.R.day,cv.dataset.k,TRO(cv.dataset.k)));});
+{const b=document.createElement('button');b.id='btrend';b.textContent='📈 추이';b.title='날짜별 생산 금액·작업량·걸린 시간';b.addEventListener('click',()=>openTrend());const p=$('blive');p.parentNode.insertBefore(b,p);}
+
 /* ▶: 고른 시점(그래프·목록을 누른 곳)부터 재생. 실시간에서 누르면 지금(또는 마지막) 코일 시작부터, 끝에서 누르면 그 코일 처음부터 */
 const coilAt=t=>COILS.find(g=>g.a<=t&&t<=g.b)||COILS.filter(g=>g.a<=t).pop()||COILS[0];
 $('bplay').addEventListener('click',()=>{
@@ -683,8 +880,8 @@ function tick(){const dt=Math.min(.1,clock.getDelta());
 let RECT=null,NOEQ=false;const FITB=[];for(const x of [-16.6,16.4])for(const y of [0,4.4])for(const z of [-2.6,9.6])FITB.push(new THREE.Vector3(x,y,z));
 const FDIR0=new THREE.Vector3(0,23.2,39.2).normalize(),FDIRM=new THREE.Vector3(0,34,26).normalize();let FDIR=FDIR0;const FT=new THREE.Vector3(0,1.6,3.2);
 function freeRect(){const W=CW(),H=CH();if(document.body.classList.contains('m'))return {l:4,r:W-4,t:4,b:H-4};
-  const cl=$('coil').getBoundingClientRect(),vw=$('views').getBoundingClientRect(),st=$('strip').getBoundingClientRect();
-  const l=(cl.width&&!document.body.classList.contains('close')?cl.right:0)+12, r=(vw.width?vw.left:W)-12, b=st.top-14;
+  const cl=$('coil').getBoundingClientRect(),vw=$('views').getBoundingClientRect(),st=$('strip').getBoundingClientRect(),wb=$('wq').getBoundingClientRect();
+  const l=(cl.width&&!document.body.classList.contains('close')?cl.right:0)+12, r=(vw.width?vw.left:W)-12, b=wb.height?wb.top+6:st.top-14;
   NOEQ=(r-l)<1100&&!document.body.classList.contains('close'); /* 좁은 화면: 전체 보기에서는 장비 카드를 빼서 라인·코일 더미가 안 가리게 (장비 값은 '보기' 버튼) */
   const t=KPIB()+(NOEQ?14:(H>900?150:95));
   return {l,r:Math.max(l+200,r),t,b:Math.max(t+150,b)};}
@@ -699,6 +896,10 @@ function onSize(){const m=MOBQ();document.body.classList.toggle('m',m);document.
   const eqm=$('eqm');for(const c of cards){if(m&&c.el.parentNode!==eqm)eqm.appendChild(c.el);else if(!m&&c.el.parentNode===eqm)document.body.appendChild(c.el);}
   renderer.setSize(CW(),CH(),false);fitHome();applyShift();if(VIEW==='all'&&!VT){camera.position.copy(VHOME.p);controls.target.copy(VHOME.t);}drawStrip();}
 addEventListener('resize',()=>{clearTimeout(onSize.t);onSize.t=setTimeout(onSize,120);});
+{const el=renderer.domElement,rc=new THREE.Raycaster(),mv=new THREE.Vector2();let d=null;const hit=e=>{const r=el.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);rc.setFromCamera(mv,camera);const h=rc.intersectObjects(YARD.children.filter(o=>o.visible&&o.userData.job),false)[0];return h&&h.object.userData.job;};
+  el.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY];});
+  el.addEventListener('pointermove',e=>{if(!e.buttons)el.style.cursor=hit(e)?'pointer':'';});
+  el.addEventListener('pointerup',e=>{if(!d||Math.hypot(e.clientX-d[0],e.clientY-d[1])>6)return;const u=hit(e);if(u)openJob(u.id,u.p);});}
 requestAnimationFrame(onSize);
 async function main(){$('load').textContent='작업 지시 불러오는 중…';setMode();tick();
   const qd=Q.get('date');if(qd&&/^\d{4}-\d{2}-\d{2}$/.test(qd)&&qd!==dayOf(NOWK()))await openDay(qd);else await goLive();
