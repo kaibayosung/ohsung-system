@@ -19,7 +19,7 @@ try:
 except Exception:  # noqa: BLE001
     Image = None
 
-VER = 1                       # 규칙을 바꾸면 올릴 것(저장해 둔 결과를 다시 계산)
+VER = 2                       # 규칙을 바꾸면 올릴 것(저장해 둔 결과를 다시 계산)
 GW, GH = 64, 36               # 사진을 이 칸 수로 줄여서 봄(1칸 = 원본 20px)
 R0, R1, C0, C1 = 5, 27, 16, 52            # 벨트가 보이는 칸(검사 영역 초록 틀 안쪽)
 MID = range(25, 45)                       # 판이 있으면 반드시 덮는 가운데 칸
@@ -86,6 +86,22 @@ def _belt_colour(px, rows, skip, lit=0.5):
     return ok / n if n >= max(8, total * lit) else 0.0
 
 
+def _on_belt(px, x, y, w, h):
+    """표시의 위·아래·왼쪽·오른쪽 중 한 곳이라도 바로 옆이 빈 벨트인가. 사람이 든 철판이 벨트 위로 들어온 장면을 빼지 않으려는 것."""
+    a, b, l, t = int(y * GH), int((y + h) * GH), int(x * GW), int((x + w) * GW)
+    rows, cols = range(max(R0, a), min(R1, b + 1)), range(max(C0, l), min(C1, t + 1))
+    for cells in ([(r, c) for r in (a - 3, a - 2) for c in cols], [(r, c) for r in (b + 2, b + 3) for c in cols],
+                  [(r, c) for r in rows for c in (l - 3, l - 2)], [(r, c) for r in rows for c in (t + 2, t + 3)]):
+        cells = [(r, c) for r, c in cells if R0 <= r < R1 and C0 <= c < C1 and sum(_ref(r, c)) >= 45]
+        ok = 0
+        for r, c in cells:
+            p, q = px[c, r], _ref(r, c)
+            ok += 0.6 * sum(q) <= sum(p) <= 1.7 * sum(q) and p[1] >= p[0] * 0.72 and p[2] >= p[0] * 0.6
+        if cells and ok >= 0.7 * len(cells):
+            return True
+    return False
+
+
 def _beside_plate(img, xr, y, h):
     """표시 바로 오른쪽 벨트 띠에 밝은 조각이 있고, 그 위아래 띠는 어두운 벨트 색인가(위아래로 길게 이어진 반사는 아님)."""
     q = img.resize((320, 180), Image.BOX).load()
@@ -97,7 +113,7 @@ def _beside_plate(img, xr, y, h):
     for rows in (range(a - 7, a - 4), range(b + 5, b + 8)):
         v = [q[c, r] for r in rows for c in cols]
         m = [_median([p[i] for p in v]) for i in range(3)]
-        if not (25 <= sum(m) <= 0.6 * blob and m[1] >= m[0] * 0.8 and m[2] >= m[0] * 0.55):
+        if not (25 <= sum(m) <= 0.6 * blob and m[1] >= m[0] * 0.72 and m[2] >= m[0] * 0.45):
             return False
     return blob >= 240
 
@@ -121,7 +137,7 @@ def classify(img, roi):
     parts = [_same_as_belt(px, p, skip) for p in (up, box, dn)]
     seen = [p for p in parts if p is not None]
     whole = _same_as_belt(px, range(R0, R1), skip)
-    if len(seen) >= 2 and min(seen) >= 0.7 and (whole or 0) >= 0.5:
+    if len(seen) >= 2 and min(seen) >= 0.7 and (whole or 0) >= 0.5 and _on_belt(px, x, y, w, h):
         return "belt"
     # ② 테이프가 철판 끝과 맞닿은 자리: 테이프 쪽은 벨트, 반대쪽은 벨트가 아님
     if h <= 0.06 and any(a <= x and x + w <= b for a, b in TAPES):

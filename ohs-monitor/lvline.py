@@ -105,7 +105,8 @@ def _cuts(rows):
 
 
 class _NotPlate:
-    """표면 '결함' 사진이 빈 벨트·벨트 테이프인지 확인한 결과(surfcls). 새 검출만 사진을 1장씩 받아 확인하고 파일에 남김.
+    """표면 '결함' 사진이 빈 벨트·벨트 테이프인지 확인한 결과(surfcls). 새 검출만 작은 사진(약 8KB)을 1장씩 받아 확인하고 파일에 남김.
+    큰 사진(약 80KB)은 한줌 회선을 몇 초씩 차지해(12/24 실측 2~6초) 같은 회선의 DB 조회와 겹치지 않게 작은 것을 씀.
     한줌 기록(detection_alert)은 읽기만 하고 바꾸지 않음."""
 
     def __init__(self, vision, path):
@@ -158,9 +159,10 @@ class _NotPlate:
                 self.wake.clear()
                 continue
             did, day, roi = job
+            t0 = time.time()
             val = None
             try:
-                req = urllib.request.Request(f"{self.vision}/api/leveling/detections/{int(did)}/image", headers={"User-Agent": "ohs-monitor"})
+                req = urllib.request.Request(f"{self.vision}/api/leveling/detections/{int(did)}/image?thumb=1", headers={"User-Agent": "ohs-monitor"})
                 with urllib.request.urlopen(req, timeout=20) as r:
                     val = SC.classify(r.read(), roi) or ""
             except Exception:  # noqa: BLE001  (사진을 못 받으면 '결함 의심'에 그대로 두고 5분·10분·… 뒤 다시)
@@ -182,7 +184,7 @@ class _NotPlate:
                     tmp.replace(self.path)
                 except OSError:
                     pass
-            time.sleep(0.2)
+            time.sleep(max(0.5, min(10, time.time() - t0)))     # 받는 데 걸린 만큼 쉼(회선을 절반 넘게 쓰지 않게)
 
 
 def _cut_times(day):
