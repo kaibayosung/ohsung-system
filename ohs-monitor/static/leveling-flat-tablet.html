@@ -223,7 +223,7 @@ let LV=[0.6,1.0,1.5,2.5];
 /* 12/24 사용자 "불량 난 철판만 보여줘": 아래 목록 기본 = 불량 판(많이 휨)만. 주의는 목록에서 뺌.
    불량 판 = 많이 휨(1.5 넘음) + 측정이 충분한 판, 또는 측정 부족이어도 레이저 단면이 NG_MIN_N개 이상인 판
    (12/23 실제 웨이브 판 G26L170025B 9번째 = 단면 14개, 길이 방향 빈 곳 때문에 '부족'). 단면 1~2개뿐인 큰 값은 판정 못 함. */
-const NG_MIN_N=10;
+const NG_MIN_N=12;   // 12/24: 10→12. FPH14807C02 42번째는 10줄 중 1줄만 튀어 3.23으로 나왔음. 실제로 휜 판은 모두 13줄 이상
 const isNg=p=>!!p&&(p.lv||0)>=3&&(p.trust===2||(p.trust===1&&(p.n||0)>=NG_MIN_N));
 const lvOf=v=>{const a=Math.abs(v||0);let k=0;while(k<4&&a>=LV[k])k++;return k;};
 function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'low',w:'측정 없음'};
@@ -471,7 +471,7 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
     S.meta=j.meta;S.sheets=j.sheets||[];info();const done=S.sheets.filter(s=>!s.partial);
     if(!done.length){msg('아직 잘린 판이 없습니다');setTop('low','대기',null);}
     loadVer();const here=()=>S.coil===coil&&S.day===day;
-    loadMap().then(async()=>{if(!here()||!S.map||!S.map.done||S.d)return;const M=MS(),bad=M.filter(p=>isNg(p)&&hum(p.i)!=='ok').sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0));
+    loadMap().then(async()=>{if(!here()||!S.map||!S.map.done)return;if(S.d){if(!S.pass)topOf(S.d);return;}const M=MS(),bad=M.filter(p=>isNg(p)&&hum(p.i)!=='ok').sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0));
       /* 고른 판 → 없거나 측정이 안 됐으면 가장 가까운 측정된 판. 고르지 않았으면 지난 작업 = 가장 많이 휜 판, 실시간 = 마지막 판 */
       const near=pick!=null&&pick<=done.length?M.slice().sort((a,b)=>Math.abs(a.i-pick)-Math.abs(b.i-pick))[0]:null,p=near||(S.mode==='past'&&bad[0])||M[M.length-1];
       if(p)await showSheet(p.i,false);else if(done.length&&!S.pass){setTop('low','측정된 판 없음',null);msg('이 코일은 측정된 판이 없습니다');}});

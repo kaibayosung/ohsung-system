@@ -1019,8 +1019,8 @@ function fcJudge(p){
   const r={none:['거의 못 읽음','bad','레이저 선이 없음'],step:['선이 튐','bad','측정 오류 의심'],edge:['옆 끝 못 읽음','bad','양 옆 끝은 모름'],thin:['거의 못 읽음','bad','읽은 줄이 너무 적음'],few:['듬성듬성','part','읽은 줄이 적음'],ok:['잘 읽음','ok','옆 끝까지 읽음']}[read];
   const f=read==='none'||read==='step'||read==='thin'?['확인 못 함','no','못 봄']:p.lv>=2?(Math.abs(p.max)>=1.5?['많이 휨','bend','많이 휨']:['살짝 휨','slight','살짝 휨']):read==='ok'?['괜찮음','ok','괜찮음']:['읽은 곳은 괜찮음','part',read==='edge'?'끝 모름':'듬성듬성'];
   return {read,r,f};}
-/* 휜 것으로 나온 판(많이 휨 + 읽은 줄 10줄 이상) = 불량 의심. 평탄도 태블릿과 같은 기준. 사람이 자로 재서 괜찮다고 한 판은 빼고, 휘었다고 한 판은 넣음 */
-const fcBad=x=>{const v=(FC.ver[x.i]||{}).v;return v==='ng'||v!=='ok'&&fcJudge(x).f[1]==='bend'&&(x.trust===2||x.n>=10);};
+/* 휜 것으로 나온 판(많이 휨 + 읽은 줄 12줄 이상) = 불량 의심. 평탄도 태블릿과 같은 기준. 사람이 자로 재서 괜찮다고 한 판은 빼고, 휘었다고 한 판은 넣음 */
+const fcBad=x=>{const v=(FC.ver[x.i]||{}).v;return v==='ng'||v!=='ok'&&fcJudge(x).f[1]==='bend'&&(x.trust===2||x.n>=12);};
 const fcRun=()=>{const s=SNAP||snapshot(T);return !!(s&&s.st==='run');};
 /* 지금 시각까지 다 지나간 판만(자른 뒤 약 15초는 아직 레이저를 지나는 중) */
 const fcRows=()=>FC.rows.filter(p=>p.ts<=T-15e3);
