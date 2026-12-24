@@ -208,7 +208,7 @@ body.m #jw{inset:0;max-height:none;border-radius:0;padding:10px}body.m #jw .bd{d
 /* 공정만 보기(평소) ↔ 작업 내용 보기 (사용자 12/25: 글자가 많아 지금 작업이 안 보임) */
 #bsim{all:unset;pointer-events:auto;cursor:pointer;font-size:20px;font-weight:900;padding:10px 18px;border-radius:12px;background:#2563eb;color:#fff;white-space:nowrap;border:1px solid #93c5fd}#bsim:hover{background:#1d4ed8}#bsim:focus-visible{outline:3px solid #fff}
 #sim{display:none}
-body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #strip,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #dt,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
+body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #strip,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
@@ -321,10 +321,10 @@ async function loadDay(d){
   DAY=d;$('dt').value=d;
   const nx=addDays(d,1);
   const mp=loadMeta(d); /* 코일 정보는 PLC 기록과 동시에 받음 (빨리 뜨게) */
-  const raw=R2O(await API('api/s2/rows?date='+d));
+  const raw=R2O(await API('api/s2/rows?date='+d));if(DAY!==d)return;
   ROWS=raw.map(norm);lastId=ROWS.length?ROWS[ROWS.length-1].id:0;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:0;
   if(!IS2)cutsFrom(ROWS);
-  await mp;
+  await mp;if(DAY!==d)return;
   buildCoils();
   /* 평소 속도 기준·AI 검출 사진 목록은 화면을 먼저 띄운 뒤 뒤에서 받음 */
   if(IS2){Promise.all([loadJobs(),loadDets(d)]).then(()=>{if(DAY!==d)return;coilStats();renderList();paint();}).catch(()=>{});}
@@ -384,10 +384,10 @@ async function loadMeta(d){
   META={};EXTRA={};
   const ep=IS2?erpRows(d).catch(()=>[]):null;
   try{
-    if(IS2){const w=await API('api/s2/worklist?date='+d);for(const c of (w.coils||[]))META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,cams:c.cams,erp:c.status};}
+    if(IS2){const w=await API('api/s2/worklist?date='+d);if(DAY!==d)return;for(const c of (w.coils||[]))META[c.coil]={company:c.company,spec:c.spec,w:+c.uweight||+c.oweight||0,amt:+c.amount||0,ng:c.ng,unrev:c.unreviewed,cams:c.cams,erp:c.status};}
     else{const w=await J(BASE+'/leveling-status?mode=list&date='+d);for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]={company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets};}
   }catch(e){EXTRA.metaErr=e.message;}
-  if(IS2)ERP=await ep;
+  if(IS2){const e=await ep;if(DAY!==d)return;ERP=e;}
   if(!IS2){
     try{const r=await J(`https://mnlnbwcbgfgftdgawanh.supabase.co/rest/v1/ai_tension_readings?select=captured_at,output_percent,thickness_um,start_dia_mm,parse_ok&parse_ok=eq.true&captured_at=gte.${addDays(d,-1)}T15:00:00Z&captured_at=lt.${d}T15:00:00Z&order=captured_at`,15000).catch(()=>null);
       EXTRA.tension=(r||[]).map(x=>({ts:Date.parse(x.captured_at)+9*3600e3,p:+x.output_percent,thk:+x.thickness_um,dia:+x.start_dia_mm}));}catch(e){EXTRA.tension=[];}
@@ -843,7 +843,8 @@ function paintSim(s){const el=$('sim'),v=s.v,cur=s.cur,run=s.st==='run',p=v.prog
     v.simx='<span class="x"><u style="margin:0 5px 0 0">감은 길이</u>'+fmt(v.tot)+'<u>m'+(est?' / 약 '+fmt(est)+'m':'')+'</u></span>'+(run?'<span class="x"><u style="margin:0 5px 0 0">속도</u>'+fmt(v.lsv)+'<u>m/min</u></span>':'');}
   else{const g=COILS.filter(q=>q.b<=T).pop();if(g){const r=rowFor(g)||{},m=META[g.c]||{},sp=r.s||m.spec;job='<div class="j"><span class="x"><u style="margin:0 8px 0 0">방금 끝낸 작업</u>'+esc(co(r.co||m.company))+' · '+thkT(thkOf(sp))+' · '+esc(cutTxt(parseCut(r.r,sp),3))+'</span></div>';}}
   const g0=cur||COILS.filter(q=>q.b<=T).pop();el.dataset.c=g0?g0.c:'';el.style.cursor=g0?'pointer':'';
-  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'지금이 아니라 ')+esc((DAY||'').slice(5).replace('-','/'))+' '+hm(T)+' 때의 모습입니다</div>')+job+
+  if(!LIVE&&!COILS.length)s={...s,st:'off'};
+  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+(COILS.length?' 하루 '+COILS.length+'코일 작업 · '+hm(T)+' 때의 모습입니다':'은 작업 기록이 없습니다')+'</div>')+job+
     '<div class="a"><span class="st">'+(run?(LIVE?'자르는 중':'자르던 때'):s.st==='stop'?(cur?'멈춤':'코일 교체 중')+(idle>0?' '+mins(idle)+'째':''):'라인 꺼짐')+'</span>'+(cur?v.simx:'')+(cur&&p!=null?'<span class="p">'+p+'%</span>':'')+'</div>'+(cur&&p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
   if(h===paintSim.h)return;paintSim.h=h;const y0=el.offsetHeight;el.innerHTML=h;if(Math.abs(el.offsetHeight-y0)>4)requestAnimationFrame(onSize);}
 function setSim(on){SIM=on;document.body.classList.toggle('sim',on);$('bsim').textContent=on?'📋 작업 내용 보기':'🏭 공정만 보기';CARDH=0;
@@ -1011,11 +1012,13 @@ function watchToday(on){clearInterval(autoTimer);autoTimer=null;if(!on)return;
   autoTimer=setInterval(async()=>{if(document.hidden||LIVE)return;try{const d=await lastWorkDay();if(d===dayOf(NOWK())){clearInterval(autoTimer);autoTimer=null;await goLive();}}catch(e){}},120e3);} /* 12/23: 어제 기록을 보여 주다가 오늘 작업이 시작되면 실시간으로 */
 async function openDay(d,auto){openDay.auto=!!auto;watchToday(!!auto);$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
   try{await loadDay(d);}catch(e){$('load').innerHTML='장비 기록을 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
+  if(DAY!==d)return;
   $('load').style.display='none';RUNMIN=null;renderList();LIVE=false;clearInterval(liveTimer);
   const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
   setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));
   $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보 불러오기 실패: '+esc(EXTRA.metaErr):'');}
-$('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
+$('dt').max=dayOf(NOWK());$('dt').addEventListener('pointerdown',()=>{$('dt').max=dayOf(NOWK());});
+$('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d||d<'2020'||d===DAY)return;PLAY=false;if(d>=dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
 /* ===================== 추이 (12/23 사용자: 생산금액·작업량·속도·작업시간·불량을 한눈에) =====================
    코일 = 슬리터2 PLC에 코일 번호가 찍힌 작업(가동 1분 이상). 금액·무게 = 그린ERP 작업지시(erp_data) 금액·사용 중량.
