@@ -204,7 +204,7 @@ body.m #fc{inset:0;border-radius:0;padding:10px}body.m #fc .hd{flex-wrap:wrap}bo
 /* 공정만 보기(평소) ↔ 작업 내용 보기 (사용자 12/25: 글자가 많아 지금 작업이 안 보임) */
 #bsim{all:unset;pointer-events:auto;cursor:pointer;font-size:20px;font-weight:900;padding:10px 18px;border-radius:12px;background:#2563eb;color:#fff;white-space:nowrap;border:1px solid #93c5fd}#bsim:hover{background:#1d4ed8}#bsim:focus-visible{outline:3px solid #fff}
 #sim{display:none}
-body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #strip,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #dt,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
+body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #strip,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
@@ -904,8 +904,8 @@ function paint(){
 function paintSim(s){const el=$('sim'),v=s.v,run=s.st==='run',pl=s.cur?planOf(s.cur.c):null,n=v.sheets,p=v.prog==null?null:Math.round(v.prog*100);
   let lc=null;for(const x of CUTS){if(x.ts>T)break;lc=x;}const idle=lc?Math.floor((T-lc.ts)/60e3):0;
   el.style.setProperty('--kc',!LIVE?'#60a5fa':run?'#22c55e':s.st==='stop'?'#f59e0b':'#94a3b8');
-  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'지금이 아니라 ')+esc((DAY||'').slice(5).replace('-','/'))+' '+hm(T)+' 때의 모습입니다</div>')+
-    '<div class="a"><span class="st">'+(run?(LIVE?'자르는 중':'자르던 때'):s.st==='stop'?(s.cur?'멈춤':'코일 교체 중')+(idle>0?' '+dur(idle*60e3)+'째':''):'라인 꺼짐')+'</span>'+
+  const h=(LIVE?'':'<div class="o">'+(ROWS.length?(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'지금이 아니라 ')+esc((DAY||'').slice(5).replace('-','/'))+' '+hm(T)+' 때의 모습입니다':esc((DAY||'').slice(5).replace('-','/'))+'에는 작업 기록이 없습니다 · 다른 날짜를 골라 주세요')+'</div>')+
+    '<div class="a"><span class="st">'+(run?(LIVE?'자르는 중':'자르던 때'):s.st==='stop'?(s.cur?'멈춤':'코일 교체 중')+(idle>0?' '+dur(idle*60e3)+'째':''):!LIVE&&!ROWS.length?'작업 없음':'라인 꺼짐')+'</span>'+
     (s.cur&&n!=null?'<span class="n">'+fmt(n)+'<u>장째'+(pl&&pl.n?' / '+(pl.src==='작업 지시'?'':'약 ')+fmt(pl.n)+'장':'')+'</u></span>'+(v.box!=null?'<span class="x"><u style="margin:0 5px 0 0">박스 '+v.box+'</u>'+fmt(v.bsheets)+'<u>장</u></span>':'')+(run&&v.lsv?'<span class="x"><u style="margin:0 5px 0 0">속도</u>'+fmt(v.lsv,1)+'<u>장/분</u></span>':'')+(p!=null?'<span class="p">'+p+'%</span>':''):'')+
     '</div>'+(s.cur&&p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
   if(h===paintSim.h)return;paintSim.h=h;const y0=el.offsetHeight;el.innerHTML=h;if(Math.abs(el.offsetHeight-y0)>4)requestAnimationFrame(onSize);}
@@ -1299,6 +1299,7 @@ async function openDay(d,auto){openDay.auto=!!auto;$('load').style.display='flex
   const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
   setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));if(Q.get('flat'))setTimeout(openFlat,200);if(Q.get('surf'))setTimeout(()=>openSurf(true),1500);if(Q.get('play')){SPD=+Q.get('spd')||1;$('bspd').textContent='×'+SPD;PLAY=true;setMode();} /* 시험용 */
   $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보는 아직 받지 못함':'');}
+$('dt').addEventListener('click',()=>{$('dt').max=dayOf(NOWK());try{$('dt').showPicker();}catch(e){}});   /* 칸 어디를 눌러도 달력이 열림 */
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
 /* ▶: 고른 시점(그래프·목록을 누른 곳)부터 재생. 실시간에서 누르면 지금(또는 마지막) 코일 시작부터, 끝에서 누르면 그 코일 처음부터 */
