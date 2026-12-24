@@ -85,7 +85,7 @@ main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;ov
 .bx.need{border-color:var(--bad);background:var(--badbg)}.bx.need .n{color:var(--bad)}.bx.need .t{background:var(--bad);color:#fff}
 .boxes.many{gap:.4rem}.boxes.many .bx .m{font-size:1rem}.boxes.many .bx .t{font-size:.95rem;padding:.1rem .5rem}
 .line{display:flex;flex-direction:column;flex:1 1 13rem;min-height:13rem;padding:.5rem 1.2rem}
-.line{position:relative}.line .ct{font-size:1.35rem;margin:0;position:absolute;left:1.2rem;top:.5rem;display:block;max-width:15rem}.line .ct small{display:block}.line .ct small{font-size:1rem}
+.line{position:relative}.line .ct{font-size:1.35rem;margin:0;position:absolute;left:1.2rem;top:.5rem;display:block;max-width:9.5rem}.line .ct small{display:block}.line .ct small{font-size:1rem}
 .line svg{flex:1 1 0;height:0;width:100%;min-height:0;font-family:inherit}
 .flow{stroke-dasharray:14 10}
 .mv .flow{animation:fl 1s linear infinite}
@@ -121,7 +121,7 @@ main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;ov
 .cw .bar{flex:none}
 .cw .h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-size:2.3rem;font-weight:900;color:var(--navy);line-height:1.2}
 .cw .h span:last-child{color:var(--sec);font-size:1.8rem}
-.cw .z{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;gap:.12em;white-space:nowrap}
+.cw .z{overflow:hidden;flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;gap:.12em;white-space:nowrap}
 .cw .z b{font-size:min(108cqh,calc(88cqw / (var(--d) * .62 + .75)));font-weight:900;line-height:.86;letter-spacing:-.04em;color:var(--navy)}
 .cw .z b small{font-size:.3em;letter-spacing:0;color:var(--sec);margin-left:.15em}
 .cw.full .z b{color:var(--ok)}.cw.off .z b{color:var(--bad)}
@@ -135,6 +135,14 @@ main{flex:1;display:flex;flex-direction:column;gap:.7rem;padding:.8rem 1.1rem;ov
 .cb .on{border-color:var(--navy);background:#e9f0fc}.cb .on,.cb .on b{color:var(--navy)}.cb .done{background:var(--soft)}
 .cx{display:flex;align-items:center;gap:1rem;flex:none;border-radius:1rem;border:.16rem solid var(--amber);padding:.5rem 1.1rem;font-size:1.6rem;font-weight:900;background:var(--ambbg);color:var(--ambtx)}
 .cx span{flex:1;line-height:1.25}.cx small{display:block;font-size:1.12rem;font-weight:700;color:var(--sec)}.cx .btn{min-height:3.4rem}.cx.bad{border-color:var(--bad);background:var(--badbg);color:var(--bad)}
+.lost{flex:none;border-radius:1.1rem;padding:.9rem 1.4rem 1.1rem;background:var(--ambbg);border:.3rem solid var(--amber);color:var(--ambtx)}
+.lost.ok{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.lost.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.lost .a{font-size:2.9rem;font-weight:900;line-height:1.2;word-break:keep-all}.lost .q{font-size:1.9rem;font-weight:900;color:var(--ink);line-height:1.35;word-break:keep-all}
+.lost .w{font-size:1.35rem;color:var(--sec);margin:.15rem 0 .7rem}.lost .w b,.od{background:var(--bad);color:#fff;border-radius:.45rem;padding:.08rem .6rem;font-weight:900}
+.lost .b{display:grid;grid-template-columns:2fr 1fr;gap:.8rem}.lost .b .btn:only-child{grid-column:1/-1}.lost .btn{min-height:4.6rem;font-size:1.75rem}.lost .btn.l{font-size:1.35rem}
+.now .lost~.nf{display:none}.now .lost~.line{min-height:10rem}.now .lost{padding:.6rem 1.2rem .8rem}.now .lost .a{font-size:2.2rem}.now .lost .q{font-size:1.5rem}.now .lost .w{font-size:1.15rem;margin-bottom:.45rem}.now .lost .btn{min-height:3.8rem;font-size:1.5rem}
+.od.now{background:var(--ok)}.job .od{font-size:1.3rem;align-self:flex-start}
 /* 작업 선택 */
 .hint{font-size:1.15rem;color:var(--sec)}
 .jobs{display:grid;gap:.8rem}
@@ -244,6 +252,7 @@ const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let LANG=store.get('lvh_lang')||'ko', SOUND=store.get('lvh_snd')==='1', VIEW='now';
 const t=(k,e)=>LANG==='en'?e:k;
+const esc0=s=>String(s==null?'':s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 숫자 뒤 조사: jo(3,'을')→'3을', jo(2,'을')→'2를' */
 const jo=(n,p)=>{const d=n%10,b=[0,1,3,6,7,8].includes(d),q={'을':['을','를'],'이':['이','가'],'은':['은','는'],'로':[d===1||d===7||d===8?'로':'으로','로']}[p];return n+(b?q[0]:q[1])};
@@ -259,12 +268,15 @@ async function post(body){const r=await fetch(FN+'leveler-pad-v3',{method:'POST'
 const okCoil=c=>/^[A-Za-z0-9_\-]{3,40}$/.test(c||'')&&!/^0+$/.test(c);
 
 /* ── 상태 ── */
-const D={pad:null,padAt:0,st:null,cuts:[],cutsDay:null,lastId:0,lastRow:null,recent:[],plcErr:0,segs:null,segAt:0,det:[],detAt:0,rec:{},prev:{},thr:null,ack:{}};
+const D={pad:null,padAt:0,st:null,cuts:[],cutsDay:null,lastId:0,lastRow:null,recent:[],plcErr:0,segs:null,segAt:0,det:[],detAt:0,rec:{},prev:{},thr:null,ack:{},keep:null};
 
 /* 가공규격 "4X3000=138, 4X3000=(138), 메모" → 박스 목록 + 메모 */
 function rule(s){const boxes=[],memo=[];String(s||'').split(',').forEach(p=>{p=p.trim();if(!p)return;const m=/^([\d.]+)\s*[xX×*]\s*(\d{2,5})\s*=\s*(.*)$/.exec(p);if(!m){memo.push(p);return}const n=/(\d+)/.exec(m[3]);boxes.push({len:+m[2],plan:n?+n[1]:null,rest:!n||/[(나]/.test(m[3])})});return{boxes,memo:memo.join(', ')}}
 const rows=()=>(D.pad&&D.pad.rows)||[];
-const row=c=>rows().find(r=>r.product_name===c)||null;
+/* 같은 코일 이름의 작업지시가 여럿일 수 있다(12/24 C-705: 4/14 지시와 오늘 지시). id를 알면 그것, 모르면 오늘 지시를 먼저 고른다. */
+const row=(c,id)=>{const a=rows().filter(r=>r.product_name===c);return id&&a.find(r=>+r.id===+id)||a.find(r=>r.work_date===today())||a[0]||null};
+const oldOrder=r=>!!(r&&r.work_date&&r.work_date<today());
+const md=d=>d?t(`${+d.slice(5,7)}월 ${+d.slice(8,10)}일`,`${+d.slice(5,7)}/${+d.slice(8,10)}`):'';
 const fjob=c=>{const f=D.st&&D.st.floor;return f?[...(f.jobs||[]),...(f.waiting||[])].find(j=>j.coil===c)||null:null};
 /* 완료 박스. 한줌은 다시 시작한 작업의 예전 완료 기록을 지우지 않으므로, 지금 박스가 시작된 뒤 작업지시가 바뀐 적이 없으면 지금 박스부터는 완료로 보지 않는다. */
 function doneOf(r){const s=new Set(String((r&&r.completed_boxes)||'').split(',').map(Number).filter(Boolean)),g=D.pad&&D.pad.ing;
@@ -272,17 +284,46 @@ function doneOf(r){const s=new Set(String((r&&r.completed_boxes)||'').split(',')
  return s}
 const openSeg=()=>{const a=(D.segs||[]).filter(s=>s.kind==='JOB'&&!s.e);return a.length?a[a.length-1]:null};
 
+const jobSegs=()=>(D.segs||[]).filter(s=>s.kind==='JOB'&&okCoil(s.coil)).sort((a,b)=>sec(a.s)-sec(b.s));
+/* 코일 번호 없이 자른 판(12/24: 검사가 2시간 제한으로 끝나고 작업이 완료로 바뀌면 PLC 코일 번호가 비워짐).
+   앞뒤로 이어진 작업이 같은 코일이면 작업자가 '이어서 하기'로 확인한 것이므로 그 코일 장수에 넣는다. 다른 코일이면 아무 데도 넣지 않는다. */
+function ownCuts(js){D.cuts.forEach(x=>{if(okCoil(x.coil)){x.own=x.coil;return}
+ const s=sec(x.t);let p=null,n=null;for(const g of js){if(sec(g.s)<=s)p=g;else{n=g;break}}
+ x.own=p&&(n?n.coil===p.coil:!p.e)?p.coil:null})}
+/* 박스별 장수: 검사 구간 시작~끝. 끝난 뒤 다음 박스를 시작하기 전에 자른 판은 다음 박스 몫. 같은 박스를 다시 시작하면 구간을 합쳐 이어서 센다. */
+function tally(c,cur,at){
+ const w={},o={n:{},un:0,cutBox:[],mine:D.cuts.filter(x=>x.own===c)};
+ jobSegs().filter(s=>s.coil===c).forEach(s=>{const b=+s.box;if(!b)return;const a=sec(s.s),e=s.e?sec(s.e):1e9;w[b]=w[b]?{a:Math.min(w[b].a,a),e:Math.max(w[b].e,e)}:{a,e}});
+ if(cur){if(!w[cur])w[cur]={a:at,e:1e9};w[cur].e=1e9}
+ const ws=Object.entries(w).map(([b,x])=>({b:+b,...x})).sort((x,y)=>x.a-y.a);
+ o.mine.forEach(x=>{const s=sec(x.t);const h=[...ws].reverse().find(q=>s>=q.a&&s<=q.e)||ws.find(q=>q.a>s);const b=h?h.b:null;if(b)o.n[b]=(o.n[b]||0)+1;else o.un++;o.cutBox.push({t:s,b,k:b?o.n[b]:o.un})});
+ return o}
+/* 코일 번호가 빈 상태: 직전 작업을 이어서 할지 물어볼 내용. */
+function lostJob(m,js){
+ if(!D.lastRow||!D.segs||okCoil(D.lastRow.coil)||(m.r&&m.seg))return null;
+ const p=js[js.length-1]||null,bl=D.cuts.filter(x=>!x.own&&(!p||sec(x.t)>=sec(p.s))),n=bl.length;
+ if(!p)return n?{n,since:bl[0].t}:null;
+ const w=m.r&&m.r.product_name===p.coil?m.r:row(p.coil),bs=w?rule(w.process_rule).boxes:[],dn=doneOf(w),k=tally(p.coil,null,0).n;
+ let box=+p.box;if(dn.has(box)){const i=bs.findIndex((_,i)=>!dn.has(i+1));box=i<0?null:i+1}
+ const bb=box||+p.box,had=k[bb]||0,plan=bs[bb-1]?bs[bb-1].plan:null,last=!bs.some((_,i)=>i+1!==box&&!dn.has(i+1)),fin=!box||last&&plan!=null&&had>=plan*.9;
+ const key=p.coil+p.s+n;
+ if(!n&&(fin||NOPE===key))return null;
+ return{n,since:n?bl[0].t:null,coil:p.coil,box:bb,had,plan,fin,row:w,key,dog:/WATCHDOG/.test(p.why||'')}}
+let NOPE=null;
+
+const cycOf=a=>{const g=[];for(let i=Math.max(1,a.length-15);i<a.length;i++){const d=sec(a[i].t)-sec(a[i-1].t);if(d>2&&d<90)g.push(d)}return med(g)};
 /* 화면이 쓰는 단 하나의 판단 결과 */
 function model(){
- const m={now:nowSec()};
- const r=rows().find(x=>x.status==='진행중')||null;
+ const m={now:nowSec()},js=jobSegs();ownCuts(js);
+ const rn=rows().filter(x=>x.status==='진행중'),ig=D.pad&&D.pad.ing,r=rn.find(x=>ig&&x.product_name===ig.coil&&x.work_date===today())||rn.find(x=>ig&&x.product_name===ig.coil)||rn[0]||null;
  m.plcAge=D.lastRow?m.now-sec(D.lastRow.t):null; m.plcOk=m.plcAge!=null&&m.plcAge<60&&D.plcErr<3;
  const lastCut=D.cuts[D.cuts.length-1];
  const mv=D.recent.filter(x=>D.lastRow&&sec(D.lastRow.t)-sec(x.t)<=30).map(x=>x.mv);
  m.moving=m.plcOk&&((mv.length>1&&Math.max(...mv)-Math.min(...mv)>20)||(lastCut&&m.now-sec(lastCut.t)<25));
  m.stopSec=!m.moving&&lastCut?m.now-sec(lastCut.t):0;
- m.r=r; m.seg=openSeg();
+ m.r=r; m.seg=openSeg(); m.lost=lostJob(m,js);
  if(!r){
+  m.cyc=cycOf(D.cuts.slice(-16));
   // 작업이 '완료'로 바뀌었는데 남은 박스가 있으면 이어서 시작할 후보로 보여 준다(한줌은 '나머지' 박스를 빼고 세어 먼저 완료시킴)
   const c=rows().filter(x=>x.status==='완료'&&String(x.update_time||'').slice(0,10)===today()).sort((a,b)=>a.update_time<b.update_time?1:-1)[0];
   if(c){const b=rule(c.process_rule).boxes,d=doneOf(c),n=b.findIndex((_,i)=>!d.has(i+1));if(n>=0&&d.size)m.resume={coil:c.product_name,box:n+1,cu:c.company_name}}
@@ -294,19 +335,13 @@ function model(){
  m.done=doneOf(r);
  m.cur=g&&g.coil===c&&+g.box&&!m.done.has(+g.box)?+g.box:null;
  m.next=m.cur?null:(()=>{for(let i=1;i<=m.boxes.length;i++)if(!m.done.has(i))return i;return null})();
- // 박스별 장수: 검사 구간 시작~끝. 끝난 뒤 다음 박스를 시작하기 전에 자른 판은 다음 박스 몫.
- const w={};(D.segs||[]).filter(s=>s.kind==='JOB'&&s.coil===c).forEach(s=>{const b=+s.box;if(!b)return;const a=sec(s.s),e=s.e?sec(s.e):1e9;w[b]=w[b]?{a:Math.min(w[b].a,a),e:Math.max(w[b].e,e)}:{a,e}});
- if(m.cur){if(!w[m.cur])w[m.cur]={a:g&&g.coil===c&&g.at&&g.at.slice(0,10)===today()?sec(g.at):0,e:1e9};w[m.cur].e=1e9}
- const ws=Object.entries(w).map(([b,x])=>({b:+b,...x})).sort((x,y)=>x.a-y.a);
- m.n={};m.un=0;m.cutBox=[];
- const mine=D.cuts.filter(x=>x.coil===c);
- mine.forEach(x=>{const s=sec(x.t);let h=[...ws].reverse().find(q=>s>=q.a&&s<=q.e)||ws.find(q=>q.a>s);const b=h?h.b:null;if(b)m.n[b]=(m.n[b]||0)+1;else m.un++;m.cutBox.push({t:s,b,k:b?m.n[b]:m.un})});
+ const ty=tally(c,m.cur,g&&g.coil===c&&g.at&&g.at.slice(0,10)===today()?sec(g.at):0),mine=ty.mine;m.n=ty.n;m.un=ty.un;m.cutBox=ty.cutBox;
+ m.noNum=mine.filter(x=>!okCoil(x.coil)).length;m.st=(js.find(x=>x.coil===c&&(!x.e||sec(x.e)-sec(x.s)>60))||{}).s;m.why=([...js].reverse().find(x=>x.coil===c)||{}).why||'';
  m.total=mine.length;m.prev=D.prev[c]||0;m.sum=m.total+m.prev;m.all=m.boxes.every(b=>b.plan!=null)?m.boxes.reduce((a,b)=>a+b.plan,0):null;
  m.bi=m.cur||m.next;m.bx=m.bi?m.boxes[m.bi-1]||{}:{};
  m.cnt=m.cur?(m.n[m.cur]||0):m.un;
  m.insp=!!(m.seg&&m.seg.coil===c&&(!m.cur||+m.seg.box===m.cur));
- const gaps=[];for(let i=Math.max(1,mine.length-15);i<mine.length;i++){const d=sec(mine[i].t)-sec(mine[i-1].t);if(d>2&&d<90)gaps.push(d)}
- m.cyc=med(gaps);
+ m.cyc=cycOf(mine);
  m.left=m.bx.plan!=null?Math.max(0,m.bx.plan-m.cnt):null;
  const ma=(D.st&&D.st.machine)||{};m.ma=ma;m.lv=(D.st&&D.st.floor&&D.st.floor.liveCoil===c&&D.st.floor.live)||null;
  m.ten=(D.st&&D.st.tension)||null;m.rec=D.rec[c]&&D.rec[c].rec||null;
@@ -347,6 +382,13 @@ const PLCQ=`SELECT ID id, DATE_FORMAT(TIMESTAMP,'%H:%i:%s') t, COIL_ID coil, MOV
 const norm=x=>({t:x.t,coil:x.coil,mv:+x.mv,c:+x.c,ss:+x.ss,ld:+x.ld,run:+x.run});
 async function pullSeg(){try{D.segs=(await sql(`SELECT coil_id coil, box_id box, kind, close_reason why, DATE_FORMAT(started_at,'%H:%i:%s') s, DATE_FORMAT(ended_at,'%H:%i:%s') e FROM recording_segment WHERE started_at>='${today()} 00:00:00' ORDER BY started_at LIMIT 300`));D.segAt=Date.now()}catch(e){}}
 async function pullPad(){try{const j=await get('leveler-pad-v3?action=state&counts=0');if(j&&j.ok){D.pad=j;D.padAt=Date.now()}}catch(e){}}
+/* 점심에 껐다 켜면 서버(leveler-keep-coil)가 직전 코일 번호를 저절로 이어 준다. 화면은 그 상태를 보여 주기만 한다 */
+async function pullKeep(){try{const j=await get('leveler-keep-coil');D.keep=j&&j.ok?j:null}catch(e){D.keep=null}}
+const keepWait=q=>{const k=D.keep,s=k&&k.live&&k.state;return s&&(s.why==='wait'||s.why==='go')&&s.coil===q?s:null};
+function keepHold(q){const s=keepWait(q);if(!s)return;D.keep=null;fetch(FN+'leveler-keep-coil',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'hold',lost:s.lost})}).then(r=>r.json()).then(j=>{if(!j.ok)throw 0}).catch(()=>toast(t('저절로 잇기를 멈추지 못했습니다. 지금 자르는 코일의 박스를 바로 눌러 주세요.','Could not stop auto-continue. Press the box of the current coil now.')))}
+/* 방금 저절로 이어진 작업: 작업자가 '맞습니다'를 누르거나 30분이 지날 때까지 크게 알린다 */
+function kept(m){const l=D.keep&&D.keep.last;if(!l||!l.ok||l.coil!==m.coil||store.get('lvh_kept')===l.lost||Date.now()-Date.parse(l.created_at)>18e5)return null;
+ return{...l,hm:new Date(Date.parse(l.created_at)+324e5).toISOString().slice(11,16)}}
 async function pullState(){try{const j=await get('leveler-helper?mode=state',40000);if(j&&j.ok){D.st=j;(j.events||[]).forEach(e=>{if(e.kind==='alarm_ack'&&e.data&&e.data.id)D.ack[e.data.id]=/defect|ng/.test(e.data.result)?'ng':'ok'})}}catch(e){}}
 async function pullDet(){try{if(!D.thr){const a=await sql('SELECT feature_thresholds f FROM flatness_plate ORDER BY id DESC LIMIT 1');try{D.thr=JSON.parse(a[0].f)}catch(e){D.thr={}}}
  D.det=group(await sql(DETQ(today())));D.detAt=Date.now()}catch(e){}}
@@ -359,6 +401,12 @@ async function pullPrev(c){if(!okCoil(c)||D.prev[c]!=null||!D.lastRow)return;try
 function todo(m){
  if(D.pad===null||D.lastRow===null&&D.plcErr<3)return{c:'idle',a:t('불러오는 중입니다','Loading')};
  if(Date.now()-D.padAt>60000)return{c:'bad',id:'net',a:t('작업 정보를 받지 못하고 있습니다','Job data is not updating'),w:t('인터넷 연결을 확인하세요. 연결되면 저절로 돌아옵니다.','Check the internet connection. It recovers by itself.')};
+ if(m.lost){const o=m.lost,q=o.coil,b=o.box,pick={x:q&&!o.fin?t('아니요, 다른 코일','No, another coil'):t('작업 고르기','Choose job'),f:()=>{NOPE=o.key||null;keepHold(q);show('select')}},
+   yes=q&&{x:t(`${o.fin?'':'네, '}${q} 박스 ${b} 이어서`,`${o.fin?'':'Yes, '}continue ${q} box ${b}`),f:()=>resume(o)},
+   cn=o.plan!=null?`${nf(o.had)}/${nf(o.plan)}`:nf(o.had),inf=q?`${o.row?esc0(o.row.company_name)+' · '+o.row.specification+' · ':''}${t(`박스 ${b} · 지금까지 ${cn}장`,`box ${b} · ${cn} so far`)}${o.n&&!o.fin?t(`, 이어서 하면 번호 없는 ${o.n}장도 더합니다`,`, the ${o.n} unnumbered sheets will be added`):''}`:'';
+  if(o.n<3&&!o.fin&&keepWait(q))return{c:'warn',id:'keep'+o.key,big:true,a:t(`라인이 움직이면 ${q} 저절로 이어집니다`,`${q} continues by itself when the line moves`),q:t('누르지 않아도 됩니다','You do not need to press anything'),w:inf,od:o.row,b:[{x:t('지금 바로 잇기','Continue now'),f:yes.f},{x:t('다른 코일이면 바꾸기','Another coil? Change'),f:pick.f}]};
+  if(!o.n)return{c:'warn',id:'ask'+o.key,big:true,a:t(`${q} 이어서 할까요?`,`Continue ${q}?`),q:o.dog?t('2시간 제한으로 검사가 끝나고 코일 번호가 비었습니다','Inspection hit the 2-hour limit and the coil number was cleared'):t('코일 번호가 비어 있습니다','The coil number is empty'),w:inf,od:o.row,b:[yes,pick]};
+  return{c:'bad',id:'blank',big:true,n:o.n,a:t(`코일 번호 없이 ${o.n}장 잘렸습니다`,`${o.n} sheets cut without a coil number`),q:q&&!o.fin?t(`${q} 이어서 할까요?`,`Continue ${q}?`):t('지금 자르는 코일을 골라 주세요','Choose the coil being cut'),w:q&&o.fin?t(`직전 작업 ${q}는 다 끝난 것으로 보입니다. `,`${q} looks finished. `)+inf:inf,od:o.row,b:q?(o.fin?[pick,yes]:[yes,pick]):[pick]}}
  if(!m.r){
   const go={x:t('작업 고르기','Choose job'),f:()=>show('select')};
   const rs=m.resume&&{x:t(`박스 ${m.resume.box} 이어서 시작`,`Continue with box ${m.resume.box}`),f:()=>tapBox(m.resume.coil,m.resume.box)};
@@ -366,7 +414,10 @@ function todo(m){
   return{c:'idle',a:t('시작할 작업을 고르세요','Choose a job to start'),w:m.resume?t(`${m.resume.cu} 작업에 박스 ${jo(m.resume.box,'이')} 남아 있습니다.`,`Box ${m.resume.box} is left on ${m.resume.coil}.`):'',b:rs?[rs,go]:[go]}}
  if(!m.cur&&m.next)return{c:m.moving||m.un?'bad':'warn',id:'nobox',a:t(`박스 ${jo(m.next,'을')} 시작하세요`,`Start box ${m.next}`),w:m.un?t(`시작 전에 이미 ${m.un}장 잘렸습니다. 검사가 되지 않고 있습니다.`,`${m.un} sheets already cut with no inspection.`):t('시작해야 검사와 기록이 켜집니다.','Inspection and records turn on when you start.'),b:[{x:t(`박스 ${m.next} 시작`,`Start box ${m.next}`),f:()=>tapBox(m.coil,m.next)}]};
  if(!m.cur)return{c:'warn',a:t('모든 박스가 끝났습니다','All boxes are done'),w:t('다음 작업을 고르세요.','Choose the next job.'),b:[{x:t('작업 고르기','Choose job'),f:()=>show('select')}]};
- if(D.segs&&!m.insp)return{c:'bad',id:'insp',a:t('AI 검사가 꺼져 있습니다','AI inspection is off'),w:t(`박스 ${m.cur} 작업은 진행 중이지만 카메라 검사가 돌지 않습니다.`,`Box ${m.cur} is running but the cameras are not inspecting.`),b:[{x:t('검사 다시 켜기','Turn inspection on'),f:()=>runStart(m.coil,m.cur)}]};
+ if(D.segs&&!m.insp&&/WATCHDOG/.test(m.why))return{c:'bad',id:'insp',big:true,a:t('2시간이 지나 AI 검사가 저절로 꺼졌습니다','AI inspection stopped at the 2-hour limit'),q:t(`${m.coil} 박스 ${m.cur} 이어서 할까요?`,`Continue ${m.coil} box ${m.cur}?`),w:t(`지금까지 ${nf(m.cnt)}${m.bx.plan?'/'+nf(m.bx.plan):''}장. 누르면 이어서 셉니다.`,`${nf(m.cnt)}${m.bx.plan?'/'+nf(m.bx.plan):''} sheets so far. Counting continues.`),b:[{x:t(`네, 박스 ${m.cur} 이어서`,`Yes, continue box ${m.cur}`),f:()=>runStart(m.coil,m.cur,m.r.id)},{x:t('아니요, 다른 코일','No, another coil'),f:()=>show('select')}]};
+ if(D.segs&&!m.insp)return{c:'bad',id:'insp',a:t('AI 검사가 꺼져 있습니다','AI inspection is off'),w:t(`박스 ${m.cur} 작업은 진행 중이지만 카메라 검사가 돌지 않습니다.`,`Box ${m.cur} is running but the cameras are not inspecting.`),b:[{x:t('검사 다시 켜기','Turn inspection on'),f:()=>runStart(m.coil,m.cur,m.r.id)}]};
+ const kp=kept(m);
+ if(kp)return{c:'ok',id:'kept'+kp.lost,big:true,a:t(`${m.coil} 저절로 이어졌습니다`,`${m.coil} continued by itself`),q:t(`박스 ${m.cur} · 지금까지 ${nf(m.cnt)}${m.bx.plan?'/'+nf(m.bx.plan):''}장`,`Box ${m.cur} · ${nf(m.cnt)}${m.bx.plan?'/'+nf(m.bx.plan):''} sheets so far`),w:t(`${kp.hm} 장비가 다시 움직여 점심 전 코일 번호를 이어서 보냈습니다.`,`${kp.hm} the line moved again, so the coil number from before lunch was sent.`),b:[{x:t('네, 이 코일이 맞습니다','Yes, this is the coil'),f:()=>{store.set('lvh_kept',kp.lost);draw(true)}},{x:t('다른 코일이면 바꾸기','Another coil? Change'),f:()=>show('select')}]};
  if(!m.plcOk)return{c:'warn',id:'plc',a:t('장비 값이 들어오지 않습니다','No data from the machine'),w:t('장수와 속도가 멈춰 보일 수 있습니다. 장비 전원과 통신을 확인하세요.','Counts may look frozen. Check machine power and network.')};
  const last=m.cur>=m.boxes.length,nb=last?{x:t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`),f:()=>openEnd(m.cur)}:{x:t(`박스 ${jo(m.cur+1,'로')} 넘기기`,`Go to box ${m.cur+1}`),f:()=>tapBox(m.coil,m.cur+1)};
  if(m.left===0)return{c:'warn',id:'full'+m.cur,a:t(`박스 ${m.cur} 계획 장수를 채웠습니다`,`Box ${m.cur} reached its plan`),w:t(`${m.cnt}장 잘림, 계획 ${m.bx.plan}장`,`${m.cnt} cut, plan ${m.bx.plan}`),b:[nb]};
@@ -404,11 +455,11 @@ function frame(){
  const a=D.st&&D.st.tension&&D.st.tension.ageMin;chip('c-ten',a==null?'':a<15?'ok':'warn',a==null?t('텐션 판독 없음','No tension data'):a<15?t('텐션 판독 정상','Tension OK'):t(`텐션 ${a<90?Math.round(a)+'분':Math.round(a/60)+'시간'} 전 값`,`Tension ${a<90?Math.round(a)+' min':Math.round(a/60)+' h'} old`));
  $('clk').textContent=nowHMS().slice(0,5)}
 let TD=null;
-function boxCards(m,k){const many=m.boxes.length>5;return `<div class="boxes${many?' many':''}">`+m.boxes.map((b,i)=>{const n=i+1,dn=m.done.has(n),on=n===m.cur,need=!m.cur&&n===m.next&&!k;
+function boxCards(m,k,id){const many=m.boxes.length>5;return `<div class="boxes${many?' many':''}">`+m.boxes.map((b,i)=>{const n=i+1,dn=m.done.has(n),on=n===m.cur,need=!m.cur&&n===m.next&&!k;
   const c=n===m.cur?m.n[n]||0:need?m.un:m.n[n];
   const tag=on?t('진행 중','Running'):need?t('눌러서 시작','Tap to start'):dn?t('완료','Done'):k?t('누르면 시작','Tap to start'):t('대기','Waiting');
   const q=b.plan==null?(c!=null?nf(c)+t('장 · 나머지',' · rest'):t('나머지','rest')):(c!=null?nf(c)+'/':'')+nf(b.plan)+t('장','');
-  return `<button type="button" class="bx${on?' on':need?' need':dn?' done':''}" data-b="${n}"${k?` data-k="${esc(k)}"`:''}><span class="n num">${n}</span><span class="m num">${b.len&&!many?nf(b.len)+'mm · ':''}<b>${q}</b></span><span class="t">${tag}</span></button>`}).join('')+'</div>'}
+  return `<button type="button" class="bx${on?' on':need?' need':dn?' done':''}" data-b="${n}"${k?` data-k="${esc(k)}" data-i="${id||''}"`:''}><span class="n num">${n}</span><span class="m num">${b.len&&!many?nf(b.len)+'mm · ':''}<b>${q}</b></span><span class="t">${tag}</span></button>`}).join('')+'</div>'}
 function lineSvg(m){
  const u=usual(m),l=load(m),lo=u&&l>20&&(l<u.a-1||l>u.b+1),tn=m.ten,old=!tn||tn.ageMin==null||tn.ageMin>=15,set=D.lastRow&&D.lastRow.c,lb=m.bx&&m.bx.len&&set&&Math.abs(set-m.bx.len)>10;
  const C={ok:['#e9f8f0','#bfe6cf','#17864a'],warn:['#fdf3e6','#f0cf9f','#b35a05'],bad:['#fdecea','#f3b6ad','#cf2f1c'],na:['#f4f6fb','#dbe2ee','#7b879c']};
@@ -430,11 +481,12 @@ function lineSvg(m){
 const hm=s=>{s=((Math.round(s)%86400)+86400)%86400;return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor(s%3600/60)).padStart(2,'0')};
 function vd(m,x){const c=x.c==='idle'||x.c==='ok'&&!m.moving?'idle':x.c;return `<span class="vd ${c==='ok'?'':c}">${c==='bad'?t('조치 필요','Action needed'):c==='warn'?t('확인 필요','Check'):c==='idle'?t('멈춤','Stopped'):t('정상','Normal')}</span>`}
 function headCard(m,x,full){
- const st=m.r.started_at&&String(m.r.started_at).slice(11,16),pc=m.all?Math.min(100,m.sum/m.all*100):null,left=m.all?Math.max(0,m.all-m.sum):null,min=left&&m.cyc?Math.max(1,Math.round(left*m.cyc/60)):null,len=m.boxes[0]&&m.boxes[0].len;
- return `<div class="card chead"><span class="cu">${esc(m.cu)}</span><span class="sp">${esc(m.spec)}${m.kg?' · '+nf(m.kg)+'kg':''} · ${t('코일','Coil')} ${esc(m.coil)}${st?' · '+t('시작 ','started ')+st:''}</span>${m.bi?`<span class="box num">${t('박스','Box')} ${m.bi} / ${m.boxes.length}</span>`:''}${vd(m,x)}
+ const st=m.st?m.st.slice(0,5):m.r.started_at&&String(m.r.started_at).slice(11,16),pc=m.all?Math.min(100,m.sum/m.all*100):null,left=m.all?Math.max(0,m.all-m.sum):null,min=left&&m.cyc?Math.max(1,Math.round(left*m.cyc/60)):null,len=m.boxes[0]&&m.boxes[0].len;
+ return `<div class="card chead"><span class="cu">${esc(m.cu)}</span><span class="sp">${esc(m.spec)}${m.kg?' · '+nf(m.kg)+'kg':''} · ${t('코일','Coil')} ${esc(m.coil)}${st?' · '+t('시작 ','started ')+st:''}</span>${oldOrder(m.r)?`<span class="od num">${t('작업지시','Order')} ${md(m.r.work_date)}</span>`:''}${m.bi?`<span class="box num">${t('박스','Box')} ${m.bi} / ${m.boxes.length}</span>`:''}${vd(m,x)}
  ${full?`<div class="pg num"><span>${pc!=null?Math.round(pc)+'% · ':''}${nf(m.sum)}${m.all?'/'+nf(m.all):''}${t('장',' sheets')}${m.prev?t(` (어제까지 ${nf(m.prev)}장 포함)`,` (incl. ${nf(m.prev)} earlier)`):''}</span><div class="bar"><i class="${pc>=100?'full':''}" style="width:${pc||0}%"></i></div><span>${min?t(`남음 약 ${min}분 · 종료 ${hm(m.now+min*60)}쯤`,`~${min} min left · ends ~${hm(m.now+min*60)}`):left===0?t('계획 장수를 채움','Plan reached'):''}${len&&m.sum?(min||left===0?' · ':'')+nf(m.sum*len/1000)+'m':''}</span></div>`:''}${m.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(m.memo)}</div>`:''}</div>`}
 /* 할 일이 있을 때만 나오는 띠 */
-function strip(x){return x.c==='bad'||x.c==='warn'||x.b?`<div class="cx ${x.c==='bad'?'bad':''}" aria-live="polite"><span>${esc(x.a)}${x.w?`<small>${esc(x.w)}</small>`:''}</span>${(x.b||[]).map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div>`:''}
+function strip(x){if(x.big)return `<div class="lost ${x.c}" role="alert"><div class="a">${esc(x.a)}</div><div class="q">${esc(x.q)}</div><div class="w">${oldOrder(x.od)?`<b>${t('작업지시','Order')} ${md(x.od.work_date)}</b> `:''}${esc(x.w)}</div><div class="b">${x.b.map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div></div>`;
+ return x.c==='bad'||x.c==='warn'||x.b?`<div class="cx ${x.c==='bad'?'bad':''}" aria-live="polite"><span>${esc(x.a)}${x.w?`<small>${esc(x.w)}</small>`:''}</span>${(x.b||[]).map((b,i)=>`<button type="button" class="btn ${i?'l':x.c==='bad'?'r':''}" data-t="${i}">${esc(b.x)}</button>`).join('')}</div>`:''}
 function guide(m){
  const u=usual(m),l=load(m),rs=m.rec&&+m.rec.ss,ss=D.lastRow&&D.lastRow.ss,sp=rs?t(` · 추천 속도 ${f1(rs)}`,` · suggested speed ${f1(rs)}`):'';
  if(!u)return['idle',t('같은 규격의 지난 기록이 없어 비교하지 못합니다','No same-spec history to compare')];
@@ -448,7 +500,7 @@ function vNow(){
  if(!m.r)return (strip(x)||`<div class="cx"><span>${esc(x.a)}</span></div>`)+card({...m,bx:{},ten:D.st&&D.st.tension});
  const ds=D.det.filter(d=>d.coil===m.coil&&verdict(d)!=='ok'),sf=ds.filter(d=>+d.cam===1).length,fl=ds.filter(d=>+d.cam===2&&d.k.real).length,off=!m.insp,g=guide(m);
  const chip=(n,k)=>`<button type="button" class="c ${n?'bad':off?'off':''}" data-go="bad">${k} ${n?t(`의심 ${n}`,`suspect ${n}`):off?t('검사 안 함','off'):t('의심 0','0 suspect')} <small>${t('사진 →','photos →')}</small></button>`;
- return headCard(m,x,true)+strip(x)+`
+ $('view').classList.toggle('now',true);return headCard(m,x,true)+strip(x)+`
  <div class="bs"><div class="bt"><span>📦 ${t('현재 박스','Current box')}</span><small>${t('· 누르면 바로 시작하거나 바뀝니다','· tap to start or switch')}</small>${m.cur?`<button type="button" class="btn g" data-end>${t(`박스 ${m.cur} 완료`,`Finish box ${m.cur}`)}</button>`:''}</div>${boxCards(m)}</div>
  ${card(m)}
  <div class="card nf">${chip(fl,t('평탄도','Flatness'))}${chip(sf,t('흠집','Marks'))}<div class="gd ${g[0]}">🤖 ${esc(g[1])}</div><button type="button" class="am" data-go="set">⚙ ${t('장비 셋팅값 확인 →','Check settings →')}</button></div>`}
@@ -456,6 +508,7 @@ function vNow(){
 function vCount(){
  const m=M,x=TD=todo(m);
  const al=strip(x);
+ if(m.lost&&m.lost.n)return al+`<div class="card cw off"><div class="h"><span>${t('코일 번호 없이 자른 판','Cut without a coil number')}</span><span class="num">${t(`${m.lost.since.slice(0,5)}부터`,`since ${m.lost.since.slice(0,5)}`)}</span></div><div class="z num" style="--d:${nf(m.lost.n).length}"><b>${nf(m.lost.n)}<small>${t('장',m.lost.n===1?'sheet':'sheets')}</small></b></div></div>`;
  if(!m.r)return al+`<div class="empty" style="font-size:2rem">${D.pad?t('진행 중인 작업이 없습니다','No job is running'):t('불러오는 중입니다','Loading')}</div>`;
  const p=m.bx.plan,pc=p?Math.min(100,m.cnt/p*100):0,s=nf(m.cnt),eta=m.left&&m.cyc?Math.max(1,Math.round(m.left*m.cyc/60)):null;
  const un=k=>`<small style="font-size:.5em;color:var(--mut)"> ${k}</small>`;
@@ -467,14 +520,14 @@ function vCount(){
  ${m.boxes.length>1?`<div class="cb num">${m.boxes.map((b,i)=>{const n=i+1,on=n===m.cur,c=on?m.cnt:m.n[n];return `<div class="${on?'on':m.done.has(n)?'done':''}">${t('박스','Box')} ${n} ${on?t('작업 중','running'):m.done.has(n)?t('완료','done'):t('대기','waiting')}<b>${c!=null?nf(c)+' / ':''}${b.plan==null?t('나머지','rest'):nf(b.plan)}</b></div>`}).join('')}</div>`:''}`}
 function vSelect(){
  if(!D.pad)return`<div class="empty">${t('불러오는 중입니다','Loading')}</div>`;
- const a=[...rows()].sort((x,y)=>({'진행중':0,'준비':1}[x.status]??2)-({'진행중':0,'준비':1}[y.status]??2));
+ const rk=x=>x===M.r?0:oldOrder(x)?3:({'준비':1}[x.status]??2),a=[...rows()].sort((x,y)=>rk(x)-rk(y));
  if(!a.length)return`<div class="empty">${t('오늘 레벨링 작업지시가 없습니다.<br>그린ERP에 등록되면 여기에 나타납니다.','No leveling orders today.<br>They appear here once registered in the ERP.')}</div>`;
- return `<div class="hint">${t('자를 박스를 누르면 바로 작업과 AI 검사가 시작됩니다.','Tap a box to start the job and AI inspection right away.')}</div><div class="jobs">`+a.map(r=>{const u=rule(r.process_rule),f=fjob(r.product_name),run=r.status==='진행중',dn=r.status==='완료';
+ return `<div class="hint">${t('자를 박스를 누르면 바로 작업과 AI 검사가 시작됩니다.','Tap a box to start the job and AI inspection right away.')}</div><div class="jobs">`+a.map(r=>{const u=rule(r.process_rule),f=fjob(r.product_name),run=M.r?r===M.r:false,twin=rows().filter(x=>x.product_name===r.product_name).length>1,dn=r.status==='완료';
   const bm={boxes:u.boxes.length?u.boxes:[{len:null,plan:null}],done:doneOf(r),n:run?M.n:{},cur:run?M.cur:null,next:null};
-  return `<div class="job ${run?'run':dn?'done':''}"><div class="c">${esc(r.company_name)}<span>${run?t('진행 중','Running'):dn?t('완료','Done'):t('준비','Ready')}</span></div><div class="s">${esc(r.specification)}${f&&f.kg?' · '+nf(f.kg)+'kg':''} · ${t('코일','Coil')} ${esc(r.product_name)}</div>${u.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(u.memo)}</div>`:''}${boxCards(bm,r.product_name)}${run?`<button type="button" class="btn" data-open>${t('현재 상태 보기 →','Open status →')}</button>`:''}</div>`}).join('')+'</div>'}
+  return `<div class="job ${run?'run':dn?'done':''}"><div class="c">${esc(r.company_name)}<span>${run?t('진행 중','Running'):dn?t('완료','Done'):t('준비','Ready')}</span></div>${twin||oldOrder(r)?`<div class="${oldOrder(r)?'od':'od now'}">${t('작업지시','Order')} ${md(r.work_date)}${r.work_date===today()?t(' (오늘)',' (today)'):t(' (지난 지시)',' (old)')}</div>`:''}<div class="s">${esc(r.specification)}${f&&f.kg?' · '+nf(f.kg)+'kg':''} · ${t('코일','Coil')} ${esc(r.product_name)}</div>${u.memo?`<div class="memo">${t('지시서 메모','Order note')}: ${esc(u.memo)}</div>`:''}${boxCards(bm,r.product_name,r.id)}${run?`<button type="button" class="btn" data-open>${t('현재 상태 보기 →','Open status →')}</button>`:''}</div>`}).join('')+'</div>'}
 /* 설정값 비교: 지시(작업지시서) 또는 추천(같은 규격 잘 된 작업 평균) 대 지금 장비 */
 function checks(c,box){
- const r=row(c),u=r?rule(r.process_rule):{boxes:[]},b=u.boxes[box-1]||{},ma=(D.st&&D.st.machine)||{},L=D.lastRow,rc=(D.rec[c]&&D.rec[c].rec)||{},tn=D.st&&D.st.tension,o=[];
+ const r=M.r&&M.r.product_name===c?M.r:row(c),u=r?rule(r.process_rule):{boxes:[]},b=u.boxes[box-1]||{},ma=(D.st&&D.st.machine)||{},L=D.lastRow,rc=(D.rec[c]&&D.rec[c].rec)||{},tn=D.st&&D.st.tension,o=[];
  const add=(k,want,src,have,un,tol,hard)=>{let j='na';if(want!=null&&have!=null&&isFinite(want)&&isFinite(have))j=Math.abs(have-want)<=tol?'ok':hard?'no':'mid';o.push({k,want,src,have,un,j,d:have-want})};
  add(t('절단 길이','Cut length'),b.len,t('작업지시','order'),L?Math.round(L.c):null,'mm',10,true);
  add(t('텐션 장치 두께','Tension unit thickness'),r?Math.round(parseFloat(r.specification)*1000):null,t('작업지시','order'),tn&&tn.ageMin<15?tn.thkUm:null,'µm',60,true);
@@ -558,19 +611,23 @@ function vPast(){
  <div class="card tw"><div class="ct">${t('박스별 설정','Settings by box')}</div><table><thead><tr><th>${t('박스','Box')}</th><th>${t('절단 길이','Cut length')}</th><th>${t('장수','Sheets')}</th><th>${t('속도 설정','Speed set')}</th><th>${t('부하','Load')}</th><th>${t('1장 시간','Per sheet')}</th><th>${t('가속/감속','Acc/Dec')}</th></tr></thead><tbody>${(j.boxes||[]).map(b=>`<tr class="num"><td><b>${b.i}</b></td><td>${nf(b.len)}mm</td><td>${nf(b.plc)}${b.plan?' / '+nf(b.plan):''}</td><td>${f1(b.ss)}</td><td>${f1(b.ld)}%</td><td>${f1(b.cyc)}${t('초','s')}</td><td>${f1(b.acc)} / ${f1(b.dec)}</td></tr>`).join('')}</tbody></table></div>`}
 const rd=n=>[[t('위치','Position'),nf(CUR)+'m'],[t('시각','Time'),n.hm],[t('박스','Box'),n.bx?n.bx.i:'—'],[t('부하','Load'),f1(n.ld)+'%'],[t('속도','Speed'),f1(n.sp)],[t('텐션','Tension'),n.tn==null?'—':f1(n.tn)+'%']].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('');
 
-let LAST='';
+let LAST='',ASKED=null;
+/* 점심에 장비를 껐다 켠 뒤 놓치지 않게: '이어서 할까요?'가 새로 생기면 다른 탭을 보고 있어도 한 번은 '현재 상태'로 바꿔 크게 보여 준다(작업을 고르는 중이면 그대로) */
+function bringAsk(){const o=M.lost,j=jobSegs().pop(),k=o||M.r&&M.cur&&M.insp&&kept(M)||(M.r&&M.cur&&D.segs&&!M.insp&&/WATCHDOG/.test(M.why))?(j?j.coil+j.s:'-'):null;
+ if(k&&k!==ASKED&&!POP&&!['now','count','select'].includes(VIEW))VIEW='now';ASKED=k}
 function draw(force){
- M=model();frame();const h={now:vNow,count:vCount,select:vSelect,set:vSet,trend:vTrend,bad:vBad,past:vPast}[VIEW]();
+ M=model();bringAsk();frame();$('view').classList.remove('now');let h={now:vNow,count:vCount,select:vSelect,set:vSet,trend:vTrend,bad:vBad,past:vPast}[VIEW]();
+ if(M.lost&&VIEW!=='now'&&VIEW!=='count'){TD=todo(M);h=`<div class="cx bad" role="alert"><span>${esc(TD.a)}<small>${esc(TD.q||TD.w||'')}</small></span>${TD.b?`<button type="button" class="btn r" data-t="0">${esc(TD.b[0].x)}</button>`:''}</div>`+h}
  if(!force&&h===LAST)return;                       // 달라진 것이 없으면 다시 그리지 않음(누르는 중 화면이 바뀌지 않게)
  if(!force&&VIEW==='past'&&document.activeElement&&document.activeElement.id==='pday')return;
  const v=$('view'),sc=[v.scrollTop,...[...v.querySelectorAll('.spl>*')].map(e=>e.scrollTop)],img=v.querySelector('.ph img'),src=img&&img.getAttribute('src');
  v.innerHTML=h;LAST=h;v.scrollTop=sc[0];v.querySelectorAll('.spl>*').forEach((e,i)=>e.scrollTop=sc[i+1]||0);
  const ni=v.querySelector('.ph img');if(ni){if(img&&src===ni.getAttribute('src'))ni.replaceWith(img);else ni.onerror=()=>{ni.parentNode.textContent=t('사진을 불러오지 못했습니다','Photo not available')}}
- if(VIEW==='now'||VIEW==='count')alarm()}
+ if(VIEW==='now'||VIEW==='count'||M.lost)alarm()}
 /* 알림음: 새로 생긴 '빨강' 할 일과 박스 채움에 한 번 */
 let AID=null,AC=null;
 function beep(){if(!SOUND||!AC)return;[0,.28,.56].forEach(d=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;o.connect(g);g.connect(AC.destination);const s=AC.currentTime+d;g.gain.setValueAtTime(.35,s);g.gain.exponentialRampToValueAtTime(.001,s+.22);o.start(s);o.stop(s+.24)})}
-function alarm(){const x=TD||{},id=x.id&&(x.c==='bad'||/^(full|det)/.test(x.id))?x.id:null;if(id&&id!==AID)beep();AID=id}
+function alarm(){const x=TD||{},id=x.id&&(x.c==='bad'||/^(full|det|ask)/.test(x.id))?x.id:null;if(id&&id!==AID)beep();AID=id}
 function toast(x){const e=$('toast');e.textContent=x;e.hidden=false;clearTimeout(toast.k);toast.k=setTimeout(()=>e.hidden=true,3500)}
 
 /* ── 창: 시작 · 완료 ── */
@@ -580,24 +637,28 @@ function close(){if(POP&&POP.busy)return;POP=null;$('ov').hidden=true;draw(true)
 const head=(a,b,x=true)=>`<div class="hd"><div><b>${a}</b><small>${esc(b)}</small></div>${x?`<button type="button" data-x aria-label="${t('닫기','Close')}">✕</button>`:''}</div>`;
 /* 박스를 한 번 누르면 바로 시작(다른 박스가 작업 중이면 그 박스를 끝내고 넘김 = 한줌 PAD 박스전환).
    되돌리기 어려운 세 경우에만 한 번 더 묻는다. */
-function tapBox(c,n){
- const r=row(c);if(!r)return;const m=model(),same=m.coil===c,o=m.r&&!same?m.r:null,sw=same&&m.cur&&m.cur!==n,ask=[];
- if(same&&m.cur===n){if(D.segs&&!m.insp)return runStart(c,n);show('now');return toast(t('지금 작업 중인 박스입니다','This box is running'))}
+function tapBox(c,n,id){
+ const m=model(),r=row(c,id||(m.coil===c&&m.r.id));if(!r)return;const same=m.coil===c&&m.r===r,o=m.r&&!same?m.r:null,sw=same&&m.cur&&m.cur!==n,ask=[];
+ if(same&&m.cur===n){if(D.segs&&!m.insp)return runStart(c,n,r.id);show('now');return toast(t('지금 작업 중인 박스입니다','This box is running'))}
  if(sw&&m.bx.plan&&m.cnt<m.bx.plan*.9)ask.push(t(`박스 ${jo(m.cur,'이')} 아직 ${nf(m.cnt)}장입니다. 계획은 ${nf(m.bx.plan)}장입니다. 넘기면 박스 ${jo(m.cur,'은')} 완료됩니다.`,`Box ${m.cur} has only ${nf(m.cnt)} of ${nf(m.bx.plan)} sheets. It will be marked done.`));
  if(doneOf(r).has(n))ask.push(t(`박스 ${jo(n,'은')} 이미 완료한 박스입니다.`,`Box ${n} is already done.`));
  if(o)ask.push(t(`지금 진행 중인 ${o.company_name} ${o.product_name} 작업은 완료로 바뀝니다.`,`The running job ${o.product_name} will be marked done.`));
- const go=()=>sw?run({c,b:n,title:t(`박스 ${jo(n,'로')} 넘기는 중`,`Going to box ${n}`),body:{action:'switch',coil:c,from:m.cur,to:n}}):runStart(c,n);
+ if(oldOrder(r)&&!same)ask.push(t(`오늘 작업지시가 아니라 ${md(r.work_date)} 지시입니다.`,`This order is from ${md(r.work_date)}, not today.`));
+ const go=()=>sw?run({c,b:n,id:r.id,title:t(`박스 ${jo(n,'로')} 넘기는 중`,`Going to box ${n}`),body:{action:'switch',coil:c,id:r.id,from:m.cur,to:n}}):runStart(c,n,r.id);
  if(!ask.length)return go();
- POP={k:'ask',go};pop(head(t(`박스 ${jo(n,'을')} 시작할까요?`,`Start box ${n}?`),r.company_name+' · '+c)+`<div class="bd">${ask.map(x=>`<div class="note bad">${esc(x)}</div>`).join('')}<div class="act"><button type="button" class="btn" data-yes>${t(`박스 ${n} 시작`,`Start box ${n}`)}</button><button type="button" class="btn l" data-x>${t('취소','Cancel')}</button></div></div>`)}
+ POP={k:'ask',go};pop(head(t(`박스 ${jo(n,'을')} 시작할까요?`,`Start box ${n}?`),r.company_name+' · '+c+' · '+t('작업지시 ','order ')+md(r.work_date))+`<div class="bd">${ask.map(x=>`<div class="note bad">${esc(x)}</div>`).join('')}<div class="act"><button type="button" class="btn" data-yes>${t(`박스 ${n} 시작`,`Start box ${n}`)}</button><button type="button" class="btn l" data-x>${t('취소','Cancel')}</button></div></div>`)}
 /* 시작 요청 → 한줌에 실제로 반영됐는지 3가지를 읽어서 확인한 다음에만 '시작됐습니다'라고 한다 */
-function runStart(c,b){return run({c,b,title:t(`박스 ${b} 시작`,`Start box ${b}`),body:{action:'start',coil:c,box:b}})}
+function runStart(c,b,id,title){const r=row(c,id);return run({c,b,id:r&&r.id,title:title||t(`박스 ${b} 시작`,`Start box ${b}`),body:{action:'start',coil:c,box:b,...(r?{id:r.id}:{})}})}
+/* 직전 코일 이어서 하기: 작업자가 눌렀을 때만. 목록에 지시가 없으면(어제 지시 등) 잘못된 지시로 시작하지 않게 작업 고르기로 보낸다 */
+function resume(o){const r=o.row||row(o.coil);if(!r){show('select');return toast(t('오늘 목록에 이 코일의 작업지시가 없습니다. 작업을 골라 주세요.','This coil is not in today\'s orders. Choose a job.'))}
+ runStart(o.coil,o.box,r.id,t(`${o.coil} 박스 ${o.box} 이어서 하는 중`,`Continuing ${o.coil} box ${o.box}`))}
 async function run(o){
  POP={k:'run',busy:true,...o,s:[0,0,0],err:null};drawRun();const P=POP;
  let r=null,t0=0;
  post(o.body).catch(()=>({ok:false,error:t('인터넷 연결 실패','network error')})).then(x=>{r=x;t0=Date.now();
   if(!r.ok)P.err=r.error||t('한줌 서버가 응답하지 않습니다','the Hanjum server did not respond')});
  while(!r||Date.now()-t0<(r.ok?30000:5000)){ // 요청이 실패로 와도 실제로는 된 경우가 있어 몇 초 더 읽어 본다
-  await Promise.all([pullPad(),pullSeg()]);const q=row(o.c),g=D.pad&&D.pad.ing,s=openSeg();
+  await Promise.all([pullPad(),pullSeg()]);const q=row(o.c,o.id),g=D.pad&&D.pad.ing,s=openSeg();
   P.s=[q&&q.status==='진행중'?1:0,g&&g.coil===o.c&&+g.box===o.b?1:0,s&&s.coil===o.c&&+s.box===o.b?1:0];drawRun();
   if(P.s.every(Boolean))break;await new Promise(k=>setTimeout(k,2000))}
  P.busy=false;P.end=true;drawRun();
@@ -606,7 +667,7 @@ function drawRun(){const P=POP;if(!P||P.k!=='run')return;const ok=P.s.every(Bool
  pop(head(ok?t(`박스 ${P.b} 시작됐습니다`,`Box ${P.b} started`):P.title,row(P.c)?row(P.c).company_name+' · '+P.c:P.c,!P.busy)+`<div class="bd"><ul class="steps">${n.map((x,i)=>`<li class="${P.s[i]?'ok':P.end?'no':i===w?'wait':''}">${x}</li>`).join('')}</ul>
  ${P.end&&!ok?`<div class="note bad">${P.s[0]&&P.s[1]?t('작업은 시작됐지만 카메라 검사가 켜지지 않았습니다. 다시 눌러 주세요. 계속 안 되면 카메라 전원을 확인하세요.','The job started but inspection did not turn on. Try again. If it keeps failing, check camera power.'):t('시작되지 않았습니다. 다시 눌러 주세요.','It did not start. Try again.')}${P.err?' ('+esc(P.err)+')':''}</div><div class="act"><button type="button" class="btn" data-retry>${t('다시 시도','Try again')}</button><button type="button" class="btn l" data-x>${t('닫기','Close')}</button></div>`:''}${P.busy?`<div style="color:var(--sec);font-size:1.15rem">${t('카메라가 켜지는 데 30초까지 걸릴 수 있습니다.','Cameras can take up to 30 seconds.')}</div>`:''}</div>`)}
 /* 박스 끝내기: to 가 있으면 다음 박스로 넘김 */
-function openEnd(b){const m=M;if(!m.r||m.cur!==b){toast(t('지금 작업 중인 박스가 아닙니다','This box is not running'));return}POP={k:'end',c:m.coil,b,n:m.cnt,mc:m.cnt,plan:m.bx.plan,all:m.boxes.length};drawEnd()}
+function openEnd(b){const m=M;if(!m.r||m.cur!==b){toast(t('지금 작업 중인 박스가 아닙니다','This box is not running'));return}POP={k:'end',c:m.coil,id:m.r.id,b,n:m.cnt,mc:m.cnt,plan:m.bx.plan,all:m.boxes.length};drawEnd()}
 function drawEnd(){const P=POP,short=P.plan&&P.n<P.plan*.9;
  pop(head(t(`박스 ${P.b} 완료`,`Finish box ${P.b}`),row(P.c)?row(P.c).company_name+' · '+P.c:P.c)+`<div class="bd"><div class="ct" style="margin:0">${t('박스에 넣은 장수가 맞나요?','Is this the number of sheets packed?')} <small>${t(`장비가 센 장수 ${nf(P.mc)}장`,`Machine counted ${nf(P.mc)}`)}${P.plan?t(`, 계획 ${nf(P.plan)}장`,`, plan ${nf(P.plan)}`):''}</small></div>
  <div class="stepn"><button type="button" data-n="-10">−10</button><button type="button" data-n="-1">−1</button><output class="num">${P.n}</output><button type="button" data-n="1">+1</button><button type="button" data-n="10">+10</button></div>
@@ -614,9 +675,9 @@ function drawEnd(){const P=POP,short=P.plan&&P.n<P.plan*.9;
  <div class="act"><button type="button" class="btn ${short?'r':'g'}" data-end2>${short?t('그래도 완료','Finish anyway'):t(`박스 ${P.b} 완료`,`Finish box ${P.b}`)}</button><button type="button" class="btn l" data-x>${t('취소','Cancel')}</button></div></div>`)}
 async function doEnd(){const P=POP,cnt={count:P.n,plc:P.mc,plan:P.plan};
  P.busy=true;$('pop').querySelectorAll('button').forEach(b=>b.disabled=true);$('pop').querySelector('[data-end2]').textContent=t('처리 중','Working');
- let r;try{r=await post({action:'complete',coil:P.c,box:P.b,...cnt})}catch(e){r={ok:false,error:t('인터넷 연결 실패','network error')}}
+ let r;try{r=await post({action:'complete',coil:P.c,id:P.id,box:P.b,...cnt})}catch(e){r={ok:false,error:t('인터넷 연결 실패','network error')}}
  await Promise.all([pullPad(),pullSeg()]);P.busy=false;
- const q=row(P.c),dn=q&&String(q.completed_boxes||'').split(',').map(Number).includes(P.b);
+ const q=row(P.c,P.id),dn=q&&String(q.completed_boxes||'').split(',').map(Number).includes(P.b);
  if(!r.ok&&!dn){drawEnd();toast(t('완료되지 않았습니다. 다시 눌러 주세요. ','Not finished. Try again. ')+(r.error||''));return}
  close();show('now');toast(t(`박스 ${P.b} 완료, ${P.n}장`,`Box ${P.b} done, ${P.n} sheets`))}
 
@@ -630,13 +691,13 @@ document.addEventListener('click',async e=>{
  if(e.target===$('ov')||q('[data-x]'))return close();
  if(POP){
   if(POP.k==='ask'&&q('[data-yes]')){const g=POP.go;POP=null;return g()}
-  if(POP.k==='run'&&q('[data-retry]')){const P=POP;return P.s[0]&&P.s[1]?runStart(P.c,P.b):run({c:P.c,b:P.b,title:P.title,body:P.body})}
+  if(POP.k==='run'&&q('[data-retry]')){const P=POP;return P.s[0]&&P.s[1]?runStart(P.c,P.b,P.id):run({c:P.c,b:P.b,id:P.id,title:P.title,body:P.body})}
   if(POP.k==='end'){if(b=q('[data-n]')){POP.n=Math.max(0,POP.n+ +b.dataset.n);return drawEnd()}if(q('[data-end2]'))return doEnd()}
   return}
  if(b=q('[data-t]'))return TD&&TD.b&&TD.b[+b.dataset.t].f();
  if(b=q('[data-go]'))return show(b.dataset.go);
  if(q('[data-end]'))return M.cur&&openEnd(M.cur);
- if(b=q('.bx[data-b]')){return tapBox(b.dataset.k||M.coil,+b.dataset.b)}
+ if(b=q('.bx[data-b]')){return tapBox(b.dataset.k||M.coil,+b.dataset.b,+b.dataset.i||null)}
  if(q('[data-open]'))return show('now');
  if(b=q('[data-f]')){FIL=b.dataset.f;SEL=null;return draw(true)}
  if(b=q('[data-tt]')){TT=b.dataset.tt;return draw(true)}
@@ -654,9 +715,9 @@ document.addEventListener('input',e=>{if(e.target.id==='rng'){CUR=+e.target.valu
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&POP)close();if(e.key==='Enter'&&e.target.matches('tr.go'))e.target.click()});
 
 /* ── 갱신: PLC 5초 · 작업/검사 10초 · 전체 상태 30초 · 검출 15초. 화면이 가려지면 쉼 ── */
-const every=(f,s)=>{let run=false;const go=async()=>{if(document.hidden||run)return;run=true;try{await f()}finally{run=false}if(!POP&&!(VIEW==='past'&&PD))draw();else{M=model();frame()}};go();setInterval(go,s*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()})};
+const every=(f,s)=>{let run=false;const go=async()=>{if(document.hidden||run)return;run=true;try{await f()}finally{run=false}if(!POP&&(!(VIEW==='past'&&PD)||model().lost))draw();else{M=model();frame()}};go();setInterval(go,s*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)go()})};
 draw(true);
-every(pullPlc,5);every(async()=>{await Promise.all([pullPad(),pullSeg()]);const m=model();if(m.coil){pullRec(m.coil,m.bx.len);pullPrev(m.coil)}},10);every(pullDet,15);every(pullState,30);
+every(pullPlc,5);every(async()=>{await Promise.all([pullPad(),pullSeg()]);const m=model();if(m.coil){pullRec(m.coil,m.bx.len);pullPrev(m.coil)}},10);every(pullDet,15);every(pullKeep,10);every(pullState,30);
 let WL=null;const wake=async()=>{try{if(!document.hidden&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen')}catch(e){}};wake();document.addEventListener('visibilitychange',wake);
 </script>
 </body>
