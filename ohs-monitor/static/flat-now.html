@@ -385,11 +385,14 @@ function cov(){const P=(S.map?S.map.plates:[]).slice().sort((a,b)=>a.i-b.i);if(!
   $('cov').innerHTML=[...by.entries()].map(([b,ps])=>{const m=ps.filter(meas).length,l=ps.filter(p=>p.trust===1).length,z=ps.length-m-l;
     return `<div class="br"><span class="bl"><b>박스 ${esc(b)}</b> · ${ps.length}장 <span style="color:${m===ps.length?'#5fe39a':m===0?'#ff7a5c':'#ffc35c'}">측정 ${m}</span>${l?' · 부족 '+l:''}${z?' · 없음 '+z:''}</span><span class="cs">`+
       ps.map((p,k)=>`<button class="c cl-${cls(p)}${p.i===S.i?' cur':''}" data-i="${p.i}" title="${esc(plab(p.i))} · ${esc(String(p.t||'').slice(11,19))} · ${!p.trust?'레이저 없음':p.trust===1?'측정 부족':pv(p).w}"></button>`).join('')+'</span></div>';}).join('');}
+/* 12/24: '불량 1장'만 보이면 나머지가 괜찮은 것으로 읽힘 → 불량·주의·측정 부족·레이저 없음·옆 끝 못 읽음 장수를 함께 보여 줌 */
+function fsum(P){const ng=P.filter(isNg).length,w=P.filter(p=>meas(p)&&p.lv===2).length,lo=P.filter(p=>p.trust===1&&!isNg(p)).length,no=P.filter(p=>!p.trust).length,ed=P.filter(p=>p.trust&&p.edge&&!isNg(p)).length;
+  return `<span style="color:var(--ink2)">· 불량 <b style="color:${KC.ng}">${fmt(ng)}</b> · 주의 <b style="color:${KC.warn}">${fmt(w)}</b> · 측정 부족 <b>${fmt(lo)}</b> · 레이저 없음 <b>${fmt(no)}</b>${ed?` · <b style="color:${KC.warn}">옆 끝을 못 읽은 판 ${fmt(ed)}장</b>(옆 끝 웨이브는 안 보일 수 있음)`:''}</span>`;}
 function strip(){const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='miss'?!meas(p):S.filter==='all'?meas(p):isNg(p));cov();
   const list=S.filter!=='bad'?ps:ps.slice().sort((a,b)=>b.i-a.i);
   $('fTitle').textContent=S.filter==='miss'?'이 코일 측정 안 된 판 (레이저 없음·부족)':S.filter==='all'?'이 코일 측정된 판':'이 코일 불량 판 (많이 휨)';
   const P0=S.map?S.map.plates:[],nj=P0.filter(p=>p.trust===2).length;
-  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 <span style="color:var(--ink3)">· 측정 못 한 판 ${fmt(P0.length-nj)}장${S.filter==='bad'?' (이 중 불량으로 본 판 '+fmt(list.filter(p=>!meas(p)).length)+'장)':''}</span>`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
+  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 ${S.filter==='bad'?fsum(P0):`<span style="color:var(--ink3)">· 측정 못 한 판 ${fmt(P0.length-nj)}장</span>`}`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
   if(!list.length){const P=S.map?S.map.plates:[],nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;
     $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?(S.filter==='miss'?'측정 안 된 판이 없습니다 — 모두 측정됨':S.filter==='all'?'측정된 판이 없습니다':'불량 판이 없습니다'):'—'}</div>`;return;}
   const shown=list.slice(0,S.filter!=='bad'?400:120);
