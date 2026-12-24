@@ -764,6 +764,57 @@ def _drop_mixed(P, gaps, info, slopes, near=0.45, thr=0.8):
     return [p for i, p in enumerate(Q) if i not in bad], len(P) - len(Q) + len(bad)
 
 
+BELT_ROUND_S = 10.5     # 컨베이어 벨트 한 바퀴(초). 12/24 녹화 97번 중 95번이 10.2~10.9초 간격
+
+
+def _belt_lump(P, Pbelt, slopes):
+    """벨트의 볼록한 곳(이음·덧댄 테이프)이 레이저 밑을 지날 때 판 옆이 들려 휜 것처럼 보이는 장면 빼기.
+    12/24 FPH14807C02: 현장은 '좋다'인데 59장 중 28장이 휜 판으로 나옴 → 들림이 판 자르는 간격(8~12초로 들쭉날쭉)이 아니라 정확히 벨트
+    한 바퀴마다, 판이 없는 빈 벨트에서도 같은 때에 나옴 = 판이 아니라 벨트. 같은 쪽 들림이 한 바퀴 앞이나 뒤에도 있을 때만 뺌
+    (판에만 있는 들림·계속 이어지는 웨이브는 남음). 반환: (남은 단면, 뺀 수, 벨트가 볼록했던 때 수)"""
+    if len(P) < 60:
+        return P, 0, 0
+    per = _env_f("OHS_BELT_ROUND_S", BELT_ROUND_S)
+    n = len(P[0][4])
+    sides = ((range(2, 7), 1.0), (range(n - 7, n - 2), 0.45))
+    seq = []
+    for q, isb in ((P, False), (_untilt(Pbelt, slopes) if len(Pbelt) >= 30 else [], True)):
+        if not q:
+            continue
+        e = [[_med([p[4][j] for j in js]) for p in q] for js, _ in sides]
+        m = [_med(v) for v in e]
+        seq += [(p[0], e[0][i] - m[0], e[1][i] - m[1], isb) for i, p in enumerate(q)]
+    seq.sort()
+    cut, cnt = [], 0
+    for sd, (_, thr) in enumerate(sides):
+        ev = []                                   # [시작, 끝, 가장 높은 값]
+        for r in seq:
+            if r[1 + sd] > thr:
+                if ev and r[0] - ev[-1][1] <= 1.0:
+                    ev[-1][1], ev[-1][2] = r[0], max(ev[-1][2], r[1 + sd])
+                else:
+                    ev.append([r[0], r[0], r[1 + sd]])
+        # 혼자 떨어진 짧은 들림만 봄: 가까이(4초 안) 이어 나오면 판이 멈춰 있거나 판 자체의 웨이브(12/23 G26L170025B 9번째)라 건드리지 않음
+        ev = [e for i, e in enumerate(ev) if e[1] - e[0] <= 2.5 and (i == 0 or e[0] - ev[i - 1][1] > 4)
+              and (i == len(ev) - 1 or ev[i + 1][0] - e[1] > 4)]
+        mid = [(e[0] + e[1]) / 2 for e in ev]
+        for i, e in enumerate(ev):
+            if any(abs(abs(mid[i] - m) - k * per) <= 0.3 + 0.2 * k for m in mid[max(0, i - 3):i + 4] for k in (1, 2)):
+                cnt += 1
+                cut.append((e[0] - 0.2, e[1] + 0.2))
+    if not cut:
+        return P, 0, 0
+    cut.sort()
+    st = [c[0] for c in cut]
+    far = []
+    hi = -1e18
+    for c in cut:
+        hi = max(hi, c[1])
+        far.append(hi)
+    out = [p for p in P if not (lambda k: k >= 0 and p[0] <= far[k])(bisect.bisect_right(st, p[0]) - 1)]
+    return out, len(P) - len(out), cnt
+
+
 def _despike(P, thr=0.6, gap=1.0):
     """한 장면에만 튄 칸 없애기(시간 방향 3장 중앙값). 철판 굴곡은 길이 방향 수백 mm라 연속 여러 장면에 이어서 보이는데,
     레이저 선이 반사·흐림으로 한 장면만 1~3px 튀는 경우(12/22 녹화)가 판정 최대값을 만들던 것을 막음."""
@@ -887,7 +938,9 @@ def _coil_calc(coil, day, live=False):
     P, gaps, binfo = _belt_split(Pall, kinds, (erp or {}).get("wd")) if cam_mm < 0 else (Pall, [], None)
     if binfo and str(binfo.get("by", "")) == "er":
         slopes = C["prof"].tilts(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "tilts") else {}
+        keep = {p[0] for p in P}
         P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
+        P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes)
     Pplate = P
     ga = gap_anchor(tr, gaps, cam_mm) if gaps else None
     if ga and ga[2] and not _env_f("OHS_CONV_MM_S", 0):
