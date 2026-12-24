@@ -13,6 +13,9 @@ import json
 import threading
 import time
 import urllib.request
+from bisect import bisect_right
+
+import surfcls as SC
 
 PATCH = {"ver": "v1.0", "at": "2026-12-21", "note": "레벨링 라인 현황 첫 판"}
 C = {}
@@ -101,10 +104,103 @@ def _cuts(rows):
     return out
 
 
+class _NotPlate:
+    """표면 '결함' 사진이 빈 벨트·벨트 테이프인지 확인한 결과(surfcls). 새 검출만 사진을 1장씩 받아 확인하고 파일에 남김.
+    한줌 기록(detection_alert)은 읽기만 하고 바꾸지 않음."""
+
+    def __init__(self, vision, path):
+        self.vision, self.path = vision, path
+        self.lock, self.wake = threading.Lock(), threading.Event()
+        self.res, self.todo, self.fail, self.th = {}, [], {}, None
+        try:
+            d = json.loads(path.read_text(encoding="utf-8"))
+            if d.get("ver") == SC.VER:
+                self.res = d["res"]
+        except (OSError, ValueError, KeyError):
+            pass
+
+    def look(self, day, rows):
+        """{id: 'belt'|'tape'|''}. 아직 확인 못 한 것은 빠져 있고, 뒤에서 확인하도록 맡겨 둠."""
+        with self.lock:
+            known = {r["id"]: self.res[str(r["id"])][1] for r in rows if str(r["id"]) in self.res}
+            queued = {t[0] for t in self.todo}
+            new = [(r["id"], day, r["roi"]) for r in rows if r["id"] not in known and r["id"] not in queued
+                   and self.fail.get(r["id"], (0, 0))[1] < time.time()]
+            self.todo[:0] = reversed(new)          # 방금 본 날짜·최신 것부터
+            if self.todo and self.th is None:
+                self.th = threading.Thread(target=self._run, name="surf-not-plate", daemon=True)
+                self.th.start()
+        if new:
+            self.wake.set()
+        return known
+
+    def pending(self, day):
+        """지금 확인을 기다리는 수(사진을 못 받아 나중으로 미룬 것은 뺌)."""
+        with self.lock:
+            return sum(1 for t in self.todo if t[1] == day)
+
+    def days(self):
+        """{날짜: (확인한 수, 그중 철판 아님)}"""
+        out = {}
+        with self.lock:
+            for d, v in self.res.values():
+                n = out.setdefault(d, [0, 0])
+                n[0] += 1
+                n[1] += bool(v)
+        return out
+
+    def _run(self):
+        while True:
+            with self.lock:
+                job = self.todo[0] if self.todo else None
+            if job is None:
+                self.wake.wait()
+                self.wake.clear()
+                continue
+            did, day, roi = job
+            val = None
+            try:
+                req = urllib.request.Request(f"{self.vision}/api/leveling/detections/{int(did)}/image", headers={"User-Agent": "ohs-monitor"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    val = SC.classify(r.read(), roi) or ""
+            except Exception:  # noqa: BLE001  (사진을 못 받으면 '결함 의심'에 그대로 두고 5분·10분·… 뒤 다시)
+                pass
+            with self.lock:
+                self.todo = [t for t in self.todo if t[0] != did]
+                if val is None:
+                    n = self.fail.get(did, (0, 0))[0] + 1
+                    self.fail[did] = (n, time.time() + min(6 * 3600, 300 * n))
+                else:
+                    self.fail.pop(did, None)
+                    self.res[str(did)] = [day, val]
+                    data = json.dumps({"ver": SC.VER, "res": self.res}, separators=(",", ":"))
+            if val is not None:
+                try:
+                    self.path.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = self.path.with_suffix(".tmp")
+                    tmp.write_text(data, encoding="utf-8")
+                    tmp.replace(self.path)
+                except OSError:
+                    pass
+            time.sleep(0.2)
+
+
+def _cut_times(day):
+    """코일별 절단 시각(이송 위치가 100mm 넘게 줄어든 줄, 화면 cutsFrom 과 같은 규칙)."""
+    i_ts, i_c, i_mv = KEYS.index("ts"), KEYS.index("c"), KEYS.index("mov")
+    out, prev = {}, None
+    for r in _buf(day)["rows"]:
+        if prev is not None and prev[i_mv] is not None and r[i_mv] is not None and prev[i_mv] - r[i_mv] > 100:
+            out.setdefault(r[i_c] or prev[i_c], []).append(r[i_ts])
+        prev = r
+    return out
+
+
 def register(app, ctx):
     from fastapi import Request
     from fastapi.responses import FileResponse
     C.update(ctx)
+    np_store = _NotPlate(ctx["vision"], ctx["data"] / "surf_not_plate.json")
     send, j = ctx["send"], ctx["json"]
 
     @app.get("/leveling-line")
@@ -213,7 +309,9 @@ def register(app, ctx):
     @app.get("/api/lv/surf")
     def lv_surf(request: Request, date: str = None):
         """표면 AI 카메라(detection_alert camera_id=1) 검출 — 그날. 같은 종류가 4초 안에 이어지면 1건(점수 가장 높은 장면).
-        AI 검출 = 의심(사람 확인 전). human_label이 있으면 사람 확인 결과. 오늘 15초, 지난 날 1시간 캐시."""
+        AI 검출 = 의심(사람 확인 전). human_label이 있으면 사람 확인 결과. 오늘 15초, 지난 날 1시간 캐시.
+        np = 철판 아님(belt 빈 벨트 / tape 벨트 테이프, 우리 확인 surfcls), chk 0 = 사진 확인 중.
+        cut = 그 시각까지 이 코일에서 실제로 자른 장수(PLC). 한줌 plate_seq(q)는 약 40초마다 오르는 조각 번호라 장수가 아님."""
         day = ctx["safe_day"](date)
 
         def f():
@@ -245,20 +343,30 @@ def register(app, ctx):
                 o.pop("_l", None)
             return {"day": day, "raw": len(rows), "rows": out}
         try:
-            return send(request, C["cached"]("lv:surf:" + day, 15 if day == _today() else 3600, f))
+            base = C["cached"]("lv:surf:" + day, 15 if day == _today() else 3600, f)
+            dfs = [o for o in base["rows"] if o["k"] == "DEFECT"]
+            known = np_store.look(day, dfs)
+            try:
+                cuts = _cut_times(day)
+            except Exception:  # noqa: BLE001  (장비 기록을 못 읽어도 검출은 보여 줌)
+                cuts = None
+            rows = [dict(o, np=known.get(o["id"]) or None, chk=int(o["k"] != "DEFECT" or o["id"] in known),
+                         cut=None if cuts is None else bisect_right(cuts.get(o["c"], []), o["ts"])) for o in base["rows"]]
+            return send(request, dict(base, rows=rows, pend=np_store.pending(day)))
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
     @app.get("/api/lv/surfdays")
     def lv_surfdays(request: Request):
-        """최근 45일 날짜별 표면 AI 검출 수(지난 불량 찾기용). 10분 캐시."""
+        """최근 45일 날짜별 표면 AI 검출 수(지난 불량 찾기용). 10분 캐시. [날짜, 전체, 한줌 '결함', 사진 확인한 수, 그중 철판 아님]"""
         def f():
             frm = (ctx["now_kst"]() - dt.timedelta(days=45)).strftime("%Y-%m-%d")
             rows = C["db"].q("SELECT DATE_FORMAT(captured_at,'%Y-%m-%d') d,COUNT(*) n,SUM(anomaly_class='DEFECT') k FROM detection_alert "
                              f"WHERE camera_id=1 AND captured_at>={C['lit'](frm)} GROUP BY d ORDER BY d DESC")
             return {"rows": [[r["d"], int(r["n"] or 0), int(r["k"] or 0)] for r in rows]}
         try:
-            return send(request, C["cached"]("lv:surfdays", 600, f))
+            seen = np_store.days()
+            return send(request, {"rows": [r + list(seen.get(r[0], (0, 0))) for r in C["cached"]("lv:surfdays", 600, f)["rows"]]})
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
