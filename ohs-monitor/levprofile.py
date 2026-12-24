@@ -18,6 +18,7 @@
 """
 import array
 import bisect
+import calendar
 import collections
 import hashlib
 import io
@@ -40,6 +41,7 @@ FPS = float(os.environ.get("OHS_PROFILE_FPS", "4"))   # 초당 받는 장수(카
 WORKERS = max(1, int(os.environ.get("OHS_PROFILE_WORKERS", "3")))   # 겹쳐 받는 수(12/24: 한 장씩이면 실제 초당 1.8장)
 KEEP_DAYS = 14
 MISS_KEEP_DAYS = int(os.environ.get("OHS_MISS_KEEP_DAYS", "3"))   # 레이저 선 못 찾은 원본 그림 보관 일수
+REREAD_FROM = os.environ.get("OHS_REREAD_FROM", "2026-12-24")   # 이 날짜부터 못 읽은 그림을 다시 읽음
 
 
 def work_hours():
@@ -63,7 +65,7 @@ def _bad(r, g, b):
     return False
 
 
-def _raw_cols(lum, cols, h, win, vs, glare):
+def _raw_cols(lum, cols, h, win, vs, glare, bold=None):
     """카메라 원본 열마다 레이저 선 세로 위치(소수점). 반환 [(열, y 또는 None, 대비)] — 대비 = 선 밝기 − 열 바탕(중앙값).
     12/22 녹화 영상 실측: 노출을 낮춘 뒤 선이 가운데 바탕+120, 판 끝 +15~20 → 절대 밝기 대신 대비로 봄.
     ① 열마다 가장 밝은 줄 → 대비 큰 열들의 중앙값 = 레이저 줄(y_ref). ② 그 줄 ±14px 안에서만 선을 찾음
@@ -80,6 +82,15 @@ def _raw_cols(lum, cols, h, win, vs, glare):
         return None
     yref = good[len(good) // 2]
     band, gb = max(6, int(14 * vs)), max(3, int(6 * vs))
+    # 12/24 낮: 카메라 노출을 올린 뒤 철판 위 선이 폭 전체에서 6~8줄로 굵게 포화 → 아래 '4줄 이상 포화 = 조명 반사'에 모든 열이 걸려 한 장도 못 읽음.
+    # 선 자체가 굵은 장면이면 그 굵기(열들의 중앙값)를 기준으로 삼아, 그보다 뚜렷이 더 굵은 열만 반사로 봄.
+    sat = sorted(sum(1 for v in lum[cx][max(0, yref - gb):yref + gb + 1] if v >= 690) for cx, f in zip(cols, first)
+                 if f[1] >= 60 and abs(f[0] - yref) <= band)
+    thick = sat[len(sat) // 2] if len(sat) >= 40 else 0
+    if 4 <= thick <= 2 * gb - 3:
+        if bold is not None:
+            bold.append(thick)
+        return _bold_cols(lum, cols, h, vs, glare, yref, band, thick)
     pts = []
     for cx in cols:
         colv = lum[cx]
@@ -109,6 +120,72 @@ def _raw_cols(lum, cols, h, win, vs, glare):
                 sy += (v - bg) * cy
         pts.append((cx, sy / sw if sw else None, con))
     return pts
+
+
+def _bold_cols(lum, cols, h, vs, glare, yref, band, thick):
+    """선이 굵게 포화된 장면(노출을 올린 뒤): 열마다 이어진 밝은 줄 묶음의 가운데(위·아래 번진 빛까지 무게 중심)를 선 위치로 봄."""
+    pts = []
+    for cx in cols:
+        colv = lum[cx]
+        a, b = max(0, yref - band), min(h, yref + band + 1)
+        far = sorted(colv[max(0, a - band):a] + colv[b:b + band]) or sorted(colv)
+        bg = far[len(far) // 2]
+        my = max(range(a, b), key=colv.__getitem__)
+        con = colv[my] - bg
+        if con < 36:
+            pts.append((cx, None, con))
+            continue
+        half = bg + con * 0.5
+        u = d = my
+        while u > 0 and colv[u - 1] >= half:
+            u -= 1
+        while d < h - 1 and colv[d + 1] >= half:
+            d += 1
+        if d - u + 1 > thick + max(4, int(4 * vs)):        # 선보다 뚜렷이 굵음 = 조명 반사가 겹침
+            glare.add(cx)
+            pts.append((cx, None, 0))
+            continue
+        th = bg + con * 0.25
+        sw = sy = 0.0
+        for cy in range(max(0, u - 3), min(h, d + 4)):
+            v = colv[cy]
+            if v >= th:
+                sw += v - bg
+                sy += (v - bg) * cy
+        pts.append((cx, sy / sw if sw else None, con))
+    return pts
+
+
+def _bold_plate(pts, lum, cols, h, vs):
+    """굵은 선 장면에서 철판이 놓인 열 범위: 노출이 높으면 철판 바탕이 벨트보다 훨씬 밝음(12/24 철판 110~160, 벨트 22~28).
+    선 위아래 바탕이 가운데의 45%보다 어두워지는 자리가 철판 옆 끝. 반환 (왼쪽 열, 오른쪽 열) 또는 None(빈 벨트)."""
+    ys = sorted(p[1] for p in pts if p[1] is not None)
+    if len(ys) < 40:
+        return None
+    y = int(ys[len(ys) // 2])
+    ga, gb = int(12 * vs), int(24 * vs)
+    bgs = []
+    for c in cols:
+        far = sorted(lum[c][max(0, y - gb):max(0, y - ga)] + lum[c][y + ga:y + gb])
+        bgs.append(far[len(far) // 2] if far else 0)
+    n = len(cols)
+    mid = sorted(bgs[int(n * 0.4):int(n * 0.6)])
+    m = mid[len(mid) // 2]
+    if m < 150:
+        return None
+    out = []
+    for side in (-1, 1):
+        i, e, miss = n // 2, n // 2, 0
+        while 0 <= i < n and miss <= 6:                      # 판에 비친 어두운 그림자 몇 열은 건너뜀
+            if bgs[i] >= m * 0.45:
+                e, miss = i, 0
+            else:
+                miss += 1
+            i += side
+        if miss <= 6:                                        # 끝(어두운 벨트)을 못 봄 → 판이라고 단정하지 않음
+            return None
+        out.append(cols[e])
+    return (out[0], out[1]) if out[1] - out[0] >= 0.25 * (cols[-1] - cols[0]) else None
 
 
 BELT_ER = float(os.environ.get("OHS_BELT_ER", "0.33"))   # er 이 값 이상 = 빈 벨트(12/23 실측 벨트 0.43~0.64, 판 0.12~0.25)
@@ -343,13 +420,18 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     lo = 150 if raw else 300              # 원본은 덧그림이 없고 바탕이 어두움(12/22 노출 낮춤: 바탕 ≈20, 레이저 ≈250)
     more_l = more_r = ()
     ea = eb = None
+    bold, plate = [], None
     # 2) 열마다 밝기 가중 중심
     pts = []
     glare = set()
     if raw:
-        pts = _raw_cols(lum, cols, h, win, vs, glare)
+        pts = _raw_cols(lum, cols, h, win, vs, glare, bold)
         if pts is None:
             return None
+        if bold:
+            plate = _bold_plate(pts, lum, cols, h, vs)
+            if plate:                    # 철판 밖 벨트 위 선은 빼고 봄(맨 끝 1열은 철판·벨트가 섞여 버림)
+                pts = [p for p in pts if plate[0] < p[0] < plate[1]]
     else:
         gsat = max(8, int(8 * vs))
         for cx in cols:
@@ -412,7 +494,9 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
         best = cur
     if len(best) < len(cols) * 0.35:
         return None
-    if raw and len(best) > 40:
+    if plate:
+        ea, eb = plate                   # 옆 끝까지 이미 또렷하게 읽힘
+    elif raw and len(best) > 40:
         ext_l = _extend(best, lum, cols, h, vs, win, glare, -1)
         ext_r = _extend(best, lum, cols, h, vs, win, glare, +1)
         best = ext_l[::-1] + best + ext_r
@@ -427,6 +511,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     ends_ = sorted(p[2] for p in best[:q] + best[-q:])
     mid_ = sorted(p[2] for p in best[int(nb_ * 0.35):int(nb_ * 0.65)]) or [1]
     er = round(ends_[len(ends_) // 2] / max(1, mid_[len(mid_) // 2]), 3)
+    if plate:      # 노출이 높으면 철판 위 선도 폭 전체가 고르게 밝아 이 비율로는 못 가름 → 바탕 밝기로 철판임을 확인했으므로 철판 값으로 남김
+        er = min(er, 0.2)
     # 4) 직선 맞춤(양 끝 5% 제외) → 높이
     # (이어 읽은 옆 끝은 기준 직선에 넣지 않음 — 끝이 휘면 그만큼 그대로 드러나게)
     k = max(1, int(len(best) * 0.05), len(more_l), len(more_r)) if raw and len(best) > 40 else max(1, int(len(best) * 0.05))
@@ -447,7 +533,7 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     # 12/22: 판 폭 중 선이 보인 구간만 64칸으로 늘리면, 컨베이어 구간처럼 왼쪽 1/4이 안 보이는 단면은 칸 번호가 다른 단면과 어긋남
     # (같은 칸 = 판의 같은 자리가 아님) → span(판 실제 폭, 카메라 기준 px)을 주면 그 폭에 고정해 나누고, 안 보인 바깥은 끝 값 유지(wcov로 표시)
     a, b = xs[0], xs[-1]
-    if span and span[1] - span[0] > 50:
+    if span and span[1] - span[0] > 50 and not plate:      # 철판 옆 끝을 그 장면에서 바로 찾았으면 그 폭을 그대로 씀(코일 폭이 바뀐 직후에도 맞음)
         a, b = span[0] * s - x0, span[1] * s - x0
     out = []
     j = 0
@@ -463,7 +549,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
             "wcov": round(min(1.0, (xs[-1] - xs[0]) / max(1.0, b - a)), 2),
             "glare": len([c for c in glare if best[0][0] <= c <= best[-1][0]]),
             "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best), "er": er if raw else None,
-            "e0": None if ea is None else round((x0 + ea) / s, 1), "e1": None if eb is None else round((x0 + eb) / s, 1)}
+            "e0": None if ea is None else round((x0 + ea) / s, 1), "e1": None if eb is None else round((x0 + eb) / s, 1),
+            "bold": bool(bold)}
 
 
 class Store:
@@ -594,6 +681,47 @@ class Sampler:
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
+        threading.Thread(target=self._reread, daemon=True).start()
+
+    def _reread(self):
+        """못 읽어서 보관해 둔 그림(data/miss) 다시 읽기(12/24): 노출을 올린 뒤 11:21부터 한 장도 못 읽던 판을 되살림.
+        굵은 선으로 새로 읽히게 된 장면만 넣고, 날짜마다 어디까지 했는지 적어 두어 서버를 다시 켜도 두 번 넣지 않음. 실시간 읽기를 막지 않게 천천히."""
+        try:
+            time.sleep(20)
+            root = os.path.join(os.path.dirname(self.store.path), "miss")
+            now = time.strftime("%Y-%m-%d_%H%M%S", time.gmtime(time.time() + 9 * 3600))   # 켜진 뒤에 못 읽은 그림은 이미 새 방법으로 본 것
+            n = got = 0
+            for day in sorted(d for d in (os.listdir(root) if os.path.isdir(root) else []) if d >= REREAD_FROM):
+                mark = os.path.join(root, day, "reread.txt")
+                done = ""
+                if os.path.exists(mark):
+                    with open(mark, encoding="ascii") as f:
+                        done = f.read().strip()
+                base = calendar.timegm(time.strptime(day, "%Y-%m-%d"))
+                for k, name in enumerate(sorted(x for x in os.listdir(os.path.join(root, day)) if x.endswith(".jpg"))):
+                    if name <= done or day + "_" + name[:6] >= now:
+                        continue
+                    try:
+                        with open(os.path.join(root, day, name), "rb") as f:
+                            p = extract(f.read(), raw=True)
+                        if p and p.get("bold"):
+                            ts = base + int(name[:2]) * 3600 + int(name[2:4]) * 60 + int(name[4:6]) + int(name[7:10]) / 1000.0
+                            self.store.add(ts, p)
+                            got += 1
+                    except Exception:  # noqa: BLE001  (깨진 그림 1장은 건너뜀)
+                        pass
+                    n += 1
+                    self.stat["reread"] = [n, got]
+                    if n % 20 == 0:
+                        with open(mark, "w", encoding="ascii") as f:
+                            f.write(name)
+                    done = name
+                    time.sleep(0.05)
+                if done:
+                    with open(mark, "w", encoding="ascii") as f:
+                        f.write(done)
+        except Exception as e:  # noqa: BLE001
+            self.stat["rereadErr"] = str(e)[:80]
 
     def _run(self):
         """그림 받기 WORKERS개를 겹쳐 돌림. 라인이 움직이는 동안(멈춘 뒤 60초까지) 초당 FPS장, 서 있으면 1개가 초당 2장."""

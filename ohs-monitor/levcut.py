@@ -166,8 +166,23 @@ def build_track(coil, rows):
     # 다른 코일 번호(0000·빈 값 제외)가 섞이면 그 앞뒤로 자름
     own = [i for i, r in enumerate(rows) if r["c"] == coil]
     if own:
-        lo, hi = own[0], own[-1]
         blank = lambda c: (not c) or re.fullmatch(r"0+", c) is not None   # noqa: E731
+        # 이 코일 번호가 다른 코일을 사이에 두고 여러 번 나오면, 한 장도 안 자른 맨 앞·맨 뒤 토막은 버림
+        # (12/24 08:48 C-705 가 20초 잘못 찍힌 뒤 FPH14807C02 를 돌려, C-705 목록에 앞 코일 판 176장이 섞이던 것)
+        runs = [[own[0], own[0]]]
+        for i, k in zip(own, own[1:]):
+            if any(rows[q]["c"] != coil and not blank(rows[q]["c"]) for q in range(i + 1, k)):
+                runs.append([k, k])
+            else:
+                runs[-1][1] = k
+        cut_in = lambda r: any(is_cut(rows[q]["mv"], rows[q]["cut"], rows[q + 1]["mv"]) for q in range(r[0], r[1]))   # noqa: E731
+        if len(runs) > 1:
+            has = [cut_in(r) for r in runs]
+            if any(has):
+                runs = runs[has.index(True):len(has) - has[::-1].index(True)]
+            else:
+                runs = runs[-1:]
+        lo, hi = runs[0][0], runs[-1][1]
         while lo > 0 and blank(rows[lo - 1]["c"]):
             lo -= 1
         while hi < len(rows) - 1 and blank(rows[hi + 1]["c"]):
@@ -699,7 +714,9 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
 def _untilt(P, slopes):
     """단면은 직선을 뺀 모양으로 저장됨 → 한쪽 옆이 통째로 들리면 그만큼 기울기로 빠져 실제보다 작게(또는 반대쪽이 솟은 것처럼) 나옴.
     12/24 녹화: 작업자 쪽이 들린 54·55·61장째가 '카메라 쪽 +1.5~1.8'로 나왔음. 평평한 판은 기울기·높이가 장면마다 거의 같으므로
-    (폭 전체에서 ±0.3px) 코일 중앙값과의 차이만 되돌림."""
+    (폭 전체에서 ±0.3px) 코일 중앙값과의 차이만 되돌림.
+    양쪽 끝이 같은 방향으로 함께 움직인 만큼은 뺌: 절단 순간 판이 통째로 떠오른 것이지 휜 것이 아님
+    (12/23 9번째 판 11:24:00~02 선 전체가 3px 떠올라 앞쪽이 양 끝 다 빨갛게 나왔음)."""
     Q = [(p, slopes.get(round(p[0], 2))) for p in P]
     if len(Q) < 100 or any(s is None for _, s in Q):
         return P
@@ -709,7 +726,9 @@ def _untilt(P, slopes):
     out = []
     for (ts, x0, x1, y, h), s in Q:
         n, xm = len(h), (x0 + x1) / 2
-        out.append((ts, x0, x1, y, [v - (y - my) - (s - ms) * (A + (B - A) * j / (n - 1) - xm) for j, v in enumerate(h)]))
+        la, lb = -(y - my) - (s - ms) * (A - xm), -(y - my) - (s - ms) * (B - xm)      # 양 끝이 들린 높이
+        up = min(la, lb) if la > 0 and lb > 0 else max(la, lb) if la < 0 and lb < 0 else 0.0
+        out.append((ts, x0, x1, y, [v + la - up + (lb - la) * j / (n - 1) for j, v in enumerate(h)]))
     return out
 
 
@@ -823,6 +842,8 @@ def coil_calc(coil, day, live=False):
 
 def _same_state(prev, tr):
     """라인이 서 있어 새로 계산할 것이 없나: 절단 수·이송 위치가 그대로이고, 마지막 절단 뒤 60초(판이 레이저를 다 지날 시간)가 지난 뒤의 결과."""
+    if time.time() - prev["at"] > 600:      # 서 있어도 10분에 한 번은 새로 계산(못 읽은 그림을 나중에 다시 읽어 넣은 단면이 보이게)
+        return False
     p = prev["tr"]
     if len(p["cuts"]) != len(tr["cuts"]) or abs(p["L"][-1] - tr["L"][-1]) > 1:
         return False
