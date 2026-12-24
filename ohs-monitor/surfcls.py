@@ -5,8 +5,9 @@
     그래서 빈 벨트에 붙은 테이프의 가장자리(약 700px)가 '결함'으로 남는다. 테이프는 당장 뗄 수 없음(사용자 12/24).
 무엇을: 한줌 기록은 그대로 두고, 우리 화면에서만 아래 두 경우를 '철판 아님'으로 나눈다.
     belt = 결함 표시가 있는 높이의 화면 가운데가 '빈 벨트' 기준 그림과 같음(판은 벨트 폭 가운데를 반드시 덮으므로 판이 없다는 뜻)
-    tape = 벨트의 테이프와 철판 앞·뒤 끝이 맞닿은 자리(테이프 바로 옆이 벨트, 반대쪽은 벨트가 아님)
-    확실하지 않으면 None(결함 의심에 그대로 둠). 철판 위의 표시, 판 끝, 작업자 장갑은 빼지 않는다.
+    tape = 벨트의 테이프와 철판 앞·뒤 끝이 맞닿은 자리(테이프 바로 옆이 벨트, 반대쪽은 벨트가 아님),
+           또는 오른쪽 테이프 조각이 철판 옆 끝 밖으로 삐져나와 보이는 자리
+    확실하지 않으면 None(결함 의심에 그대로 둠). 철판 위의 표시와 작업자 장갑은 빼지 않는다.
 한계: 12/15~12/24 사진으로 만들었다. 카메라·조명·벨트를 바꾸거나, 벨트처럼 보이는 푸른 회색 무광 판을 처음 작업하면 다시 확인할 것.
 """
 import base64
@@ -69,19 +70,36 @@ def _same_as_belt(px, rows, skip):
     return ok / len(cells)
 
 
-def _belt_colour(px, rows, skip):
+def _belt_colour(px, rows, skip, lit=0.5):
     """가운데 칸 중 벨트 색(푸른 회색)인 비율. 노출이 달라 기준 그림과 못 맞출 때 씀."""
-    n = ok = 0
+    n = ok = total = 0
     for r in rows:
         for c in MID:
             if c in skip:
                 continue
             a, b, d = px[c, r]
+            total += 1
             if a + b + d < 60:            # 너무 어두운 칸은 색을 알 수 없음
                 continue
             n += 1
             ok += b >= a * 0.97 and d >= a * 0.8
-    return ok / n if n >= 8 else 0.0
+    return ok / n if n >= max(8, total * lit) else 0.0
+
+
+def _beside_plate(img, xr, y, h):
+    """표시 바로 오른쪽 벨트 띠에 밝은 조각이 있고, 그 위아래 띠는 어두운 벨트 색인가(위아래로 길게 이어진 반사는 아님)."""
+    q = img.resize((320, 180), Image.BOX).load()
+    a, b = int(y * 180), int((y + h) * 180)
+    cols = range(int(xr * 320) + 1, int(xr * 320) + 3)
+    if a < 8 or b > 170:
+        return False
+    blob = max(sum(q[c, r]) for r in range(a, b + 1) for c in cols)
+    for rows in (range(a - 7, a - 4), range(b + 5, b + 8)):
+        v = [q[c, r] for r in rows for c in cols]
+        m = [_median([p[i] for p in v]) for i in range(3)]
+        if not (25 <= sum(m) <= 0.6 * blob and m[1] >= m[0] * 0.8 and m[2] >= m[0] * 0.55):
+            return False
+    return blob >= 240
 
 
 def classify(img, roi):
@@ -90,7 +108,8 @@ def classify(img, roi):
         return None
     if isinstance(img, (bytes, bytearray)):
         img = Image.open(io.BytesIO(img))
-    px = img.convert("RGB").resize((GW, GH), Image.BOX).load()
+    img = img.convert("RGB")
+    px = img.resize((GW, GH), Image.BOX).load()
     x, y, w, h = (float(v) for v in roi)
     top, bot = int(y * GH), int(min(0.999, y + h) * GH)
     skip = set(range(int(x * GW) - 1, int((x + w) * GW) + 2))
@@ -105,14 +124,25 @@ def classify(img, roi):
     if len(seen) >= 2 and min(seen) >= 0.7 and (whole or 0) >= 0.5:
         return "belt"
     # ② 테이프가 철판 끝과 맞닿은 자리: 테이프 쪽은 벨트, 반대쪽은 벨트가 아님
-    if h <= 0.045 and any(a <= x and x + w <= b for a, b in TAPES):
+    if h <= 0.06 and any(a <= x and x + w <= b for a, b in TAPES):
         cols = range(int(x * GW), int((x + w) * GW) + 1)
         for near, far in ((up, dn), (dn, up)):
             near = sorted(near, key=lambda r: min(abs(r - top), abs(r - bot)))[:2]
             if len(near) < 2 or _belt_colour(px, near, side) < 0.8 or _belt_colour(px, far, side) > 0.4:
                 continue
+            row = sorted(sum(px[c, near[0]]) for c in MID if c not in side)
+            if row[len(row) // 10] < 0.15 * row[len(row) // 2]:      # 벨트는 가운데가 고르게 보임(판에 비친 조명은 한 곳만 밝음)
+                continue
             tape = _median([sum(px[c, r]) for r in near for c in cols])
             belt = _median([sum(px[c, r]) for r in near for c in MID])
             if tape >= 270 and tape >= 1.5 * belt:
                 return "tape"
+    # ②-1 왼쪽 테이프의 오른쪽 가장자리(철판이 가까이 있어 노출이 달라 ①로 못 본 것): 같은 높이의 가운데가 벨트 색
+    if w <= 0.012 and 0.34 <= x <= 0.385 and h >= 0.05 and len(box) >= 2 and _belt_colour(px, box, side, 0.3) >= 0.8:
+        tape = _median([sum(px[c, r]) for r in box for c in range(17, int(x * GW) - 1)])
+        if tape >= 270 and tape >= 1.5 * _median([sum(px[c, r]) for r in box for c in MID]):
+            return "tape"
+    # ③ 철판 오른쪽 옆 끝 밖으로 오른쪽 테이프 조각이 삐져나와 보이는 자리
+    if w <= 0.012 and 0.765 <= x and x + w <= TAPES[1][1] and _beside_plate(img, x + w, y, h):
+        return "tape"
     return None
