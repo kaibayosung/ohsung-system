@@ -7,11 +7,17 @@
     belt = 결함 표시가 있는 높이의 화면 가운데가 '빈 벨트' 기준 그림과 같음(판은 벨트 폭 가운데를 반드시 덮으므로 판이 없다는 뜻)
     tape = 벨트의 테이프와 철판 앞·뒤 끝이 맞닿은 자리(테이프 바로 옆이 벨트, 반대쪽은 벨트가 아님),
            또는 오른쪽 테이프 조각이 철판 옆 끝 밖으로 삐져나와 보이는 자리
-    확실하지 않으면 None(결함 의심에 그대로 둠). 철판 위의 표시와 작업자 장갑은 빼지 않는다.
+    near = 표시 둘레가 고른 철판 면이 아님: 장갑·사람·줄자 막대·판 가장자리·하얗게 날아간 조명 반사에 걸린 것(사용자 12/24 "불량 난 철판만 보여줘").
+           진짜 흠집은 네모 안에 다 들어 있어 네모 바로 바깥이 고르다. 손이나 막대는 네모 밖으로 이어진다.
+    None = 고른 철판 면 위의 표시 = 불량 의심으로 보여 줄 것.
+    '이물질의심'도 같은 눈으로 본다(면적이 큰 진짜 흠집이 숨지 않게). 이때는 사람이 라인 안으로 들어온 장면을 더 뺀다.
+시험(12/24, 눈으로 나눈 12/21~12/24 240건): 철판 위 표시 7건은 모두 남고, 233건 중 2건만 잘못 남음. 가짜 흠집 401개를 판에 그려 넣으면 345개(86%)가 남음.
+못 하는 것: 하얗게 날아간 곳(가운데 조명, 흰 무광 판)과 그 바로 옆의 흠집은 사진에서 알 수 없다. '흠집 없음'이라는 뜻이 아니다.
 한계: 12/15~12/24 사진으로 만들었다. 카메라·조명·벨트를 바꾸거나, 벨트처럼 보이는 푸른 회색 무광 판을 처음 작업하면 다시 확인할 것.
 """
 import base64
 import io
+import math
 import zlib
 
 try:
@@ -19,7 +25,7 @@ try:
 except Exception:  # noqa: BLE001
     Image = None
 
-VER = 2                       # 규칙을 바꾸면 올릴 것(저장해 둔 결과를 다시 계산)
+VER = 3                       # 규칙을 바꾸면 올릴 것(저장해 둔 결과를 다시 계산)
 GW, GH = 64, 36               # 사진을 이 칸 수로 줄여서 봄(1칸 = 원본 20px)
 R0, R1, C0, C1 = 5, 27, 16, 52            # 벨트가 보이는 칸(검사 영역 초록 틀 안쪽)
 MID = range(25, 45)                       # 판이 있으면 반드시 덮는 가운데 칸
@@ -118,8 +124,27 @@ def _beside_plate(img, xr, y, h):
     return blob >= 240
 
 
-def classify(img, roi):
-    """img = 사진(bytes 또는 PIL), roi = [x, y, w, h](0~1). 'belt' / 'tape' / None(뺄 근거 없음)."""
+def _even_around(px, x, y, w, h):
+    """표시 네모 바로 바깥 한 바퀴가 고른 면인가(px = 320×180)."""
+    x0, x1 = int(x * 320) - 3, math.ceil((x + w) * 320) + 3
+    y0, y1 = int(y * 180) - 3, math.ceil((y + h) * 180) + 3
+    path = ([(c, y0) for c in range(x0, x1)] + [(x1, r) for r in range(y0, y1)]
+            + [(c, y1) for c in range(x1, x0, -1)] + [(x0, r) for r in range(y1, y0, -1)])
+    v = [sum(px[c, r]) for c, r in path if 0 <= c < 320 and 0 <= r < 180]
+    mid, lo, hi = _median(v), min(v), max(v)
+    if hi >= 700 or hi > 3 * mid + 100 or lo < mid / 3 - 20:                # 700 = 거의 하얗게 날아간 밝기(최대 765)
+        return False
+    return max(abs(v[i] - v[i - 2]) for i in range(len(v))) <= 0.3 * mid + 50   # 손·막대·가장자리가 지나가면 한 곳에서 뚝 바뀜(조명은 서서히)
+
+
+def _rails_seen(px):
+    """벨트 양옆 쇠 레일이 다 보이는가. 사람이 몸을 넣으면 가려진다(px = 320×180)."""
+    return all(sum(max(sum(px[c, r]) for c in range(a, b)) > 250 for r in range(20, 136)) >= 0.65 * 116 for a, b in ((64, 76), (262, 276)))
+
+
+def classify(img, roi, big=False):
+    """img = 사진(bytes 또는 PIL), roi = [x, y, w, h](0~1), big = 한줌 '이물질의심'(면적 큼).
+    'belt' / 'tape' / 'near' / None(철판 면 위의 표시)."""
     if Image is None or not roi or any(v is None for v in roi):
         return None
     if isinstance(img, (bytes, bytearray)):
@@ -161,4 +186,12 @@ def classify(img, roi):
     # ③ 철판 오른쪽 옆 끝 밖으로 오른쪽 테이프 조각이 삐져나와 보이는 자리
     if w <= 0.012 and 0.765 <= x and x + w <= TAPES[1][1] and _beside_plate(img, x + w, y, h):
         return "tape"
+    # ④ 나머지: 표시 둘레가 고른 철판 면이어야 '불량 의심'
+    q = img.resize((320, 180), Image.BOX).load() if img.size != (320, 180) else img.load()
+    if not _even_around(q, x, y, w, h) or (big and not _rails_seen(q)):
+        return "near"
+    if big and w <= 0.02 and h >= 0.2 and 0.765 <= x and x + w <= 0.815:    # 철판 오른쪽 옆 끝을 따라 길게 잡힌 선
+        return "near"
+    if (_same_as_belt(px, sorted({*up, *box, *dn}), skip) or 0) >= 0.7 and (whole or 0) >= 0.5 and _on_belt(px, x, y, w, h):
+        return "belt"                                                       # 벨트 위 얼룩(판이 가까워 노출이 달라진 장면)
     return None

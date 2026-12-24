@@ -1824,8 +1824,17 @@ S2.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "s
 # /leveling-line, /api/lv/* 만 추가 — 기존 화면·API 변경 없음.
 import lvline as LV  # noqa: E402
 
+def _surf_verdicts(ids):
+    """표면 카메라 사진을 사람이 확인한 결과 {검출 id: (기록 번호, 결과)}. '넘김'은 확인 취소로 봄."""
+    ids = {int(i) for i in ids}
+    with _verify_lock:
+        rows = _vdb().execute("SELECT id,db_id,verdict FROM verify WHERE src='surface' AND db_id IS NOT NULL ORDER BY id").fetchall()
+    return {d: (i, v) for i, d, v in rows if d in ids}
+
+
 LV.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
-                  "safe_day": _day, "next_day": _next_day, "static": STATIC, "vision": VISION_SRC, "data": BASE / "data"})
+                  "safe_day": _day, "next_day": _next_day, "static": STATIC, "vision": VISION_SRC, "data": BASE / "data",
+                  "surf_verdicts": _surf_verdicts})
 
 # 슬리터 1 라인 현황(2026-12-21 사용자: "슬리터 1 공정도 슬리터 2처럼 — PLC는 없지만 작업 현황은 있으니")
 # 그린ERP 작업 지시(erp_data SLITING) 상태만 읽음. /slitter1-line, /api/s1/* 만 추가 — 기존 화면·API 변경 없음.

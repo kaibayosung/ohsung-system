@@ -149,6 +149,7 @@ body.m #fp{inset:0;border-radius:0}
 .sv .nx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:20px}
 #sfi{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:19px}#sfi b{font-size:21px}#sfi .tag{padding:3px 12px;border-radius:999px;font-weight:900}
 #sfn{display:flex;gap:8px;flex-wrap:wrap}#sfn button,#sff button,#sff select{font:inherit;font-size:18px;font-weight:800;padding:8px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer}
+#sfn .vg{background:#dc2626;border-color:#f87171;color:#fff}#sfn .vk{background:#166534;border-color:#4ade80;color:#fff}#sfi .sg{font:inherit;font-weight:900;margin-left:5px;padding:2px 11px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer}#sfi .sg.on{background:#f59e0b;color:#111}
 #sff{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#sff button.on{background:#f59e0b;color:#111;border-color:#f59e0b}
 #sfs{font-size:16px;color:var(--mute)}#sfli{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
 .si{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;background:#111a2e;border:2px solid transparent;cursor:pointer}.si.on{border-color:#f59e0b}
@@ -201,7 +202,7 @@ body.m #fc{inset:0;border-radius:0;padding:10px}body.m #fc .hd{flex-wrap:wrap}bo
 <div id="fck"><div><span id="fcw"></span><canvas id="fcq" width="1600" height="188"></canvas></div><div id="fcy"></div></div>
 <div id="fcf"></div><div id="fcl"></div><div id="fcv"><span>실제 판을 자로 재 보니</span><button data-v="ok">괜찮음</button><button data-v="ng">휘었음 (불량)</button><span id="fcs"></span></div></div>
 <div id="fp"><div class="hd"><h2>판 입체 · 평탄도</h2><span id="fps"></span><a id="fpo" target="_blank" rel="noopener">새 창으로 ↗</a><button id="fpx" aria-label="닫기">✕</button></div><iframe id="fpi" title="판 입체"></iframe></div>
-<div id="sfp"><div class="hd"><h2>🔍 표면 AI 카메라 · 불량</h2><small>AI 검출 = 의심 (사람 확인 전)</small><button id="sfx" aria-label="닫기">✕</button></div>
+<div id="sfp"><div class="hd"><h2>🔍 표면 AI 카메라 · 불량 의심 철판</h2><small>AI 검출 = 의심 (사람 확인 전) · 조명에 하얗게 날아간 곳은 못 봅니다</small><button id="sfx" aria-label="닫기">✕</button></div>
 <div id="sfb"><div id="sfl"><div class="when" id="sfw"></div><div class="sv" id="sfv"><div class="nx">검출 없음</div></div><div id="sfi"></div><div id="sfn"></div></div>
 <div id="sfr"><div style="font-size:21px;font-weight:900">지난 불량 찾기</div><div id="sff"></div><div id="sfs"></div><div id="sfli"></div></div></div></div>
 <div id="load">불러오는 중…</div>
@@ -248,7 +249,7 @@ const EQ2=[
 const EQL=[
  {id:'unc',name:'언코일러 · 텐션',x:-15,y:4.6,desc:'코일을 풀고 텐션을 거는 곳. 남은 양 = 1 − 자른 판 ÷ 계획 판 수. 텐션은 옛 텐션 장비(PR-DTC-3100) 화면을 카메라+AI로 읽습니다(12/15 이후 판독 끊김).',vals:[['남은 양','upct',''],['텐션 출력','tp','%'],['판독 시각','tat','']]},
  {id:'lev',name:'레벨러 본체',x:-8,y:5.6,desc:'여러 롤로 철판을 눌러 평평하게 펴는 장치. 부하율 = 인버터 부하.',vals:[['분당 판 수','lsv','장/분'],['부하율 (30초 평균)','load','%'],['속도 설정','spd','',1]]},
- {id:'surf',name:'표면 AI 카메라 👆',x:5.0,y:9.2,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['결함 의심','surf','건']]},
+ {id:'surf',name:'표면 AI 카메라 👆',x:5.0,y:9.2,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['불량 의심','surf','장']]},
  {id:'feed',name:'이송 (피더) · 루프',x:-2.4,y:3.3,desc:'정해진 길이만큼 철판을 밀어 보냅니다. 위치가 0으로 돌아갈 때마다 판 1장이 잘립니다.',vals:[['이송 위치','mov','mm'],['움직임','pps','']]},
  {id:'laser',name:'평탄도 레이저 👆 판 입체',x:8.4,y:5.0,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(빈 벨트는 뺌). 휜 판은 사람 확인 전입니다.',vals:[['레이저로 읽은 판','fpn','장'],['휜 판 (확인 전)','fng','장'],['마지막 판','flast','']]},
  {id:'cut',name:'절단기 (시어)',x:0.6,y:6.8,desc:'정해진 길이로 판을 자릅니다.',vals:[['절단 길이','cutlen','mm'],['이 코일 판','sheets','장'],['판당 시간','cyc','초']]},
@@ -334,7 +335,7 @@ function planOf(c){const m=META[c]||{};
 let SURF=[];const SURFC={},SURFP={};
 async function loadSurf(d){if(SURFC[d]&&d!==todayK())return SURFC[d];const q=await API('api/lv/surf?date='+d);if(q.error)throw new Error(q.error);const r=q.rows.map(x=>Object.assign(x,{t:Date.parse(x.ts)}));SURFP[d]=q.pend||0;if(!q.pend)SURFC[d]=r;return r;}
 /* 결함 의심 = 한줌 '결함' 중 철판 위의 것만. 빈 벨트·벨트 테이프(np)와 한줌 '이물질의심'은 뺌 */
-const isDef=x=>x.k!=='OBSTRUCTION_SUSPECTED'&&!x.np;
+const isDef=x=>!!x.chk&&!x.np&&x.g===x.id; /* 철판 위 표시만, 같은 판은 대표 1건(12/24 '불량 난 철판만 보여줘') */
 function todayK(){return new Date(Date.now()+9*3600e3).toISOString().slice(0,10);}
 /* 레이저로 읽은 철판 수·휜 판 수(판 1장 = 1). 한줌 기록(flatness_plate)은 판이 아니라 약 38초마다 1줄이고 빈 벨트일 때도 쌓여서 장수로 못 씀(12/24 확인). n=null 은 아직 계산 전 */
 const flatRows=(c,t)=>{const R=FC.key===c+'|'+DAY&&FC.loaded?FC.rows:(FCD.get(c+'|'+DAY)||{}).rows;return R?R.filter(x=>x.ts<=t-15e3&&x.trust&&x.max!=null):null;};
@@ -1017,48 +1018,55 @@ function openFlatOld(sel){const s=SNAP||snapshot(T);const c=s.cur||[...COILS].re
   $('fps').textContent=txt;$('fpi').src=u;$('fpo').href=u;$('fp').classList.add('on');}
 $('fpx').addEventListener('click',()=>{$('fp').classList.remove('on');$('fpi').src='about:blank';});
 /* 표면 AI 카메라 → 그 시점 불량 + 지난 불량. 사진 = 개발 PC /det/<id> (검사 서버 원본), 빨간 네모 = AI가 찾은 자리 */
-const SK={DEFECT:['표면 결함 의심','#ef4444'],OBSTRUCTION_SUSPECTED:['가림·이물 의심 (오탐 가능)','#a3a3a3'],'':['검출 (종류 기록 없음)','#f59e0b']};
-const SNP={belt:'철판 아님 · 빈 벨트',tape:'철판 아님 · 벨트 테이프'};
-const sfk=x=>x.np?[SNP[x.np],'#60a5fa']:SK[x.k]||SK[''];
+const SNP={belt:'철판 아님 · 빈 벨트',tape:'철판 아님 · 벨트 테이프',near:'흠집 아님 · 손·도구·조명·가장자리',ok:'사람 확인 · 불량 아님'};
+const sfk=x=>x.np?[SNP[x.np],'#60a5fa']:!x.chk?['사진 확인 중','#a3a3a3']:['철판 위 표시 · 불량 의심','#ef4444'];
 const sfCut=x=>x.cut==null?'':x.cut?'자른 판 '+x.cut+'장':'첫 판 자르기 전';
 const SHL={DEFECT:['사람 확인: 불량','#ef4444'],NORMAL:['사람 확인: 정상','#22c55e']};
-const SFK={def:isDef,np:x=>!!x.np,obs:x=>x.k==='OBSTRUCTION_SUSPECTED',all:()=>true};
+const SFK={def:isDef,np:x=>!!x.np,wait:x=>!x.chk,all:()=>true};
+const sfSame=x=>x.np?[x]:SF.rows.filter(y=>y.g===x.g&&!y.np&&y.chk); /* 같은 판의 사진들 */
+const sfImg=(x,th)=>(SF.day==='rec'&&!th?'api/lv/surfimg/'+encodeURIComponent(x.id)+'?day='+x.day:'det/'+encodeURIComponent(x.id)+(th?'?thumb=1':'')); /* 지난 기록은 남겨 둔 사진 */
 const SF={day:null,rows:[],sel:null,coil:'cur',kind:'def',follow:false,days:null};
 function sfList(kind){const c=(SNAP&&SNAP.cur)?SNAP.cur.c:null;return SF.rows.filter(x=>SFK[kind||SF.kind](x)&&(SF.coil==='all'||SF.day!==DAY||!c||x.c===c));}
 async function openSurf(first){$('sfp').classList.add('on');
   if(first){SF.day=DAY;SF.coil='cur';SF.kind='def';SF.follow=true;}
   if(!SF.days)API('api/lv/surfdays').then(d=>{SF.days=d.rows||[];sfFilters();}).catch(()=>{});
-  try{SF.rows=SF.day===DAY?SURF:await loadSurf(SF.day);}catch(e){SF.rows=[];}
+  try{SF.rows=SF.day==='rec'?(await API('api/lv/surfrec')).rows.map(x=>Object.assign(x,{t:Date.parse(x.ts)})):SF.day===DAY?SURF:await loadSurf(SF.day);}catch(e){SF.rows=[];}
   if(SF.day===DAY&&!SF.rows.length&&!SURF.length){try{SURF=SF.rows=await loadSurf(DAY);}catch(e){}}
   if(SF.sel)SF.sel=SF.rows.find(x=>x.id===SF.sel.id)||SF.sel; /* 새로 받은 목록에서도 보던 사진 유지 */
   clearTimeout(openSurf.t);if(SURFP[SF.day])openSurf.t=setTimeout(async()=>{if(!$('sfp').classList.contains('on'))return;try{const r=await loadSurf(SF.day);if(SF.day===DAY)SURF=r;}catch(e){}openSurf(false);},6000); /* 사진 확인이 끝날 때까지 다시 받기 */
   const L=sfList();
   if(first||SF.follow){const t=SF.day===DAY?T:Infinity;let b=null;for(const x of L)if(x.t<=t+5e3)b=x;SF.sel=b||null;}
-  else if(SF.sel&&!L.includes(SF.sel))SF.sel=L[L.length-1]||null;
+  else if(SF.sel&&!L.some(y=>y===SF.sel||(!SF.sel.np&&y.g===SF.sel.g)))SF.sel=L[L.length-1]||null;
   sfFilters();sfShow();}
-function sfFilters(){const ds=(SF.days||[]).map(r=>r[0]);if(!ds.includes(DAY))ds.unshift(DAY);if(!ds.includes(SF.day))ds.unshift(SF.day);ds.sort().reverse();
+function sfFilters(){const ds=(SF.days||[]).map(r=>r[0]);if(!ds.includes(DAY))ds.unshift(DAY);if(SF.day!=='rec'&&!ds.includes(SF.day))ds.unshift(SF.day);ds.sort().reverse();
   const cnt=Object.fromEntries((SF.days||[]).map(r=>[r[0],r]));
-  $('sff').innerHTML='<select id="sfd" aria-label="날짜">'+ds.map(d=>'<option value="'+d+'"'+(d===SF.day?' selected':'')+'>'+d.slice(5).replace('-','/')+(d===DAY?' (화면 날짜)':'')+(d===SF.day?' · 결함 의심 '+SF.rows.filter(isDef).length+'건':cnt[d]?(cnt[d][3]?' · 결함 의심 '+Math.max(0,cnt[d][2]-cnt[d][4])+'건':' · 검출 '+cnt[d][2]+'건'):'')+'</option>').join('')+'</select>'+
+  $('sff').innerHTML='<select id="sfd" aria-label="날짜">'+ds.map(d=>'<option value="'+d+'"'+(d===SF.day?' selected':'')+'>'+d.slice(5).replace('-','/')+(d===DAY?' (화면 날짜)':'')+(d===SF.day?' · 불량 의심 '+SF.rows.filter(isDef).length+'장':cnt[d]?(cnt[d][3]?' · 불량 의심 '+cnt[d][4]+'장':' · 아직 확인 전'):'')+'</option>').join('')+'<option value="rec"'+(SF.day==='rec'?' selected':'')+'>📒 45일 남긴 기록</option></select>'+
    (SF.day===DAY&&SNAP&&SNAP.cur?'<button data-c="cur" class="'+(SF.coil==='cur'?'on':'')+'">이 코일</button><button data-c="all" class="'+(SF.coil==='all'?'on':'')+'">그날 전체</button>':'')+
-   [['def','결함 의심'],['np','철판 아님'],['obs','가림·이물'],['all','전체']].map(([k,t])=>'<button data-k="'+k+'" class="'+(SF.kind===k?'on':'')+'">'+t+' '+sfList(k).length+'</button>').join('');
+   [['def','불량 의심 판'],['np','뺀 사진'],['wait','확인 중']].filter(([k])=>k!=='wait'||sfList(k).length).map(([k,t])=>'<button data-k="'+k+'" class="'+(SF.kind===k?'on':'')+'">'+t+' '+sfList(k).length+'</button>').join('')+(SF.day==='rec'?'<a href="api/lv/surfrec?csv=1" style="color:#93c5fd;align-self:center;padding:0 8px">엑셀로 받기</a>':'');
   $('sfd').onchange=e=>{SF.day=e.target.value;SF.follow=false;SF.sel=null;SF.coil='all';openSurf(false).then(()=>{const L=sfList();SF.sel=L[L.length-1]||null;sfShow();});};}
 $('sff').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)SF.coil=b.dataset.c;if(b.dataset.k)SF.kind=b.dataset.k;SF.follow=false;openSurf(false);});
+const sfNone=()=>SF.day==='rec'?'남긴 기록이 아직 없습니다':SURFP[SF.day]?'사진 확인 중 '+SURFP[SF.day]+'건':SF.kind==='def'?'불량 의심 철판 없음 (AI가 찍은 '+SF.rows.length+'건은 벨트·손·조명 등)':'해당 사진 없음';
 function sfShow(){const L=sfList(),x=SF.sel,curT=SF.day===DAY?T:null;
-  if(!x){$('sfw').className='when';$('sfw').textContent=L.length?'이 시점 전에는 검출이 없습니다 — 오른쪽 목록에서 고르세요':(SF.day+' 검출 없음');$('sfv').innerHTML='<div class="nx">사진 없음</div>';$('sfi').innerHTML='';$('sfn').innerHTML='';}
+  if(!x){$('sfw').className='when';$('sfw').textContent=L.length?'이 시점 전에는 없습니다. 오른쪽 목록에서 고르세요':sfNone();$('sfv').innerHTML='<div class="nx">'+(SF.kind==='def'?'사진에서 찾은 불량 의심 철판 없음':'사진 없음')+'</div>';$('sfi').innerHTML='';$('sfn').innerHTML='';}
   else{const dt=curT!=null?(curT-x.t)/1000:null;const near=dt!=null&&Math.abs(dt)<=120;
     $('sfw').className='when '+(near?'now':'old');
     $('sfw').textContent=(SF.follow&&near?'● 그 시점 검출 · ':SF.follow?'그 시점 직전 마지막 검출 · ':'')+x.ts.slice(5,10).replace('-','/')+' '+x.ts.slice(11,19)+(dt!=null&&SF.follow&&!near?' ('+(dt<3600?Math.round(dt/60)+'분 전':(dt/3600).toFixed(1)+'시간 전')+')':'');
     const r=x.roi||[],mw=.025,bx=r[0]!=null?(()=>{let [a,b,w,h]=r.map(Number);if(w<mw){a-= (mw-w)/2;w=mw;}if(h<mw*1.6){b-=(mw*1.6-h)/2;h=mw*1.6;}return '<div class="bx" style="left:'+(a*100)+'%;top:'+(b*100)+'%;width:'+(w*100)+'%;height:'+(h*100)+'%"></div>';})():'';
-    $('sfv').innerHTML='<img alt="표면 카메라 사진" src="det/'+encodeURIComponent(x.id)+'">'+bx;
+    $('sfv').innerHTML='<img alt="표면 카메라 사진" src="'+sfImg(x)+'">'+bx;
     const k=sfk(x),h=SHL[x.hl];const m=META[x.c]||{};
-    $('sfi').innerHTML='<span class="tag" style="background:'+k[1]+';color:#111">'+esc(k[0])+'</span>'+(h?'<span class="tag" style="background:'+h[1]+';color:#111">'+h[0]+'</span>':'<span class="tag" style="background:#334155">사람 확인 전</span>')+
-      (x.np?'<span style="color:#93c5fd">결함 수에서 뺌</span>':x.chk===0?'<span style="color:#93c5fd">벨트인지 사진 확인 중</span>':'')+'<span>코일 <b>'+esc(x.c||'-')+'</b></span>'+(SF.day===DAY&&m.company?'<span>'+esc(co(m.company))+'</span>':'')+'<span>박스 <b>'+esc(x.b??'-')+'</b></span>'+(sfCut(x)?'<span><b>'+sfCut(x)+'</b></span>':'')+'<span>점수 <b>'+fmt(x.sc)+'</b> / 기준 '+esc(x.th??'-')+'</span>'+(x.n>1?'<span>이어진 장면 '+x.n+'장</span>':'');
-    const i=L.indexOf(x);$('sfn').innerHTML='<button data-n="-1"'+(i<=0?' disabled':'')+'>◀ 이전</button><button data-n="1"'+(i<0||i>=L.length-1?' disabled':'')+'>다음 ▶</button>'+(SF.day===DAY?'<button data-n="go">⏱ 이 시각으로 화면 이동</button>':'')+'<a href="det/'+encodeURIComponent(x.id)+'" target="_blank" rel="noopener" style="align-self:center;color:#93c5fd;font-size:17px">사진 크게 ↗</a>';}
-  $('sfs').textContent=SF.day+' · '+L.length+'건'+(SF.coil==='cur'&&SF.day===DAY&&SNAP&&SNAP.cur?' (이 코일)':'')+' · 최신이 위'+(SURFP[SF.day]?' · 벨트인지 확인 중 '+SURFP[SF.day]+'건':'');
-  $('sfli').innerHTML=[...L].reverse().map(y=>{const k=sfk(y);return '<div class="si'+(y===x?' on':'')+'" data-id="'+y.id+'"><img loading="lazy" alt="" src="det/'+encodeURIComponent(y.id)+'?thumb=1"><div><b>'+y.ts.slice(11,19)+'</b> · 박스 '+esc(y.b??'-')+(sfCut(y)?' · '+sfCut(y):'')+'<br><span style="color:'+k[1]+'">'+esc(k[0])+'</span>'+(SHL[y.hl]?' · '+SHL[y.hl][0]:'')+'<br><span style="color:var(--mute)">'+esc(y.c||'')+'</span></div></div>';}).join('')||'<div style="color:var(--mute);font-size:18px;padding:10px">검출 없음</div>';
+    $('sfi').innerHTML='<span class="tag" style="background:'+k[1]+';color:#111">'+esc(k[0])+'</span>'+(h?'<span class="tag" style="background:'+h[1]+';color:#111">'+h[0]+'</span>':x.np?'':'<span class="tag" style="background:#334155">사람 확인 전</span>')+
+      '<span>코일 <b>'+esc(x.c||'-')+'</b></span>'+(SF.day===DAY&&m.company?'<span>'+esc(co(m.company))+'</span>':'')+'<span>박스 <b>'+esc(x.b??'-')+'</b></span>'+(sfCut(x)?'<span><b>'+sfCut(x)+'</b></span>':'')+'<span>점수 <b>'+fmt(x.sc)+'</b> / 기준 '+esc(x.th??'-')+'</span>'+(sfSame(x).length>1?'<span>같은 판 사진 '+sfSame(x).map((y,i)=>'<button class="sg'+(y===x?' on':'')+'" data-g="'+y.id+'">'+(i+1)+'</button>').join('')+'</span>':'');
+    const i=L.findIndex(y=>y===x||(y.g===x.g&&!x.np));$('sfn').innerHTML=(x.np&&x.np!=='ok'?'':x.chk?'<button data-v="ng" class="vg">❗ 불량 맞음</button><button data-v="ok" class="vk">불량 아님</button>'+(h?'<button data-v="skip">확인 취소</button>':''):'')+'<button data-n="-1"'+(i<=0?' disabled':'')+'>◀ 이전</button><button data-n="1"'+(i<0||i>=L.length-1?' disabled':'')+'>다음 ▶</button>'+(SF.day===DAY?'<button data-n="go">⏱ 이 시각으로 화면 이동</button>':'')+'<a href="'+sfImg(x)+'" target="_blank" rel="noopener" style="align-self:center;color:#93c5fd;font-size:17px">사진 크게 ↗</a>';}
+  $('sfs').textContent=(SF.day==='rec'?'45일 남긴 기록':SF.day)+' · '+L.length+(SF.kind==='def'?'장':'건')+(SF.coil==='cur'&&SF.day===DAY&&SNAP&&SNAP.cur?' (이 코일)':'')+' · 최신이 위'+(SURFP[SF.day]?' · 사진 확인 중 '+SURFP[SF.day]+'건':'');
+  $('sfli').innerHTML=[...L].reverse().map(y=>{const k=sfk(y);const same=sfSame(y).length;return '<div class="si'+(y===x||(x&&!y.np&&y.g===x.g)?' on':'')+'" data-id="'+y.id+'"><img loading="lazy" alt="" src="'+sfImg(y,1)+'"><div><b>'+(SF.day==='rec'?y.ts.slice(5,10).replace('-','/')+' ':'')+y.ts.slice(11,19)+'</b> · 박스 '+esc(y.b??'-')+(sfCut(y)?' · '+sfCut(y):'')+'<br><span style="color:'+k[1]+'">'+esc(k[0])+'</span>'+(same>1?' · 사진 '+same+'장':'')+(SHL[y.hl]&&!y.np?' · '+SHL[y.hl][0]:'')+'<br><span style="color:var(--mute)">'+esc(y.c||'')+'</span></div></div>';}).join('')||'<div style="color:var(--mute);font-size:18px;padding:10px">'+sfNone()+'</div>';
   const on=$('sfli').querySelector('.si.on');if(on)on.scrollIntoView({block:'nearest'});}
 $('sfli').addEventListener('click',e=>{const d=e.target.closest('.si');if(!d)return;SF.sel=SF.rows.find(x=>String(x.id)===d.dataset.id)||null;SF.follow=false;sfShow();});
-$('sfn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=sfList(),i=L.indexOf(SF.sel);
+$('sfi').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(!b)return;SF.sel=SF.rows.find(x=>String(x.id)===b.dataset.g)||SF.sel;SF.follow=false;sfShow();});
+async function sfSay(v){const x=SF.sel;if(!x)return; /* 사람 확인 → 개발 PC 확인 기록. 같은 판 사진 전체에 적용, 한줌 기록은 그대로 */
+  try{const r=await fetch('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:x.c,dbId:x.id,verdict:v,src:'surface',aiJudge:x.k})});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw 0;
+    SF.follow=false;const dy=SF.day==='rec'?x.day:SF.day;delete SURFC[dy];const n=await loadSurf(dy);if(dy===DAY)SURF=n;SF.days=null;await openSurf(false);$('sfs').textContent='저장했습니다: '+(v==='ng'?'불량 맞음':v==='ok'?'불량 아님 (뺀 사진으로 옮김)':'확인 취소');}
+  catch(_){$('sfs').textContent='저장하지 못했습니다. 다시 눌러 주세요';}}
+$('sfn').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v){sfSay(b.dataset.v);return;}const L=sfList(),i=L.findIndex(y=>y===SF.sel||(SF.sel&&!SF.sel.np&&y.g===SF.sel.g));
   if(b.dataset.n==='go'){if(SF.sel){goReplay();T=SF.sel.t;paint();SF.follow=true;sfShow();}return;}
   const j=i+(+b.dataset.n);if(L[j]){SF.sel=L[j];SF.follow=false;sfShow();}});
 $('sfx').addEventListener('click',()=>{$('sfp').classList.remove('on');});

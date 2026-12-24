@@ -16,6 +16,7 @@ import urllib.request
 from bisect import bisect_right
 
 import surfcls as SC
+import surfrec as SR
 
 PATCH = {"ver": "v1.0", "at": "2026-12-21", "note": "레벨링 라인 현황 첫 판"}
 C = {}
@@ -105,7 +106,7 @@ def _cuts(rows):
 
 
 class _NotPlate:
-    """표면 '결함' 사진이 빈 벨트·벨트 테이프인지 확인한 결과(surfcls). 새 검출만 작은 사진(약 8KB)을 1장씩 받아 확인하고 파일에 남김.
+    """표면 검출 사진이 '철판 위 표시'인지, 벨트·테이프·손과 도구·조명인지 확인한 결과(surfcls). 새 검출만 작은 사진(약 8KB)을 1장씩 받아 확인하고 파일에 남김.
     큰 사진(약 80KB)은 한줌 회선을 몇 초씩 차지해(12/24 실측 2~6초) 같은 회선의 DB 조회와 겹치지 않게 작은 것을 씀.
     한줌 기록(detection_alert)은 읽기만 하고 바꾸지 않음."""
 
@@ -121,11 +122,11 @@ class _NotPlate:
             pass
 
     def look(self, day, rows):
-        """{id: 'belt'|'tape'|''}. 아직 확인 못 한 것은 빠져 있고, 뒤에서 확인하도록 맡겨 둠."""
+        """{id: 'belt'|'tape'|'near'|''}. '' = 철판 위 표시. 아직 확인 못 한 것은 빠져 있고, 뒤에서 확인하도록 맡겨 둠."""
         with self.lock:
             known = {r["id"]: self.res[str(r["id"])][1] for r in rows if str(r["id"]) in self.res}
             queued = {t[0] for t in self.todo}
-            new = [(r["id"], day, r["roi"]) for r in rows if r["id"] not in known and r["id"] not in queued
+            new = [(r["id"], day, r["roi"], r["k"] == "OBSTRUCTION_SUSPECTED") for r in rows if r["id"] not in known and r["id"] not in queued
                    and self.fail.get(r["id"], (0, 0))[1] < time.time()]
             self.todo[:0] = reversed(new)          # 방금 본 날짜·최신 것부터
             if self.todo and self.th is None:
@@ -140,16 +141,6 @@ class _NotPlate:
         with self.lock:
             return sum(1 for t in self.todo if t[1] == day)
 
-    def days(self):
-        """{날짜: (확인한 수, 그중 철판 아님)}"""
-        out = {}
-        with self.lock:
-            for d, v in self.res.values():
-                n = out.setdefault(d, [0, 0])
-                n[0] += 1
-                n[1] += bool(v)
-        return out
-
     def _run(self):
         while True:
             with self.lock:
@@ -158,13 +149,13 @@ class _NotPlate:
                 self.wake.wait()
                 self.wake.clear()
                 continue
-            did, day, roi = job
+            did, day, roi, big = job
             t0 = time.time()
             val = None
             try:
                 req = urllib.request.Request(f"{self.vision}/api/leveling/detections/{int(did)}/image?thumb=1", headers={"User-Agent": "ohs-monitor"})
                 with urllib.request.urlopen(req, timeout=20) as r:
-                    val = SC.classify(r.read(), roi) or ""
+                    val = SC.classify(r.read(), roi, big) or ""
             except Exception:  # noqa: BLE001  (사진을 못 받으면 '결함 의심'에 그대로 두고 5분·10분·… 뒤 다시)
                 pass
             with self.lock:
@@ -188,13 +179,31 @@ class _NotPlate:
 
 
 def _cut_times(day):
-    """코일별 절단 시각(이송 위치가 100mm 넘게 줄어든 줄, 화면 cutsFrom 과 같은 규칙)."""
-    i_ts, i_c, i_mv = KEYS.index("ts"), KEYS.index("c"), KEYS.index("mov")
-    out, prev = {}, None
-    for r in _buf(day)["rows"]:
-        if prev is not None and prev[i_mv] is not None and r[i_mv] is not None and prev[i_mv] - r[i_mv] > 100:
-            out.setdefault(r[i_c] or prev[i_c], []).append(r[i_ts])
-        prev = r
+    """코일별 절단 시각. 화면 leveling-line cutsFrom 과 같은 규칙: 이송 위치가 100mm 넘게 줄면 절단,
+    다만 절단 길이까지 못 간 채 멈춰 있다가 0으로 돌린 것(수동 되돌림·앞머리 자르기)은 안 셈."""
+    i_ts, i_c, i_mv, i_len = (KEYS.index(k) for k in ("ts", "c", "mov", "cutlen"))
+    rows = _buf(day)["rows"]
+    sec = [dt.datetime.fromisoformat(r[i_ts][:19]).timestamp() if r[i_ts] else 0.0 for r in rows]
+    drops, spd = [], {}
+    for i in range(1, len(rows)):
+        a, b = rows[i - 1], rows[i]
+        if a[i_mv] is None or b[i_mv] is None:
+            continue
+        d, s = b[i_mv] - a[i_mv], sec[i] - sec[i - 1]
+        if d < -100:
+            drops.append(i)
+        elif d > 50 and 0 < s < 15 and b[i_c]:
+            spd.setdefault(b[i_c], []).append(d / s)
+    top = {c: sorted(v)[int(len(v) * 0.9)] for c, v in spd.items()}
+    out = {}
+    for i in drops:
+        a, b, p = rows[i - 1], rows[i], rows[i - 2] if i >= 2 else None
+        c, full = b[i_c] or a[i_c], a[i_len] or 0
+        if full >= 100 and a[i_mv] < full - 600:
+            still = p is not None and p[i_mv] is not None and abs(p[i_mv] - a[i_mv]) < 5
+            if still or full - a[i_mv] + max(0, b[i_mv]) > (top.get(c) or top.get(a[i_c]) or 0) * (sec[i] - sec[i - 1] + 1):
+                continue
+        out.setdefault(c, []).append(b[i_ts])
     return out
 
 
@@ -203,6 +212,7 @@ def register(app, ctx):
     from fastapi.responses import FileResponse
     C.update(ctx)
     np_store = _NotPlate(ctx["vision"], ctx["data"] / "surf_not_plate.json")
+    rec = SR.Rec(ctx["data"], SC.VER, ctx["vision"])
     send, j = ctx["send"], ctx["json"]
 
     @app.get("/leveling-line")
@@ -308,69 +318,153 @@ def register(app, ctx):
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
+    def surf_raw(day):
+        """그날 표면 검출(detection_alert camera_id=1). 같은 종류가 4초 안에 이어지면 1건(점수 가장 높은 장면)."""
+        rows = C["db"].q("SELECT id,captured_at ts,coil_id c,box_idx b,plate_seq q,anomaly_class k,score sc,threshold th,human_label hl,"
+                         "roi_x rx,roi_y ry,roi_w rw,roi_h rh FROM detection_alert WHERE camera_id=1 "
+                         f"AND captured_at>={C['lit'](day)} AND captured_at<{C['lit'](C['next_day'](day))} ORDER BY captured_at LIMIT 5000")
+        out, cur = [], None
+        for r in rows:
+            t = str(r.get("ts"))[:19].replace("T", " ")
+            try:
+                sec = dt.datetime.strptime(t, "%Y-%m-%d %H:%M:%S").timestamp()
+            except ValueError:
+                continue
+            sc = float(r.get("sc") or 0)
+            k = r.get("k") or ""
+            if cur and cur["k"] == k and cur["c"] == r.get("c") and sec - cur["_l"] < 4:
+                cur["n"] += 1
+                cur["_l"] = sec
+                if r.get("hl"):
+                    cur["hl"] = r.get("hl")
+                if sc > cur["sc"]:
+                    cur.update(id=r["id"], ts=_iso(t), sc=sc, q=r.get("q"), b=r.get("b"),
+                               roi=[r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")])
+                continue
+            cur = {"id": r["id"], "ts": _iso(t), "c": r.get("c"), "b": r.get("b"), "q": r.get("q"), "k": k, "sc": sc,
+                   "th": r.get("th"), "hl": r.get("hl"), "n": 1, "_l": sec, "roi": [r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")]}
+            out.append(cur)
+        for o in out:
+            o.pop("_l", None)
+        return {"day": day, "raw": len(rows), "rows": out}
+
+    def surf_day(day):
+        """그날 검출마다 np(철판 위 표시가 아닌 까닭: belt/tape/near/ok, 없으면 None), chk(사진 확인 끝), cut(그때까지 자른 장수),
+        g(같은 판으로 묶은 대표 id). 확인이 다 끝나면 기록(surfrec)에 남김."""
+        base = C["cached"]("lv:surf:" + day, 15 if day == _today() else 3600, lambda: surf_raw(day))
+        known = np_store.look(day, [o for o in base["rows"] if all(v is not None for v in o["roi"])])
+        try:
+            cuts = {c or "": v for c, v in _cut_times(day).items()}
+        except Exception:  # noqa: BLE001  (장비 기록을 못 읽어도 검출은 보여 줌)
+            cuts = None
+        try:
+            said = ctx["surf_verdicts"]([o["id"] for o in base["rows"]])
+        except Exception:  # noqa: BLE001
+            said = {}
+        rows = [dict(o, np=known.get(o["id"]) or None, chk=int(o["id"] in known), g=o["id"],
+                     cut=None if cuts is None else bisect_right(cuts.get(o["c"] or "", []), o["ts"])) for o in base["rows"]]
+        mid = {o["id"]: (float(o["roi"][0]) + float(o["roi"][2]) / 2, float(o["roi"][1]) + float(o["roi"][3]) / 2) for o in rows if o["id"] in known}
+        near = [o for o in rows if o["np"] == "near"]
+        groups = {}
+        for o in rows:
+            if not o["chk"] or o["np"]:
+                continue
+            x, y = mid[o["id"]]
+            # 판이 바뀌어도 같은 자리에 조명 반사가 잡힌 적이 있으면 그 빛줄기임(판의 흠집은 판과 함께 움직임)
+            if any(abs(mid[p["id"]][0] - x) <= 0.006 and abs(mid[p["id"]][1] - y) <= 0.1 and (p["c"], p["cut"]) != (o["c"], o["cut"]) for p in near):
+                o["np"] = "near"
+                continue
+            key = (o["c"], o["cut"]) if o["cut"] is not None else o["id"]
+            groups.setdefault(key, []).append(o)
+        for g in groups.values():
+            top = max(g, key=lambda o: o["sc"])
+            v = [said[o["id"]] for o in g if o["id"] in said]        # 같은 판의 사진 중 하나라도 사람이 확인했으면 그 판 전체에 적용(마지막 것)
+            v = max(v)[1] if v else None
+            for o in g:
+                o["g"] = top["id"]
+                if v in ("ok", "dirt", "glare"):
+                    o.update(np="ok", hl="NORMAL")
+                elif v == "ng":
+                    o["hl"] = "DEFECT"
+        pend = np_store.pending(day)
+        if not pend:
+            try:
+                rec.save(day, [o for o in rows if o["chk"]], cuts or {}, C["now_kst"]().strftime("%Y-%m-%d %H:%M:%S"))
+            except Exception as e:  # noqa: BLE001  (기록을 못 남겨도 화면은 보여 줌)
+                print("[surfrec]", str(e)[:160], flush=True)
+        return dict(base, rows=rows, pend=pend)
+
+    def surf_counts():
+        def f():
+            frm = (ctx["now_kst"]() - dt.timedelta(days=45)).strftime("%Y-%m-%d")
+            rows = C["db"].q("SELECT DATE_FORMAT(captured_at,'%Y-%m-%d') d,COUNT(*) n,SUM(anomaly_class='DEFECT') k FROM detection_alert "
+                             f"WHERE camera_id=1 AND captured_at>={C['lit'](frm)} GROUP BY d ORDER BY d DESC")
+            return [[r["d"], int(r["n"] or 0), int(r["k"] or 0)] for r in rows]
+        return C["cached"]("lv:surfdays", 600, f)
+
+    def surf_loop():
+        """화면을 아무도 안 봐도 오늘 것을 1분마다 보고 남김. 지난 날(45일)은 라인이 쉬는 18~07시에 하루씩 채움."""
+        time.sleep(40)
+        while True:
+            try:
+                d = surf_day(_today())
+                if not d["pend"]:
+                    n = 0
+                    while n < 5 and rec.one_photo():
+                        n += 1
+                        time.sleep(4)
+                    if not 7 <= C["now_kst"]().hour < 18:
+                        have = rec.days()
+                        for day, *_ in surf_counts():
+                            if day != _today() and have.get(day, (0,))[0] != SC.VER:
+                                surf_day(day)
+                                break
+            except Exception as e:  # noqa: BLE001
+                print("[surf]", str(e)[:160], flush=True)
+            time.sleep(60)
+
+    @app.on_event("startup")
+    def surf_start():
+        threading.Thread(target=surf_loop, name="surf-loop", daemon=True).start()
+
     @app.get("/api/lv/surf")
     def lv_surf(request: Request, date: str = None):
-        """표면 AI 카메라(detection_alert camera_id=1) 검출 — 그날. 같은 종류가 4초 안에 이어지면 1건(점수 가장 높은 장면).
-        AI 검출 = 의심(사람 확인 전). human_label이 있으면 사람 확인 결과. 오늘 15초, 지난 날 1시간 캐시.
-        np = 철판 아님(belt 빈 벨트 / tape 벨트 테이프, 우리 확인 surfcls), chk 0 = 사진 확인 중.
-        cut = 그 시각까지 이 코일에서 실제로 자른 장수(PLC). 한줌 plate_seq(q)는 약 40초마다 오르는 조각 번호라 장수가 아님."""
-        day = ctx["safe_day"](date)
-
-        def f():
-            rows = C["db"].q("SELECT id,captured_at ts,coil_id c,box_idx b,plate_seq q,anomaly_class k,score sc,threshold th,human_label hl,"
-                             "roi_x rx,roi_y ry,roi_w rw,roi_h rh FROM detection_alert WHERE camera_id=1 "
-                             f"AND captured_at>={C['lit'](day)} AND captured_at<{C['lit'](C['next_day'](day))} ORDER BY captured_at LIMIT 5000")
-            out, cur = [], None
-            for r in rows:
-                t = str(r.get("ts"))[:19].replace("T", " ")
-                try:
-                    sec = dt.datetime.strptime(t, "%Y-%m-%d %H:%M:%S").timestamp()
-                except ValueError:
-                    continue
-                sc = float(r.get("sc") or 0)
-                k = r.get("k") or ""
-                if cur and cur["k"] == k and cur["c"] == r.get("c") and sec - cur["_l"] < 4:
-                    cur["n"] += 1
-                    cur["_l"] = sec
-                    if r.get("hl"):
-                        cur["hl"] = r.get("hl")
-                    if sc > cur["sc"]:
-                        cur.update(id=r["id"], ts=_iso(t), sc=sc, q=r.get("q"), b=r.get("b"),
-                                   roi=[r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")])
-                    continue
-                cur = {"id": r["id"], "ts": _iso(t), "c": r.get("c"), "b": r.get("b"), "q": r.get("q"), "k": k, "sc": sc,
-                       "th": r.get("th"), "hl": r.get("hl"), "n": 1, "_l": sec, "roi": [r.get("rx"), r.get("ry"), r.get("rw"), r.get("rh")]}
-                out.append(cur)
-            for o in out:
-                o.pop("_l", None)
-            return {"day": day, "raw": len(rows), "rows": out}
+        """표면 AI 카메라 검출 — 그날. AI 검출 = 의심(사람 확인 전). 오늘 15초, 지난 날 1시간 캐시. 칸 뜻은 surf_day.
+        한줌 plate_seq(q)는 약 40초마다 오르는 조각 번호라 장수가 아님 → cut(PLC)을 씀."""
         try:
-            base = C["cached"]("lv:surf:" + day, 15 if day == _today() else 3600, f)
-            dfs = [o for o in base["rows"] if o["k"] == "DEFECT"]
-            known = np_store.look(day, dfs)
-            try:
-                cuts = _cut_times(day)
-            except Exception:  # noqa: BLE001  (장비 기록을 못 읽어도 검출은 보여 줌)
-                cuts = None
-            rows = [dict(o, np=known.get(o["id"]) or None, chk=int(o["k"] != "DEFECT" or o["id"] in known),
-                         cut=None if cuts is None else bisect_right(cuts.get(o["c"], []), o["ts"])) for o in base["rows"]]
-            return send(request, dict(base, rows=rows, pend=np_store.pending(day)))
+            return send(request, surf_day(ctx["safe_day"](date)))
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
     @app.get("/api/lv/surfdays")
     def lv_surfdays(request: Request):
-        """최근 45일 날짜별 표면 AI 검출 수(지난 불량 찾기용). 10분 캐시. [날짜, 전체, 한줌 '결함', 사진 확인한 수, 그중 철판 아님]"""
-        def f():
-            frm = (ctx["now_kst"]() - dt.timedelta(days=45)).strftime("%Y-%m-%d")
-            rows = C["db"].q("SELECT DATE_FORMAT(captured_at,'%Y-%m-%d') d,COUNT(*) n,SUM(anomaly_class='DEFECT') k FROM detection_alert "
-                             f"WHERE camera_id=1 AND captured_at>={C['lit'](frm)} GROUP BY d ORDER BY d DESC")
-            return {"rows": [[r["d"], int(r["n"] or 0), int(r["k"] or 0)] for r in rows]}
+        """최근 45일 날짜별. [날짜, 전체, 한줌 '결함', 사진 확인이 끝났나(1/0), 불량 의심 판 수]"""
         try:
-            seen = np_store.days()
-            return send(request, {"rows": [r + list(seen.get(r[0], (0, 0))) for r in C["cached"]("lv:surfdays", 600, f)["rows"]]})
+            have = rec.days()
+            return send(request, {"rows": [r + [int(r[0] in have and have[r[0]][0] == SC.VER), have.get(r[0], (0, 0, 0, 0))[3]] for r in surf_counts()]})
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/surfrec")
+    def lv_surfrec(request: Request, days: int = 45, csv: int = 0):
+        """철판만 분석해 남긴 기록(개발 PC surf_plate.sqlite). coils = 코일별 수, rows = 철판 위 표시. csv=1 이면 엑셀용 파일."""
+        from fastapi.responses import Response
+        frm = (ctx["now_kst"]() - dt.timedelta(days=max(1, min(3650, days)))).strftime("%Y-%m-%d")
+        try:
+            if csv:
+                return Response(content=rec.csv(frm), media_type="text/csv; charset=utf-8",
+                                headers={"Content-Disposition": f'attachment; filename="surface_plate_{_today()}.csv"'})
+            co, mk = rec.rows(frm)
+            return send(request, {"from": frm, "coils": co, "rows": [dict(m, np="ok" if m["hl"] == "NORMAL" else None, chk=1) for m in mk]})
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/lv/surfimg/{did}")
+    def lv_surfimg(did: int, day: str):
+        """남겨 둔 큰 사진. 없으면 한줌 사진 주소로 보냄."""
+        from fastapi.responses import RedirectResponse
+        p = rec.photo(ctx["safe_day"](day), did)
+        return FileResponse(p, media_type="image/jpeg") if p.exists() else RedirectResponse(f"../../../det/{did}")
 
     @app.get("/api/lv/baseline")
     def lv_baseline(request: Request):
