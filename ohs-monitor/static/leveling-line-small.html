@@ -231,7 +231,7 @@ const EQL=[
  {id:'lev',name:'레벨러 본체',x:-8,y:5.6,desc:'여러 롤로 철판을 눌러 평평하게 펴는 장치. 부하율 = 인버터 부하.',vals:[['분당 판 수','lsv','장/분'],['부하율 (30초 평균)','load','%'],['속도 설정','spd','',1]]},
  {id:'surf',name:'표면 AI 카메라 👆',x:5.0,y:9.2,desc:'판 표면 결함을 AI가 찾습니다(사람 확인 전).',vals:[['불량 의심','surf','장']]},
  {id:'feed',name:'이송 (피더) · 루프',x:-2.4,y:3.3,desc:'정해진 길이만큼 철판을 밀어 보냅니다. 위치가 0으로 돌아갈 때마다 판 1장이 잘립니다.',vals:[['이송 위치','mov','mm'],['움직임','pps','']]},
- {id:'laser',name:'평탄도 레이저 👆 판 입체',x:8.4,y:5.0,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(개발사 장비 수집). 판정은 「확인 필요」 표시.',vals:[['측정 기록','fpn','장'],['확인 필요','fng','장'],['마지막 판','flast','']]},
+ {id:'laser',name:'평탄도 레이저 👆 판 입체',x:8.4,y:5.0,desc:'잘린 판 1장마다 레이저 단면으로 평탄도를 잽니다(개발사 장비 수집). 판정은 「확인 필요」 표시.',vals:[['한줌 기록(장수 아님)','fpn','건'],['한줌 확인 필요','fng','건'],['한줌 마지막','flast','']]},
  {id:'cut',name:'절단기 (시어)',x:0.6,y:6.8,desc:'정해진 길이로 판을 자릅니다.',vals:[['절단 길이','cutlen','mm'],['이 코일 판','sheets','장'],['판당 시간','cyc','초']]},
  {id:'stk',name:'파일러 (적재)',x:12.9,y:3.4,desc:'잘린 판을 박스(묶음) 단위로 쌓습니다.',vals:[['박스','box','번'],['이 박스 판','bsheets','장'],['진행','rpct','']]},
 ];
@@ -260,7 +260,12 @@ async function loadDay(d){
 let CUTS=[];
 /* 레벨링 '속도' = 분당 판 수: 최근 2분 동안 잘린 판 ÷ 2 (마지막 절단이 45초 안일 때만, 아니면 0 = 멈춤) */
 function spmFrom(){let k0=0,k1=0;for(const r of ROWS){while(k1<CUTS.length&&CUTS[k1].ts<=r.ts)k1++;while(k0<k1&&CUTS[k0].ts<=r.ts-120e3)k0++;const last=k1?CUTS[k1-1].ts:-1e15;r.lsv=r.ts-last<45e3?Math.round((k1-k0)/2*10)/10:0;}}
-function cutsFrom(rows){CUTS=[];for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i];if(a.mov!=null&&b.mov!=null&&a.mov-b.mov>100)CUTS.push({ts:b.ts,c:b.c||a.c,box:b.box,len:a.cutlen});}}
+/* 판 1장 절단 = 이송 위치가 절단 길이까지 간 뒤 줄어듦. 중간에 멈춰 있다가 0으로 돌린 것(수동 되돌림·앞머리 자르기)은 안 셈.
+   PLC 기록 간격이 벌어져 끝까지 간 값을 못 봤으면, 그 사이에 갈 수 있는 거리로 판단(levcut 과 같은 방식, 12/24 C-705: 2장으로 세던 것 중 1장은 1,178mm에서 3분 멈췄다가 되돌린 것) */
+function cutsFrom(rows){CUTS=[];const sp={};for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i],d=b.mov-a.mov,s=(b.ts-a.ts)/1e3;if(b.c&&d>50&&s>0&&s<15)(sp[b.c]=sp[b.c]||[]).push(d/s);}for(const k in sp){sp[k].sort((p,q)=>p-q);sp[k]=sp[k][Math.floor(sp[k].length*.9)];}
+  for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i],L=+a.cutlen||0;if(a.mov==null||b.mov==null||!(a.mov-b.mov>100))continue;
+    if(L>=100&&a.mov<L-600){const p=rows[i-2],still=p&&p.mov!=null&&Math.abs(p.mov-a.mov)<5,v=sp[b.c||a.c]||sp[a.c]||0;if(still||L-a.mov+Math.max(0,b.mov)>v*((b.ts-a.ts)/1e3+1))continue;}
+    CUTS.push({ts:b.ts,c:b.c||a.c,box:b.box,len:a.cutlen});}}
 let BASESPD=null;
 const thkOf=spec=>{const m=String(spec||'').match(/^([\d.]+)X/i);return m?+m[1]:null;};
 async function loadBaseline(){if(BASESPD)return;try{
@@ -301,8 +306,8 @@ async function loadMeta(d){
 }
 /* 이 코일 계획 판 수: ERP 완료면 실적 장수, 아니면 작업 지시 'WxL=N' 합(빈 칸은 앞 칸 평균으로 추정), 없으면 무게로 추정 */
 const widthOf=sp=>{const m=String(sp||'').match(/^[\d.]+X([\d.]+)/i);if(!m)return null;const v=+m[1];return v<=10?({3:914,4:1219,5:1524,6:1829}[v]||null):v;};
-function planOf(c){const m=META[c]||{};if(m.erp==='완료'&&m.sheetsErp)return {n:m.sheetsErp,src:'ERP 실적'};
-  const rs=ERP.filter(r=>r.p===c),r=rs[rs.length-1];if(!r)return m.sheetsErp?{n:m.sheetsErp,src:'ERP'}:null;
+function planOf(c){const m=META[c]||{};
+  const rs=ERP.filter(r=>r.p===c),r=rs[rs.length-1];if(!r)return null;
   let n=0,k=0,blank=0,L=null;for(const part of String(r.r||'').split(',')){const q=part.match(/X\s*([\d.]+)\s*=\s*(?:(\d+)|나머지\s*\(\s*(\d+)\s*\))?/);if(!q)continue;L=L||+q[1];const v=q[2]||q[3];if(v){n+=+v;k++;}else blank++;}
   if(n)return {n:Math.round(n+(blank?blank*n/k:0)),src:blank?'작업 지시(일부 추정)':'작업 지시'};
   const w=m.w||+r.w,t=thkOf(m.spec||r.s),W=widthOf(m.spec||r.s);if(w&&t&&W&&L)return {n:Math.round(w/(t*W*L*7.85e-6)),src:'무게로 추정'};return null;}
