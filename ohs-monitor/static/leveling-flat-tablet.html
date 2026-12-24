@@ -166,7 +166,7 @@ html.embed .leg{font-size:12px}html.embed #lgt{display:none}
       <div class="lab op" id="lbOp">▼ 작업자 쪽 (내가 선 쪽)</div>
       <div class="lab cam" id="lbCam">카메라 쪽 (반대편)</div>
       <div class="lab" id="lbGhost" style="color:#c3ccd6">아직 안 온 부분</div>
-      <div class="leg"><span>오목</span><span class="b" id="lgb"></span><span>솟음</span><span id="lgt">· 기준: 1.0 넘으면 주의, 1.5 넘으면 많이 휨 · 높이는 크게 과장해서 그림</span><button id="reset">↺ 처음 각도</button></div>
+      <div class="leg"><span>철판 은색 · 주의 주황 · 많이 휨 빨강 · 녹색 벨트</span><span class="b" id="lgb"></span><span id="lgt">· 기준: 1.0 넘으면 주의, 1.5 넘으면 많이 휨 · 높이는 크게 과장해서 그림</span><button id="reset">↺ 처음 각도</button></div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
@@ -232,9 +232,11 @@ const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'}
 const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'bad',lastLive:null,anim0:0,az:-22,el:30,zoom:1}; /* 12/21 사용자: 가로(az 0)로 바꿨다가 다시 '이렇게 보는 게 낫다' → 처음 비스듬한 각도로 되돌림 */
 // ── 높이 색(오목 파랑 · 평평 은회색 · 솟음 노랑→빨강) ──
 const BOUNDS=[-2.5,-1.5,-1.0,-0.6,-0.3,0.3,0.6,1.0,1.5,2.5];
-const BCOL=[[107,47,160],[61,95,214],[90,160,232],[156,195,234],[188,203,219],[207,214,222],[230,219,168],[242,198,90],[240,151,58],[232,100,58],[212,58,50]];
+/* 12/24 사용자: 철판은 은색, 바닥은 녹색 컨베이어 벨트. 평평한 곳은 은색(밝을수록 높음), 주의 주황, 많이 휨 빨강 */
+const BCOL=[[225,60,40],[225,60,40],[240,150,40],[150,156,164],[172,177,184],[196,200,206],[214,218,223],[230,233,237],[240,150,40],[225,60,40],[225,60,40]];
+const BELT_W=1300;   // 녹색 벨트 폭 mm(사용자 실측)
 function band(v){let k=0;while(k<BOUNDS.length&&v>=BOUNDS[k])k++;return BCOL[k];}
-$('lgb').innerHTML=[1,2,3,5,6,7,8,9].map(k=>`<i style="background:rgb(${BCOL[k]})"></i>`).join('');
+$('lgb').innerHTML=[3,5,7].map(k=>`<i style="background:rgb(${BCOL[k]})"></i>`).join('')+'<i style="background:rgb(240,150,40);margin-left:6px"></i><i style="background:rgb(225,60,40)"></i><i style="background:#2f9e4f;margin-left:6px"></i>';
 
 // ── 입체 그리기(캔버스 2D, 외부 라이브러리 없음) ──
 const cv=$('cv');
@@ -268,6 +270,12 @@ function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그
   const V=new Float32Array(M*Q*3),Z=new Float32Array(M*Q),done=new Uint8Array(M);
   for(let m=0;m<M;m++){const ff=(m/(M-1))*L;done[m]=ff<=cut?1:0;const x=L-ff;
     for(let q=0;q<Q;q++){const y=q/(Q-1)*W,h=done[m]?G[m*Q+q]*rise:0;Z[m*Q+q]=h;const p=pj(x-L/2,y-W/2,h*ZS);V[(m*Q+q)*3]=ox+p[0]*sc;V[(m*Q+q)*3+1]=oy+p[1]*sc;V[(m*Q+q)*3+2]=p[2];}}
+  // 바닥 녹색 컨베이어 벨트(판보다 넓게, 판 아래)
+  {const bw=Math.max(BELT_W,W+80),e0=-(bw-W)/2,e1=W+(bw-W)/2,B=(x,y)=>{const p=pj(x-L/2,y-W/2,-6);return [ox+p[0]*sc,oy+p[1]*sc];};
+   const q=[B(-200,e0),B(L+200,e0),B(L+200,e1),B(-200,e1)];c.fillStyle='#2f9e4f';c.beginPath();c.moveTo(q[0][0],q[0][1]);for(const p of q.slice(1))c.lineTo(p[0],p[1]);c.closePath();c.fill();
+   c.strokeStyle='#25863f';c.lineWidth=1;for(let x=-200;x<=L+200;x+=200){const a=B(x,e0),b=B(x,e1);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}
+   const t2=Math.max(3,sc*30),a=B(L+200,e0),b=B(-200,e0),d2=B(L+200,e1);c.fillStyle='#1f7a3a';c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(a[0],a[1]);c.lineTo(a[0],a[1]+t2);c.lineTo(b[0],b[1]+t2);c.closePath();c.fill();
+   c.fillStyle='#196632';c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(d2[0],d2[1]);c.lineTo(d2[0],d2[1]+t2);c.lineTo(a[0],a[1]+t2);c.closePath();c.fill();}
   const quads=[];
   for(let m=0;m<M-1;m++)for(let q=0;q<Q-1;q++){const i0=m*Q+q,i1=i0+1,i2=i0+Q+1,i3=i0+Q;quads.push([(V[i0*3+2]+V[i2*3+2])/2,i0,i1,i2,i3,m,q]);}
   quads.sort((a,b)=>b[0]-a[0]);
@@ -286,9 +294,9 @@ function drawPlate(c,P,Wc,Hc,o){   // o: {rise:0..1, cutAt: 앞 끝에서 mm(그
   }
   // 판 두께(가까운 두 변)
   const P2=(x,y,z)=>{const p=pj(x-L/2,y-W/2,z);return [ox+p[0]*sc,oy+p[1]*sc];};
-  c.fillStyle='#5b6672';c.beginPath();let a=P2(0,0,0);c.moveTo(a[0],a[1]);for(const [x,y] of [[L,0]]){const b=P2(x,y,0);c.lineTo(b[0],b[1]);}
+  c.fillStyle='#8d949c';c.beginPath();let a=P2(0,0,0);c.moveTo(a[0],a[1]);for(const [x,y] of [[L,0]]){const b=P2(x,y,0);c.lineTo(b[0],b[1]);}
   const t=Math.max(3,sc*14);let b=P2(L,0,0);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
-  c.fillStyle='#46505c';c.beginPath();a=P2(L,0,0);b=P2(L,W,0);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
+  c.fillStyle='#737a82';c.beginPath();a=P2(L,0,0);b=P2(L,W,0);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(b[0],b[1]+t);c.lineTo(a[0],a[1]+t);c.closePath();c.fill();
   return {P2,sc,ZS,L,W,Z,M,Q};
 }
 function cvSize(cnv){const dpr=Math.min(2,devicePixelRatio||1),W=cnv.clientWidth,H=cnv.clientHeight;if(cnv.width!==Math.round(W*dpr)||cnv.height!==Math.round(H*dpr)){cnv.width=Math.round(W*dpr);cnv.height=Math.round(H*dpr);}
