@@ -37,6 +37,10 @@ import { DailyBriefingScreen } from './test/dailyBriefingScreen';
 // 분류 섹션 순서·소분류 순서·소분류 안의 서비스 순서를 모두 "최근에 만든 것이 위" 기준(git 최초
 // 배포일)으로 재정렬했습니다. 목업 승인 내역은 대화 기록 참고.
 const PROJECTS = [
+  // ── 라인 화면 (2026-12-25 사용자: "연구실에 탭을 만들어서 링크를 추가해줘") — 세 라인 화면만 모은 바로가기. 같은 주소의 '다크팩토리' 카드는 그대로 둠 ──
+  { key: 'line-slitter1', label: '슬리터 1 라인', icon: '🟩', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보와 작업 난이도, 작업 흐름을 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. PLC가 없어 시작·완료 시각은 그린ERP 기록으로 추정합니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
+  { key: 'line-slitter2', label: '슬리터 2 라인', icon: '🧵', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보와 작업 난이도, 작업 속도 흐름을 PLC 실데이터로 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
+  { key: 'line-leveling', label: '레벨링 라인', icon: '📐', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보, 작업 속도 흐름, 평탄도를 PLC 실데이터로 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
   // ── AI 헬퍼 상용 (2026-12-23 사용자: "최종 버전을 새로 만들고 상용으로 탭을 별도로") — 현장 태블릿은 이 화면만 사용 ──
   { key: 'leveler-final', label: '레벨러 AI 헬퍼 — 상용 최종 (현장 태블릿)', icon: '🧑‍🏭', category: 'AI 헬퍼 (상용)', desc: '현장 태블릿에서 여는 실제 작업 화면. 박스를 한 번 누르면 한줌 PAD 없이 작업과 AI 카메라 검사가 바로 시작되고, 검사가 실제로 켜졌는지 확인해서 보여 줍니다. 라인이 도는데 검사가 꺼져 있으면 빨간 경고. 메뉴 5개: 작업 선택 · 지금 작업(장수·지금 할 일·장비 상태) · 설정값 확인(작업지시·같은 규격 평균과 비교) · 불량 확인(사진 보고 실제 불량/문제 없음 기록) · 지난 작업. 한/영. 바로가기 /leveler', external: '/leveler', badge: '상용', isNew: true, updated: '2026-12-23' },
   { key: 'ai-helper-devpc', label: '레벨러 AI 헬퍼 — 장비 그림 한 페이지 (개발 PC, 영어)', icon: '🛠️', category: 'AI 헬퍼 (상용)', desc: '작업 목록에서 작업을 고르고, 한 페이지에서 박스 선택·지금 몇 장째·문제를 모두 봅니다. 장비 그림에서 문제가 난 곳이 빨강·노랑으로 바뀌고 할 일을 옆에 적어 줍니다(코일 안 고름, 텐션 카메라·PC 멈춤, 텐션·절단 길이 틀림, 평탄도·표면 의심). 완료·중지·계속 버튼, 중지한 코일은 다음 날에도 같은 번호로 이어집니다. 실제 라인에 신호를 보내는 화면. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/ai-helper', badge: '상용', isNew: true, updated: '2026-12-24' },
@@ -210,6 +214,7 @@ const PROJECTS = [
 // 분류(category)마다 아이콘·강조색을 부여해 홈 화면에서 한눈에 구분되게 합니다.
 // (기존 COLORS 토큰을 최대한 재사용하고, 없는 색만 새로 추가했습니다.)
 const CATEGORY_META = {
+  '라인 화면': { icon: '🛤️', accent: '#0369a1', accentBg: '#e0f2fe' },
   'AI 헬퍼 (상용)': { icon: '🧑‍🏭', accent: '#1a7f46', accentBg: '#e9f8f0' },
   '다크팩토리': { icon: '🌑', accent: '#0f172a', accentBg: '#e2e8f0' },
   '장관 시연': { icon: '🏛️', accent: '#1d4ed8', accentBg: '#e6edfc' },
