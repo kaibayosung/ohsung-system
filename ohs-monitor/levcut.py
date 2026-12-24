@@ -771,6 +771,10 @@ def _drop_mixed(P, gaps, info, slopes, near=0.45, thr=0.8):
     Q = _untilt(Q, slopes)
     ts = [p[0] for p in Q]
     bad = set()
+
+    def far(u, v):                                 # 두 장면의 모양 차이(3칸 평균의 최대)
+        return max(abs(u[x - 1] + u[x] + u[x + 1] - v[x - 1] - v[x] - v[x + 1]) / 3 for x in range(1, len(u) - 1))
+
     for a, b, _ in gaps or []:
         k = bisect.bisect_left(ts, a) - 1          # 벨트가 보이기 바로 앞 장면(판 뒤 끝)
         q = bisect.bisect_right(ts, b)             # 벨트 바로 뒤 장면(다음 판 앞 끝)
@@ -778,8 +782,13 @@ def _drop_mixed(P, gaps, info, slopes, near=0.45, thr=0.8):
             if d > near or not (0 <= j < len(Q)) or abs(ts[i] - ts[j]) > near:
                 continue
             u, v = Q[i][4], Q[j][4]
-            if max(abs(u[x - 1] + u[x] + u[x + 1] - v[x - 1] - v[x] - v[x + 1]) / 3 for x in range(1, len(u) - 1)) > thr:
+            if far(u, v) > thr:
                 bad.add(i)
+            # 끝에서 두 번째 장면도 그 안쪽 장면과 크게 다르면 뺌(12/24 FPH14807C02 15·100번째: 앞 끝 20cm의 한 줄만 1.7, 10cm 안쪽은 0.2).
+            # 정말 들린 끝(같은 코일 172~177번째 2.2 → 1.9 → 1.6)은 안쪽으로 이어지므로 남음
+            g = 2 * j - i
+            if 0 <= g < len(Q) and abs(ts[j] - ts[g]) <= near and far(v, Q[g][4]) > thr:
+                bad.update((i, j))
     return [p for i, p in enumerate(Q) if i not in bad], len(P) - len(Q) + len(bad)
 
 
@@ -830,6 +839,9 @@ def _belt_lump(P, Pbelt, slopes):
                 cnt += 1
                 cut.append((e[0] - 0.2, e[1] + 0.2))
                 break
+    more = _lump_more(seq, cut, P, Pbelt, slopes, per)
+    cut += more
+    cnt += len(more)
     if not cut:
         return P, 0, 0
     cut.sort()
@@ -841,6 +853,62 @@ def _belt_lump(P, Pbelt, slopes):
         far.append(hi)
     out = [p for p in P if not (lambda k: k >= 0 and p[0] <= far[k])(bisect.bisect_right(st, p[0]) - 1)]
     return out, len(P) - len(out), cnt
+
+
+def _lump_more(seq, cut, P, Pbelt, slopes, per, hi=2.0, lo=0.5):
+    """_belt_lump가 놓친 작업자 쪽 볼록한 곳 더 찾기(12/24 FPH14807C02). 이미 찾은 볼록한 곳의 모양(폭 방향)·높이를 본보기로,
+    ① 92번째: 바로 옆의 작은 흔들림 때문에 '혼자 떨어진 들림'이 아니라고 본 것 → 앞이나 뒤 한 바퀴에 같은 모양이 있으면 뺌
+    ② 99번째: 10분 섰다가 다시 돌아 앞뒤 한 바퀴를 못 맞춘 것 → 한 바퀴 안에 다른 볼록한 곳이 하나도 없으면(벨트 한 바퀴에 꼭 한 번 나옴) 이것이 그것
+    ③ 127번째: 볼록한 곳의 끝자락 한 줄이 남은 것 → 들림이 lo 아래로 내려갈 때까지(0.6초까지) 이어서 뺌
+    모양이 본보기와 다르거나 1.6초보다 긴 들림(판 자체의 웨이브)은 건드리지 않음. 반환: [(시작, 끝)]"""
+    T = [r[0] for r in seq]
+    shp = {round(p[0], 3): p[4] for p in P}
+    shp.update({round(p[0], 3): p[4] for p in (_untilt(Pbelt, slopes) if len(Pbelt) >= 30 else [])})
+    n = len(P[0][4])
+    flat = [_med([p[4][j] for p in P]) for j in range(n)]
+    ev = []                                        # 높은 부분(hi 넘는 곳)만으로 묶은 들림 [시작, 끝, 높이, 그때 모양]
+    for r in seq:
+        if r[1] > hi:
+            if ev and r[0] - ev[-1][1] <= 0.6:
+                ev[-1][1] = r[0]
+            else:
+                ev.append([r[0], r[0], 0, None])
+            if r[1] > ev[-1][2]:
+                ev[-1][2], ev[-1][3] = r[1], [v - f for v, f in zip(shp[round(r[0], 3)], flat)]
+    inside = lambda t: any(a <= t <= b for a, b in cut)          # noqa: E731
+    known = [e for e in ev if inside(e[0]) and e[1] - e[0] <= 1.6]
+    if len(known) < 6:
+        return []
+    top = _med([e[2] for e in known])
+    tpl = [_med([e[3][j] for e in known]) for j in range(n)]
+
+    def like(h):                                   # 본보기 모양과 닮은 정도(상관)
+        ma, mb = sum(h) / n, sum(tpl) / n
+        a, b = [v - ma for v in h], [v - mb for v in tpl]
+        d = (sum(v * v for v in a) * sum(v * v for v in b)) ** 0.5
+        return sum(x * y for x, y in zip(a, b)) / d if d > 0 else 0
+
+    same = [e for e in ev if e[1] - e[0] <= 1.6 and 0.6 * top <= e[2] <= 1.7 * top and like(e[3]) >= 0.9]
+    out, ok = [], [e[0] for e in known]
+    for e in same:
+        if not inside(e[0]) and any(-0.6 <= abs(e[0] - t) - per <= 1.6 for t in ok):
+            out.append(e)
+            ok.append(e[0])
+    for e in same:
+        if not inside(e[0]) and e not in out and not any(abs(e[0] - t) < per - 1 for t in ok) \
+                and not any(o is not e and abs(o[0] - e[0]) < per - 1 for o in same):
+            out.append(e)
+            ok.append(e[0])
+    add = [(e[0] - 0.2, e[1] + 0.2) for e in out]
+    for e in known + out:                          # 끝자락
+        i, j = bisect.bisect_left(T, e[0]), bisect.bisect_right(T, e[1]) - 1
+        a, b = i, j
+        while a > 0 and T[a] - T[a - 1] <= 0.6 and T[i] - T[a - 1] <= 0.8 and seq[a - 1][1] > lo:
+            a -= 1
+        while b + 1 < len(T) and T[b + 1] - T[b] <= 0.6 and T[b + 1] - T[j] <= 0.8 and seq[b + 1][1] > lo:
+            b += 1
+        add.append((T[a] - 0.01, T[b] + 0.01))
+    return add
 
 
 def _despike(P, thr=0.6, gap=1.0):
