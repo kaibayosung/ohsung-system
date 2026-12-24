@@ -228,6 +228,23 @@ def build_track(coil, rows):
             knots.append((tb, L))
             continue
         d = b["mv"] - a["mv"]
+        if d > v * dtt * 1.3 + 50 and d / v - dtt <= 4 and (not a["cut"] or b["mv"] <= a["cut"] + 5):
+            # 12/24 대산 CR: DB가 느릴 때 앞 줄이 늦게 찍혀(2초에 780~925mm, 실제 이송은 2초에 540mm) '카운터만 바뀜'으로 잘못 보고 판을 세워 두던 것
+            # → 뒤 줄에서 정상 속도로 거꾸로 그은 선까지 앞 위치를 당김(카메라가 본 판 앞 끝 도착과 0.3초 안에서 맞음)
+            Lb, floor = La + d, cuts[-1]["t2"] if cuts else -1e18
+            on = lambda t: Lb - v * (tb - t)   # noqa: E731
+            low = None
+            while len(knots) > 1 and knots[-1][0] > floor and knots[-1][1] < on(knots[-1][0]):
+                low = knots.pop()
+            if low:
+                (t0, l0), (t1, l1) = knots[-1], low
+                g0, g1 = l0 - on(t0), l1 - on(t1)          # 앞은 선 위(>=0), 뒤는 선 아래 → 만나는 점
+                if g0 > 0 > g1:
+                    f = g0 / (g0 - g1)
+                    knots.append((t0 + (t1 - t0) * f, l0 + (l1 - l0) * f))
+            knots.append((tb, Lb))
+            L = Lb
+            continue
         if abs(d) > v * dtt * 1.3 + 50:                  # 카운터만 바뀜(수동 리셋·머리 자르기) → 판은 그 자리
             if a["mv"] > 100 and b["mv"] < 600 and d < 0:
                 resets.append({"t": ta, "at": La, "mv": a["mv"]})
@@ -244,6 +261,8 @@ def build_track(coil, rows):
         else:
             prev_mv = k > 0 and abs(D[k - 1]) >= 1
             next_mv = k + 1 < len(D) and abs(D[k + 1]) >= 1
+            if b["cut"] and abs(b["mv"] - b["cut"]) <= 2:      # 절단 길이까지 다 옴 = 칼질하느라 서 있음(다음 줄 값이 줄어드는 것은 절단이지 이동이 아님)
+                next_mv, prev_mv = False, True
             if prev_mv and not next_mv:      # 움직이다 섰음 → 앞쪽에서 이동
                 knots.append((ta + tau, La + d))
                 knots.append((tb, La + d))
@@ -989,13 +1008,21 @@ def _coil_calc(coil, day, live=False):
         if len(ga[0]) >= max(6, 0.6 * inr):
             tmap = make_tmap(ga[0])
             # 판마다 뒤 끝이 레이저를 지난 PLC 시각(빈 벨트 시작) — 절단 끝 뒤 0.3~8초 안의 첫 빈 벨트
-            t2s = [c["t2"] for c in tr["cuts"]]
+            t1s = [c["t"] for c in tr["cuts"]]
+            run = -cam_mm / conv_speed(tr)[0]                 # 잘린 판 뒤 끝이 나이프에서 레이저까지 가는 시간(초)
             rear = {}
             for g in gaps:
                 tp = tmap(g[0])
-                k = bisect.bisect_right(t2s, tp) - 1
-                if k >= 0 and 0.3 < tp - t2s[k] < 8 and k not in rear:
+                k = bisect.bisect_right(t1s, tp) - 1
+                if k < 0 or k in rear:
+                    continue
+                c = tr["cuts"][k]
+                if 0.3 < tp - c["t2"] < 8 or (tp <= c["t2"] + 0.3 and tp - c["t"] >= run * 0.8):
                     rear[k] = tp
+                    # PLC 줄이 늦게 찍히면 '다시 출발한 때'가 실제보다 늦어 컨베이어로 지나간 장면이 '서 있음'으로 빠짐
+                    # → 카메라가 본 뒤 끝 시각에서 거꾸로 계산한 출발 시각으로 당김(나중으로 미루지는 않음)
+                    if tp - run < c["t2"]:
+                        c["t2"] = max(c["t"], tp - run)
             tr["rear"] = rear
         anchor = {"n": len(ga[0]), "cuts": inr, "off": round(ga[1], 1), "events": len(gaps), "belt": True, "vc": ga[2], **({} if tmap else {"unused": True})}
     elif mt and mt[2] and len(mt[0]) >= max(8, 0.6 * mt[2]):
