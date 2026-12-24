@@ -368,10 +368,13 @@ async function loadMeta(d){
     try{EXTRA.flat=(await SQL(`SELECT captured_at ts,coil_id c,final_judge j FROM flatness_plate WHERE captured_at>='${d}' AND captured_at<'${addDays(d,1)}' ORDER BY id`)).map(r=>({ts:Date.parse(r.ts),c:r.c,j:r.j}));}catch(e){EXTRA.flat=[];}
   }
 }
+/* 두 번 감는 코일은 장비 길이가 절반쯤에서 0으로 돌아감 → 앞에 감은 길이를 더해 r.tot(이 코일을 지금까지 감은 길이)에 둠.
+   처음부터 찍혀 있던 값(l0)이 늘지 않고 0이 되면 앞 코일의 남은 값이라 더하지 않음 */
+function addLen(g,r){const L=r.len||0;if(g.wl-L>50&&L<g.wl*.5){if(g.wl-g.l0>50)g.sum+=g.wl;g.wl=0;g.l0=0;}if(L>g.wl)g.wl=L;r.tot=g.run?g.sum+g.wl:0;}
 /* 코일 = PLC에 찍힌 코일 번호 구간 */
 function buildCoils(){
   const m=new Map();
-  for(const r of ROWS){if(!r.c)continue;let g=m.get(r.c);if(!g){g={c:r.c,a:r.ts,b:r.ts,run:0,maxLen:0};m.set(r.c,g);}g.b=r.ts;if(IS2?r.lsv>0:r.pps>0)g.run++;if(IS2&&r.len>g.maxLen)g.maxLen=r.len;}
+  for(const r of ROWS){if(!r.c)continue;let g=m.get(r.c);if(!g){g={c:r.c,a:r.ts,b:r.ts,run:0,maxLen:0,l0:r.len||0,wl:0,sum:0};m.set(r.c,g);}g.b=r.ts;if(IS2)addLen(g,r);if(IS2?r.lsv>0:r.pps>0)g.run++;if(IS2&&r.len>g.maxLen)g.maxLen=r.len;}
   COILS=[...m.values()].filter(g=>g.run>3).sort((a,b)=>a.a-b.a);
   if(IS2)buildNoCoil();
   if(!IS2)for(const g of COILS){g.sheets=CUTS.filter(x=>x.c===g.c).length;}
@@ -424,7 +427,7 @@ function snapshot(t){
   let st='off';if(fresh){st=(IS2?r.lsv>0:recentCut(t))?'run':'stop';}
   const v={};
   if(r&&fresh){
-    if(IS2){Object.assign(v,r);{const mm=cur?META[cur.c]||{}:{};const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,r.w):null;v.prog=cur&&est?Math.max(0,Math.min(1,(r.len||0)/est)):null;v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'%';v.rpct=v.prog==null?'-':Math.round(v.prog*100)+'%';}v.kn=(CUTN+1)+'쌍 · '+CUTN+'줄';v.t34=(r.t3||0)+'·'+(r.t4||0);const dk=cur||(!LIVE?coilAt(t):null);const ds=dk?(EXTRA.det||[]).filter(x=>x.c===dk.c&&(!LIVE||x.ts<=t)):[];v.ng=dk?ds.length:null;v.ngday=(EXTRA.det||[]).filter(x=>!LIVE||x.ts<=t).length; /* 12/23: 다시 보기에서는 그 코일 전체·이날 전체 검출 수 */const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(dk?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
+    if(IS2){Object.assign(v,r);{const mm=cur?META[cur.c]||{}:{};const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,r.w):null;v.prog=cur&&est?Math.max(0,Math.min(1,(r.tot||0)/est)):null;v.wprog=v.prog==null?null:Math.min(1,(r.len||0)/est); /* 리코일러에 지금 감겨 있는 만큼 */v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'%';v.rpct=v.wprog==null?'-':Math.round(v.wprog*100)+'%';}v.kn=(CUTN+1)+'쌍 · '+CUTN+'줄';v.t34=(r.t3||0)+'·'+(r.t4||0);const dk=cur||(!LIVE?coilAt(t):null);const ds=dk?(EXTRA.det||[]).filter(x=>x.c===dk.c&&(!LIVE||x.ts<=t)):[];v.ng=dk?ds.length:null;v.ngday=(EXTRA.det||[]).filter(x=>!LIVE||x.ts<=t).length; /* 12/23: 다시 보기에서는 그 코일 전체·이날 전체 검출 수 */const ld=ds[ds.length-1];v.dlast=ld?hm(ld.ts)+' '+ld.cls:(dk?'없음':'-');v.dnew=ld&&t-ld.ts<60e3;}
     else{
       {const rr=[];for(let k=i;k>=0&&ROWS[k].ts>t-30e3;k--)if(ROWS[k].pps>0&&ROWS[k].load!=null)rr.push(ROWS[k].load);v.load=rr.length?rr.reduce((p,q)=>p+q,0)/rr.length:r.load;}v.spd=r.spd;v.cspd=r.cspd;v.mov=r.mov;v.pps=r.pps>0?'움직이는 중':'멈춤';v.cutlen=r.cutlen;v.box=r.box;
       const cs=CUTS.filter(x=>x.ts<=t&&cur&&x.c===cur.c);v.sheets=cs.length;
@@ -705,8 +708,8 @@ function jobList(){const cur=SNAP&&SNAP.cur,Y=yardLists(T,cur),o=[];
   Y.dup.filter(x=>x.wd===DAY).forEach(x=>o.push(Object.assign({k:'중복',col:'#64748b',dim:1},x)));
   Y.old.forEach(x=>o.push(Object.assign({k:'지난',col:'#64748b',dim:1,old:1},x)));return o;}
 /* 그 코일이 도는 동안: 평균 속도·움직인 시간·길이 (보고 있는 시각까지) */
-function runOf(g){let sm=0,n=0,run=0,pv=null,len=0,sum=0;const z=Math.min(g.b,T);for(const r of ROWS){if(r.ts<g.a)continue;if(r.ts>z)break;if(r.c!==g.c){pv=null;continue;}if(r.lsv>30){sm+=r.lsv;n++;}if(pv){const d=Math.min(10,(r.ts-pv.ts)/1000);if(pv.lsv>0)run+=d;}if(len-r.len>50&&r.len<len*.5){sum+=len;len=0;} /* 두 번 감으면 길이가 0부터 다시 → 더함 */if(r.len>len)len=r.len;pv=r;}
-  return {spd:n>=15?sm/n:null,run:run/60,stop:Math.max(0,(z-g.a)/6e4-run/60),span:(z-g.a)/6e4,len:sum+len,a:g.a,b:z};}
+function runOf(g){let sm=0,n=0,run=0,pv=null,len=0;const z=Math.min(g.b,T);for(const r of ROWS){if(r.ts<g.a)continue;if(r.ts>z)break;if(r.c!==g.c){pv=null;continue;}if(r.lsv>30){sm+=r.lsv;n++;}if(pv){const d=Math.min(10,(r.ts-pv.ts)/1000);if(pv.lsv>0)run+=d;}if(r.tot>len)len=r.tot;pv=r;}
+  return {spd:n>=15?sm/n:null,run:run/60,stop:Math.max(0,(z-g.a)/6e4-run/60),span:(z-g.a)/6e4,len,a:g.a,b:z};}
 const mins=m=>m==null?'-':m>=60?Math.floor(m/60)+'시간 '+Math.round(m%60)+'분':Math.round(m)+'분';
 const jobTxt=v=>(v.P.n?v.P.n+'줄':'줄 수 모름')+(v.P.two?' · 두 번 감음':'');
 const lvWhy=(v,th)=>v.k==='na'?(!v.P.n?'가공 규격이 없어 비교하지 못합니다.':JOBST?JOBST+'입니다.':'비슷한 작업 기록이 '+v.n+'코일뿐이라 난이도를 정하지 않았습니다.')
@@ -786,7 +789,7 @@ function paint(){
   /* 현재 코일 */
   const cur=s.cur,mm=cur?META[cur.c]||{}:null;
   if(cur){let prog='',pct=null;
-    if(IS2){const len=s.v.len||0;const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,s.v.w):null;pct=est?Math.min(100,len/est*100):null;prog='<div class="pl"><span>진행 '+fmt(len)+' m'+(est?' / 예상 '+fmt(est)+' m':'')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
+    if(IS2){const len=s.v.tot||0;const est=mm.w&&mm.spec?estLen(mm.w,mm.spec,s.v.w):null;pct=est?Math.min(100,len/est*100):null;prog='<div class="pl"><span>진행 '+fmt(len)+' m'+(est?' / 예상 '+fmt(est)+' m':'')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
     else{const sh=s.v.sheets||0,tot=mm.sheetsErp||cur.sheets;pct=tot?Math.min(100,sh/tot*100):null;prog='<div class="pl"><span>판 '+fmt(sh)+'장'+(tot?' / '+fmt(tot)+'장':'')+'</span><span>'+(pct!=null?Math.round(pct)+'%':'')+'</span></div>';}
     $('cur').dataset.c=cur.c;$('cur').style.cursor='pointer';$('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span><span>'+hm(cur.a)+' 시작</span></div><div class="nm">'+esc(co(mm.company))+'</div><div class="meta">'+esc(mm.spec||'규격 -')+' · '+esc(cur.c)+(mm.w?' · '+fmt(mm.w/1000,1)+'t':'')+(MONEY&&mm.amt?' · '+man(mm.amt):'')+'</div>'+((v=>'<div class="rule">'+esc(cutTxt(v.P,3))+'</div><div class="dl">'+lvChip(v)+'<span>'+thkT(thkOf((rowFor(cur)||mm).s||mm.spec))+' · '+jobTxt(v)+'</span></div>')(levelOf((rowFor(cur)||{}).s||mm.spec,(rowFor(cur)||{}).r,cur.a,cur.c)))+(pct!=null?'<div class="pbar"><b style="width:'+pct+'%"></b></div>':'')+prog;}
   else $('cur').dataset.c='',$('cur').style.cursor='',$('cur').innerHTML='<div class="h"><span>지금 작업 중인 코일</span></div><div class="nm" style="color:var(--mute)">'+(s.fresh?'코일 교체·셋팅 중':'라인 꺼짐')+'</div><div class="meta">'+(COILS.length?'이날 '+COILS.length+'코일 작업':'이날 작업 기록 없음')+'</div>';
@@ -1065,7 +1068,7 @@ function tick(){const dt=Math.min(.1,clock.getDelta());
     const speed=IS2?(v.lsv||0):(run?(v.spd||15):0);
     for(const m of lineStrips)m.material.map.offset.y-=dt*speed/60*(PLAY?Math.min(SPD,5):1)*.3;
     if(IS2){/* 시작 = 언코일러 100%, 다 감기면 리코일러 100% (코일 단면 면적 보존) */
-      const RI=.27,R0=1.0;let pu,pr;if(v.prog!=null){pu=1-v.prog;pr=v.prog;}else{pu=YNEXT?1:0;pr=0;}
+      const RI=.27,R0=1.0;let pu,pr;if(v.prog!=null){pu=1-v.prog;pr=v.wprog;}else{pu=YNEXT?1:0;pr=0;}
       const tu=Math.sqrt(RI*RI+pu*(R0*R0-RI*RI)),tr=Math.sqrt(RI*RI+pr*(R0*R0-RI*RI));PRU+=(tu-PRU)*Math.min(1,dt*4);PRR+=(tr-PRR)*Math.min(1,dt*4);
       uCoil.visible=PRU>RI+.01;uCoil.scale.set(PRU,1,PRU);uCoil.rotation.y+=run?dt*speed/60/PRU:0;
       for(const m of rCoils){m.visible=PRR>RI+.01;m.scale.set(PRR,1,PRR);m.rotation.y+=run?dt*speed/60/PRR:0;}
