@@ -81,12 +81,6 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 .seg{display:flex;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:3px;gap:3px}
 .seg button{border:0;background:transparent;border-radius:8px;min-height:38px;padding:0 12px;font-weight:800;font-size:14px;color:var(--ink2)}
 .seg button.on{background:var(--acc);color:#06121c}
-#cov{display:flex;flex-direction:column;gap:3px;max-height:22vh;overflow:auto}
-#cov .br{display:flex;align-items:center;gap:8px}#cov .bl{flex:none;width:300px;font-size:13.5px;color:var(--ink2);white-space:nowrap}#cov .bl b{color:var(--ink);font-size:15px}
-#cov .cs{flex:1;display:flex;flex-wrap:wrap;gap:1px}#cov .c{width:9px;height:16px;border-radius:2px;cursor:pointer;border:0;padding:0}
-#cov .c.cur{outline:2px solid #fff;outline-offset:1px}
-.cl-ok{background:#34c47c}.cl-warn{background:#f2a93a}.cl-ng{background:#ff5a45}.cl-low{background:repeating-linear-gradient(45deg,#8593a3 0 3px,#4b5563 3px 6px)}.cl-none{background:#3a1f24;box-shadow:inset 0 0 0 1px #7f1d1d}
-#covk{display:flex;gap:12px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);align-items:center}#covk i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:4px}
 #strip{position:relative;display:flex;gap:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
 .pc{flex:none;width:176px;padding:4px;border-radius:12px;border:3px solid transparent;background:var(--card);text-align:left}
 .pc.cur{border-color:var(--acc)}
@@ -149,7 +143,7 @@ html.embed .leg{font-size:12px}html.embed #lgt{display:none}
     <span class="pno" id="pno"></span>
     <div class="pbar" id="pbar"><i><b id="pfill"></b></i><span id="ptxt"></span></div>
     <span id="navs" style="display:none;gap:6px"><button class="navb" id="prev" aria-label="앞 판">◀</button><button class="navb" id="next" aria-label="다음 판">▶</button></span>
-    <span id="dnav"><button class="db ng" id="dprev">◀ 앞 불량</button><span id="dpos"></span><button class="db ng" id="dnext">다음 불량 ▶</button><button class="db now" id="dnow">● 지금 판</button></span>
+    <span id="dnav"><button class="db ng" id="dprev">◀ 앞 휜 판</button><span id="dpos"></span><button class="db ng" id="dnext">다음 휜 판 ▶</button><button class="db now" id="dnow">● 지금 판</button></span>
     <div class="sp"></div>
     <span class="pill off" id="live"><i></i><span id="liveTxt">연결 중</span></span>
     <button class="btn light" id="openPast">지난 작업 찾기</button>
@@ -180,10 +174,9 @@ html.embed .leg{font-size:12px}html.embed #lgt{display:none}
     </aside>
   </main>
   <footer>
-    <div class="fh"><b id="fTitle">이 코일 불량 판</b><span id="fSub"></span><span class="sp"></span>
-      <div class="seg" id="flt"><button data-f="bad" class="on">불량</button><button data-f="all">측정된 판 전체</button><button data-f="miss">측정 안 된 판</button></div>
+    <div class="fh"><b id="fTitle">측정된 판</b><span id="fSub"></span><span class="sp"></span>
+      <div class="seg" id="flt"><button data-f="all" class="on">측정된 판 모두</button><button data-f="bad">휜 판만</button></div>
       <span class="net" id="net" hidden></span></div>
-    <div id="covk"></div><div id="cov"></div>
     <div id="strip"></div>
   </footer>
 </div>
@@ -239,12 +232,25 @@ function verdict(d){if(!d||d.trust==='none'||!d.max||d.max.v==null)return {k:'lo
 function pv(p){if(!p.trust)return {k:'low',w:'측정 없음'};if(p.trust===1)return isNg(p)?{k:'ng',w:'많이 휨',l:p.lv,few:1}:{k:'low',w:'측정 부족',l:p.lv};return p.lv>=3?{k:'ng',w:'많이 휨',l:p.lv}:p.lv===2?{k:'warn',w:'주의',l:p.lv}:p.edge?{k:'low',w:'옆 끝 측정 안 됨',l:p.lv}:{k:'ok',w:'괜찮음',l:p.lv};}
 /* 12/21 사용자: "측정된 것만 보여줘 · 몇 번째 박스에서 몇 번째 장" — 측정된 판 = 판정 가능(trust 2). 판 이름 = 박스 N · M번째 장(PLC 박스 번호, 그 박스 안 순서) */
 const meas=p=>p&&p.trust===2;
+/* 12/24 사용자 "측정 자료가 있는 판만 보여주면 되지": 이 창에는 측정된 판(또는 휜 것으로 나온 판)만 나옴 */
+const shows=p=>meas(p)||isNg(p);
+/* 박스 = 작업 지시(가공 규격 'W×L=N')의 박스 수에 맞춤. 점심에 껐다 켜면 PLC 박스 번호가 바뀌어 1박스가 여러 개로 보였음(12/24 C-705 16·25·71장) */
+function ruleBoxes(r){return String(r||'').split(',').map(x=>x.match(/^\s*[\d.]+\s*[Xx*]\s*[\d.]+\s*(?:=\s*(?:(\d+)|(?:나머지)?\s*(?:\(\s*(\d+)\s*\))?))?\s*$/)).filter(Boolean).map(m=>+(m[1]||m[2])||null);}
+const ruleNow=()=>(S.mode==='live'&&S.now&&S.now.info&&S.now.info.rule)||(S.meta&&S.meta.rule)||'';
 let BXK='',BXM=new Map();
-function bxIdx(i){const P=S.map?S.map.plates:[];const k=S.coil+'|'+P.length;if(k!==BXK){BXK=k;BXM=new Map();const c={};for(const q of P.slice().sort((a,b)=>a.i-b.i)){const b=q.box??'?';c[b]=(c[b]||0)+1;BXM.set(q.i,[b,c[b]]);}}return BXM.get(i);}
+function bxIdx(i){const P=S.map?S.map.plates:[],rule=ruleNow();const k=S.coil+'|'+P.length+'|'+rule;if(k!==BXK){BXK=k;BXM=new Map();const c={},A=P.slice().sort((a,b)=>a.i-b.i),pl=ruleBoxes(rule),nb=new Set(A.map(q=>q.box??'?')).size;
+  const cutBy=pl.length===1||(pl.length>1&&nb!==pl.length&&pl.slice(0,-1).every(Boolean));   // 지시가 1박스면 모두 1번, 여러 박스인데 PLC 번호와 수가 다르면 지시 장수대로
+  for(const q of A){let b=q.box??'?';if(cutBy){let n=q.i,x=0;while(x<pl.length-1&&n>pl[x])n-=pl[x++];b=x+1;}c[b]=(c[b]||0)+1;BXM.set(q.i,cutBy&&pl.length>1?[b,q.i-pl.slice(0,b-1).reduce((a,v)=>a+v,0)]:cutBy?[1,q.i]:[b,c[b]]);}}return BXM.get(i);}
 function plab(i){const x=bxIdx(i);return x&&x[0]!=='?'?`박스 ${x[0]} · ${x[1]}번째 장`:'판 '+i;}
+/* 휜 것으로 나온 판은 사람이 확인하기 전에는 '확인 전'으로 씀. S.ver = 사람 확인 기록(판 번호 → ok/ng) */
+const hum=i=>(S.vd&&S.vd[S.coil+':'+i]&&(S.vd[S.coil+':'+i]==='불량 맞음'?'ng':'ok'))||(S.ver&&S.ver.key===S.coil+'|'+S.day&&S.ver.m[i])||null;
+const sayW=(v,i)=>v.k!=='ng'?v.w:hum(i)==='ng'?v.w+' · 사람 확인':hum(i)==='ok'?'사람 확인: 괜찮음':v.w+' · 확인 전';
+const sayK=(v,i)=>v.k==='ng'&&hum(i)==='ok'?'ok':v.k;
+async function loadVer(){const c=S.coil,d=S.day;try{const j=await api('api/scan/verified?coil='+enc(c));if(S.coil!==c||S.day!==d)return;const m={};for(const [k,x] of Object.entries(j.rows||{}))if(String(x.at||'').slice(0,10)>=d)m[k]=x.v==='ng'?'ng':'ok';S.ver={key:c+'|'+d,m};info();strip();if(S.d&&!S.pass)topOf(S.d);}catch(e){}}
+function topOf(d){const v=verdict(d);setTop(sayK(v,d.i),sayW(v,d.i),d.i);if(d.t)$('pno').textContent+=' · '+String(d.t).slice(11,16);}   /* 시각을 함께: 지난 판을 지금 판으로 보지 않게 */
 const KC={ng:'#ff7a5c',warn:'#ffc35c',ok:'#5fe39a',low:'#c3ccd6',pass:'#7fd4ff'};
 // ── 상태 ──
-const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'bad',lastLive:null,anim0:0,az:-22,el:30,zoom:1}; /* 12/21 사용자: 가로(az 0)로 바꿨다가 다시 '이렇게 보는 게 낫다' → 처음 비스듬한 각도로 되돌림 */
+const S={mode:'live',day:null,coil:null,sheets:[],meta:null,map:null,i:null,d:null,pass:null,now:null,filter:'all',lastLive:null,anim0:0,az:-22,el:30,zoom:1}; /* 12/21 사용자: 가로(az 0)로 바꿨다가 다시 '이렇게 보는 게 낫다' → 처음 비스듬한 각도로 되돌림 */
 // ── 높이 색(오목 파랑 · 평평 은회색 · 솟음 노랑→빨강) ──
 const BOUNDS=[-2.5,-1.5,-1.0,-0.6,-0.3,0.3,0.6,1.0,1.5,2.5];
 /* 12/24 사용자: 철판은 은색, 바닥은 녹색 컨베이어 벨트. 평평한 곳은 은색(밝을수록 높음), 주의 주황, 많이 휨 빨강 */
@@ -361,25 +367,23 @@ $('reset').onclick=()=>{S.az=-22;S.el=30;S.zoom=1;dirty=true;};
 const sizesOf=r=>[...new Set(String(r||'').match(/\d+(?:\.\d+)?\s*[Xx×]\s*\d+(?:\.\d+)?/g)||[])].map(x=>x.replace(/\s*[Xx×]\s*/,'X')).slice(0,3).join(', ');
 function setTop(k,word,no){const t=$('top');t.className='top s-'+k;$('word').textContent=word;const p=no!=null&&S.map?S.map.plates.find(x=>x.i===no):null;$('pno').textContent=no!=null?plab(no):'';dnav();}
 /* 박스: 판마다 PLC 박스 번호(levcut). 박스 계획 = 작업 지시 'W×L=N' 순서(빈 칸 = 나머지) */
-function boxPlan(rule){return String(rule||'').split(',').map(x=>x.match(/X\s*[\d.]+\s*=\s*(\d+)?/i)).filter(Boolean).map(m=>m[1]?+m[1]:null);}
 function boxField(rule){const P=S.map?S.map.plates:[];if(!P.length){const nb=S.mode==='live'&&S.now&&S.now.info?S.now.info.box:null;return nb?`<span class="f box"><em>박스</em><b class="big">${fmt(nb)}번째</b></span>`:'';}
-  const last=P.reduce((a,p)=>p.i>a.i?p:a,P[0]),b=last.box;if(b==null)return '';const k=P.filter(p=>p.box===b).length,pl=boxPlan(rule)[b-1];
-  return `<span class="f box"><em>박스</em><b class="big">${fmt(b)}번 · ${fmt(k)}장</b><em class="sub">${pl?'이 박스 계획 '+fmt(pl)+'장 · 남은 '+fmt(Math.max(0,pl-k))+'장':pl===null?'이 박스 = 나머지':''}</em></span>`;}
+  const last=P.reduce((a,p)=>p.i>a.i?p:a,P[0]),x=bxIdx(last.i);if(!x||x[0]==='?')return '';const [b,k]=x,pl=ruleBoxes(rule)[b-1];
+  return `<span class="f box"><em>박스</em><b class="big">${fmt(b)}번 · ${fmt(k)}장</b><em class="sub">${pl?'이 박스 계획 '+fmt(pl)+'장 · 남은 '+fmt(Math.max(0,pl-k))+'장':pl===null&&/나머지/.test(rule||'')?'이 박스 = 나머지':''}</em></span>`;}
 /* 앞·뒤 불량(많이 휨·주의) */
-function bads(){return (S.map?S.map.plates:[]).filter(isNg).sort((a,b)=>a.i-b.i);}
+function bads(){return (S.map?S.map.plates:[]).filter(p=>isNg(p)&&hum(p.i)!=='ok').sort((a,b)=>a.i-b.i);}
 function dnav(){const B=bads(),i=S.i??Infinity;const pv_=B.filter(p=>p.i<i),nx=B.filter(p=>p.i>i);
   $('dprev').disabled=!pv_.length;$('dnext').disabled=!nx.length;const k=B.findIndex(p=>p.i===S.i);
-  $('dpos').textContent=B.length?(k>=0?`불량 ${k+1} / ${B.length}`:`불량 ${B.length}건`):'불량 없음';
+  $('dpos').textContent=B.length?(k>=0?`휜 판 ${k+1} / ${B.length}`:`휜 판 ${B.length}장`):S.map&&S.map.done?'휜 판 없음':'';
   $('dnow').style.display=S.mode==='live'&&S.hold?'':'none';
   const h=$('hold');if(S.mode==='live'&&S.hold){h.classList.add('on');h.textContent=`지난 판 보는 중 · 지금 작업 중인 판은 ${S.lastLive!=null?plab(S.lastLive)+' (전체 '+S.lastLive+'장째)':'—'} · 2분 동안 안 누르면 지금 판으로 돌아갑니다`;}else h.classList.remove('on');}
 function holdOn(){if(S.mode==='live'){S.hold=true;S.holdAt=Date.now();}}
-function holdOff(){S.hold=false;if(S.mode==='live'&&S.lastLive!=null)showSheet(S.lastLive,false);dnav();}
+function holdOff(){S.hold=false;if(S.mode==='live')showLast();dnav();}
 $('dprev').onclick=()=>{const B=bads().filter(p=>p.i<(S.i??Infinity));if(B.length){holdOn();showSheet(B[B.length-1].i,false);}};
 $('dnext').onclick=()=>{const B=bads().filter(p=>p.i>(S.i??-1));if(B.length){holdOn();showSheet(B[0].i,false);}};
 $('dnow').onclick=()=>holdOff();
 function info(){const m=S.meta||{},inf=(S.mode==='live'&&S.now&&S.now.info)||{};
   const company=inf.company||m.company,spec=inf.spec||m.spec,rule=inf.rule||m.rule,done=S.mode==='live'&&inf.done!=null?inf.done:m.done,est=inf.est||m.estSheets,plan=inf.plan||m.planTotal,speed=S.mode==='live'?inf.speed:m.speed;
-  const nb=S.map?S.map.plates.filter(p=>pv(p).k==='ng').length:null,nw=S.map?S.map.plates.filter(p=>pv(p).k==='warn').length:null;
   $('info').innerHTML=S.coil?`<span class="f"><em>발주처</em><b class="big">${esc(company||'미상')}</b></span><span class="f"><em>규격</em><b>${esc(spec||'—')}</b>${rule?`<em class="rule" title="${esc(rule)}">${esc(sizesOf(rule)||'')}</em>`:''}</span>
    <span class="f"><em>코일 ID</em><b>${esc(S.coil)}</b></span>${boxField(rule)}<span class="f"><em>장수</em><b class="big">${fmt(done)}장</b><em class="sub">${plan?'지시 '+fmt(plan)+'장'+(/=\s*(,|$)/m.test(rule||'')?' + 나머지':''):est?'예상 약 '+fmt(est)+'장':''}</em></span>
 <span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>`:'<span class="f"><b>작업 없음</b><em>레벨링 PLC 기록이 없습니다</em></span><span class="sp"></span><span id="sens" class="sens" aria-label="센서 상태"></span>';sensors();}
@@ -408,39 +412,26 @@ function side(){const d=S.pass||S.d;if(!d){$('vbtns').style.display='none';$('wh
 }
 async function verify(v){if(!S.d)return;const key=S.coil+':'+S.d.i;
   try{const r=await fetch('api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({coil:S.coil,sheet:S.d.i,verdict:v,src:'tablet',aiJudge:verdict(S.d).w,aiFeature:(S.d.max&&S.d.max.where)||''})});
-    const j=await r.json();if(!j.ok)throw new Error(j.error||'실패');S.vd=S.vd||{};S.vd[key]=v==='ng'?'불량 맞음':'괜찮음(잘못 잡음)';side();}catch(e){$('vdone').textContent='기록 못 함: '+e.message;}}
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'실패');S.vd=S.vd||{};S.vd[key]=v==='ng'?'불량 맞음':'괜찮음(잘못 잡음)';topOf(S.d);side();info();strip();dirty=true;}catch(e){$('vdone').textContent='기록 못 함: '+e.message;}}
 $('vng').onclick=()=>verify('ng');$('vok').onclick=()=>verify('ok');
 
 // ── 아래 줄(이 코일 판, 작은 입체) ──
 function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b4551';c.font='700 12px Pretendard Variable,Pretendard,sans-serif';c.textAlign='center';c.fillText('레이저 단면 없음',W/2,H/2+4);return;}
   const rows=[];for(let a=0;a<nl;a++){const r=[];for(let b=0;b<nw;b++){const v=p.g[a*nw+b];r.push(v==null?0:v);}rows.push(r.some(v=>v)?r:r);}
   const d={rows,filled:new Array(nl).fill(0),nb:nl,N:nw,cut:p.cut||2438};const P=prep(d);drawPlate(c,P,W,H,{az:-22,el:34,pad:[6,4,8,4]});}
-/* 12/21 사용자: "어디가 평탄도가 안 나오는지 확인할 수 있게" — 박스별로 판 1장 = 1칸. 초록·노랑·빨강 = 측정됨(판정), 빗금 = 측정 부족, 어두운 빨강 = 레이저 없음. 칸을 누르면 그 판 */
-function cov(){const P=(S.map?S.map.plates:[]).slice().sort((a,b)=>a.i-b.i);if(!P.length){$('cov').innerHTML='';$('covk').innerHTML='';return;}
-  const cls=p=>!p.trust?'none':p.trust===1?'low':pv(p).k;const by=new Map();for(const p of P){const b=p.box??'?';if(!by.has(b))by.set(b,[]);by.get(b).push(p);}
-  const n0=P.filter(p=>!p.trust).length,n1=P.filter(p=>p.trust===1).length,n2=P.length-n0-n1;
-  /* 측정 안 된 판이 이어진 가장 긴 구간(시각) — 어디서 끊겼는지 */
-  let run=null,best=null;for(const p of P){if(!meas(p)){run=run||{a:p,n:0};run.b=p;run.n++;if(!best||run.n>best.n)best={...run};}else run=null;}
-  $('covk').innerHTML=`<b style="color:var(--ink);font-size:15px">어디가 측정 안 되나</b><span><i class="cl-ok"></i>측정됨 ${fmt(n2)}</span><span><i class="cl-low"></i>측정 부족 ${fmt(n1)}</span><span><i class="cl-none"></i>레이저 없음 ${fmt(n0)}</span>`+
-    (best&&best.n>=3?`<span style="color:#ffb3a3">· 가장 길게 끊긴 곳: ${plab(best.a.i)} ~ ${plab(best.b.i)} (${fmt(best.n)}장, ${esc(String(best.a.t||'').slice(11,16))}~${esc(String(best.b.t||'').slice(11,16))})</span>`:'');
-  $('cov').innerHTML=[...by.entries()].map(([b,ps])=>{const m=ps.filter(meas).length,l=ps.filter(p=>p.trust===1).length,z=ps.length-m-l;
-    return `<div class="br"><span class="bl"><b>박스 ${esc(b)}</b> · ${ps.length}장 <span style="color:${m===ps.length?'#5fe39a':m===0?'#ff7a5c':'#ffc35c'}">측정 ${m}</span>${l?' · 부족 '+l:''}${z?' · 없음 '+z:''}</span><span class="cs">`+
-      ps.map((p,k)=>`<button class="c cl-${cls(p)}${p.i===S.i?' cur':''}" data-i="${p.i}" title="${esc(plab(p.i))} · ${esc(String(p.t||'').slice(11,19))} · ${!p.trust?'레이저 없음':p.trust===1?'측정 부족':pv(p).w}"></button>`).join('')+'</span></div>';}).join('');}
-/* 12/24: '불량 1장'만 보이면 나머지가 괜찮은 것으로 읽힘 → 불량·주의·측정 부족·레이저 없음·옆 끝 못 읽음 장수를 함께 보여 줌 */
-function fsum(P){const ng=P.filter(isNg).length,w=P.filter(p=>meas(p)&&p.lv===2).length,lo=P.filter(p=>p.trust===1&&!isNg(p)).length,no=P.filter(p=>!p.trust).length,ed=P.filter(p=>p.trust&&p.edge&&!isNg(p)).length;
-  return `<span style="color:var(--ink2)">· 불량 <b style="color:${KC.ng}">${fmt(ng)}</b> · 주의 <b style="color:${KC.warn}">${fmt(w)}</b> · 측정 부족 <b>${fmt(lo)}</b> · 레이저 없음 <b>${fmt(no)}</b>${ed?` · <b style="color:${KC.warn}">옆 끝을 못 읽은 판 ${fmt(ed)}장</b>(옆 끝 웨이브는 안 보일 수 있음)`:''}</span>`;}
-function strip(){setTimeout(dnav,0);const ps=(S.map?S.map.plates:[]).filter(p=>S.filter==='miss'?!meas(p):S.filter==='all'?meas(p):isNg(p));cov();
-  const list=S.filter!=='bad'?ps:ps.slice().sort((a,b)=>b.i-a.i);
-  $('fTitle').textContent=S.filter==='miss'?'이 코일 측정 안 된 판 (레이저 없음·부족)':S.filter==='all'?'이 코일 측정된 판':'이 코일 불량 판 (많이 휨)';
-  const P0=S.map?S.map.plates:[],nj=P0.filter(p=>p.trust===2).length;
-  $('fSub').innerHTML=S.map?(S.map.done?`${list.length}장 · 누르면 위에 바로 · 측정된 판 ${fmt(nj)}장 / 전체 ${fmt(P0.length)}장 ${S.filter==='bad'?fsum(P0):`<span style="color:var(--ink3)">· 측정 못 한 판 ${fmt(P0.length-nj)}장</span>`}`:`읽는 중… ${S.map.plates.length}/${S.map.total}장`):'';
-  if(!list.length){const P=S.map?S.map.plates:[],nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length;
-    $('strip').innerHTML=`<div class="empty">${S.map&&S.map.done?(S.filter==='miss'?'측정 안 된 판이 없습니다 — 모두 측정됨':S.filter==='all'?'측정된 판이 없습니다':'불량 판이 없습니다'):'—'}</div>`;return;}
-  const shown=list.slice(0,S.filter!=='bad'?400:120);
-  $('strip').innerHTML=shown.map(p=>{const v=pv(p);return `<button class="pc${p.i===S.i?' cur':''}" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[v.k]}">${esc(!p.trust?'레이저 없음':p.trust===1&&!v.few?'측정 부족'+(p.mp!=null?' '+Math.round(p.mp)+'%':''):v.w+(v.few?' · 단면 적음':''))}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join('');
-  const cs=$('strip').querySelectorAll('.pc canvas');shown.forEach((p,k)=>mini(cs[k],p,S.map.nl,S.map.nw));
-  const c=$('strip').querySelector('.pc.cur');if(c){const st=$('strip');st.scrollLeft=Math.max(0,c.offsetLeft-st.clientWidth/2+c.clientWidth/2);}}
-$('cov').addEventListener('click',e=>{const b=e.target.closest('.c');if(!b)return;holdOn();showSheet(+b.dataset.i,false);});
+function strip(){setTimeout(dnav,0);const P0=S.map?S.map.plates:[],M=P0.filter(shows).sort((a,b)=>a.i-b.i),ng=M.filter(p=>isNg(p)&&hum(p.i)!=='ok'),list=S.filter==='bad'?ng:M;
+  const w=M.filter(p=>meas(p)&&p.lv===2).length,hn=ng.filter(p=>hum(p.i)==='ng').length;
+  $('fTitle').textContent=S.filter==='bad'?'휜 것으로 나온 판':'측정된 판';
+  $('fSub').innerHTML=S.map?(S.map.done?`${fmt(P0.length)}장 중 ${fmt(M.length)}장 측정 · 휜 판 <b style="color:${ng.length?KC.ng:'inherit'}">${fmt(ng.length)}장</b>${ng.length?hn===ng.length?'(사람 확인)':hn?`(확인 전 ${ng.length-hn}장)`:'(확인 전)':''} · 주의 <b style="color:${w?KC.warn:'inherit'}">${fmt(w)}장</b>`:`읽는 중… ${P0.length}/${S.map.total}장`):'';
+  const shown=list.slice(0,400),key=S.coil+S.day+S.filter+(S.map&&S.map.done)+shown.map(p=>p.i+':'+p.max+':'+p.n+(hum(p.i)||'')).join();
+  if(S.stripKey!==key){S.stripKey=key;if(IO)IO.disconnect();
+    $('strip').innerHTML=shown.length?shown.map(p=>{const v=pv(p);return `<button class="pc" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[sayK(v,p.i)]}">${esc(sayW(v,p.i))}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join(''):`<div class="empty">${S.map&&S.map.done?(S.filter==='bad'?'휜 것으로 나온 판이 없습니다':'측정된 판이 없습니다'):'—'}</div>`;
+    /* 작은 그림은 화면에 보일 때만 그림(판이 많아도 빠르게) */
+    const by=new Map(shown.map(p=>[p.i,p])),m=S.map;IO=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){IO.unobserve(e.target);mini(e.target.querySelector('canvas'),by.get(+e.target.dataset.i),m.nl,m.nw);}},{root:$('strip'),rootMargin:'0px 400px'});
+    $('strip').querySelectorAll('.pc').forEach(b=>IO.observe(b));S.stripCur=null;}
+  if(S.stripCur!==S.i){S.stripCur=S.i;$('strip').querySelectorAll('.pc').forEach(b=>b.classList.toggle('cur',+b.dataset.i===S.i));
+    const c=$('strip').querySelector('.pc.cur');if(c){const st=$('strip');st.scrollLeft=Math.max(0,c.offsetLeft-st.clientWidth/2+c.clientWidth/2);}}}
+let IO=null;
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b){holdOn();showSheet(+b.dataset.i,false);}});
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
@@ -458,17 +449,19 @@ async function mapAdd(i){if(!S.map)return;try{const j=await api(`api/scan/coilma
 // ── 판 1장 보기 ──
 function msg(m,band){const e=$('msg');e.innerHTML=m||'';e.style.display=m?'grid':'none';e.classList.toggle('band',!!band);}
 async function showSheet(i,animate){S.i=i;S.pass=null;const c0=S.coil,d0=S.day,live=S.mode==='live',same=()=>S.i===i&&S.coil===c0&&S.day===d0;if(!S.d)msg('불러오는 중…');
+  const back=()=>{S.i=S.d?S.d.i:null;if(S.d){topOf(S.d);side();strip();}dirty=true;return false;};   // 못 보여 줄 판: 보던 판을 그대로 둠
+  const q=S.map&&S.map.plates.find(x=>x.i===i);if(q&&!shows(q))return back();
   try{const past=S.mode==='past'||S.day<kstToday();
-    const d=await apiR(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${past?'':'&live=1'}`,past||(S.lastLive!=null&&i<S.lastLive),same,{note:live?'새 판 기다리는 중':'불러오는 중',max:live?40e3:0});if(!same())return;
-    if(d.levels&&d.levels.length===4)LV=d.levels;S.d=d;msg('');
-    const v=verdict(d);setTop(v.k,v.w,i);S.anim0=animate?performance.now():0;dirty=true;side();strip();navs();
-  }catch(e){if(e.gone)return;S.i=S.d?S.d.i:S.i;   // 새 판을 못 받음: 직전 판과 그 번호를 그대로 둠
-    if(live&&soft(e)){S.redo=true;waiting('새 판 기다리는 중');}else{waiting('');if(S.d)waiting(`${plab(i)}은 보여 드릴 측정 자료가 없습니다`);else msg('이 판은 보여 드릴 측정 자료가 없습니다');}}}
+    const d=await apiR(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${past?'':'&live=1'}`,past||(S.lastLive!=null&&i<S.lastLive),same,{note:live?'새 판 기다리는 중':'불러오는 중',max:live?40e3:0});if(!same())return false;
+    if(d.levels&&d.levels.length===4)LV=d.levels;if(!['ok','warn','ng'].includes(verdict(d).k)&&d.trust!=='ok')return back();S.d=d;msg('');
+    topOf(d);S.anim0=animate?performance.now():0;dirty=true;side();strip();navs();return true;
+  }catch(e){if(e.gone)return false;if(live&&soft(e)){S.redo=true;waiting('새 판 기다리는 중');}else waiting('');return back();}}
+function showLast(){const p=MS().pop();return p?showSheet(p.i,false):S.lastLive!=null?showSheet(S.lastLive,false):false;}   // 마지막으로 측정된 판
 async function showPass(p){   // 지나가는 중인 판(레이저 지난 부분까지)
   try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${p.i}&date=${enc(S.day)}&live=1`);d._v=Date.now();S.pass=d;S.i=p.i;
     setTop('pass','측정 중',p.i);msg('');dirty=true;side();}catch(e){}}
 function navs(){$('navs').style.display=S.mode==='past'?'inline-flex':'none';}
-const MS=()=>(S.map?S.map.plates:[]).filter(p=>meas(p)||isNg(p)).sort((a,b)=>a.i-b.i);
+const MS=()=>(S.map?S.map.plates:[]).filter(shows).sort((a,b)=>a.i-b.i);
 $('prev').onclick=()=>{const p=MS().filter(x=>x.i<(S.i??Infinity)).pop();if(p)showSheet(p.i,false);};
 $('next').onclick=()=>{const p=MS().find(x=>x.i>(S.i??-1));if(p)showSheet(p.i,false);};
 
@@ -477,13 +470,12 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
   try{const past=S.mode==='past'||day<kstToday();const j=await apiR(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}${past?'':'&live=1'}`,past,()=>S.coil===coil&&S.day===day,{max:S.mode==='live'?40e3:0});
     S.meta=j.meta;S.sheets=j.sheets||[];info();const done=S.sheets.filter(s=>!s.partial);
     if(!done.length){msg('아직 잘린 판이 없습니다');setTop('low','대기',null);}
-    loadMap().then(async()=>{if(S.mode!=='past'||pick!=null||!S.map||S.coil!==coil)return;const P=S.map.plates,bad=P.filter(isNg);const w=bad.sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0))[0];
-      if(w){if(!S.d)showSheet(w.i,false);return;}
-      // 12/20 검증: 불량·주의가 없으면 '불러오는 중'에 멈춰 있었음 → 마지막 판을 보여 주고, 측정이 없으면 크게 알림
-      const nn=P.filter(p=>!p.trust).length,nl=P.filter(p=>p.trust===1).length,M=P.filter(meas);
-      if(M.length){if(!S.d||!meas(P.find(x=>x.i===S.i)))await showSheet(M[M.length-1].i,false);}
-      else if(P.length){setTop('low','측정된 판 없음',null);msg(`이 코일은 레이저로 측정된 판이 없습니다.<br><small style="font-size:16px">레이저 없음 ${fmt(nn)}장 · 부족 ${fmt(nl)}장</small>`,true);}});
-    if(pick!=null)await showSheet(pick,false);else if(S.mode==='live'&&done.length)await showSheet(done[done.length-1].i,false);
+    loadVer();const here=()=>S.coil===coil&&S.day===day;
+    loadMap().then(async()=>{if(!here()||!S.map||!S.map.done||S.d)return;const M=MS(),bad=M.filter(p=>isNg(p)&&hum(p.i)!=='ok').sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0));
+      /* 고른 판 → 없거나 측정이 안 됐으면 가장 가까운 측정된 판. 고르지 않았으면 지난 작업 = 가장 많이 휜 판, 실시간 = 마지막 판 */
+      const near=pick!=null&&pick<=done.length?M.slice().sort((a,b)=>Math.abs(a.i-pick)-Math.abs(b.i-pick))[0]:null,p=near||(S.mode==='past'&&bad[0])||M[M.length-1];
+      if(p)await showSheet(p.i,false);else if(done.length&&!S.pass){setTop('low','측정된 판 없음',null);msg('이 코일은 측정된 판이 없습니다');}});
+    if(S.mode==='live')for(let k=done.length-1;k>=Math.max(0,done.length-4)&&here()&&!S.d;k--)await showSheet(done[k].i,false);   // 실시간은 목록을 다 읽기 전에 마지막 판부터
   }catch(e){if(e.gone)return;if(S.mode==='live'&&soft(e)){S.coil=null;msg('새 판 기다리는 중…');}   // 다음 확인 때 다시 엶
     else msg('이 코일은 보여 드릴 판 기록이 없습니다');}}
 
@@ -492,18 +484,18 @@ let busy=false;
 async function tick(){if(busy||S.mode!=='live')return;busy=true;
   try{const n=await api('api/scan/tnow');if(S.mode!=='live'){busy=false;return;}S.now=n;S.okAt=Date.now();if(S.late){S.late=0;msg('');if(!n.coil){idleMsg();setTop('low','작업 없음',null);}}   // 서버가 쉬는 동안 연 화면
    
-    if(document.body.classList.contains('stale')){document.body.classList.remove('stale');if(S.d){const v=verdict(S.d);setTop(v.k,v.w,S.d.i);}else setTop('low',n.coil?'대기':'작업 없음',null);}sensors();
+    if(document.body.classList.contains('stale')){document.body.classList.remove('stale');if(S.d)topOf(S.d);else setTop('low',n.coil?'대기':'작업 없음',null);}sensors();
     const on=!!(n.active&&n.coil);$('live').className='pill'+(on?'':' off');$('liveTxt').textContent=on?'실시간':'작업 없음';
     if(S.hold&&Date.now()-S.holdAt>120e3)S.hold=false,S._rel=1;
     if(n.coil&&(n.coil!==S.coil||n.day!==S.day)){S.hold=false;S.lastLive=n.last;await openCoil(n.coil,n.day);}
     else if(n.coil){
       if(n.last!=null&&n.last!==S.lastLive){const prev=S.lastLive;S.lastLive=n.last;
-        if(prev!=null&&n.last>prev){if(!S.sheets.find(s=>s.i===n.last))S.sheets.push({i:n.last,partial:false});S.sheets=S.sheets.filter(s=>!s.partial||s.i>n.last);await mapAdd(n.last);{const q=S.map&&S.map.plates.find(x=>x.i===n.last);if(!S.hold&&(!S.map||meas(q)||!S.d))await showSheet(n.last,true);else if(!S.hold){$('pno').textContent=plab(S.i)+' · 지금 '+plab(n.last)+' 측정 안 됨';}}}}
-      if(S._rel){S._rel=0;if(S.lastLive!=null&&!S.pass)await showSheet(S.lastLive,false);}
+        if(prev!=null&&n.last>prev){if(!S.sheets.find(s=>s.i===n.last))S.sheets.push({i:n.last,partial:false});S.sheets=S.sheets.filter(s=>!s.partial||s.i>n.last);await mapAdd(n.last);{const q=S.map&&S.map.plates.find(x=>x.i===n.last);if(!S.hold&&(!S.map||meas(q)||!S.d))await showSheet(n.last,true);else if(!S.hold){S.pass=null;S.i=S.d.i;topOf(S.d);dirty=true;side();}}}}
+      if(S._rel){S._rel=0;if(S.lastLive!=null&&!S.pass)await showLast();}
       if(!S.hold&&on&&n.partial&&n.partial.fed>50&&(!S.d||n.partial.i>S.d.i)){const age=performance.now()-(S.passAt||0);if(age>3800){S.passAt=performance.now();await showPass(n.partial);}else dirty=true;}
-      else if(S.pass&&(!n.partial||n.partial.i!==S.pass.i)){S.pass=null;dirty=true;side();}
+      else if(S.pass&&(!n.partial||n.partial.i!==S.pass.i)){S.pass=null;if(S.d){S.i=S.d.i;topOf(S.d);}dirty=true;side();}
     }
-    if(S.redo&&S.lastLive!=null&&!S.hold){S.redo=false;await showSheet(S.lastLive,false);}
+    if(S.redo&&S.lastLive!=null&&!S.hold){S.redo=false;await showLast();}
     if(n.partial&&S.pass){$('pbar').style.display='flex';const f=Math.min(1,(n.partial.fed||0)/(n.partial.cut||2438));$('pfill').style.width=(f*100).toFixed(0)+'%';
       $('ptxt').textContent=`${((n.partial.fed||0)/1000).toFixed(1)} m / ${((n.partial.cut||2438)/1000).toFixed(1)} m 지나감`;}else $('pbar').style.display='none';
     info();dnav();
@@ -540,7 +532,7 @@ $('quick').addEventListener('click',e=>{const b=e.target.closest('button[data-d]
 $('jobs').addEventListener('click',e=>{const b=e.target.closest('.job');if(!b)return;$('sheet').style.display='none';goPast($('dIn').value,b.dataset.c);});
 function goPast(day,coil,pick){S.mode='past';S.hold=false;document.body.classList.add('pastmode');clearTimeout(tm);S.pass=null;$('pbar').style.display='none';
   $('pastBar').style.display='flex';$('pastTxt').textContent=`지난 작업 보는 중 · ${day.slice(5).replace('-','/')} · 코일 ${coil}`;$('live').className='pill off';$('liveTxt').textContent='지난 작업';
-  S.filter='bad';[...$('flt').children].forEach(x=>x.classList.toggle('on',x.dataset.f==='bad'));sensors();openCoil(coil,day,pick);}
+  S.filter='all';[...$('flt').children].forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));sensors();openCoil(coil,day,pick);}
 $('backLive').onclick=async()=>{S.mode='live';S.hold=false;document.body.classList.remove('pastmode');$('pastBar').style.display='none';
   // 12/20 검증: 지난 판이 화면에 남았음 → 모두 비우고 처음 상태로
   S.coil=null;S.day=null;S.lastLive=null;S.d=null;S.pass=null;S.meta=null;S.map=null;S.sheets=[];S.i=null;PREPKEY=null;dirty=true;

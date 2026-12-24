@@ -818,7 +818,7 @@ function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').class
 $('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');});
 /* 평탄도 → 판 입체: 개발 PC의 /flat-now(레이저 단면 입체)를 그대로 띄움. 실시간이면 지금 판, 다시 보기면 그 시각 코일·판 */
 function openFlat(){const s=SNAP||snapshot(T);const c=s.cur||[...COILS].reverse().find(g=>g.a<=T)||COILS[COILS.length-1];let u='flat-now',txt;
-  if(LIVE&&s.fresh){txt='지금 작업 중인 판';}else if(c){const n=CUTS.filter(x=>x.c===c.c&&x.ts<=T).length||1;u+='?date='+encodeURIComponent(DAY)+'&coil='+encodeURIComponent(c.c)+'&sheet='+n;txt=DAY+' · '+co((META[c.c]||{}).company)+' · '+c.c+' · '+n+'번째 판 근처';}else{txt='코일 없음';}
+  if(LIVE&&s.fresh){txt='지금 작업 중인 판';}else if(c){const n=CUTS.filter(x=>x.c===c.c&&x.ts<=T).length,all=CUTS.filter(x=>x.c===c.c).length;u+='?date='+encodeURIComponent(DAY)+'&coil='+encodeURIComponent(c.c)+(n&&n<all?'&sheet='+n:'');txt=DAY+' · '+co((META[c.c]||{}).company)+' · '+c.c;}else{txt='코일 없음';}
   $('fps').textContent=txt;$('fpi').src=u;$('fpo').href=u;$('fp').classList.add('on');}
 $('fpx').addEventListener('click',()=>{$('fp').classList.remove('on');$('fpi').src='about:blank';});
 /* 표면 AI 카메라 → 그 시점 불량 + 지난 불량. 사진 = 개발 PC /det/<id> (검사 서버 원본), 빨간 네모 = AI가 찾은 자리 */
