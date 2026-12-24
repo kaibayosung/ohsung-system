@@ -378,15 +378,15 @@ def register(app, ctx):
             frm = (d - dt.timedelta(days=45)).strftime("%Y-%m-%d")
             frm2 = (d - dt.timedelta(days=55)).strftime("%Y-%m-%d")
             # 절단 = 이송 위치가 100mm 넘게 줄어든 줄 — DB 안에서 LAG로 세고 코일별 합만 받음 (12/21: 줄을 다 받으면 30초 넘게 걸려 화면이 늦게 떴음)
-            rows = C["db"].q("SELECT c, COUNT(*) n, COUNT(DISTINCT LEFT(ts,16)) m FROM (SELECT COIL_ID c, TIMESTAMP ts, MOVELENSV mv, "
+            rows = C["db"].q("SELECT c, COUNT(*) n, COUNT(DISTINCT LEFT(ts,16)) m, AVG(cl) l FROM (SELECT COIL_ID c, TIMESTAMP ts, MOVELENSV mv, CUTLENSET cl, "
                              "LAG(MOVELENSV) OVER (ORDER BY ID) pm FROM LEVELING_DATA "
                              f"WHERE TIMESTAMP>={C['lit'](frm)}) x WHERE pm-mv>100 GROUP BY c HAVING COUNT(*)>=20")
-            sp = [{"c": r["c"], "n": int(r["n"]), "m": int(r["m"]), "s": round(int(r["n"]) / max(1, int(r["m"])), 3)}
+            sp = [{"c": r["c"], "n": int(r["n"]), "m": int(r["m"]), "l": round(float(r.get("l") or 0)), "s": round(int(r["n"]) / max(1, int(r["m"])), 3)}
                   for r in rows if r.get("c") and set(str(r["c"])) - {"0"}]
             er = C["db"].q("SELECT product_name p, specification s, process_rule r FROM erp_data "
                            f"WHERE work_type='LEVELLING' AND work_date>={C['lit'](frm2)}")
             return {"sp": sp, "er": er}
         try:
-            return send(request, C["cached"]("lv:base", 6 * 3600, f))
+            return send(request, C["cached"]("lv:base2", 6 * 3600, f))
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)

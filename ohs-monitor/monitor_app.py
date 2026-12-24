@@ -1470,6 +1470,16 @@ def _scan_mini(o):
     return bytes(out)
 
 
+def _map_ttl(hit):
+    """판 계산 보관 시간(초). 막 자른 판(90초 안)은 뒤쪽이 아직 레이저를 지나는 중이라 8초, 그 뒤 10분 (2026-12-24)."""
+    try:
+        cut = parse(str(hit[1][3]))
+        made = dt.datetime.utcfromtimestamp(hit[0] + 9 * 3600)
+        return 8 if (made - cut.replace(tzinfo=None)).total_seconds() < 90 else 600
+    except Exception:  # noqa: BLE001
+        return 600
+
+
 @app.get("/api/scan/coilmap")
 def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live: int = 0, a: int = 1, b: int = 9999):
     sh, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
@@ -1483,7 +1493,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             continue
         key = (coil, date, i)
         hit = _MAP.get(key)
-        if not hit or time.time() - hit[0] > (21600 if past else 600):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
+        if not hit or time.time() - hit[0] > (21600 if past else _map_ttl(hit)):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
             o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=live, raw=0)
             if o.get("error"):
                 continue
@@ -1495,7 +1505,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
             if len(_MAP) > 20000:
@@ -1504,7 +1514,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
         plates.append(hit[1])
         buf.extend(hit[2])
     out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
-           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge"],
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step"],
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
@@ -1658,7 +1668,7 @@ def _coil_rows(coil, date):
             continue
         key = (coil, date, i)
         hit = _MAP.get(key)
-        if not hit or time.time() - hit[0] > (21600 if past else 600):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
+        if not hit or time.time() - hit[0] > (21600 if past else _map_ttl(hit)):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
             o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=0, raw=0)
             if o.get("error"):
                 continue
@@ -1670,7 +1680,7 @@ def _coil_rows(coil, date):
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
         rows.append(hit[1])

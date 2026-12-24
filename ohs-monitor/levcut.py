@@ -1170,6 +1170,10 @@ def surface(res, i, smooth=True):
            "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
+    # 줄마다 레이저가 실제로 본 폭 칸 [처음, 끝] — 그 밖의 칸은 옆 칸 값을 복사한 것(화면에서 '모름'으로 그림, 12/24)
+    gk = s.get("_gok")
+    if gk:
+        out["okw"] = [[min(gk[k]), max(gk[k])] if gk.get(k) else None for k in range(nb)]
     if not idx:
         return out
     e = max(1, _edge())
