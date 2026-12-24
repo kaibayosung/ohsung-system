@@ -17,6 +17,8 @@
   mm 환산은 한줌의 세로 보정값이 있어야 함(없으면 추정하지 않음).
 """
 import array
+import bisect
+import collections
 import hashlib
 import io
 import os
@@ -34,7 +36,8 @@ REF_W = 1280                             # 좌표 기준 해상도
 Y0 = int(os.environ.get("OHS_LASER_Y0", "262"))   # 레이저 찾는 세로 범위(판정 그림 기준, 아래 잔차 그래프·위 글씨 제외)
 Y1 = int(os.environ.get("OHS_LASER_Y1", "408"))
 X0, X1, STEP = 120, 1160, 4
-FPS = float(os.environ.get("OHS_PROFILE_FPS", "5"))   # 중계가 위쪽에 묻는 최대 횟수(초당 5장)와 맞춤
+FPS = float(os.environ.get("OHS_PROFILE_FPS", "4"))   # 초당 받는 장수(카메라 약 4.7장, 한줌 화면 1대가 묻는 횟수 수준)
+WORKERS = max(1, int(os.environ.get("OHS_PROFILE_WORKERS", "3")))   # 겹쳐 받는 수(12/24: 한 장씩이면 실제 초당 1.8장)
 KEEP_DAYS = 14
 MISS_KEEP_DAYS = int(os.environ.get("OHS_MISS_KEEP_DAYS", "3"))   # 레이저 선 못 찾은 원본 그림 보관 일수
 
@@ -178,6 +181,112 @@ def _extend(best, lum, cols, h, vs, win, glare, side):
     return out
 
 
+def _plate_ends(best, lum, cols, h, vs, win, glare):
+    """철판 옆 끝까지 마저 읽기(12/24). 옆 끝 선은 한 열만 보면 잡음에 묻히지만(대비 r+g+b 8~20) 이웃 5열을 평균하면 자리가 ±0.1px로 이어짐.
+    ① 철판 진짜 옆 끝 = 레이저 줄 위아래 바탕 밝기가 가장 급하게 바뀌는 자리(12/24: 철판 15~22 → 녹색 벨트 45~60, 12/23: 비친 빛 160~200 → 벨트 60).
+    양쪽 다 찾았을 때만 이어 읽음(빈 벨트 장면이나, 벨트와 밝기가 비슷한 판은 손대지 않음) ② 그 자리 바로 안쪽까지 5열 평균으로 선을 따라감.
+    반환 (왼쪽 덧붙일 점, 오른쪽 덧붙일 점, 왼쪽 끝 열, 오른쪽 끝 열)."""
+    none = ([], [], None, None)
+    if len(best) < 40:
+        return none
+    idx = {c: i for i, c in enumerate(cols)}
+    yy = [p[1] for p in best]
+    w_ = cols[-1] + 1
+    ga, gb = max(6, int(8 * vs)), max(20, int(34 * vs))
+
+    def bg_at(i):
+        c = cols[i]
+        y = yy[0] if c < best[0][0] else yy[-1] if c > best[-1][0] else yy[len(yy) // 2]
+        colv = lum[c]
+        far = colv[max(0, int(y) - gb):max(0, int(y) - ga)] + colv[min(h, int(y) + ga):min(h, int(y) + gb)]
+        far.sort()
+        return far[len(far) // 2] if far else 0
+
+    ends = []
+    for side in (-1, 1):
+        i0 = idx[best[-1][0] if side > 0 else best[0][0]] - 3 * side
+        lim = bisect.bisect_left(cols, (EDGE_R - X0) * w_ / (X1 - X0)) if side > 0 else bisect.bisect_left(cols, (EDGE_L - X0) * w_ / (X1 - X0))
+        rng = [i for i in range(i0 - 2 * side, lim + 3 * side, side) if 0 <= i < len(cols)]
+        v = [bg_at(i) for i in rng]
+        e = None
+        top = 0
+        for k in range(2, len(v) - 2):
+            inn, outw = (v[k - 1] + v[k - 2]) / 2.0, (v[k + 1] + v[k + 2]) / 2.0
+            d = abs(outw - inn)
+            if d > top and d >= max(12, 0.3 * inn):
+                top, e = d, rng[k]
+        ends.append(e)
+    if ends[0] is None or ends[1] is None or cols[ends[1]] - cols[ends[0]] > PLATE_MAX * (cols[-1] - cols[0]) / (X1 - X0):
+        return none                 # 녹색 벨트 폭보다 넓게 나오면 잘못 찾은 끝(판이 막 들어오거나 나가는 장면) → 예전 방식대로
+    res = []
+    fb = max(8, int(10 * vs))
+    for side, e in ((-1, ends[0]), (1, ends[1])):
+        ref = best[-14:] if side > 0 else best[:14][::-1]
+        tail = [(p[0], p[1]) for p in ref]
+        cons = [p[2] for p in ref]
+        i, out, miss = idx[tail[-1][0]], [], 0
+        near = fb // 2 + 1                     # 바탕은 선 바로 위·아래에서(판에 비친 그림자로 위·아래 밝기가 다름)
+        last = False
+        while not last:
+            if (i + side - e) * side < 0:
+                i += side
+                n5 = 5
+            else:                              # 옆 끝 바로 안쪽: 3열 평균으로 한 점 더
+                last, n5 = True, 3
+            grp = [cols[i - side * k] for k in range(n5)]
+            if any(c in glare for c in grp):
+                break
+            xm = sum(grp) / float(n5)
+            if (xm - tail[-1][0]) * side <= 0:
+                continue
+            t = tail[-14:]
+            mx, my = sum(q[0] for q in t) / len(t), sum(q[1] for q in t) / len(t)
+            sl = sum((q[0] - mx) * (q[1] - my) for q in t) / (sum((q[0] - mx) ** 2 for q in t) or 1.0)
+            yp = my + sl * (xm - mx)
+            a, b = int(yp) - 2 * fb, int(yp) + 2 * fb + 1
+            if a < 0 or b > h:
+                break
+            col = [sum(lum[c][k] for c in grp) / float(n5) for k in range(a, b)]
+            up, dn = sorted(col[near:near + fb]), sorted(col[-near - fb:-near])
+            bu, bd = up[fb // 2], dn[fb // 2]
+            n_ = len(col)
+            col = [v - (bu + (bd - bu) * k / (n_ - 1)) for k, v in enumerate(col)]
+            bg = 0.0
+            far = [abs(v) for v in col[near:near + fb] + col[-near - fb:-near]]
+            nz = sorted(far)[len(far) // 2] * 1.48
+            ka, kb = max(1, int(yp - 2.5 * vs) - a), int(yp + 2.5 * vs) + 2 - a
+            m = max(range(ka, kb), key=col.__getitem__)
+            con = col[m] - bg
+            y = None
+            if con >= max(EXT2_MIN, 4 * nz):
+                w = max(2, int(2.5 * vs))
+                th = bg + con * 0.3
+                pts = [(k, col[k] - bg) for k in range(m - w, m + w + 1) if 0 <= k < len(col) and col[k] >= th]
+                y = a + sum(k * v for k, v in pts) / sum(v for _, v in pts)
+                if abs(y - yp) > 1.2 * vs:
+                    y = None
+            if y is None:
+                miss += 1
+                if miss > 3:
+                    break
+                continue
+            rc = sorted(cons[-6:])[3]
+            if con >= rc * 2.0 and con - rc >= 30:      # 갑자기 확 밝아짐 = 이미 판 밖(벨트 위 선). 바탕 밝기로 못 가른 장면
+                break
+            miss = 0
+            cons.append(con)
+            tail.append((xm, y))
+            out.append((xm, y, con))
+        res.append(out)
+    return res[0], res[1], cols[ends[0]], cols[ends[1]]
+
+
+EDGE_L = int(os.environ.get("OHS_EDGE_L", "262"))   # 철판 옆 끝을 찾는 바깥 한계(카메라 px) — 그 밖은 녹색 벨트 가장자리(약 250, 1026)
+EDGE_R = int(os.environ.get("OHS_EDGE_R", "1020"))
+PLATE_MAX = float(os.environ.get("OHS_PLATE_MAX_PX", "740"))   # 판 폭 상한(카메라 px). 벨트 1,300mm ≈ 764px, 4자 판 ≈ 717px
+EXT2_MIN = float(os.environ.get("OHS_LASER_EXT2_MIN", "6"))   # 5열 평균에서 선으로 볼 최소 대비(r+g+b)
+
+
 def extract(jpeg: bytes, raw: bool = False, span=None):
     """JPEG 1장 → 단면 dict 또는 None. 순수 파이썬(넘파이 불필요), 1장 약 20~40ms.
 
@@ -232,6 +341,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
             skip.update((cy - 1, cy, cy + 1))
     win = max(3, int(6 * vs))
     lo = 150 if raw else 300              # 원본은 덧그림이 없고 바탕이 어두움(12/22 노출 낮춤: 바탕 ≈20, 레이저 ≈250)
+    more_l = more_r = ()
+    ea = eb = None
     # 2) 열마다 밝기 가중 중심
     pts = []
     glare = set()
@@ -307,6 +418,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
         best = ext_l[::-1] + best + ext_r
         # 원본: 구간 양 끝 몇 열은 선이 흐리거나 판 밖(컨베이어)으로 걸쳐 높이가 1~3px 튐(12/22 녹화) → 양끝 3열(≈12px) 버림
         best = best[3:-3]
+        more_l, more_r, ea, eb = _plate_ends(best, lum, cols, h, vs, win, glare)
+        best = more_l[::-1] + best + more_r
     # 판/빈 벨트 구분값(12/23): 빈 녹색 벨트는 선이 폭 전체에서 고르게 밝고, 거울 같은 철판은 가운데만 밝음
     # → 양끝 15% 대비 중앙값 ÷ 가운데 30% 대비 중앙값(벨트 ≈0.5↑, 판 ≈0.1~0.2). 폭으로 가르면 판 끝까지 읽은 뒤엔 판·벨트 폭이 같아짐
     nb_ = len(best)
@@ -315,7 +428,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     mid_ = sorted(p[2] for p in best[int(nb_ * 0.35):int(nb_ * 0.65)]) or [1]
     er = round(ends_[len(ends_) // 2] / max(1, mid_[len(mid_) // 2]), 3)
     # 4) 직선 맞춤(양 끝 5% 제외) → 높이
-    k = max(1, int(len(best) * 0.05))
+    # (이어 읽은 옆 끝은 기준 직선에 넣지 않음 — 끝이 휘면 그만큼 그대로 드러나게)
+    k = max(1, int(len(best) * 0.05), len(more_l), len(more_r)) if raw and len(best) > 40 else max(1, int(len(best) * 0.05))
     core = best[k:-k] if len(best) > 2 * k + 5 else best
     for _ in range(3):   # 솟은 곳이 기준선을 끌어올리지 않게: 맞춤 → 많이 벗어난 점 빼고 다시 맞춤
         n = len(core)
@@ -348,7 +462,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     return {"x0": round((x0 + xs[0]) / s, 1), "x1": round((x0 + xs[-1]) / s, 1), "h": [round(v, 2) for v in out],
             "wcov": round(min(1.0, (xs[-1] - xs[0]) / max(1.0, b - a)), 2),
             "glare": len([c for c in glare if best[0][0] <= c <= best[-1][0]]),
-            "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best), "er": er if raw else None}
+            "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best), "er": er if raw else None,
+            "e0": None if ea is None else round((x0 + ea) / s, 1), "e1": None if eb is None else round((x0 + eb) / s, 1)}
 
 
 class Store:
@@ -378,7 +493,7 @@ class Store:
             c.commit()
             c.close()
 
-    def between(self, t0, t1, limit=20000):
+    def between(self, t0, t1, limit=80000):
         with self.lock:
             c = self._c()
             rows = c.execute("SELECT ts,x0,x1,y,h FROM prof WHERE ts>=? AND ts<=? ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
@@ -390,13 +505,21 @@ class Store:
             out.append((ts, x0, x1, y, [v / 100 for v in a]))
         return out
 
-    def kinds(self, t0, t1, limit=20000):
+    def kinds(self, t0, t1, limit=80000):
         """{ts: er} — 판/빈 벨트 구분값(12/23부터 기록, 벨트 ≈0.5, 판 ≈0.15). between()과 같은 범위."""
         with self.lock:
             c = self._c()
             rows = c.execute("SELECT ts,er FROM prof WHERE ts>=? AND ts<=? AND er IS NOT NULL ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
             c.close()
         return {round(ts, 2): er for ts, er in rows}
+
+    def tilts(self, t0, t1, limit=80000):
+        """{ts: 기울기(px/px)} — 단면에서 뺀 직선의 기울기. between()과 같은 범위(12/24)."""
+        with self.lock:
+            c = self._c()
+            rows = c.execute("SELECT ts,slope FROM prof WHERE ts>=? AND ts<=? AND slope IS NOT NULL ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
+            c.close()
+        return {round(ts, 2): sl for ts, sl in rows}
 
     def keep_miss(self, ts, jpeg):
         """레이저 선을 못 찾은 프레임: data/miss/날짜/시분초_밀리초.jpg 로 보관(같은 초에는 1장만)."""
@@ -452,8 +575,10 @@ class Sampler:
         self.ll, self.store, self.moving_fn = ll, store, moving_fn
         self.last = None
         self.stat = {"ok": 0, "miss": 0, "err": None, "running": False, "moving": None, "ms": None}
-        self._last_frame_at = None
-        self._last_hash = None
+        self._state = threading.Lock()
+        self._next = self._moved = 0.0
+        self._seen = collections.deque(maxlen=12)     # 최근 그림 지문
+        self._times = collections.deque(maxlen=300)   # 최근 읽은 시각
         self._wide = []          # 최근 단면의 (x0, x1) — 판 실제 폭(고정 칸 나눔) 추정용
 
     def span(self):
@@ -471,57 +596,90 @@ class Sampler:
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
+        """그림 받기 WORKERS개를 겹쳐 돌림. 라인이 움직이는 동안(멈춘 뒤 60초까지) 초당 FPS장, 서 있으면 1개가 초당 2장."""
         self.stat["running"] = True
-        next_move_chk, moving, next_prune = 0.0, False, time.time() + 60
+        for k in range(1, WORKERS):
+            threading.Thread(target=self._work, args=(k,), daemon=True).start()
+        next_move_chk, next_prune = 0.0, time.time() + 60
+        threading.Thread(target=self._work, args=(0,), daemon=True).start()
+        while True:
+            now = time.time()
+            if now >= next_move_chk:
+                try:
+                    moving = bool(self.moving_fn())
+                except Exception as e:  # noqa: BLE001
+                    moving, self.stat["err"] = False, "line " + str(e)[:60]
+                self.stat["moving"] = moving
+                if moving:
+                    self._moved = now
+                next_move_chk = now + 5
+            if now >= next_prune:
+                try:
+                    self.store.prune()
+                except Exception as e:  # noqa: BLE001
+                    self.stat["err"] = str(e)[:80]
+                next_prune = now + 3600
+            n = len([t for t in list(self._times) if now - t < 30])
+            self.stat["fps"] = round(n / 30, 1)       # 최근 30초에 실제로 읽은 초당 장수(health에 보임)
+            time.sleep(1)
+
+    def _turn(self, rate):
+        """다음 받을 차례를 기다림(모든 받기가 같은 시계를 나눠 써서 합쳐서 초당 rate장을 넘지 않음)."""
+        with self._state:
+            now = time.time()
+            at = self._next = max(now, self._next + 1.0 / rate)
+        if at > now:
+            time.sleep(at - now)
+
+    def _work(self, k):
         while True:
             try:
-                now = time.time()
-                if now >= next_move_chk:
-                    try:
-                        moving = bool(self.moving_fn())
-                    except Exception as e:  # noqa: BLE001
-                        moving, self.stat["err"] = False, "line " + str(e)[:60]
-                    self.stat["moving"] = moving
-                    next_move_chk = now + 5
-                if now >= next_prune:
-                    self.store.prune()
-                    next_prune = now + 3600
+                fast = time.time() - self._moved < 60
                 # 2026-12-16: PLC 기록상 멈춤이어도 저장 시간(기본 항상)에는 계속 저장(DB 지연·출발 직후 몇 초에 짧은 판이 통째로 비던 문제)
-                if not moving and not work_hours():
-                    time.sleep(2)
+                if not fast and (k or not work_hours()):
+                    time.sleep(1)
                     continue
+                self._turn(FPS if fast else 2)
                 # 2026-12-22: 카메라 원본을 먼저 읽음. 판정 그림은 초록 맞춤선이 레이저 위에 겹치고(12/22 한줌 화면 바뀜·노출 낮춤 뒤
                 # 오늘 판 274장 중 233장 '레이저 없음'), 한줌이 '유휴'일 땐 아예 안 나옴(12/14·12/17). 원본이 없을 때만 판정 그림.
-                body, inf = self.ll.frame("flatraw", hq=True)
+                body, fa = self.ll.grab("flatraw")
                 src = "raw"
-                if not body:
+                if not body and k == 0:
                     body, inf = self.ll.frame("flat", hq=True)
-                    src = "flat"
-                fa = inf.get("frameAt")
-                hsh = hashlib.md5(body).digest() if body else None
-                if body and fa and fa != self._last_frame_at and hsh != self._last_hash:   # 같은 그림을 두 번 받으면 건너뜀
-                    self._last_frame_at, self._last_hash = fa, hsh
-                    t = time.time()
-                    p = extract(body, raw=(src == "raw"), span=self.span() if src == "raw" else None)
-                    self.stat["ms"] = round((time.time() - t) * 1000)
-                    if p:
-                        ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
-                        self.store.add(ts, p)
-                        self.last = dict(p, ts=ts)
-                        self.stat["ok"] += 1
-                        if src == "raw" and (p.get("er") is None or p["er"] < BELT_ER):   # 판 폭은 판 장면으로만(빈 벨트 제외)
-                            self._wide.append((p["x0"], p["x1"]))
-                            del self._wide[:-600]
-                        if p.get("glare"):   # 조명 반사로 일부 열을 건너뛴 단면 수(health에 보임)
-                            self.stat["glare"] = self.stat.get("glare", 0) + 1
-                        if src == "raw":
-                            self.stat["raw"] = self.stat.get("raw", 0) + 1
-                    else:
+                    fa, src = inf.get("frameAt"), "flat"
+                if not body or not fa:
+                    time.sleep(0.5)
+                    continue
+                hsh = hashlib.md5(body).digest()
+                with self._state:
+                    if hsh in self._seen:             # 같은 그림을 두 번 받으면 건너뜀
+                        continue
+                    self._seen.append(hsh)
+                    span = self.span() if src == "raw" else None
+                t = time.time()
+                p = extract(body, raw=(src == "raw"), span=span)
+                self.stat["ms"] = round((time.time() - t) * 1000)
+                if not p:
+                    with self._state:
                         self.stat["miss"] += 1
                         if src == "raw":
                             self.stat["rawMiss"] = self.stat.get("rawMiss", 0) + 1
-                        self.store.keep_miss(fa + 9 * 3600, body)   # 레이저 선 못 찾은 원본 그림도 버리지 않고 보관(1초 1장)
-                time.sleep(max(0.05, 1.0 / FPS - (time.time() - now)))
+                    self.store.keep_miss(fa + 9 * 3600, body)   # 레이저 선 못 찾은 원본 그림도 버리지 않고 보관(1초 1장)
+                    continue
+                ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
+                self.store.add(ts, p)
+                with self._state:
+                    if not self.last or ts > self.last["ts"]:
+                        self.last = dict(p, ts=ts)
+                    self._times.append(fa)
+                    self.stat["ok"] += 1
+                    if src == "raw" and (p.get("er") is None or p["er"] < BELT_ER):   # 판 폭은 판 장면으로만(빈 벨트 제외)
+                        self._wide.append((p["x0"], p["x1"]))
+                        del self._wide[:-600]
+                    if p.get("glare"):   # 조명 반사로 일부 열을 건너뛴 단면 수(health에 보임)
+                        self.stat["glare"] = self.stat.get("glare", 0) + 1
+                    if src == "raw":
+                        self.stat["raw"] = self.stat.get("raw", 0) + 1
             except Exception as e:  # noqa: BLE001
                 self.stat["err"] = str(e)[:80]
                 time.sleep(2)

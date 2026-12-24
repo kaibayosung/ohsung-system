@@ -54,8 +54,9 @@ class _Slot:
     def __init__(self):
         self.lock = threading.Lock()
         self.data = None      # bytes 또는 dict
-        self.small = None     # 품질 70으로 다시 저장한 프레임
+        self.small = None     # (원본, 품질 70으로 다시 저장한 프레임)
         self.at = 0.0         # 받은 시각(epoch)
+        self.fed = 0.0        # 단면 저장이 마지막으로 받아 준 시각
         self.err = None       # 마지막 오류 문구
         self.err_at = 0.0
         self.upstream = 0     # 위쪽 실제 요청 수(점검용)
@@ -115,8 +116,9 @@ class LevLive:
         s = self.frames[kind]
         with s.lock:
             now = time.time()
-            if s.data is not None and now - s.at < FRAME_TTL:
-                return (s.data if hq else s.small), self._info(s, now, cached=True)
+            # 12/24: 단면 저장(grab)이 이미 받고 있으면 그 그림을 같이 씀 → 보는 사람 때문에 위쪽 요청이 늘지 않음
+            if s.data is not None and now - s.at < (0.8 if now - s.fed < 2 else FRAME_TTL):
+                return (s.data if hq else self._small(s)), self._info(s, now, cached=True)
             if s.err and now - s.err_at < FAIL_BACKOFF:
                 return None, self._info(s, now, cached=True)
             try:
@@ -131,11 +133,43 @@ class LevLive:
                         raise
                 if not ctype.startswith("image/") or len(body) < 500:
                     raise RuntimeError("no frame")  # 판 없음·녹화 꺼짐이면 이미지가 아님
-                s.data, s.small, s.at, s.err = body, self._shrink(body), time.time(), None
-                return (s.data if hq else s.small), self._info(s, time.time(), cached=False)
+                s.data, s.small, s.at, s.err = body, None, time.time(), None
+                return (s.data if hq else self._small(s)), self._info(s, time.time(), cached=False)
             except Exception as e:  # noqa: BLE001
                 s.err, s.err_at = self._why(e), time.time()
                 return None, self._info(s, time.time(), cached=False)
+
+    def _small(self, s):
+        """작게 줄인 그림은 보는 사람이 있을 때만 만듦(단면 저장에는 필요 없음)."""
+        d, sm = s.data, s.small
+        if sm is None or sm[0] is not d:
+            sm = s.small = (d, self._shrink(d))
+        return sm[1]
+
+    def grab(self, kind):
+        """단면 저장용: 앞 요청을 기다리지 않고 새 그림 1장을 받음(겹쳐 받는 수와 초당 횟수는 부르는 쪽이 제한). (jpeg | None, 받은 시각)"""
+        s = self.frames[kind]
+        if s.err and time.time() - s.err_at < FAIL_BACKOFF:
+            return None, None
+        try:
+            for attempt in (0, 1):
+                try:
+                    s.upstream += 1
+                    body, ctype = self._get(self._signed(kind, force=attempt == 1))
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code == 403 and attempt == 0:
+                        continue
+                    raise
+            if not ctype.startswith("image/") or len(body) < 500:
+                raise RuntimeError("no frame")
+            at = time.time()
+            if at > s.at:
+                s.data, s.at, s.fed, s.err = body, at, at, None
+            return body, at
+        except Exception as e:  # noqa: BLE001
+            s.err, s.err_at = self._why(e), time.time()
+            return None, None
 
     @staticmethod
     def _why(e):

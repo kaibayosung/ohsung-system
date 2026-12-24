@@ -696,6 +696,47 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     return merged
 
 
+def _untilt(P, slopes):
+    """단면은 직선을 뺀 모양으로 저장됨 → 한쪽 옆이 통째로 들리면 그만큼 기울기로 빠져 실제보다 작게(또는 반대쪽이 솟은 것처럼) 나옴.
+    12/24 녹화: 작업자 쪽이 들린 54·55·61장째가 '카메라 쪽 +1.5~1.8'로 나왔음. 평평한 판은 기울기·높이가 장면마다 거의 같으므로
+    (폭 전체에서 ±0.3px) 코일 중앙값과의 차이만 되돌림."""
+    Q = [(p, slopes.get(round(p[0], 2))) for p in P]
+    if len(Q) < 100 or any(s is None for _, s in Q):
+        return P
+    ms, my = _med([s for _, s in Q]), _med([p[3] for p in P])
+    wide = sorted(P, key=lambda p: p[2] - p[1])[int(len(P) * 0.7):]
+    A, B = _med([p[1] for p in wide]), _med([p[2] for p in wide])
+    out = []
+    for (ts, x0, x1, y, h), s in Q:
+        n, xm = len(h), (x0 + x1) / 2
+        out.append((ts, x0, x1, y, [v - (y - my) - (s - ms) * (A + (B - A) * j / (n - 1) - xm) for j, v in enumerate(h)]))
+    return out
+
+
+def _drop_mixed(P, gaps, info, slopes, near=0.45, thr=0.8):
+    """판 앞·뒤 끝이 레이저를 지나는 순간 철판과 벨트가 한 장면에 같이 찍힌 단면 빼기. 12/24 녹화(61장)에서 이런 장면이
+    −1.2~+1.7px 가짜 휨을 만듦: ① 선이 벨트 폭까지 이어진 장면 ② 빈 벨트 바로 옆 장면인데 그 안쪽 장면과 모양이 크게 다른 것.
+    판 모서리가 정말 들리면 안쪽 장면에도 이어서 보이므로 남음. 기울기 되돌리기(_untilt)도 여기서 함. 반환: (단면, 뺀 수)"""
+    bw, pw = (info or {}).get("beltW") or 0, (info or {}).get("plateW") or 0
+    if bw - pw >= 20:
+        Q = [p for p in P if p[2] - p[1] <= (bw + pw) / 2]
+    else:
+        Q = list(P)
+    Q = _untilt(Q, slopes)
+    ts = [p[0] for p in Q]
+    bad = set()
+    for a, b, _ in gaps or []:
+        k = bisect.bisect_left(ts, a) - 1          # 벨트가 보이기 바로 앞 장면(판 뒤 끝)
+        q = bisect.bisect_right(ts, b)             # 벨트 바로 뒤 장면(다음 판 앞 끝)
+        for i, j, d in ((k, k - 1, a - ts[k] if k >= 0 else 9), (q, q + 1, ts[q] - b if q < len(ts) else 9)):
+            if d > near or not (0 <= j < len(Q)) or abs(ts[i] - ts[j]) > near:
+                continue
+            u, v = Q[i][4], Q[j][4]
+            if max(abs(u[x - 1] + u[x] + u[x + 1] - v[x - 1] - v[x] - v[x + 1]) / 3 for x in range(1, len(u) - 1)) > thr:
+                bad.add(i)
+    return [p for i, p in enumerate(Q) if i not in bad], len(P) - len(Q) + len(bad)
+
+
 def _despike(P, thr=0.6, gap=1.0):
     """한 장면에만 튄 칸 없애기(시간 방향 3장 중앙값). 철판 굴곡은 길이 방향 수백 mm라 연속 여러 장면에 이어서 보이는데,
     레이저 선이 반사·흐림으로 한 장면만 1~3px 튀는 경우(12/22 녹화)가 판정 최대값을 만들던 것을 막음."""
@@ -815,6 +856,9 @@ def _coil_calc(coil, day, live=False):
     Pall = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
     kinds = C["prof"].kinds(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "kinds") else None
     P, gaps, binfo = _belt_split(Pall, kinds) if cam_mm < 0 else (Pall, [], None)
+    if binfo and str(binfo.get("by", "")) == "er":
+        slopes = C["prof"].tilts(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "tilts") else {}
+        P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
     Pplate = P
     ga = gap_anchor(tr, gaps, cam_mm) if gaps else None
     if ga and ga[2] and not _env_f("OHS_CONV_MM_S", 0):
@@ -915,7 +959,11 @@ def _coil_calc(coil, day, live=False):
             per.setdefault(s["i"], []).append((u, p[1], p[2], p[3]))
     skey = (coil, day, round(use_lag, 1), cam_mm, (anchor or {}).get("n"))
     # 판 폭 중 레이저 선이 보인 비율(12/22 녹화 확인: 잘린 판이 컨베이어로 갈 때 판 왼쪽 약 1/3은 선이 안 보임 → 그 칸은 끝 값 유지라 '평평'처럼 보임)
-    Pw = Pall      # 빈 벨트 장면 포함: 칸 좌표(벨트 폭 = 저장된 단면의 칸 범위)와 판 장면의 보인 범위를 비교해 판 밖 칸을 뺌
+    # 12/24: 밝기(er)로 벨트를 갈라낸 코일은 저장 칸이 판 폭 기준(levprofile span = 판 장면만)이라 판 장면으로만 폭을 잡음.
+    # (벨트까지 넣으면 판에서 실제로 읽은 바깥 칸을 '안 보임'으로 잘못 가림)
+    by_er = bool(binfo) and str(binfo.get("by", "")).startswith("er") and len(Pplate) >= 50
+    geo = None
+    Pw = Pplate if by_er else Pall      # 빈 벨트 장면 포함: 칸 좌표(벨트 폭 = 저장된 단면의 칸 범위)와 판 장면의 보인 범위를 비교해 판 밖 칸을 뺌
     ws = sorted(x1 - x0 for ts, x0, x1, y, h in Pw) if Pw else []
     full = ws[int(len(ws) * 0.85)] if len(ws) >= 50 else None
     wmap = {round(ts, 2): (x1 - x0) for ts, x0, x1, y, h in Pw} if full else {}
@@ -925,6 +973,7 @@ def _coil_calc(coil, day, live=False):
         wide = [(x0, x1) for ts, x0, x1, y, h in Pw if x1 - x0 >= full * 0.95]
         if len(wide) >= 20:
             A, B = _med([w[0] for w in wide]), _med([w[1] for w in wide])
+            geo = (A, B)
             n = len(Pw[0][4])
             cx = [A + (B - A) * j / (n - 1) for j in range(n)]
             for ts, x0, x1, y, h in Pw:
@@ -952,6 +1001,7 @@ def _coil_calc(coil, day, live=False):
                     k = round(ts, 2)
                     base_m = mk.get(k) or [True] * n
                     mk[k] = [a and not b for a, b in zip(base_m, bad)]
+    xmap = {round(ts, 2): (x0, x1) for ts, x0, x1, y, h in Pw}
     for s in sheets:
         s["prof"] = per.get(s["i"], [])
         s["_mask"] = {round(p[2], 2): mk[round(p[2], 2)] for p in s["prof"] if round(p[2], 2) in mk}
@@ -962,6 +1012,9 @@ def _coil_calc(coil, day, live=False):
         # 12/23: 판 장면에서 실제로 읽힌 선 폭(px, 중앙값) — 화면에서 '옆 끝 측정 안 됨'을 판 폭(mm)과 비교해 판단
         wp = sorted(wmap[round(p[2], 2)] for p in s["prof"] if round(p[2], 2) in wmap)
         s["wpx"] = round(wp[len(wp) // 2]) if wp else None
+        xs = [xmap[round(p[2], 2)] for p in s["prof"] if round(p[2], 2) in xmap]
+        s["rx"] = [round(_med([x[0] for x in xs])), round(_med([x[1] for x in xs]))] if xs else None   # 카메라 그림에서 읽은 자리(px)
+        s["geo"] = geo
     res = {"coil": coil, "day": day, "tr": tr, "erp": erp, "sheets": sheets, "boxes": boxes, "nprof": len(P),
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
@@ -1223,6 +1276,13 @@ def surface(res, i, smooth=True):
            "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     # 줄마다 레이저가 실제로 본 폭 칸 [처음, 끝] — 그 밖의 칸은 옆 칸 값을 복사한 것(화면에서 '모름'으로 그림, 12/24)
+    out["rx"] = s.get("rx")
+    out["lt"] = {}                    # 읽은 줄마다 카메라 시각(그날 0시부터 초) — 화면이 '휜 순간' 녹화 장면을 찾는 데 씀
+    for p in s["prof"]:
+        out["lt"][min(nb - 1, max(0, int(p[0] / (s["cut"] or 2438) * nb)))] = round(p[2] % 86400, 1)
+    g, wd = s.get("geo"), (res["erp"] or {}).get("wd") or 0
+    mmpx = _env_f("OHS_LASER_MM_PX", 1.70)
+    out["pad"] = round(max(0.0, (wd - (g[1] - g[0]) * mmpx) / 2)) if g and wd > 300 else 0    # 64칸 바깥, 한 번도 못 읽은 폭(한쪽 mm)
     gk = s.get("_gok")
     if gk:
         out["okw"] = [[min(gk[k]), max(gk[k])] if gk.get(k) else None for k in range(nb)]

@@ -603,6 +603,9 @@ class _ProfProxy:
         # 12/23: 빠져 있어 levcut이 빈 벨트 구분값(er)을 한 번도 못 씀 → 폭 방식으로 떨어져 판 끝까지 읽은 뒤 빈 벨트 나누기 실패
         return _store().kinds(*a, **k)
 
+    def tilts(self, *a, **k):
+        return _store().tilts(*a, **k)
+
     def count(self):
         return _store().count()
 
@@ -1192,7 +1195,7 @@ def _scan_send(request: Request, obj, status=200, day=None, live=0):
 
 
 _MM_PX = float(os.environ.get("OHS_LASER_MM_PX", "1.70"))   # 12/23 실측: 녹색 벨트 1,300mm = 레이저 선 764px
-_EDGE_MISS_MM = float(os.environ.get("OHS_EDGE_MISS_MM", "20"))  # 한쪽 옆 끝을 이만큼 넘게 못 읽으면 '옆 끝 측정 안 됨'
+_EDGE_MISS_MM = float(os.environ.get("OHS_EDGE_MISS_MM", "30"))  # 12/24: 20→30(읽기 간격 4px=7mm라 다 읽은 판도 21mm로 나옴). 한쪽 옆 끝을 이만큼 넘게 못 읽으면 '옆 끝 측정 안 됨'
 _FILTER_MAX_PX = float(os.environ.get("OHS_FILTER_MAX_PX", "10"))
 _EDGE_ZONE = int(os.environ.get("OHS_FILTER_EDGE_CELLS", "8"))  # 판 옆 끝 칸 수(64칸 중, 약 15cm)
 
