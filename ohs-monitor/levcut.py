@@ -49,6 +49,9 @@ PATCH = {"ver": "v1.7", "at": "2026-12-11 10:10", "note": "패치 시각 표시 
 C = {}            # register()가 monitor_app의 도구를 넣어 줌
 _lock = threading.Lock()
 _memo = {}        # 코일 계산 결과(지난 작업은 오래, 진행 중은 짧게)
+_flight = {}      # 코일별 계산 자물쇠: 같은 코일을 여러 화면이 동시에 물어도 계산은 한 번만
+_took = {}        # 코일별 마지막 계산에 걸린 시간(초)
+STALE_S = 60      # 진행 중 코일: 직전 결과가 이 시간 안이면 바로 주고 새 계산은 뒤에서
 _calib = {}       # 코일별 기준면·시간 차(진행 중 코일은 2분마다만 다시 계산)
 _last_lag = {}    # 마지막으로 확실히 맞춘 카메라↔PLC 시간 차
 
@@ -744,12 +747,53 @@ def _sub_base(P0, base, bph, tr, cam_mm, tpf):
 
 
 def coil_calc(coil, day, live=False):
+    """코일 계산 결과. 전체 계산은 수 초 걸리므로(코일이 길수록 늘어남) 한 번에 하나만 돌리고,
+    진행 중 코일은 직전 결과를 바로 준 뒤 뒤에서 새로 계산한다(12/24: 요청마다 다시 계산해 판 하나에 3~24초 걸렸음)."""
     key = (coil, day)
-    ttl = 4 if live else 300
     with _lock:
         hit = _memo.get(key)
-        if hit and time.time() - hit[0] < ttl:
+        age = time.time() - hit[0] if hit else None
+        ttl = max(4, 3 * _took.get(key, 0)) if live else 300
+        if hit and age < ttl:
             return hit[1]
+        fl = _flight.setdefault(key, threading.Lock())
+    if hit and live and age < STALE_S:
+        if fl.acquire(blocking=False):
+            def bg():
+                try:
+                    _coil_calc(coil, day, live)
+                except Exception:  # noqa: BLE001  (다음 요청이 다시 시도)
+                    pass
+                finally:
+                    fl.release()
+            try:
+                threading.Thread(target=bg, name="coil-calc", daemon=True).start()
+            except RuntimeError:
+                fl.release()
+        return hit[1]
+    asked = time.time()
+    with fl:
+        with _lock:
+            now = _memo.get(key)
+        if now and (now[0] >= asked or time.time() - now[0] < (4 if live else 300)):   # 기다리는 동안 끝난 계산을 씀
+            return now[1]
+        return _coil_calc(coil, day, live)
+
+
+def _same_state(prev, tr):
+    """라인이 서 있어 새로 계산할 것이 없나: 절단 수·이송 위치가 그대로이고, 마지막 절단 뒤 60초(판이 레이저를 다 지날 시간)가 지난 뒤의 결과."""
+    p = prev["tr"]
+    if len(p["cuts"]) != len(tr["cuts"]) or abs(p["L"][-1] - tr["L"][-1]) > 1:
+        return False
+    k = len(tr["T"]) - 1                                  # 마지막으로 움직인 시각
+    while k > 0 and abs(tr["L"][k - 1] - tr["L"][-1]) <= 1:
+        k -= 1
+    return p["t1"] - tr["T"][k] > 60
+
+
+def _coil_calc(coil, day, live=False):
+    key = (coil, day)
+    t_start = time.time()
     w = _window(coil, day)
     if not w:
         return None
@@ -759,6 +803,12 @@ def coil_calc(coil, day, live=False):
     tr = build_track(coil, _rows(t0, t1))
     if not tr:
         return None
+    with _lock:
+        prev = _memo.get(key)
+    if live and prev and _same_state(prev[1], tr):
+        with _lock:
+            _memo[key] = (time.time(), prev[1])
+        return prev[1]
     erp = erp_info(coil)
     cam_mm = _env_f("OHS_CUT_CAM_MM", -2000)  # 나이프 ~ 레이저 2m, 레이저가 나이프 뒤(적재 쪽) — 12/22 사용자 확인(음수 = 나이프 뒤)
     sheets, boxes = sheets_of(tr, erp, live, cam_mm)
@@ -920,9 +970,11 @@ def coil_calc(coil, day, live=False):
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
+        _took[key] = time.time() - t_start
         if len(_memo) > 30:
             for k in sorted(_memo, key=lambda k: _memo[k][0])[:10]:
                 _memo.pop(k, None)
+                _took.pop(k, None)
     return res
 
 

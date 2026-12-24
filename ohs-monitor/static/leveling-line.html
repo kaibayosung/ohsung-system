@@ -833,7 +833,7 @@ $('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on'
 /* ===== 평탄도 · 인식 확인 (2026-12-24 사용자: 평탄도가 괜찮은지·레이저가 제대로 읽는지·진행 속도를 이 화면에서) =====
    판 계산 = /api/scan/coilmap·surface(개발 PC 레이저 단면). 한줌 장비 판정(flatness_plate)과 다름.
    옆 끝을 못 읽은 판은 '괜찮음'이 아니라 '읽은 곳은 괜찮음'. 사람 확인 전에는 '불량'이라 쓰지 않음. */
-const FC={key:null,coil:null,rows:[],at:0,busy:false,err:null,sens:null,sel:null,d:null,dk:null,az:-22,el:46,zoom:1,cache:new Map(),ver:{},verAt:0,cam:0,note:''};
+const FC={key:null,coil:null,rows:[],at:0,busy:false,err:null,sens:null,sel:null,d:null,dk:null,az:-22,el:46,zoom:1,cache:new Map(),get:new Set(),bad:new Map(),ver:{},verAt:0,cam:0,note:''};
 const FCC={ok:'#22c55e',part:'#fbbf24',bend:'#fb923c',no:'#94a3b8',bad:'#f87171'};
 const fcOn=()=>$('fc').classList.contains('on');
 const fcLive=()=>LIVE&&DAY===todayK();
@@ -859,7 +859,7 @@ async function fcLoad(){
     if(live)API('api/scan/tnow').then(n=>{FC.sens=n.sensors||null;}).catch(()=>{});
     if(Date.now()-FC.verAt>30e3||first){FC.verAt=Date.now();API('api/scan/verified?coil='+encodeURIComponent(c.c)).then(v=>{if(FC.key===key)FC.ver=v.rows||{};}).catch(()=>{});}
   }catch(e){if(FC.key===key)FC.err=String(e.message||e).slice(0,60);}
-  finally{FC.at=Date.now();FC.busy=false;if(fcOn())fcPaint();}}
+  finally{FC.at=Date.now();FC.busy=false;if(fcOn())fcPaint();else if(!document.hidden){const q=fcRows().pop();if(q)fcSheet(q);}   /* 마지막 판은 미리 받아 두어 누르면 바로 보이게 */}}
 /* 위쪽 두 칸 */
 function fcKpi(){fcLoad();const c=fcCoil(),same=c&&FC.key===c.c+'|'+DAY,R=same?fcRows():[],p=R[R.length-1];
   const wait=!c?'작업 코일 없음':FC.err?'자료를 못 받음 · 곧 다시 시도':!same||!FC.loaded?'불러오는 중':'아직 지나간 판 없음';
@@ -902,13 +902,13 @@ function fcSpot(){const d=FC.d,m=d&&d.max;if(!m||m.v==null)return null;const g=(
   return {v:m.v,k:m.li,j:m.wi,side:m.where,f0:g?g.f0:null,f1:g?g.f1:null,at:m.fromFront,reg:g};}
 const fcM=v=>(v/1000).toFixed(1);
 function fcWhere(){const s=fcSpot();return s?s.side:'';}
-async function fcSheet(p){const k=FC.key+'|'+p.i,fresh=fcLive()&&p.ts>T-90e3,h=FC.cache.get(k);if(h&&(!h.fresh||Date.now()-h.at<8e3)){FC.d=h.d;FC.dk=k;return;}
-  if(FC.sb===k)return;FC.sb=k;
+async function fcSheet(p){const k=FC.key+'|'+p.i,fresh=fcLive()&&p.ts>T-90e3,h=FC.cache.get(k);if(h){FC.d=h.d;FC.dk=k;if(!h.fresh||Date.now()-h.at<8e3)return;}
+  if(FC.get.has(k)||Date.now()-(FC.bad.get(k)||0)<5e3)return;FC.get.add(k);   /* 같은 판은 한 번에 한 번만, 실패하면 5초 뒤 다시 */
   try{const d=await API('api/scan/surface?coil='+encodeURIComponent(FC.coil)+'&date='+DAY+'&live='+(fcLive()?1:0)+'&sheet='+p.i);if(d.error)throw new Error(d.error);
     if(d.q){const b=atob(d.q),N=d.qN;d.R=[];for(let y=0;y<b.length/N;y++){const r=[];for(let x=0;x<N;x++){let v=b.charCodeAt(y*N+x);if(v>127)v-=256;r.push(v===-128?null:v*d.qs);}d.R.push(r[0]==null?null:r);}}
     if(FC.cache.size>60)FC.cache.clear();FC.cache.set(k,{d,fresh,at:Date.now()});if(FC.p&&FC.key+'|'+FC.p.i===k){FC.d=d;FC.dk=k;fcPaint();}}
-  catch(e){if(FC.p&&FC.key+'|'+FC.p.i===k){FC.d=null;FC.dk=k;FC.note='이 판 자료를 못 받았습니다';}}
-  finally{FC.sb=null;}}
+  catch(e){FC.bad.set(k,Date.now());if(FC.p&&FC.key+'|'+FC.p.i===k&&!FC.cache.has(k)){FC.d=null;FC.dk=k;FC.note='이 판 자료를 못 받았습니다';}}
+  finally{FC.get.delete(k);}}
 function fcPaint(){if(!fcOn())return;const R=fcRows(),p=FC.p=(FC.sel!=null&&R.find(x=>x.i===FC.sel))||R[R.length-1]||null;const box=(id,t,col,v,sub)=>{$(id).style.borderColor=col;$(id).innerHTML='<div><small>'+t+'</small><b style="color:'+col+'">'+v+'</b></div><span>'+sub+'</span>';};
   const c=fcCoil(),m=c?META[c.c]||{}:{};
   if(p){fcSheet(p);if(FC.dk!==FC.key+'|'+p.i)FC.d=null;}else FC.d=null;
