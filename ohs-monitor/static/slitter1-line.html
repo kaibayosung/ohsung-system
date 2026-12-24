@@ -187,7 +187,7 @@ body.m .eq .v div{flex-wrap:wrap}
 /* 공정만 보기(평소) ↔ 작업 내용 보기 (사용자 12/25: 글자가 많아 지금 작업이 안 보임) */
 #bsim{all:unset;pointer-events:auto;cursor:pointer;font-size:20px;font-weight:900;padding:10px 18px;border-radius:12px;background:#2563eb;color:#fff;white-space:nowrap;border:1px solid #93c5fd}#bsim:hover{background:#1d4ed8}#bsim:focus-visible{outline:3px solid #fff}
 #sim{display:none}
-body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
+body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim:not(.past) #bspd,body.sim:not(.past) #bplay{display:none}
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
@@ -213,6 +213,10 @@ body.sim:not(.m) #strip{bottom:16px;height:170px}body.sim:not(.m) #sim{bottom:19
 @media (max-height:800px){body.sim:not(.m) #strip{height:140px}body.sim:not(.m) #sim{bottom:166px}}
 body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 12px;font-size:13px}body.m #sim .o{font-size:17px}
 #list,#wq .wc,#jwl,#jwd,#trb,#pb{scrollbar-width:thin;scrollbar-color:#475569 transparent}
+/* 지금 작업 띠의 속도(슬리터2와 같은 크기) */
+#sim .spd{font-size:42px;font-weight:900;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}#sim .spd u{text-decoration:none;font-size:18px;font-weight:800;color:#b6c2d4;margin:0 7px}#sim .spd u:first-child{margin-left:0}
+@media (max-width:1480px){#sim .spd{font-size:34px}#sim .spd u{font-size:16px}}
+body.m #sim .spd{font-size:30px}body.m #sim .spd u{font-size:15px}
 </style>
 </head>
 <body>
@@ -226,7 +230,7 @@ body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 1
   <div id="ctl">
     <span id="mode"></span>
     <input type="date" id="dt">
-    <button id="bplay">▶ 다시 보기</button>
+    <button id="bplay">▶ 재생</button>
     <button id="bspd">×60</button>
     <div><div id="clock">--:--:--</div><div id="age"></div></div>
     <button id="blive">지금</button>
@@ -279,7 +283,7 @@ const EQ2=[
  {id:'sl',sn:'③ 자르기',name:'슬리터 (칼날)',x:0,y:4.4,desc:'원판을 여러 줄로 자르는 칼날 축. 위·아래 축에 칼날이 한 쌍씩 맞물리고, 칼날 사이 파란 스페이서가 간격을 잡습니다. 칼날 수는 이 코일 그린ERP 가공 규칙(폭=개수) 합입니다.',vals:[['칼날','kn',''],['폭 × 줄','wds','']]},
  {id:'ten',sn:'④ 당기기',name:'텐션 스탠드',x:8,y:3.6,desc:'감기 전에 띠를 잡아당겨 단단히 감기게 하는 장치. 장비 기록이 없어 값은 없습니다.',vals:[]},
  {id:'rec',sn:'⑤ 감기',name:'리코일러',x:12.5,y:4.6,desc:'자른 띠를 다시 감는 곳. 감긴 양은 추정입니다.',vals:[['감긴 양','rpct',''],['작업 시간','el','']]},
- {id:'all',name:'라인 전체',x:-7.5,y:5.7,desc:'작업 지시 상태로 본 라인 상태. 시작 = started_at, 끝 = 완료 시각(update_time).',vals:[['상태','stt',''],['시작','sta',''],['예상 시간','avg','']]},
+ {id:'all',name:'라인 전체',x:-7.5,y:5.7,desc:'작업 지시 상태로 본 라인 상태. 시작 = started_at, 끝 = 완료 시각(update_time).',vals:[['상태','stt',''],['시작','sta',''],['예상 시간','avg',''],['평균 속도','spd','']]},
 ];
 const EQL=[
  {id:'unc',name:'언코일러 · 텐션',x:-15,y:4.6,desc:'코일을 풀고 텐션을 거는 곳. 옛 텐션 장비(PR-DTC-3100) 화면을 카메라+AI로 읽습니다(약 5분마다).',vals:[['텐션 출력','tp','%'],['두께','thk','μm'],['판독 시각','tat','']]},
@@ -310,7 +314,13 @@ function parseCut(r,spec){const sm=String(spec||'').match(/X\s*([\d.]+)/i),W=sm?
   const n=sets.length?Math.max(...sets.map(s=>s.it.reduce((q,x)=>q+x.n,0))):null;
   return {sets,n,two:/(두|2)\s*번\s*(감|$)/.test(String(r||'').trim()),note:note.map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean)};}
 /* 걸린 시간(분): 시작~완료. 12~13시에는 시작·완료를 누른 기록이 거의 없어 점심으로 보고 뺌(오전에 시작한 코일만) */
-function workMin(a,b){const n=a-a%864e5+12*36e5;return (b-a-(a<n?Math.max(0,Math.min(b,n+36e5)-n):0))/6e4;}
+let LN=null; /* 보고 있는 날의 점심 [시작,끝]: 12~13시 안에서 작업·누른 기록이 없는 가장 긴 구간(10분 이상) */
+const inLunch=t=>!!LN&&t>=LN[0]&&t<LN[1];
+function lunchOf(L){const n=Date.parse(DAY+'T12:00:00Z'),e=n+36e5,busy=[];
+  for(const g of L){const a=g.sa,b=g.ut;if(a&&a>=n&&a<e)busy.push([a,b?Math.min(b,e):e]);else if(b&&b>n&&b<e)busy.push([a&&a<n?n:b,b]);} /* 오전에 시작해 1시 뒤에 끝난 코일은 점심에 쉰 것으로 봄 */
+  busy.sort((p,q)=>p[0]-q[0]);let at=n,r=null;for(const [a,b] of busy.concat([[e,e]])){if(a-at>=6e5&&(!r||a-at>r[1]-r[0]))r=[at,a];at=Math.max(at,b);}return r;}
+function workMin(a,b){if(LN&&dayOf(a)===DAY)return (b-a-Math.max(0,Math.min(b,LN[1])-Math.max(a,LN[0])))/6e4;
+  const n=a-a%864e5+12*36e5;return (b-a-(a<n?Math.max(0,Math.min(b,n+36e5)-n):0))/6e4;}
 /* 슬리터 1은 속도 기록이 없어 '걸린 시간'으로 난이도를 봄 (12/25). 비슷한 작업 = 슬리터 2와 같은 규칙(두께 ±10%, 줄 수 ±20%, 감는 횟수 같음, 최근 120일, 5코일 이상).
    rel = 그 무렵(앞뒤 22일) 이 라인 보통 시간보다 얼마나 더 걸렸나. 지난 기록 시험: rel 20% 넘는 34코일은 실제로 보통의 1.4배 걸림. '수월한 작업'은 구별되지 않아 표시하지 않음. */
 function jobRel(L){for(const x of L){const v=L.filter(y=>Math.abs(y.a-x.a)<=22*864e5).map(y=>y.min);x.rel=v.length>=20?x.min/med(v)-1:null;}return L;}
@@ -353,7 +363,7 @@ function oneEach(L){const out=[],ln=x=>x.sa&&x.ut?x.ut-x.sa:x.open?1/0:0,real=x=
   for(const x of [...L].sort((p,q)=>real(q)-real(p)||(p.sa||p.ut)-(q.sa||q.ut))){const y=out.find(o=>o.p===x.p&&o.s===x.s&&o.w===x.w&&(!real(x)||(o.sa<(x.ut||1/0)&&x.sa<(o.ut||1/0))));
     if(!y){out.push(x);continue;}const ids=y.ids.concat(x.ids);if(real(x)&&ln(x)<ln(y)&&!y.open)Object.assign(y,x);y.ids=ids;}
   return out;}
-function buildCoils(){
+function buildCoils(){LN=null;
   META={};for(const r of ERP)META[r.p]={company:r.co,spec:r.s,w:+r.w||0,amt:+r.amt||0,erp:r.st,rule:r.r};
   const all=[];for(const r of ERP){const ut=pms(r.ut),sa=pms(r.sa);
     const doneToday=r.st==='완료'&&ut&&dayOf(ut)===DAY,runToday=r.st!=='완료'&&r.st!=='준비'&&sa&&dayOf(sa)===DAY;if(!doneToday&&!runToday)continue;
@@ -363,6 +373,7 @@ function buildCoils(){
     if(g.sa&&g.ut&&g.ut-g.sa<3*60e3)g.sa=null;} /* 시작·완료를 같이 누른 기록(3분 미만) → 시작 시각 모름으로 */
   /* 라인 보통 시간 = 이날 앞 45일 코일의 중간값. 기록을 못 받았으면 이날 끝난 코일의 중간값 */
   {const t0=Date.parse(DAY+'T23:59:59Z'),q=JOBS.filter(y=>y.a<t0&&y.a>t0-45*864e5);const d=q.length?q.map(y=>y.min):L.filter(g=>!g.open&&g.sa).map(g=>workMin(g.sa,g.ut)).filter(m=>m>=3&&m<=180);AVGN=d.length;AVG=(med(d)||25)*60e3;}
+  LN=lunchOf(L);
   let prev=null;COILS=L.map(g=>{let a=g.sa,est=false;
     if(!a||(g.ut&&g.ut<a)){a=prev&&(!g.ut||prev<g.ut)&&(!g.ut||g.ut-prev<=2*AVG)?prev:(g.ut?g.ut-AVG:null);est=true;} /* 앞 코일 끝과 너무 멀면(점심 등) 평소 시간만큼 앞으로 */ /* 시작 기록 없음 → 앞 코일 끝(또는 평소 시간)으로 추정 */
     const b=g.open?(LIVE?Math.max(NOWK(),a+60e3):a+AVG):g.ut;if(!g.open)prev=g.ut;
@@ -382,21 +393,26 @@ async function pollLive(){
 }
 /* ===================== 그 순간의 상태 (작업 지시 시각 기준) ===================== */
 const expMin=g=>g&&g.lv&&g.lv.exp||AVG/60e3; /* 이 코일 예상 시간(분): 비슷한 작업 → 없으면 라인 보통 */
+/* 코일 평균 속도(추정, m/min) = 무게로 셈한 길이 ÷ 걸린 시간. 멈춘 시간이 들어 있어 실제 라인 속도보다 낮음. 시각을 믿을 수 없는 코일은 null */
+function avgSpd(g){if(!g||g.est)return null;const m=META[g.c]||{},L=m.w&&m.spec?estLen(m.w,m.spec,null):null,open=g.open&&LIVE,t=open?expMin(g):workMin(g.a,g.b);
+  const v=L&&t>=3&&(open||t<=180)?L/t:null;return v&&v<=200?v:null;}
+const spdT=g=>{const v=avgSpd(g);return v==null?null:'약 '+Math.round(v)+' m/min';};
 function snapshot(t){
   const cur=COILS.find(g=>g.a<=t&&t<=g.b)||null;
   const f=COILS.length?COILS[0].a:null,l=COILS.length?dayEnd():null;
   const st=cur?'run':(f!=null&&t>f&&t<l)?'stop':(LIVE&&f!=null&&t>=l&&t-l<90*60e3&&dayOf(t)===DAY)?'stop':'off';
-  const v={};
+  const v={},lunch=st!=='off'&&inLunch(t);
   if(cur){const el=workMin(cur.a,t);v.prog=Math.max(0,Math.min(cur.open?.97:1,el/Math.max(1,cur.open?expMin(cur):workMin(cur.a,cur.b))));}
   else v.prog=null;
   v.upct=v.prog==null?'-':Math.round((1-v.prog)*100)+'% (추정)';v.rpct=v.prog==null?'-':Math.round(v.prog*100)+'% (추정)';
   const mm=cur?META[cur.c]||{}:{};
   v.kn=cur?(CUTN+1)+'쌍 · '+CUTN+'줄':'-';v.wds=cur?widthsTxt(mm.rule,mm.spec):'-';v.cw=cur&&mm.w?fmt(mm.w/1000,1)+' t':'-';v.th=cur?thkTxt(mm.spec):'-';
   v.el=cur?Math.round(workMin(cur.a,t))+'분'+(cur.est?' (시작 추정)':''):'-';
-  v.stt=st==='run'?'작업 중':st==='stop'?'교체·셋팅 / 대기':'작업 없음';
+  v.spd=cur&&spdT(cur)?spdT(cur)+' (추정)':'기록 없음';
+  v.stt=lunch?'점심시간':st==='run'?'작업 중':st==='stop'?'교체·셋팅 / 대기':'작업 없음';
   v.sta=cur?hm(cur.a)+(cur.est?' (추정)':''):'-';
   v.avg=Math.round(cur?expMin(cur):AVG/60e3)+'분'+(cur&&cur.lv&&cur.lv.exp?'':' (라인 보통)');
-  return {t,r:null,fresh:true,gap:0,cur,st,v};
+  return {t,r:null,fresh:true,gap:0,cur,st:lunch?'stop':st,lunch,v};
 }
 
 /* ===================== 3D 장면 ===================== */
@@ -657,7 +673,7 @@ function renderJob(){const L=jobList();JW.L=L;if(!L.length){$('jwl').innerHTML='
     '<h3>가공 규격</h3><table><tr><th>자르는 폭</th><th>줄 수</th><th>메모</th></tr>'+(P.sets.map((q,i)=>(P.sets.length>1?'<tr><td colspan="3" style="color:#fcd34d">칼날 셋팅 '+(i+1)+'번째</td></tr>':'')+q.it.map(y=>'<tr><td><b>'+wN(y.w)+'mm</b></td><td><b>'+y.n+'줄</b></td><td>'+esc(y.t)+'</td></tr>').join('')+(q.loss!=null?'<tr><td>양 끝 로스 '+wN(q.loss)+'mm</td><td></td><td></td></tr>':'')).join('')||'<tr><td colspan="3">가공 규격 없음</td></tr>')+'</table>'+
     (P.sets.length>1?'<div class="jn">폭을 모두 더하면 원판보다 넓어서 칼날을 바꿔 '+P.sets.length+'번에 나눠 자르는 지시로 보았습니다.</div>':'')+(etc.length?'<div class="jn">현장 메모: '+esc(etc.join(' · '))+'</div>':'')+
     (mx?'<h3>걸린 시간'+(j&&(j.c!=='na'||R.min>180&&!R.est)?' <span class="chip '+j.c+'">'+jTxt(j)+'</span>':'')+'</h3><div class="sb">'+(R&&!R.est?bar(x.k==='지금'?'이 코일 지금까지':'이 코일',R.min,'#38bdf8'):'')+bar('비슷한 작업이면',v.exp,'#8b5cf6')+bar('라인 전체 보통',v.line,'#475569')+'</div>'+(v.exp?'<div class="jn">비슷한 작업은 대개 '+mins(v.lo)+' ~ '+mins(v.hi)+' 사이에 끝났습니다.</div>':''):'')+
-    (R?'<h3>작업 결과</h3><div class="jg">'+row(x.k==='지금'?'시작':'작업 시각',(R.est?'약 ':'')+hm(R.a)+(x.k==='지금'?'':' ~ '+hm(R.b))+(R.est?' <u>시작 추정</u>':''))+row('걸린 시간',R.est?'모름':mins(R.min)+(R.lunch?' <u>점심 1시간 뺌</u>':''))+(MONEY?row('가공 금액',m.amt?man(m.amt):''):'')+'</div>'+
+    (R?'<h3>작업 결과</h3><div class="jg">'+row(x.k==='지금'?'시작':'작업 시각',(R.est?'약 ':'')+hm(R.a)+(x.k==='지금'?'':' ~ '+hm(R.b))+(R.est?' <u>시작 추정</u>':''))+row('걸린 시간',R.est?'모름':mins(R.min)+(R.lunch?' <u>점심 뺌</u>':''))+row('평균 속도 (추정)',x.g&&spdT(x.g)?spdT(x.g)+' <u>멈춘 시간 포함</u>':'')+(MONEY?row('가공 금액',m.amt?man(m.amt):''):'')+'</div>'+
       (R.est?'<div class="jn">시작을 누른 기록이 없거나 시작과 완료를 같이 눌러서, 앞 코일이 끝난 시각으로 추정했습니다. 빠르기는 비교하지 않습니다.</div>':'')+
       (live?'':'<button class="go" data-go="1">▶ 이 코일 작업 장면 보기</button>'):'')+
     (v.S.length?'<h3>비슷한 작업 '+(v.n>5?'최근 5코일':v.n+'코일')+'</h3><table><tr><th>날짜</th><th>회사</th><th>두께 · 줄 수</th><th>무게</th><th>걸린 시간</th></tr>'+v.S.slice(0,5).map(y=>'<tr><td>'+dayOf(y.a).slice(5).replace('-','/')+'</td><td>'+esc(shortCo(y.co))+'</td><td>'+y.thk+'mm · '+y.n+'줄</td><td>'+fmt(y.w/1000,1)+'t</td><td><b>'+mins(y.min)+'</b></td></tr>').join('')+'</table>':'')+
@@ -716,7 +732,7 @@ const fv=(k,val)=>{if(val==null||val==='')return '-';if(typeof val==='string')re
 let SNAP=null,OPEN=null;
 function paint(){
   let s=SNAP=snapshot(T);if(IS2){updateYard(s);const cc=s.cur?s.cur.c:(COILS.length?COILS[COILS.length-1].c:null);let n=null;if(cc){const g=COILS.find(q=>q.c===cc);if(g)n=g.n;}const b0=CUTN;setCut(n||6);if(CUTN!==b0)s=SNAP=snapshot(T);}
-  const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.st==='run'?'작업 중':s.st==='stop'?'교체·셋팅 / 대기':'작업 없음');
+  const stEl=$('state');stEl.className=s.st;stEl.textContent='● '+(s.lunch?'점심시간':s.st==='run'?'작업 중':s.st==='stop'?'교체·셋팅 / 대기':'작업 없음');
   $('clock').textContent=T?hms(T):'--:--:--';
   $('age').textContent=LIVE?(lastRowT?'마지막 지시 변경 '+hm(lastRowT):'오늘 기록 없음'):(PLAY&&s.st!=='run'?'멈춘 구간 ×'+(SPD*10)+' 빨리':(DAY||'')+' 다시 보기');
   const sc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#475569';
@@ -739,14 +755,16 @@ function paint(){
 /* 공정만 보기: 지금 무슨 작업인지(회사·두께·가공 규격) · 얼마나 됐는지. 장비 기록이 없어 속도·멈춤은 없고 시간은 작업 지시 기준 추정 */
 function paintSim(s){const el=$('sim'),v=s.v,cur=s.cur,run=s.st==='run',p=v.prog==null?null:Math.round(v.prog*100),last=COILS.filter(q=>q.b<=T&&!(q.open&&LIVE)).pop();
   el.style.setProperty('--kc',!LIVE?'#60a5fa':run?'#22c55e':s.st==='stop'?'#f59e0b':'#94a3b8');
-  const line=(r,P,n)=>thkT(thkOf(r.s))+' · '+esc(cutTxt(P,n)),small=(a,r,p0)=>'<div class="j"><span class="x"><u style="margin:0 8px 0 0">'+a+'</u>'+esc(co(r.co))+' · '+line(r,parseCut(r.r,r.s),3)+'</span></div>';
+  const line=(r,P,n)=>thkT(thkOf(r.s))+' · '+esc(cutTxt(P,n)),small=(a,r,p0)=>'<div class="j"><span class="x"><u style="margin:0 8px 0 0">'+a+'</u>'+esc(co(r.co))+' · '+line(r,parseCut(r.r,r.s),3)+(p0?' · 평균 '+p0+' (추정)':'')+'</span></div>';
   let job='',x='';if(cur){const r=rowFor(cur)||{},P=cur.lv.P,el_=workMin(cur.a,T);job='<div class="j"><span class="c">'+esc(co(r.co))+'</span><span class="r">'+line(r,P,4)+(P.two?' · 두 번 감음':'')+'</span>'+lvChip(cur.lv)+'</div>';
     x='<span class="x"><u style="margin:0 5px 0 0">시작한 지</u>'+mins(el_)+'<u> / '+(cur.open?'예상 '+mins(expMin(cur)):'걸린 시간 '+mins(workMin(cur.a,cur.b)))+(cur.est||cur.open?' (추정)':'')+'</u></span>';}
-  else{const nx=LIVE&&yardLists(T,null).wait[0];job=(last?small('방금 끝낸 작업',rowFor(last)||{}):'')+(nx?small('다음 작업',nx.r):'');}
+  else{const nx=LIVE&&yardLists(T,null).wait[0];job=(last?small('방금 끝낸 작업',rowFor(last)||{},spdT(last)):'')+(nx?small('다음 작업',nx.r):'');}
   const g0=cur||last;el.dataset.c=g0?g0.c:'';el.style.cursor=g0?'pointer':'';
-  const idle=!cur&&last&&s.st==='stop'?Math.floor((T-last.b)/6e4):0,none=!LIVE&&!COILS.length;
-  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 작업 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+(COILS.length?' 하루 '+COILS.length+'코일 작업 · '+hm(T)+' 때의 모습입니다':'은 작업 기록이 없습니다')+'</div>')+job+
-    (none?'':'<div class="a"><span class="st">'+(run?(LIVE?'작업 중':'작업하던 때'):s.st==='stop'?'코일 교체·대기 중'+(idle>0?' '+mins(idle)+'째':''):'작업 없음')+'</span>'+x+(p!=null?'<span class="p">'+p+'%</span>':'')+'</div>')+(p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
+  const sv=cur?avgSpd(cur):null,spd=none0()?'':sv!=null?'<span class="spd"><u>'+(cur.open&&LIVE?'예상 ':'')+'평균 속도 약</u>'+Math.round(sv)+'<u>m/min (추정)</u></span>':'<span class="x"><u style="margin:0">'+(cur?'속도 모름 (시작·완료 시각이 정확하지 않음)':'속도 기록 없음')+'</u></span>';
+  function none0(){return !LIVE&&!COILS.length;}
+  const idle=!cur&&last&&s.st==='stop'?Math.floor(workMin(last.b,T)):0,none=!LIVE&&!COILS.length;
+  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 작업 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+(COILS.length?' 하루 '+COILS.length+'코일 작업 · '+hm(T)+(PLAY?' 재생 중':' 때의 모습입니다'):'은 작업 기록이 없습니다')+'</div>')+job+
+    (none?'':'<div class="a"><span class="st">'+(run?(LIVE||PLAY?'작업 중':'작업하던 때'):s.lunch?'점심시간':s.st==='stop'?'코일 교체·대기 중'+(idle>0?' '+mins(idle)+'째':''):'작업 없음')+'</span>'+spd+x+(p!=null?'<span class="p">'+p+'%</span>':'')+'</div>')+(p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
   if(h===paintSim.h)return;paintSim.h=h;const y0=el.offsetHeight;el.innerHTML=h;if(Math.abs(el.offsetHeight-y0)>4)requestAnimationFrame(onSize);}
 function setSim(on){SIM=on;document.body.classList.toggle('sim',on);$('bsim').textContent=on?'📋 작업 내용 보기':'🏭 공정만 보기';CARDH=0;
   if(on){OPEN=null;$('panel').classList.remove('on');}paint();if(VIEW!=='all')setView('all');VT=null;onSize();requestAnimationFrame(()=>{place();onSize();});}
@@ -756,15 +774,15 @@ function paintKpi(s){const el=$('kpi');el.classList.add('on');
   const t=T,isToday=DAY===dayOf(NOWK());const cur=s.cur;
   const done=COILS.filter(g=>g.b<=t&&(!cur||g.c!==cur.c)&&!(g.open&&LIVE));
   const sw=a=>a.reduce((p,g)=>p+((META[g.c]||{}).w||0),0);
-  let workS=0;for(const g of COILS){const a=g.a,b=Math.min(g.b,t);if(b>a)workS+=(b-a)/1000;}
-  const f=COILS.length?COILS[0].a:null;const spanS=f!=null&&t>f?(Math.min(t,Math.max(dayEnd(),LIVE?t:0))-f)/1000:0;
+  let workS=0;for(const g of COILS){const a=g.a,b=Math.min(g.b,t);if(b>a)workS+=workMin(a,b)*60;}
+  const f=COILS.length?COILS[0].a:null;const spanS=f!=null&&t>f?workMin(f,Math.min(t,Math.max(dayEnd(),LIVE?t:0)))*60:0;
   const stc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#64748b';
   /* 걸린 시간 = 이 코일(없으면 마지막 코일)을 비슷한 작업과 비교 */
   const last=cur||[...COILS].reverse().find(g=>g.b<=t),lv=last&&last.lv,lr=last&&rowFor(last)||{};const dm=last?workMin(last.a,Math.min(t,last.b)):null,j=last?judgeMin(dm,lv,!!cur,last.est):{c:'na',t:'끝난 코일 없음'};
   const {wait}=yardLists(t,cur),nx=wait[0];const left=wait.reduce((q,x)=>q+(levelOf(x.s,x.r.r,t,x.p).exp||AVG/60e3),0);
   el.innerHTML=
    '<div class="k" style="--kc:#60a5fa"><div class="l"><span>'+(isToday?'오늘 실적':esc(DAY.slice(5).replace('-','/'))+' 실적')+'</span><span>'+hm(t)+'까지</span></div><div class="v">'+done.length+'<u>코일</u> '+fmt(sw(done)/1000,1)+'<u>t</u></div><div class="s">'+(MONEY?'가공 금액 '+man(done.reduce((q,g)=>q+((META[g.c]||{}).amt||0),0))+' · ':'')+'진행 중 '+(cur?1:0)+'코일</div></div>'+
-   '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>비율 '+(spanS?Math.round(workS/spanS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.st==='run'?'작업 중':s.st==='stop'?'교체·대기':'작업 없음')+'</div><div class="s">작업 '+Math.round(workS/60)+'분 / 첫 시작부터 '+Math.round(spanS/60)+'분</div></div>'+
+   '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>비율 '+(spanS?Math.round(workS/spanS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.lunch?'점심시간':s.st==='run'?'작업 중':s.st==='stop'?'교체·대기':'작업 없음')+'</div><div class="s">작업 '+Math.round(workS/60)+'분 / 첫 시작부터 '+Math.round(spanS/60)+'분</div></div>'+
    '<div class="k" style="--kc:'+({fast:'#22d3ee',ok:'#22c55e',slow:'#f59e0b',na:'#64748b'}[j.c])+'"><div class="l"><span>걸린 시간 ('+(cur?'이 코일':'마지막 코일')+')</span><span class="chip '+j.c+'" style="margin:0;font-size:15px;padding:0 9px">'+jTxt(j)+'</span></div><div class="v">'+(dm==null?'-':last.est&&!cur?'모름':(last.est?'약 ':'')+fmt(dm))+'<u>'+(dm==null||last.est&&!cur?'':'분')+(lv&&lv.exp?' · 비슷한 작업 '+fmt(lv.exp)+'분':'')+'</u></div><div class="s" style="color:#e2e8f0">'+(lv?lvChip(lv).replace('class="lv','style="font-size:14px;padding:1px 8px" class="lv')+' '+thkT(thkOf(lr.s))+' · '+jobTxt(lv):'')+'</div></div>'+
    '<div class="k" style="--kc:#fbbf24"><div class="l"><span>남은 일 (추정)</span><span>'+wait.length+'코일 · '+fmt(wait.reduce((q,x)=>q+(x.w||0),0)/1000,1)+'t</span></div><div class="v">'+(wait.length?'<u>약 </u>'+mins(Math.round(left/10)*10):'없음')+'</div><div class="s">'+(nx?'다음 '+esc(shortCo(nx.co))+' '+thkT(thkOf(nx.s))+' · 비슷한 작업 시간의 합':'남은 작업 지시 없음')+'</div></div>'+
    '<div class="k" style="--kc:#94a3b8"><div class="l"><span>기록</span></div><div class="v" style="font-size:20px">'+(LIVE?'● 실시간':'다시 보기')+'</div><div class="s">그린ERP 작업 지시'+(LIVE?' · 20초마다':'')+' · PLC 없음</div></div>';
@@ -785,31 +803,36 @@ function drawStrip(){
   const cv=$('sc');const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;if(cv.width!==W*2||cv.height!==H*2){cv.width=W*2;cv.height=H*2;}
   const g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
   const lg=(c,t,st)=>'<span><i style="background:'+c+';'+(st||'')+'"></i>'+t+'</span>';
-  $('sh').innerHTML='<b style="color:#e2e8f0">작업 흐름 (그린ERP 시작·완료 시각, 추정)</b>'+lg('rgba(56,189,248,.75)','코일 작업 · 높이 = 무게(t)','height:12px;width:14px')+lg('repeating-linear-gradient(45deg,rgba(56,189,248,.5) 0 3px,transparent 3px 6px)','시작 시각 추정','height:12px;width:14px')+lg('rgba(148,163,184,.35)','교체·셋팅','height:12px;width:14px')+lg('rgba(34,197,94,.8)','진행 중','height:12px;width:14px')+'<span style="margin-left:auto">누르면 그 시각으로</span>';
+  $('sh').innerHTML='<b style="color:#e2e8f0">작업 흐름 (그린ERP 시작·완료 시각, 추정)</b>'+lg('rgba(56,189,248,.75)','코일 작업 · 높이 = 무게(t) · 숫자 = 평균 속도(추정)','height:12px;width:14px')+lg('repeating-linear-gradient(45deg,rgba(56,189,248,.5) 0 3px,transparent 3px 6px)','시작 시각 추정','height:12px;width:14px')+lg('rgba(148,163,184,.35)','교체·셋팅','height:12px;width:14px')+lg('rgba(34,197,94,.8)','진행 중','height:12px;width:14px')+'<span style="margin-left:auto">누르면 그 시각부터 재생</span>';
   const HH=30*60e3;let a,b;
   if(COILS.length){a=Math.floor((COILS[0].a-10*60e3)/HH)*HH;b=Math.ceil((Math.max(dayEnd(),LIVE?T:0)+10*60e3)/HH)*HH;}else{a=Date.parse(DAY+'T08:00:00Z');b=Date.parse(DAY+'T18:00:00Z');}
   if(b-a<2*3600e3)b=a+2*3600e3;
-  const PL=62,PR=12,PT=24,PB=24,pw=W-PL-PR,ph=H-PT-PB;const X=t=>PL+(t-a)/(b-a)*pw;Object.assign(SPAN,{a,b,pl:PL,pr:PR});
+  const PL=62,PR=12,PT=24,PB=24,pw=W-PL-PR,ph=H-PT-PB;const cut=LN&&LN[0]>a&&LN[0]<b?LN:null;if(cut)b=Math.max(b,cut[1]+HH);const U=t=>cut?t-Math.max(0,Math.min(t,cut[1])-cut[0]):t,span=U(b)-a;const X=t=>PL+(U(t)-a)/span*pw;
+  Object.assign(SPAN,{a,b,pl:PL,pr:PR,inv:f=>{const u=a+f*span;return cut&&u>=cut[0]?u+cut[1]-cut[0]:u;}});
   let mx=0;for(const c of COILS)mx=Math.max(mx,((META[c.c]||{}).w||0)/1000);const vmax=Math.max(5,Math.ceil(mx/5)*5);const Y=v=>PT+ph*(1-Math.max(0,Math.min(1,v/vmax)));
   g.font='700 13px Pretendard,sans-serif';g.textBaseline='middle';
   for(let v=0;v<=vmax;v+=5){const y=Y(v);g.strokeStyle=v?'rgba(148,163,184,.16)':'rgba(148,163,184,.4)';g.lineWidth=1;g.beginPath();g.moveTo(PL,y);g.lineTo(W-PR,y);g.stroke();g.fillStyle='#94a3b8';g.textAlign='right';g.fillText(String(v),PL-8,y);}
   g.save();g.translate(14,PT+ph/2);g.rotate(-Math.PI/2);g.textAlign='center';g.fillStyle='#64748b';g.font='700 12px Pretendard,sans-serif';g.fillText('무게 t',0,0);g.restore();
-  let step=(b-a)>6*3600e3?3600e3:HH;while(step/(b-a)*pw<50)step*=2;
-  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);g.fillStyle='#94a3b8';g.textAlign='center';g.fillText(hm(t),Math.min(x,W-20),H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
+  let step=(b-a)>6*3600e3?3600e3:HH;while(step/span*pw<50)step*=2;let xl=-99;
+  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);if(cut&&Math.abs(x-X(cut[0]))<40||x-xl<44)continue;xl=x;g.fillStyle='#94a3b8';g.textAlign='center';g.fillText(hm(t),Math.min(x,W-20),H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
   if(!COILS.length){g.fillStyle='#94a3b8';g.textAlign='center';g.font='800 18px Pretendard,sans-serif';g.fillText('이날 작업한 코일 없음 (그린ERP)',PL+pw/2,PT+ph/2);}
-  let bub=null;if(T&&T>=a&&T<=b){const s=SNAP,x=X(T),tx=hms(T)+'  '+(s&&s.cur?'작업 중 '+Math.round((s.v.prog||0)*100)+'%':s&&s.st==='stop'?'교체·대기':'작업 없음');g.font='900 14px Pretendard,sans-serif';const tw=g.measureText(tx).width+16;bub={x,tx,tw,bx:Math.min(W-PR-tw,Math.max(PL,x-tw/2))};}
+  let bub=null;if(T&&T>=a&&T<=b){const s=SNAP,x=X(T),tx=hms(T)+'  '+(s&&s.lunch?'점심시간':s&&s.cur?(spdT(s.cur)?'평균 '+spdT(s.cur)+' (추정)':'작업 중 · 속도 모름'):s&&s.st==='stop'?'교체·대기':'작업 없음');g.font='900 14px Pretendard,sans-serif';const tw=g.measureText(tx).width+16;bub={x,tx,tw,bx:Math.min(W-PR-tw,Math.max(PL,x-tw/2))};}
   COILS.forEach((c,i)=>{const live=c.open&&LIVE;const e=live?Math.min(c.b,T):c.b;const x0=X(c.a),x1=X(e);const w=((META[c.c]||{}).w||0)/1000;const y=Y(w);
     if(live){g.setLineDash([5,4]);g.strokeStyle='rgba(34,197,94,.7)';g.strokeRect(x0,y,Math.max(2,X(c.a+expMin(c)*60e3)-x0),PT+ph-y);g.setLineDash([]);}
     g.fillStyle=live?'rgba(34,197,94,.75)':i%2?'rgba(56,189,248,.62)':'rgba(56,189,248,.8)';g.fillRect(x0,y,Math.max(2,x1-x0),PT+ph-y);
     if(c.est){g.save();g.beginPath();g.rect(x0,y,Math.max(2,x1-x0),PT+ph-y);g.clip();g.strokeStyle='rgba(11,18,32,.55)';g.lineWidth=3;for(let k=x0-ph;k<x1;k+=8){g.beginPath();g.moveTo(k,PT+ph);g.lineTo(k+ph,PT);g.stroke();}g.restore();}
     const m=META[c.c]||{};const tt=(i+1)+' '+shortCo(m.company||'');g.fillStyle='#e2e8f0';g.font='800 13px Pretendard,sans-serif';g.textAlign='left';{const lb=x1-x0>110?tt:String(i+1),ly=Math.max(PT-11,y-10);if(x1-x0>22&&!(bub&&ly<32&&x0+3<bub.bx+bub.tw+4&&x0+3+g.measureText(lb).width>bub.bx-4))g.fillText(lb,x0+3,ly);}
-    const nx=COILS[i+1];if(nx&&nx.a>c.b+60e3){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.2)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round((nx.a-c.b)/60e3);
-      if(gx1-gx0>(mn>=30?92:60)){g.fillStyle='#cbd5e1';g.textAlign='center';g.font='800 13px Pretendard,sans-serif';g.fillText((hm(c.b)<='12:10'&&hm(nx.a)>='12:50'?'점심·교체 ':'교체 ')+mn+'분',(gx0+gx1)/2,PT+ph*.35);}}});
+    {const q=avgSpd(c),pv=COILS[i-1],n1=COILS[i+1];if(q!=null&&!live&&!(pv&&pv.b>c.a+6e4)&&!(n1&&n1.a<c.b-6e4)){ /* 막대 안 평균 속도. 시간이 겹친 코일은 글자가 겹쳐 뺌, 점심 점선은 비켜 씀 */
+      let p0=x0,p1=x1;if(cut){const k=X(cut[0]);if(k>p0&&k<p1){if(k-p0>p1-k)p1=k-3;else p0=k+3;}}
+      g.font='900 15px Pretendard,sans-serif';const n=String(Math.round(q)),f=p1-p0>84?n+' m/min':p1-p0>g.measureText(n).width+6?n:'';if(f){g.textAlign='center';g.fillStyle='#04121f';g.fillText(f,(p0+p1)/2,Math.min(PT+ph-9,y+(PT+ph-y)*.5));}}}
+    const nx=COILS[i+1];if(nx&&nx.a>c.b+60e3){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.2)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round(workMin(c.b,nx.a));
+      if(gx1-gx0>60){g.fillStyle='#cbd5e1';g.textAlign='center';g.font='800 13px Pretendard,sans-serif';g.fillText('교체 '+mn+'분',(gx0+gx1)/2,PT+ph*.35);}}});
+  if(cut){const x=X(cut[0]);g.strokeStyle='#cbd5e1';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();g.setLineDash([]);g.font='700 13px Pretendard,sans-serif';g.textAlign='center';g.fillStyle='#cbd5e1';g.fillText('점심',x,H-9);}
   if(bub){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(bub.x,PT-3);g.lineTo(bub.x,PT+ph);g.stroke();
     g.font='900 14px Pretendard,sans-serif';g.fillStyle='#f8fafc';g.beginPath();g.roundRect(bub.bx,1,bub.tw,21,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.fillText(bub.tx,bub.bx+8,12);}
 }
 const SPAN={a:0,b:0,pl:0,pr:0};
-$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.a+fx*(SPAN.b-SPAN.a);goReplay();T=t;paint();});
+$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.inv(fx);if(!COILS.length)return;goReplay();T=t;PLAY=t<dayEnd();setMode();paint();}); /* 누른 시각부터 바로 재생 */
 /* 장비 상세 */
 function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').classList.add('on');$('pt').textContent=e.name;
   const s=SNAP||snapshot(T);
@@ -822,7 +845,7 @@ $('cur').addEventListener('click',()=>{if($('cur').dataset.c)openJob(null,$('cur
 $('px').addEventListener('click',()=>{OPEN=null;$('panel').classList.remove('on');});
 /* ===================== 조작 ===================== */
 let liveTimer=null;
-function setMode(){document.body.classList.toggle('past',!LIVE);const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':'▶ 다시 보기';}
+function setMode(){document.body.classList.toggle('past',!LIVE);const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':'▶ 재생';}
 function goReplay(){if(LIVE){LIVE=false;clearInterval(liveTimer);}setMode();}
 async function goLive(){const today=dayOf(NOWK());PLAY=false;LIVE=true;
   if(DAY!==today||!goLive.done){goLive.done=1;$('load').style.display='flex';$('load').textContent='오늘 작업 지시 불러오는 중…';try{await loadDay(today);}catch(e){$('load').innerHTML='작업 지시를 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}$('load').style.display='none';renderList();}
@@ -831,7 +854,7 @@ async function goLive(){const today=dayOf(NOWK());PLAY=false;LIVE=true;
   $('foot').innerHTML=FOOT;
   if(!COILS.length&&!yardLists(T,null).wait.length){/* 오늘 작업한 코일도 기다리는 코일도 없으면 최근 작업일 다시 보기 */for(let k=1;k<=10;k++){const d=addDays(today,-k);try{const r=await erpRows(d);if(r.some(x=>x.st==='완료'&&x.ut&&x.ut.slice(0,10)===d)){LIVE=false;clearInterval(liveTimer);await openDay(d,true);return;}}catch(e){break;}}}
 }
-const FOOT='슬리터 1은 PLC가 없어 그린ERP 작업 지시의 시작·완료 시각으로 그립니다. 진행 %·남은 양은 지난 시간 ÷ 비슷한 작업의 보통 시간으로 낸 추정이고, 3D 움직임은 작업 중인지만 나타냅니다(실제 속도 아님). 기다리는 코일 = 3일 안의 「준비」 지시.';
+const FOOT='슬리터 1은 PLC가 없어 그린ERP 작업 지시의 시작·완료 시각으로 그립니다. 진행 %·남은 양은 지난 시간 ÷ 비슷한 작업의 보통 시간으로 낸 추정이고, 3D 움직임은 작업 중인지만 나타냅니다. 평균 속도(추정) = 무게로 셈한 길이 ÷ 걸린 시간(멈춘 시간 포함). 기다리는 코일 = 3일 안의 「준비」 지시.';
 async function openDay(d,auto){openDay.auto=!!auto;$('load').style.display='flex';$('load').textContent=d+' 작업 지시 불러오는 중…';
   LIVE=false;clearInterval(liveTimer);
   try{await loadDay(d);}catch(e){$('load').innerHTML='작업 지시를 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
@@ -918,7 +941,7 @@ $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function tick(){const dt=Math.min(.1,clock.getDelta());
   if(VT){const f=Math.min(1,(performance.now()-VT.s)/900),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;camera.position.lerpVectors(VT.p0,VT.p,e);controls.target.lerpVectors(VT.t0,VT.t,e);if(f>=1)VT=null;}
   controls.update();
-  if(PLAY&&!LIVE){const idle=SNAP&&SNAP.st!=='run';T+=dt*1000*SPD*(idle?10:1); /* 멈춘 구간(교체·정지)은 10배 빨리 넘김 */if(COILS.length&&T>dayEnd()){T=dayEnd();PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
+  if(PLAY&&!LIVE){const idle=SNAP&&SNAP.st!=='run';T+=dt*1000*SPD*(idle?10:1); /* 멈춘 구간(교체·정지)은 10배 빨리 넘김 */if(inLunch(T))T=LN[1]; /* 점심은 건너뜀 */if(COILS.length&&T>dayEnd()){T=dayEnd();PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
   const s=SNAP;
   if(s){const v=s.v,run=s.st==='run';
     const speed=run?45:0; /* 슬리터 1: 실제 속도 없음 — 작업 중이면 움직이는 그림만 */
