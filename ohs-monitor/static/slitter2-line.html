@@ -208,7 +208,7 @@ body.m #jw{inset:0;max-height:none;border-radius:0;padding:10px}body.m #jw .bd{d
 /* 공정만 보기(평소) ↔ 작업 내용 보기 (사용자 12/25: 글자가 많아 지금 작업이 안 보임) */
 #bsim{all:unset;pointer-events:auto;cursor:pointer;font-size:20px;font-weight:900;padding:10px 18px;border-radius:12px;background:#2563eb;color:#fff;white-space:nowrap;border:1px solid #93c5fd}#bsim:hover{background:#1d4ed8}#bsim:focus-visible{outline:3px solid #fff}
 #sim{display:none}
-body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
+body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim:not(.past) #bspd,body.sim:not(.past) #bplay{display:none}
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
@@ -233,6 +233,9 @@ body.sim:not(.m) #strip{bottom:16px;height:170px}body.sim:not(.m) #sim{bottom:19
 @media (max-height:800px){body.sim:not(.m) #strip{height:140px}body.sim:not(.m) #sim{bottom:166px}}
 body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 12px;font-size:13px}body.m #sim .o{font-size:17px}
 *{scrollbar-width:thin;scrollbar-color:#475569 transparent}
+#sim .spd{font-size:42px;font-weight:900;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}#sim .spd u{text-decoration:none;font-size:18px;font-weight:800;color:#b6c2d4;margin:0 7px}#sim .spd u:first-child{margin-left:0}
+@media (max-width:1480px){#sim .spd{font-size:34px}#sim .spd u{font-size:16px}}
+body.m #sim .spd{font-size:30px}body.m #sim .spd u{font-size:15px}
 </style>
 </head>
 <body>
@@ -841,16 +844,16 @@ function paint(){
 }
 /* 공정만 보기: 지금 무슨 작업인지(회사·두께·가공 규격) · 도는지 · 얼마나 됐는지 */
 function paintSim(s){const el=$('sim'),v=s.v,cur=s.cur,run=s.st==='run',p=v.prog==null?null:Math.round(v.prog*100);
-  let idle=0;if(!run&&s.fresh)for(let i=rowAt(T);i>=0;i--)if(ROWS[i].lsv>0){idle=Math.floor((T-ROWS[i].ts)/6e4);break;}
+  let idle=0;if(!run&&s.fresh)for(let i=rowAt(T);i>=0;i--)if(ROWS[i].lsv>0){idle=Math.floor(noLunch(cur?Math.max(ROWS[i].ts,cur.a):ROWS[i].ts,T)/6e4);break;}
   el.style.setProperty('--kc',!LIVE?'#60a5fa':run?'#22c55e':s.st==='stop'?'#f59e0b':'#94a3b8');
   let job='';if(cur){const r=rowFor(cur)||{},m=META[cur.c]||{},sp=r.s||m.spec,lv=levelOf(sp,r.r,cur.a,cur.c),est=(+r.w||m.w)&&sp?estLen(+r.w||m.w,sp,v.w):null;
     job='<div class="j"><span class="c">'+esc(co(r.co||m.company))+'</span><span class="r">'+thkT(thkOf(sp))+' · '+esc(cutTxt(lv.P,4))+(lv.P.two?' · 두 번 감음':'')+'</span>'+lvChip(lv)+'</div>';
-    v.simx='<span class="x"><u style="margin:0 5px 0 0">감은 길이</u>'+fmt(v.tot)+'<u>m'+(est?' / 약 '+fmt(est)+'m':'')+'</u></span>'+(run?'<span class="x"><u style="margin:0 5px 0 0">속도</u>'+fmt(v.lsv)+'<u>m/min</u></span>':'');}
+    v.simx='<span class="x"><u style="margin:0 5px 0 0">감은 길이</u>'+fmt(v.tot||0)+'<u>m'+(est?' / 약 '+fmt(est)+'m':'')+'</u></span>';}
   else{const g=COILS.filter(q=>q.b<=T).pop();if(g){const r=rowFor(g)||{},m=META[g.c]||{},sp=r.s||m.spec;job='<div class="j"><span class="x"><u style="margin:0 8px 0 0">방금 끝낸 작업</u>'+esc(co(r.co||m.company))+' · '+thkT(thkOf(sp))+' · '+esc(cutTxt(parseCut(r.r,sp),3))+'</span></div>';}}
   const g0=cur||COILS.filter(q=>q.b<=T).pop();el.dataset.c=g0?g0.c:'';el.style.cursor=g0?'pointer':'';
   if(!LIVE&&!COILS.length)s={...s,st:'off'};
-  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+(COILS.length?' 하루 '+COILS.length+'코일 작업 · '+hm(T)+' 때의 모습입니다':'은 작업 기록이 없습니다')+'</div>')+job+
-    '<div class="a"><span class="st">'+(run?(LIVE?'자르는 중':'자르던 때'):s.st==='stop'?(cur?'멈춤':'코일 교체 중')+(idle>0?' '+mins(idle)+'째':''):'라인 꺼짐')+'</span>'+(cur?v.simx:'')+(cur&&p!=null?'<span class="p">'+p+'%</span>':'')+'</div>'+(cur&&p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
+  const h=(LIVE?'':'<div class="o">'+(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+(COILS.length?' 하루 '+COILS.length+'코일 작업 · '+hm(T)+(PLAY?' 재생 중':' 때의 모습입니다'):'은 작업 기록이 없습니다')+'</div>')+job+
+    '<div class="a"><span class="st">'+(run?(LIVE||PLAY?'자르는 중':'자르던 때'):COILS.length&&inLunch(T)?'점심시간':s.st==='stop'?(cur?'멈춤':'코일 교체 중')+(idle>0?' '+mins(idle)+'째':''):'라인 꺼짐')+'</span><span class="spd"><u>속도</u>'+(s.fresh&&v.lsv!=null?fmt(v.lsv):'-')+'<u>m/min</u></span>'+(cur?v.simx:'')+(cur&&p!=null?'<span class="p">'+p+'%</span>':'')+'</div>'+(cur&&p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
   if(h===paintSim.h)return;paintSim.h=h;const y0=el.offsetHeight;el.innerHTML=h;if(Math.abs(el.offsetHeight-y0)>4)requestAnimationFrame(onSize);}
 function setSim(on){SIM=on;document.body.classList.toggle('sim',on);$('bsim').textContent=on?'📋 작업 내용 보기':'🏭 공정만 보기';CARDH=0;
   if(on){OPEN=null;$('panel').classList.remove('on');}paint();if(VIEW!=='all')setView('all');VT=null;onSize();requestAnimationFrame(()=>{place();onSize();});}
@@ -868,7 +871,7 @@ function paintKpi(s){const el=$('kpi');el.classList.add('on');
   const stc=s.st==='run'?'#22c55e':s.st==='stop'?'#f59e0b':'#64748b';
   el.innerHTML=
    '<div class="k" style="--kc:#60a5fa"><div class="l"><span>'+(isToday?'오늘 실적':esc(DAY.slice(5).replace('-','/'))+' 실적')+'</span><span>'+hm(t)+'까지</span></div><div class="v">'+done.length+'<u>코일</u> '+fmt(sw(done)/1000,1)+'<u>t</u></div><div class="s">'+(MONEY?'가공 금액 '+man(sa(done))+' · ':'')+'진행 중 '+(cur?1:0)+'코일'+((n0=>n0.length?' · <span style="color:#cbd5e1">❔ 번호 없는 작업 '+n0.length+'건 '+fmt(n0.reduce((q,g)=>q+g.len,0))+'m (실적 제외)</span>':'')(NOCOIL.filter(g=>g.b<t-60e3)))+((e0=>e0.length?' · <span style="color:#bfdbfe">Ⓔ ERP에서만 완료 '+e0.length+'코일</span>':'')(yardLists(t,s.cur).erpdone))+'</div></div>'+
-   '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>가동률 '+(onS?Math.round(runS/onS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.st==='run'?'가동 '+fmt(s.v.lsv)+'<u>m/min</u>':s.st==='stop'?'정지':'꺼짐')+'</div><div class="s">움직인 시간 '+Math.round(runS/60)+'분 / 켜진 시간 '+Math.round(onS/60)+'분</div></div>'+
+   '<div class="k" style="--kc:'+stc+'"><div class="l"><span>지금 상태</span><span>가동률 '+(onS?Math.round(runS/onS*100):0)+'%</span></div><div class="v" style="color:'+stc+'">'+(s.st==='run'?'가동 '+fmt(s.v.lsv)+'<u>m/min</u>':s.st==='stop'?(inLunch(T)?'점심시간':'정지')+' '+fmt(s.v.lsv||0)+'<u>m/min</u>':'꺼짐')+'</div><div class="s">움직인 시간 '+Math.round(runS/60)+'분 / 켜진 시간 '+Math.round(onS/60)+'분</div></div>'+
    '<div class="k" style="--kc:'+({fast:'#22d3ee',ok:'#22c55e',slow:'#f59e0b',na:'#64748b'}[j.c])+'"><div class="l"><span>빠르기 ('+(cur?'이 코일':last?'마지막 코일':'코일')+' 평균)</span><span class="chip '+j.c+'" style="margin:0;font-size:15px;padding:0 9px">'+(j.pct==null?j.t:(j.c==='fast'?'빠름 ':j.c==='slow'?'느림 ':'제 속도 ')+(j.pct>0?'+':'')+j.pct+'%')+'</span></div><div class="v">'+(cs!=null?fmt(cs):'-')+'<u>m/min'+(base?' · 비슷한 작업 '+fmt(base.med):'')+'</u></div><div class="s" style="color:#e2e8f0">'+(lvv?lvChip(lvv).replace('class="lv','style="font-size:14px;padding:1px 8px" class="lv')+' '+thkT(thkOf(lr.s||mm.spec))+' · '+jobTxt(lvv):'')+'</div></div>'+
    '<div class="k" style="--kc:'+(ld&&t-ld.ts<5*60e3?'#f87171':'#475569')+'"><div class="l"><span>불량 의심 (AI, 사람 확인 전)</span><span>'+(isToday?'오늘':'이날')+' '+dets.length+'곳</span></div><div class="v">'+(dk?dets.filter(x=>x.c===dk.c).length+'<u>곳 '+(cur?'이 코일':'이 시각 코일')+'</u>':'-')+'</div><div class="s">'+(ld?'마지막 '+hms(ld.ts)+' · '+esc(ld.cls)+(lenAt(ld.ts)!=null?' · '+fmt(lenAt(ld.ts))+'m 지점':'')+' · '+esc(ld.cam.replace('[실시간] ','')):'검출 없음')+'</div></div>'+
    '<div class="k" style="--kc:#94a3b8"><div class="l"><span>기록</span></div><div class="v" style="font-size:20px">'+(LIVE?'● 실시간':'다시 보기')+'</div><div class="s">'+(LIVE?'3초마다 PLC':'')+(lastRowT?' · 마지막 '+hms(lastRowT):'')+'</div></div>';
@@ -890,16 +893,26 @@ function midRun(g){const rr=ROWS.filter(r=>r.ts>=g.a&&r.ts<=g.b&&(IS2?r.lsv>0:r.
 function firstRun(g){for(const r of ROWS){if(r.ts>=g.a&&(IS2?r.lsv>0:r.pps>0))return r.ts+30e3;}return g.a;}
 /* 아래 띠: 하루 흐름 */
 const SER=IS2?[['lsv','라인 속도','#38bdf8',220],['ut','언코일러 텐션','#f59e0b',110],['t1','텐션 1','#a78bfa',400]]:[['load','부하율 %','#a78bfa',60],['cpm','분당 절단 수','#38bdf8',8]];
+/* 점심(12~13시) 중 라인이 움직이지 않은 가장 긴 구간. 그래프·교체/정지 시간·재생에서 뺌. 점심에 작업한 만큼은 남김 */
+const isRun=r=>IS2?r.lsv>0:r.pps>0;
+function lunch(){const k=DAY+'|'+ROWS.length+'|'+lastId;if(lunch.k===k)return lunch.v;lunch.k=k;lunch.v=null;if(!DAY)return null;
+  const p=Date.parse(DAY+'T12:00:00Z'),q=p+3600e3;let s=p,best=[p,p];
+  for(let i=Math.max(0,rowAt(p));i<ROWS.length&&ROWS[i].ts<=q;i++){const r=ROWS[i];if(r.ts<p||!isRun(r))continue;if(r.ts-s>best[1]-best[0])best=[s,r.ts];s=r.ts;}
+  if(q-s>best[1]-best[0])best=[s,q];
+  return lunch.v=best[1]-best[0]>=600e3?best:null;}
+const noLunch=(a,b)=>{const c=lunch();return b-a-(c?Math.max(0,Math.min(b,c[1])-Math.max(a,c[0])):0);}; /* 점심을 뺀 시간(ms) */
+const inLunch=t=>{const c=lunch();return !!c&&t>=c[0]&&t<c[1];};
+function stripT(fx){let e=fx*noLunch(SPAN.a,SPAN.b)+SPAN.a;const c=lunch();if(c&&c[1]>SPAN.a&&e>=Math.max(SPAN.a,c[0]))e+=c[1]-Math.max(SPAN.a,c[0]);return Math.min(e,SPAN.b);}
 function drawStrip(){
   const cv=$('sc');const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;if(cv.width!==W*2||cv.height!==H*2){cv.width=W*2;cv.height=H*2;}
   const g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
   const lg=(c,t,st)=>'<span><i style="background:'+c+';'+(st||'')+'"></i>'+t+'</span>';
-  $('sh').innerHTML='<b style="color:#e2e8f0">작업 속도 흐름</b>'+lg('#38bdf8','라인 속도 (m/min)')+lg('rgba(248,113,113,.55)','작업 중 정지','height:12px;width:14px')+lg('rgba(251,191,36,.6)','감속 (이 코일 평소의 70% 아래)','height:12px;width:14px')+lg('rgba(148,163,184,.35)','코일 교체·셋팅','height:12px;width:14px')+lg('#f87171','AI 불량 의심','height:12px;width:3px')+'<span style="margin-left:auto">누르면 그 시각으로</span>';
+  $('sh').innerHTML='<b style="color:#e2e8f0">작업 속도 흐름</b>'+lg('#38bdf8','라인 속도 (m/min)')+lg('rgba(248,113,113,.55)','작업 중 정지','height:12px;width:14px')+lg('rgba(251,191,36,.6)','감속 (이 코일 평소의 70% 아래)','height:12px;width:14px')+lg('rgba(148,163,184,.35)','코일 교체·셋팅','height:12px;width:14px')+lg('#f87171','AI 불량 의심','height:12px;width:3px')+'<span style="margin-left:auto">누르면 그 시각부터 재생</span>';
   if(!ROWS.length)return;
   let f=null,l=null;for(const r of ROWS)if(r.lsv>0){if(f==null)f=r.ts;l=r.ts;}
   const lastT=ROWS[ROWS.length-1].ts, endT=LIVE?Math.max(T||0,lastT):lastT;if(f==null){f=ROWS[0].ts;l=endT;}
   const HH=30*60e3;let a=Math.floor((f-10*60e3)/HH)*HH,b=Math.ceil((Math.max(l,LIVE?endT:l)+10*60e3)/HH)*HH;if(b-a<2*3600e3)b=a+2*3600e3;
-  const PL=62,PR=12,PT=24,PB=24,pw=W-PL-PR,ph=H-PT-PB;const X=t=>PL+(t-a)/(b-a)*pw;Object.assign(SPAN,{a,b,pl:PL,pr:PR});
+  const PL=62,PR=12,PT=24,PB=24,pw=W-PL-PR,ph=H-PT-PB;const len=noLunch(a,b),X=t=>PL+(t<a?t-a:noLunch(a,t))/len*pw;Object.assign(SPAN,{a,b,pl:PL,pr:PR});
   let mx=0;for(const r of ROWS)if(r.lsv>mx)mx=r.lsv;const vmax=Math.max(100,Math.ceil(mx/50)*50);const Y=v=>PT+ph*(1-Math.max(0,Math.min(1,v/vmax)));
   g.textBaseline='middle';
   /* 지금 보는 시각 말풍선 자리(코일 번호 줄) — 겹치는 코일 번호는 이때만 뺌 */
@@ -913,14 +926,14 @@ function drawStrip(){
   COILS.forEach((c,i)=>{const x0=X(c.a),x1=X(c.b);g.fillStyle=i%2?'rgba(56,189,248,.05)':'rgba(56,189,248,.09)';g.fillRect(x0,PT,Math.max(1,x1-x0),ph);
     g.strokeStyle='rgba(148,163,184,.35)';g.beginPath();g.moveTo(x0,PT);g.lineTo(x0,PT+ph);g.stroke();
     const m=META[c.c]||{};const t=(i+1)+' '+shortCo(m.company||'');g.fillStyle='#cbd5e1';g.font='800 13px Pretendard,sans-serif';g.textAlign='left';if(x1-x0>40){const q=x1-x0>110?t:String(i+1);if(!tip||x0+4>tip.l+tip.w+4||x0+4+g.measureText(q).width<tip.l-4)g.fillText(q,x0+4,PT-11);}
-    const nx=COILS[i+1];if(nx&&nx.a>c.b){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.22)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round((nx.a-c.b)/60e3);
+    const nx=COILS[i+1];if(nx&&nx.a>c.b){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.22)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round(noLunch(c.b,nx.a)/60e3);
       if(gx1-gx0>58)tag('교체 '+mn+'분',(gx0+gx1)/2,PT+ph*.55,'#cbd5e1');}});
   /* 작업 중 정지·감속 */
   for(const c of COILS){const rs=[];for(const r of ROWS){if(r.ts<c.a)continue;if(r.ts>c.b)break;rs.push(r);}
     const run=rs.filter(r=>r.lsv>30).map(r=>r.lsv).sort((p,q)=>p-q);const med=run.length?run[Math.floor(run.length/2)]:0;
     const spans=(test,minMs)=>{const out=[];let s0=null,pv=null;for(const r of rs){const ok=test(r);if(ok&&s0==null)s0=r.ts;if(!ok&&s0!=null){if(pv-s0>=minMs)out.push([s0,pv]);s0=null;}pv=r.ts;}if(s0!=null&&pv-s0>=minMs)out.push([s0,pv]);return out;};
     for(const [p,q] of spans(r=>!(r.lsv>0),90e3)){const x0=X(p),x1=X(q);g.fillStyle='rgba(248,113,113,.28)';g.fillRect(x0,PT,Math.max(2,x1-x0),ph);
-      const mn=Math.round((q-p)/60e3);if(mn>=2&&x1-x0>44)tag('정지 '+mn+'분',(x0+x1)/2,PT+ph*.3,'#fca5a5');}
+      const mn=Math.round(noLunch(p,q)/60e3);if(mn>=2&&x1-x0>44)tag('정지 '+mn+'분',(x0+x1)/2,PT+ph*.3,'#fca5a5');}
     if(med>0)for(const [p,q] of spans(r=>r.lsv>0&&r.lsv<med*.7,60e3)){const x0=X(p),x1=X(q);g.fillStyle='rgba(251,191,36,.30)';g.fillRect(x0,PT,Math.max(2,x1-x0),ph);
       if(x1-x0>44)tag('감속',(x0+x1)/2,PT+ph*.42,'#fcd34d');}}
   /* 속도: 화면 1칸마다 최대값으로 채운 면 + 선 */
@@ -933,16 +946,22 @@ function drawStrip(){
   /* AI 불량 의심 */
   if(EXTRA.det){g.fillStyle='#f87171';for(const d of EXTRA.det){if(d.ts<a||d.ts>b)continue;g.fillRect(X(d.ts)-1,PT+ph-12,2.5,12);}}
   /* 시간 눈금 */
-  let step=(b-a)>6*3600e3?3600e3:HH;while(step/(b-a)*pw<50)step*=2;g.fillStyle='#94a3b8';g.font='700 13px Pretendard,sans-serif';g.textAlign='center';
-  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);g.fillText(hm(t),Math.min(x,W-20),H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
+  let step=len>6*3600e3?3600e3:HH;while(step/len*pw<50)step*=2;const LC=lunch(),lx=LC&&LC[0]>a&&LC[1]<b?X(LC[0]):null;g.fillStyle='#94a3b8';g.font='700 13px Pretendard,sans-serif';g.textAlign='center';
+  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);if(lx!=null&&Math.abs(x-lx)<44)continue;g.fillText(hm(t),Math.min(x,W-20),H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
+  if(lx!=null){g.save();g.setLineDash([4,4]);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.beginPath();g.moveTo(lx,PT);g.lineTo(lx,PT+ph);g.stroke();g.restore();g.fillStyle='#cbd5e1';g.fillText('점심',lx,H-9);}
+  if(HOV!=null&&HOV>=a&&HOV<=b){const i=rowAt(HOV),r=ROWS[i],v=r&&HOV-r.ts<90e3?r.lsv:null,x=X(HOV),t=hm(HOV)+'  '+(v==null?'기록 없음':fmt(v)+' m/min');g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=1;g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();
+    g.font='900 13px Pretendard,sans-serif';const w=g.measureText(t).width+14,l=x+w+8>W-PR?x-w-6:x+6;tags.hov=[t,l,w];}
   /* 지금 보는 시각 */
   if(tip){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(tip.x,PT-2);g.lineTo(tip.x,PT+ph);g.stroke();
     g.fillStyle='#f8fafc';g.beginPath();g.roundRect(tip.l,0,tip.w,21,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.font='900 14px Pretendard,sans-serif';g.fillText(tip.tx,tip.l+8,11);}
   /* 정지·교체 글자는 맨 위에 */
   g.font='900 13px Pretendard,sans-serif';g.textAlign='center';g.lineJoin='round';for(const [t,x,y,c] of tags){g.strokeStyle='rgba(11,17,30,.85)';g.lineWidth=4;g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y);}
+  if(tags.hov){const [t,l,w]=tags.hov,y=PT+ph-28;g.fillStyle='#1e293b';g.strokeStyle='#64748b';g.lineWidth=1;g.beginPath();g.roundRect(l,y,w,22,6);g.fill();g.stroke();g.fillStyle='#fff';g.textAlign='left';g.fillText(t,l+7,y+11);}
 }
 const SPAN={a:0,b:0,pl:0,pr:0};
-$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.a+fx*(SPAN.b-SPAN.a);goReplay();T=t;paint();});
+$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=stripT(fx);if(!ROWS.length)return;PLAY=t<ROWS[ROWS.length-1].ts;goReplay();T=t;paint();});
+/* 마우스를 올리면 그 시각과 속도 */
+let HOV=null;$('sc').addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const r=$('sc').getBoundingClientRect(),fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);HOV=fx<0||fx>1?null:stripT(fx);drawStrip();});$('sc').addEventListener('pointerleave',()=>{HOV=null;drawStrip();});$('sc').style.cursor='pointer';
 /* 장비 상세 */
 function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').classList.add('on');$('pt').textContent=e.name;
   const s=SNAP||snapshot(T);const cur=s.cur;
@@ -1010,7 +1029,7 @@ cvEl.querySelectorAll('.cvtabs button').forEach(b=>b.addEventListener('click',()
 document.addEventListener('keydown',e=>{if(!cvEl.classList.contains('on'))return;if(e.key==='Escape')$('cvx').click();if(CV.tab==='photo'){if(e.key==='ArrowLeft'&&CV.i>0){CV.i--;drawCam();}if(e.key==='ArrowRight'&&CV.i<CV.ds.length-1){CV.i++;drawCam();}}});
 /* ===================== 조작 ===================== */
 let liveTimer=null;
-function setMode(){document.body.classList.toggle('past',!LIVE);const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':'▶ 다시 보기';}
+function setMode(){document.body.classList.toggle('past',!LIVE);const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':LIVE?'▶ 다시 보기':'▶ 재생';}
 function goReplay(){if(LIVE){LIVE=false;clearInterval(liveTimer);}setMode();}
 async function goLive(){const today=dayOf(NOWK());PLAY=false;
   if(DAY!==today){$('load').style.display='flex';$('load').textContent='오늘 기록 불러오는 중…';try{await loadDay(today);}catch(e){}$('load').style.display='none';RUNMIN=null;renderList();}
@@ -1019,7 +1038,7 @@ async function goLive(){const today=dayOf(NOWK());PLAY=false;
 }
 let autoTimer=null;
 function watchToday(on){clearInterval(autoTimer);autoTimer=null;if(!on)return;
-  autoTimer=setInterval(async()=>{if(document.hidden||LIVE)return;try{const d=await lastWorkDay();if(d===dayOf(NOWK())){clearInterval(autoTimer);autoTimer=null;await goLive();}}catch(e){}},120e3);} /* 12/23: 어제 기록을 보여 주다가 오늘 작업이 시작되면 실시간으로 */
+  autoTimer=setInterval(async()=>{if(document.hidden||LIVE||PLAY)return;try{const d=await lastWorkDay();if(d===dayOf(NOWK())){clearInterval(autoTimer);autoTimer=null;await goLive();}}catch(e){}},120e3);} /* 12/23: 어제 기록을 보여 주다가 오늘 작업이 시작되면 실시간으로 */
 async function openDay(d,auto){openDay.auto=!!auto;watchToday(!!auto);$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
   try{await loadDay(d);}catch(e){$('load').innerHTML='장비 기록을 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
   if(DAY!==d)return;
@@ -1127,7 +1146,7 @@ $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function tick(){const dt=Math.min(.1,clock.getDelta());
   if(VT){const f=Math.min(1,(performance.now()-VT.s)/900),e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;camera.position.lerpVectors(VT.p0,VT.p,e);controls.target.lerpVectors(VT.t0,VT.t,e);if(f>=1)VT=null;}
   controls.update();
-  if(PLAY&&!LIVE){const idle=SNAP&&SNAP.st!=='run';T+=dt*1000*SPD*(idle?10:1); /* 멈춘 구간(교체·정지)은 10배 빨리 넘김 */if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
+  if(PLAY&&!LIVE){const idle=SNAP&&SNAP.st!=='run';T+=dt*1000*SPD*(idle?10:1);{const c=lunch();if(c&&T>c[0]&&T<c[1])T=c[1];} /* 멈춘 구간(교체·정지)은 10배 빨리 넘김 */if(ROWS.length&&T>ROWS[ROWS.length-1].ts){T=ROWS[ROWS.length-1].ts;PLAY=false;setMode();}acc+=dt;if(acc>.25){acc=0;paint();}}
   const s=SNAP;
   if(s){const v=s.v,run=s.st==='run';
     const speed=IS2?(v.lsv||0):(run?(v.spd||15):0);
