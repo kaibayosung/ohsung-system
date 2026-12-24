@@ -139,7 +139,8 @@ function paint(){
   $('flat').onclick=()=>{location.href='leveling-flat-tablet';};
   if(!$('f3i').src){$('f3i').src='flat-now?embed=1'+(QD&&c?'&date='+QD+'&coil='+encodeURIComponent(c):'');}
 }
-async function tick(){try{await loadRows();$('err').style.display='none';}catch(e){$('err').style.display='block';$('err').textContent='⚠ PLC 기록을 못 받았습니다: '+e.message+' (3초 뒤 다시)';}
+let okAt=Date.now();   // 12/24: 오류 글 대신, 1분 반 넘게 못 받을 때만 마지막으로 받은 시각을 알림(지난 값을 지금 값으로 보지 않게)
+async function tick(){try{await loadRows();okAt=Date.now();$('err').style.display='none';}catch(e){console.warn('rows',e.message);if(Date.now()-okAt>90e3){$('err').style.display='block';$('err').textContent='새 기록 기다리는 중 · 마지막으로 받은 때 '+new Date(okAt+9*3600e3).toISOString().slice(11,16);}}
   if(!QD&&DAY!==dayOf(NOWK())){DAY=dayOf(NOWK());last=0;ROWS=[];META={};await loadMeta();}paint();}
 (async()=>{await Promise.all([loadMeta(),tick()]);setInterval(tick,3000);setInterval(loadMeta,30000);setInterval(paint,1000);
   try{let wl=await navigator.wakeLock.request('screen');document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen');});}catch(e){}})();

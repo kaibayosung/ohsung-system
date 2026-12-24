@@ -1087,11 +1087,11 @@ async function goLive(){const today=dayOf(NOWK());PLAY=false;
   if(!lastRowT||NOWK()-lastRowT>10*60e3){/* 오늘 기록이 없으면 마지막 작업일 다시 보기로 */const d=await lastWorkDay();if(d!==today){LIVE=false;clearInterval(liveTimer);await openDay(d,true);}}
 }
 async function openDay(d,auto){$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
-  try{await loadDay(d);}catch(e){$('load').innerHTML='장비 기록을 불러오지 못했습니다<br><small style="font-size:16px">'+esc(e.message)+'</small>';return;}
+  try{await loadDay(d);}catch(e){console.warn('day',e.message);$('load').textContent='장비 기록을 기다리는 중…';setTimeout(()=>{if(!LIVE&&$('load').style.display!=='none')openDay(d,auto);},5000);return;}   /* 12/24: 오류 글 대신 조용히 다시 받음 */
   $('load').style.display='none';RUNMIN=null;renderList();LIVE=false;clearInterval(liveTimer);
   const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
   setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));if(Q.get('flat'))setTimeout(openFlat,200);if(Q.get('surf'))setTimeout(()=>openSurf(true),1500);if(Q.get('play')){SPD=+Q.get('spd')||1;$('bspd').textContent='×'+SPD;PLAY=true;setMode();} /* 시험용 */
-  $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보 불러오기 실패: '+esc(EXTRA.metaErr):'');}
+  $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보는 아직 받지 못함':'');}
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d)return;PLAY=false;if(d===dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
 /* ▶: 고른 시점(그래프·목록을 누른 곳)부터 재생. 실시간에서 누르면 지금(또는 마지막) 코일 시작부터, 끝에서 누르면 그 코일 처음부터 */

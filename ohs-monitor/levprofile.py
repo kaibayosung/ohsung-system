@@ -86,7 +86,7 @@ def _raw_cols(lum, cols, h, win, vs, glare, bold=None):
     # 선 자체가 굵은 장면이면 그 굵기(열들의 중앙값)를 기준으로 삼아, 그보다 뚜렷이 더 굵은 열만 반사로 봄.
     sat = sorted(sum(1 for v in lum[cx][max(0, yref - gb):yref + gb + 1] if v >= 690) for cx, f in zip(cols, first)
                  if f[1] >= 60 and abs(f[0] - yref) <= band)
-    thick = sat[len(sat) // 2] if len(sat) >= 40 else 0
+    thick = sat[len(sat) // 2] if len(sat) >= min(40, int(0.6 * len(cols))) else 0
     if 4 <= thick <= 2 * gb - 3:
         if bold is not None:
             bold.append(thick)
@@ -154,6 +154,61 @@ def _bold_cols(lum, cols, h, vs, glare, yref, band, thick):
                 sy += (v - bg) * cy
         pts.append((cx, sy / sw if sw else None, con))
     return pts
+
+
+NARROW_MAX = float(os.environ.get("OHS_NARROW_MAX_PX", "480"))   # 이보다 좁은 철판(카메라 px, 약 810mm)만 '좁은 판' 읽기를 씀
+
+
+def _narrow_plate(lum, cols, h, vs, px):
+    """폭이 좁은 철판(예: 538mm ≈ 318px)이 놓인 열 범위(12/24). 좁은 판은 화면 열의 절반 이상이 녹색 벨트라, 폭 전체를 보고 정하는
+    선 굵기·판 구간 찾기가 벨트를 기준으로 돌아 한 장도 못 읽거나 벨트 선을 판으로 읽음 → 레이저 줄 위아래 바탕 밝기가
+    양쪽에서 함께 바뀌는 자리(철판 옆 끝)를 먼저 찾아 그 안쪽만 읽음. px = 열 1칸의 카메라 px.
+    반환 (왼쪽 끝 열, 오른쪽 끝 열) 또는 None(빈 벨트·넓은 판·애매한 장면 → 예전 방식대로)."""
+    n = len(cols)
+    ys = []
+    for cx in cols:
+        colv = lum[cx]
+        bg = sorted(colv)[h // 2]
+        my = max(range(h), key=colv.__getitem__)
+        if colv[my] - bg >= 60:
+            ys.append(my)
+    if n < 60 or len(ys) < 10:
+        return None
+    y = sorted(ys)[len(ys) // 2]
+    ga, gb = int(12 * vs), int(24 * vs)
+    v = []
+    for cx in cols:
+        far = sorted(lum[cx][max(0, y - gb):max(0, y - ga)] + lum[cx][y + ga:y + gb])
+        v.append(far[len(far) // 2] if far else 0)
+    v = [sorted(v[max(0, i - 1):i + 2])[len(v[max(0, i - 1):i + 2]) // 2] for i in range(n)]
+    st = [0.0] * n                                   # 열 i 와 i+1 사이의 밝기 계단
+    for i in range(3, n - 5):
+        st[i] = sum(v[i + 2:i + 5]) / 3.0 - sum(v[i - 2:i + 1]) / 3.0
+    w_ = cols[-1] + 1
+    lo_w, hi_w = int(170 / px), int(NARROW_MAX / px)
+    best = None
+    for sg in (1, -1):                               # 판이 벨트보다 밝음 / 어두움
+        ups = [i for i in range(3, n - 5) if st[i] * sg >= 12 and st[i] * sg == max(q * sg for q in st[max(0, i - 3):i + 4])]
+        dns = [i for i in range(3, n - 5) if -st[i] * sg >= 12 and -st[i] * sg == max(-q * sg for q in st[max(0, i - 3):i + 4])]
+        for a in ups:
+            for b in dns:
+                if not lo_w <= b - a <= hi_w or abs((cols[a] + cols[b]) / 2.0 - w_ / 2.0) > 0.1 * w_:
+                    continue                         # 판은 벨트 가운데로 지나감(12/24 코일 3개 모두 가운데 ±10px) — 한쪽으로 치우친 밝은 띠는 반사
+                ins, out = v[a + 3:b - 1], v[:max(0, a - 1)] + v[b + 4:]
+                if len(out) < 20:
+                    continue
+                mi, mo = sorted(ins)[len(ins) // 2], sorted(out)[len(out) // 2]
+                hi, lo = max(mi, mo), max(1, min(mi, mo))
+                if (mi - mo) * sg < 15 or hi < 1.4 * lo:
+                    continue
+                mid = (mi + mo) / 2.0                # 안쪽은 거의 다 판 밝기, 바깥은 거의 다 벨트 밝기여야 함(반사·얼룩을 판으로 보지 않게)
+                if (sum(1 for q in ins if (q - mid) * sg > 0) < 0.9 * len(ins)
+                        or sum(1 for q in out if (q - mid) * sg < 0) < 0.9 * len(out)):
+                    continue
+                sc = min(st[a] * sg, -st[b] * sg)
+                if best is None or sc > best[0]:
+                    best = (sc, a + 1, b)
+    return (cols[best[1]], cols[best[2]]) if best else None
 
 
 def _bold_plate(pts, lum, cols, h, vs):
@@ -424,11 +479,16 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     # 2) 열마다 밝기 가중 중심
     pts = []
     glare = set()
+    narrow = _narrow_plate(lum, cols, h, vs, step / s) if raw else None
+    if narrow:                           # 좁은 판: 옆 끝 바로 안쪽 열만 남김(맨 끝 1열은 철판·벨트가 섞여 버림)
+        cols = [c for c in cols if narrow[0] < c < narrow[1]]
     if raw:
         pts = _raw_cols(lum, cols, h, win, vs, glare, bold)
         if pts is None:
             return None
-        if bold:
+        if narrow:
+            plate = narrow
+        elif bold:
             plate = _bold_plate(pts, lum, cols, h, vs)
             if plate:                    # 철판 밖 벨트 위 선은 빼고 봄(맨 끝 1열은 철판·벨트가 섞여 버림)
                 pts = [p for p in pts if plate[0] < p[0] < plate[1]]

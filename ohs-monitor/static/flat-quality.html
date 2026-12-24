@@ -115,6 +115,16 @@ const MEM=new Map();
 async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
   const r=await fetch(u,{cache:keep?'default':'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
+// 12/24 사용자: 화면에 오류 글(HTTP 502 등)을 띄우지 말 것 → 서버가 잠깐 쉬는 동안(업데이트로 다시 켜질 때 등)은 직전에 읽은 판을 그대로 두고 조용히 다시 받음.
+// 오래 걸리면 작은 글씨로 '기다리는 중'만. 자세한 오류는 개발자 콘솔에만 남김.
+const zz=ms=>new Promise(r=>setTimeout(r,ms)),soft=e=>e instanceof TypeError||/^(HTTP (5|429)|연결 끊김|응답 없음)/.test(e.message);
+function waiting(t){let e=$('waitn');if(!e){if(!t)return;e=document.createElement('div');e.id='waitn';e.style.cssText='position:absolute;right:12px;bottom:10px;z-index:6;font-size:14px;color:#c3ccd6;background:rgba(14,20,27,.72);border-radius:8px;padding:4px 10px;pointer-events:none';$('msg').parentNode.appendChild(e);}
+  e.textContent=t||'';e.style.display=t?'block':'none';}
+async function apiR(u,keep,alive,o={}){const t0=Date.now();   // alive(): 아직 이 자료가 필요한가. o.max: 이 시간(ms)이 지나면 그만두고 부른 쪽에 알림
+  for(let k=0;;k++){try{const j=await api(u,keep);if(alive())waiting('');return j;}
+    catch(e){console.warn(u,e.message);if(!alive())throw Object.assign(e,{gone:true});
+      if(!soft(e)||(/^HTTP 500/.test(e.message)&&k>=3)||(o.max&&Date.now()-t0>o.max))throw e;
+      if(o.note&&Date.now()-t0>(o.after??10e3))waiting(o.note);await zz([1500,2500,4000,6000][Math.min(k,3)]);if(!alive())throw Object.assign(e,{gone:true});}}}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
   for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
   const ar=v=>typeof v==='string'?[...v].map(Number):v;return Object.assign(d,{rows,filled:ar(d.filled),have:ar(d.have),q:undefined});}
@@ -217,18 +227,18 @@ const past=d=>d<kstToday();
 function msg(m){$('msg').innerHTML=m||'';$('msg').style.display=m?'grid':'none';}
 function setQ(){const u=new URL(location.href);u.searchParams.set('date',S.day);if(S.coil)u.searchParams.set('coil',S.coil);else u.searchParams.delete('coil');if(S.i)u.searchParams.set('sheet',S.i);else u.searchParams.delete('sheet');history.replaceState(null,'',u);}
 async function loadDay(day,pickCoil,pickSheet){S.day=day;$('dIn').value=day;$('job').innerHTML='<option>작업 읽는 중…</option>';
-  let j;try{j=await api(`api/scan/coils?date=${enc(day)}`,past(day));}catch(e){$('job').innerHTML='<option>작업 목록을 못 읽었습니다</option>';return;}
+  let j;try{j=await apiR(`api/scan/coils?date=${enc(day)}`,past(day),()=>S.day===day);}catch(e){if(!e.gone)$('job').innerHTML='<option>작업 기록 없음</option>';return;}
   const cs=(j.coils||[]);if(!cs.length){$('job').innerHTML='<option>이날 작업 없음</option>';S.coil=null;S.i=null;S.plates=[];PREP=null;draw();list();vbtn();$('ttl').textContent='작업 없음';$('tsub').textContent='';msg('이날 레벨링 작업이 없습니다.');setQ();
     const ld=await lastWorkDay(day);if(ld&&S.day===day)msg(`이날 레벨링 작업이 없습니다.<br><button class="more" style="margin-top:14px;max-width:320px;pointer-events:auto" id="goLast">가장 최근 작업일 ${ld} 보기 →</button>`),$('goLast').onclick=()=>loadDay(ld);return;}
   $('job').innerHTML=cs.map(c=>`<option value="${esc(c.coil)}">${esc(c.company||'미상')} · ${esc(c.spec||'')} · ${esc((c.from||'').slice(-5))}~${esc((c.to||'').slice(-5))} (${esc(c.coil)})</option>`).join('');
   const c=pickCoil&&cs.find(x=>x.coil===pickCoil)?pickCoil:cs[0].coil;$('job').value=c;await loadCoil(c,pickSheet);}
 async function loadCoil(coil,pickSheet){S.coil=coil;S.i=null;S.d=null;S.plates=[];S.lim=300;list();vbtn();msg('판 목록을 계산하는 중… (처음 여는 코일은 10초쯤)');
   $('rep').href=`flat-report?date=${enc(S.day)}&coil=${enc(coil)}`;
-  try{const sh=await api(`api/scan/sheets?coil=${enc(coil)}&date=${enc(S.day)}`,past(S.day));S.meta=sh.meta||{};
-    const m=await api(`api/scan/coilmap?coil=${enc(coil)}&date=${enc(S.day)}`,past(S.day));if(m.levels&&m.levels.length===4)LV=m.levels;S.plates=decodeMap(m);
+  try{const day=S.day,on=()=>S.coil===coil&&S.day===day,sh=await apiR(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}`,past(day),on);S.meta=sh.meta||{};
+    const m=await apiR(`api/scan/coilmap?coil=${enc(coil)}&date=${enc(day)}`,past(day),on);if(!on())return;if(m.levels&&m.levels.length===4)LV=m.levels;S.plates=decodeMap(m);
     await loadVf();msg('');if(!shown().length&&S.plates.length){S.flt='all';[...$('flt').children].forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));}list();
     const want=pickSheet&&S.plates.find(p=>p.i===pickSheet)?pickSheet:(shown()[0]||{}).i;if(want)pick(want);else msg('이 코일에는 고를 판이 없습니다.');
-  }catch(e){msg('판 목록을 못 읽었습니다: '+esc(e.message));}setQ();}
+  }catch(e){if(e.gone)return;msg('이 코일은 보여 드릴 판 기록이 없습니다.');}setQ();}
 async function loadVf(){try{const r=await api(`api/scan/verified?coil=${enc(S.coil)}`);S.vf=r.rows||{};}catch(e){S.vf={};}}
 const isBad=p=>p.trust===2?p.lv>=2:(p.trust===1&&p.lv>=2);
 function shown(){const ps=S.plates;let l;
@@ -245,19 +255,19 @@ let PREP=null;
 async function pick(i){S.i=i;S.d=null;list();setQ();vmark();vbtn();const p=S.plates.find(x=>x.i===i)||{};
   $('ttl').textContent=`판 ${i}`;$('tsub').textContent='표면 읽는 중…';msg('');
   media(i);
-  try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}`,past(S.day));if(S.i!==i)return;S.d=d;PREP=d.rows?prep(d):null;
+  try{const c0=S.coil,d=await apiR(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}`,past(S.day),()=>S.i===i&&S.coil===c0);if(S.i!==i)return;S.d=d;PREP=d.rows?prep(d):null;
     const v=verdict(d),m=d.max||{};
     $('ttl').textContent=`판 ${i} · ${v.w}${m.v!=null?' '+(m.v>0?'+':'')+m.v.toFixed(2)+'px':''}`;
     $('tsub').textContent=`${S.coil} · ${(d.t||'').slice(11)} · ${m.where?m.where+', 앞 끝에서 '+(m.fromFront/1000).toFixed(1)+' m · ':''}레이저 단면 ${fmt(d.n)}개 · 실측 ${Math.round((d.cov||0)*100)}%${(d.filtered||[]).length?` · 이물질·반사로 뺀 곳 ${d.filtered.length}`:''}${d.cause&&d.cause.label&&v.k==='low'?' · '+d.cause.label:''}${m.nProf!=null&&m.nProf<2&&v.k!=='ok'?' · ⚠ 가장 큰 곳은 단면 1개에서만 보임(실제 판 확인 권장)':''}`;
     if(!PREP)msg('레이저 단면이 없어 입체를 그릴 수 없습니다.<br>영상과 판정 사진으로 확인해 주세요.');draw();
-  }catch(e){msg('판 표면을 못 읽었습니다: '+esc(e.message));}}
+  }catch(e){if(!e.gone){$('tsub').textContent='';msg('이 판은 보여 드릴 측정 자료가 없습니다.');}}}
 function draw(){const [c,W,H]=cvSize(cv);c.clearRect(0,0,W,H);if(!PREP)return;drawPlate(c,PREP,W,H,{az:S.az,el:S.el,zoom:S.zoom,pad:[70,30,40,30]});}
 addEventListener('resize',draw);
 let drag=null;cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,S.az,S.el];cv.setPointerCapture(e.pointerId);});
 cv.addEventListener('pointermove',e=>{if(!drag)return;S.az=drag[2]+(e.clientX-drag[0])*0.3;S.el=Math.max(8,Math.min(70,drag[3]+(e.clientY-drag[1])*0.25));draw();});
 cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(0.6,Math.min(3,S.zoom*(e.deltaY<0?1.1:0.9)));draw();},{passive:false});
 async function media(i){$('vid').innerHTML='<div class="empty" style="color:#c3ccd6">읽는 중…</div>';$('dets').innerHTML='';$('jl').innerHTML='';$('vsub').textContent='';$('dsub').textContent='';
-  let m;try{m=await api(`api/defect/media?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}`,past(S.day));}catch(e){$('vid').innerHTML='<div class="empty" style="color:#c3ccd6">영상 정보를 못 읽었습니다</div>';return;}
+  let m;try{m=await api(`api/defect/media?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}`,past(S.day));}catch(e){$('vid').innerHTML='<div class="empty" style="color:#c3ccd6">영상 없음</div>';return;}
   if(S.i!==i)return;const D=m.det||[],v=m.video;
   const poster=D.length?`<img src="det/${enc(D[0].id)}?thumb=1" alt="">`:'';
   if(v){$('vid').innerHTML=`${poster}<button class="play" id="play" aria-label="녹화 영상 재생"><span>▶</span></button>`;

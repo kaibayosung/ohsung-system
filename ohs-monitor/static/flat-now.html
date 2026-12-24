@@ -195,6 +195,16 @@ async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),u.includes('tnow')?8000:30000);let r;
   try{r=await fetch(u,{cache:keep?'default':'no-store',signal:ac.signal});}catch(e){throw new Error(e.name==='AbortError'?'응답 없음':'연결 끊김');}finally{clearTimeout(to);}if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
+// 12/24 사용자: 화면에 오류 글(HTTP 502 등)을 띄우지 말 것 → 서버가 잠깐 쉬는 동안(업데이트로 다시 켜질 때 등)은 직전에 읽은 판을 그대로 두고 조용히 다시 받음.
+// 오래 걸리면 작은 글씨로 '기다리는 중'만. 자세한 오류는 개발자 콘솔에만 남김.
+const zz=ms=>new Promise(r=>setTimeout(r,ms)),soft=e=>e instanceof TypeError||/^(HTTP (5|429)|연결 끊김|응답 없음)/.test(e.message);
+function waiting(t){let e=$('waitn');if(!e){if(!t)return;e=document.createElement('div');e.id='waitn';e.style.cssText='position:absolute;right:12px;bottom:10px;z-index:6;font-size:14px;color:#c3ccd6;background:rgba(14,20,27,.72);border-radius:8px;padding:4px 10px;pointer-events:none';$('msg').parentNode.appendChild(e);}
+  e.textContent=t||'';e.style.display=t?'block':'none';}
+async function apiR(u,keep,alive,o={}){const t0=Date.now();   // alive(): 아직 이 자료가 필요한가. o.max: 이 시간(ms)이 지나면 그만두고 부른 쪽에 알림
+  for(let k=0;;k++){try{const j=await api(u,keep);if(alive())waiting('');return j;}
+    catch(e){console.warn(u,e.message);if(!alive())throw Object.assign(e,{gone:true});
+      if(!soft(e)||(/^HTTP 500/.test(e.message)&&k>=3)||(o.max&&Date.now()-t0>o.max))throw e;
+      if(o.note&&Date.now()-t0>(o.after??10e3))waiting(o.note);await zz([1500,2500,4000,6000][Math.min(k,3)]);if(!alive())throw Object.assign(e,{gone:true});}}}
 function unq(d){const b=atob(d.q),N=d.qN||d.N,nb=Math.floor(b.length/N),rows=[];
   for(let k=0;k<nb;k++){let r=[],none=true;for(let j=0;j<N;j++){let c=b.charCodeAt(k*N+j);if(c!==128)none=false;if(c>127)c-=256;r.push(c*d.qs);}rows.push(none?null:r);}
   const ar=v=>typeof v==='string'?[...v].map(Number):v;return Object.assign(d,{rows,filled:ar(d.filled),have:ar(d.have),q:undefined});}
@@ -408,20 +418,21 @@ function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.ind
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;
-    try{const j=await api(`api/scan/coilmap?coil=${enc(S.coil)}&date=${enc(S.day)}&a=${a}&b=${Math.min(last,a+99)}${past?'':'&live=1'}`,past);if(j.levels&&j.levels.length===4)LV=j.levels;m.nl=j.nl;m.nw=j.nw;m.plates.push(...decodeMap(j));}
-    catch(e){$('fSub').textContent='판 목록을 못 읽었습니다: '+e.message;return;}strip();info();}
+    try{const j=await apiR(`api/scan/coilmap?coil=${enc(S.coil)}&date=${enc(S.day)}&a=${a}&b=${Math.min(last,a+99)}${past?'':'&live=1'}`,past,()=>S.map===m);if(S.map!==m)return;if(j.levels&&j.levels.length===4)LV=j.levels;m.nl=j.nl;m.nw=j.nw;m.plates.push(...decodeMap(j));}
+    catch(e){if(!e.gone)$('fSub').textContent='판 목록을 아직 받지 못했습니다';return;}strip();info();}
   m.done=true;strip();info();}
 async function mapAdd(i){if(!S.map)return;try{const j=await api(`api/scan/coilmap?coil=${enc(S.coil)}&date=${enc(S.day)}&a=${i}&b=${i}&live=1`);
   for(const p of decodeMap(j)){S.map.plates=S.map.plates.filter(x=>x.i!==p.i);S.map.plates.push(p);}S.map.plates.sort((a,b)=>a.i-b.i);strip();info();}catch(e){}}
 
 // ── 판 1장 보기 ──
 function msg(m,band){const e=$('msg');e.innerHTML=m||'';e.style.display=m?'grid':'none';e.classList.toggle('band',!!band);}
-async function showSheet(i,animate){S.i=i;S.pass=null;
+async function showSheet(i,animate){S.i=i;S.pass=null;const c0=S.coil,d0=S.day,live=S.mode==='live',same=()=>S.i===i&&S.coil===c0&&S.day===d0;if(!S.d)msg('불러오는 중…');
   try{const past=S.mode==='past'||S.day<kstToday();
-    const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${past?'':'&live=1'}`,past||(S.lastLive!=null&&i<S.lastLive));
+    const d=await apiR(`api/scan/surface?coil=${enc(S.coil)}&sheet=${i}&date=${enc(S.day)}${past?'':'&live=1'}`,past||(S.lastLive!=null&&i<S.lastLive),same,{note:live?'새 판 기다리는 중':'불러오는 중',max:live?40e3:0});if(!same())return;
     if(d.levels&&d.levels.length===4)LV=d.levels;S.d=d;msg('');
     const v=verdict(d);setTop(v.k,v.w,i);S.anim0=animate?performance.now():0;dirty=true;side();strip();navs();
-  }catch(e){msg('판 표면을 못 읽었습니다: '+esc(e.message));}}
+  }catch(e){if(e.gone)return;S.i=S.d?S.d.i:S.i;   // 새 판을 못 받음: 직전 판과 그 번호를 그대로 둠
+    if(live&&soft(e)){S.redo=true;waiting('새 판 기다리는 중');}else{waiting('');if(S.d)waiting(`${plab(i)}은 보여 드릴 측정 자료가 없습니다`);else msg('이 판은 보여 드릴 측정 자료가 없습니다');}}}
 async function showPass(p){   // 지나가는 중인 판(레이저 지난 부분까지)
   try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${p.i}&date=${enc(S.day)}&live=1`);d._v=Date.now();S.pass=d;S.i=p.i;
     setTop('pass','측정 중',p.i);msg('');dirty=true;side();}catch(e){}}
@@ -432,7 +443,7 @@ $('next').onclick=()=>{const p=MS().find(x=>x.i>(S.i??-1));if(p)showSheet(p.i,fa
 
 // ── 코일 열기 ──
 async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null;S.pass=null;info();msg('판 목록을 계산하는 중… (처음 여는 코일은 10초쯤)');
-  try{const past=S.mode==='past'||day<kstToday();const j=await api(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}${past?'':'&live=1'}`,past);
+  try{const past=S.mode==='past'||day<kstToday();const j=await apiR(`api/scan/sheets?coil=${enc(coil)}&date=${enc(day)}${past?'':'&live=1'}`,past,()=>S.coil===coil&&S.day===day,{max:S.mode==='live'?40e3:0});
     S.meta=j.meta;S.sheets=j.sheets||[];info();const done=S.sheets.filter(s=>!s.partial);
     if(!done.length){msg('아직 잘린 판이 없습니다');setTop('low','대기',null);}
     loadMap().then(async()=>{if(S.mode!=='past'||pick!=null||!S.map||S.coil!==coil)return;const P=S.map.plates,bad=P.filter(isNg);const w=bad.sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0))[0];
@@ -442,12 +453,14 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
       if(M.length){if(!S.d||!meas(P.find(x=>x.i===S.i)))await showSheet(M[M.length-1].i,false);}
       else if(P.length){setTop('low','측정된 판 없음',null);msg(`이 코일은 레이저로 측정된 판이 없습니다.<br><small style="font-size:16px">레이저 없음 ${fmt(nn)}장 · 부족 ${fmt(nl)}장</small>`,true);}});
     if(pick!=null)await showSheet(pick,false);else if(S.mode==='live'&&done.length)await showSheet(done[done.length-1].i,false);
-  }catch(e){msg('판 목록을 못 읽었습니다: '+esc(e.message));}}
+  }catch(e){if(e.gone)return;if(S.mode==='live'&&soft(e)){S.coil=null;msg('새 판 기다리는 중…');}   // 다음 확인 때 다시 엶
+    else msg('이 코일은 보여 드릴 판 기록이 없습니다');}}
 
 // ── 실시간 ──
 let busy=false;
 async function tick(){if(busy||S.mode!=='live')return;busy=true;
-  try{const n=await api('api/scan/tnow');if(S.mode!=='live'){busy=false;return;}S.now=n;S.okAt=Date.now();
+  try{const n=await api('api/scan/tnow');if(S.mode!=='live'){busy=false;return;}S.now=n;S.okAt=Date.now();if(S.late){S.late=0;msg('');if(!n.coil){idleMsg();setTop('low','작업 없음',null);}}   // 서버가 쉬는 동안 연 화면
+   
     if(document.body.classList.contains('stale')){document.body.classList.remove('stale');if(S.d){const v=verdict(S.d);setTop(v.k,v.w,S.d.i);}else setTop('low',n.coil?'대기':'작업 없음',null);}sensors();
     const on=!!(n.active&&n.coil);$('live').className='pill'+(on?'':' off');$('liveTxt').textContent=on?'실시간':'작업 없음';
     if(n.coil&&(n.coil!==S.coil||n.day!==S.day)){S.lastLive=n.last;await openCoil(n.coil,n.day);}
@@ -457,14 +470,16 @@ async function tick(){if(busy||S.mode!=='live')return;busy=true;
       if(on&&n.partial&&n.partial.fed>50&&(!S.d||n.partial.i>S.d.i)){const age=performance.now()-(S.passAt||0);if(age>3800){S.passAt=performance.now();await showPass(n.partial);}else dirty=true;}
       else if(S.pass&&(!n.partial||n.partial.i!==S.pass.i)){S.pass=null;dirty=true;side();}
     }
+    if(S.redo&&S.lastLive!=null){S.redo=false;await showSheet(S.lastLive,false);}
     if(n.partial&&S.pass){$('pbar').style.display='flex';const f=Math.min(1,(n.partial.fed||0)/(n.partial.cut||2438));$('pfill').style.width=(f*100).toFixed(0)+'%';
       $('ptxt').textContent=`${((n.partial.fed||0)/1000).toFixed(1)} m / ${((n.partial.cut||2438)/1000).toFixed(1)} m 지나감`;}else $('pbar').style.display='none';
     info();
   }catch(e){$('live').className='pill off';const sec=S.okAt?Math.round((Date.now()-S.okAt)/1000):null;
-    $('liveTxt').textContent=`연결 끊김${sec!=null?` · ${sec<120?sec+'초':Math.round(sec/60)+'분'} 전 화면`:''} · 다시 시도 중`;
-    if(S.mode==='live'&&(!S.okAt||Date.now()-S.okAt>30000)){document.body.classList.add('stale');if(S.coil)setTop('low','연결 끊김 — 화면이 오래됨',null);}}
+    console.warn('tnow',e.message);$('liveTxt').textContent=`새 판 기다리는 중${sec!=null?` · ${sec<120?sec+'초':Math.round(sec/60)+'분'} 전 화면`:''}`;
+    if(S.mode==='live'&&(!S.okAt||Date.now()-S.okAt>90000)){document.body.classList.add('stale');   // 1분 반 넘게 못 받으면 흐리게: 지난 판을 지금 판으로 보지 않게 번호·시각을 함께
+      if(S.coil){setTop('low','새 판 기다리는 중',null);if(S.d)$('pno').textContent=`마지막으로 읽은 판 ${plab(S.d.i)}${S.d.t?' · '+String(S.d.t).slice(11,16):''}`;}}}
   busy=false;}
-let tm=null;function sched(){clearTimeout(tm);if(document.hidden||S.mode!=='live')return;tm=setTimeout(async()=>{await tick();sched();},document.body.classList.contains('stale')?10000:S.now&&S.now.active?(S.pass?2000:3000):30000);}
+let tm=null;function sched(){clearTimeout(tm);if(document.hidden||S.mode!=='live')return;tm=setTimeout(async()=>{await tick();sched();},document.body.classList.contains('stale')?10000:S.now&&S.now.active?(S.pass?2000:3000):S.late?5000:30000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();}sched();});
 
 // ── 지난 작업 찾기 ──
@@ -476,13 +491,13 @@ async function openPast(){$('sheet').style.display='block';
 function quick(){const t=kst(),days=[0,1,2,3,4,5,6].map(k=>new Date(t-k*864e5).toISOString().slice(0,10));const W=['일','월','화','수','목','금','토'];
   $('quick').innerHTML=days.map((d,k)=>`<button data-d="${d}" class="${d===$('dIn').value?'on':''}${S.hasDay&&S.hasDay[d]===false?' none':''}">${k===0?'오늘':k===1?'어제':d.slice(5).replace('-','/')+' ('+W[new Date(d+'T12:00:00Z').getUTCDay()]+')'}</button>`).join('');}
 async function loadJobs(day){$('jobs').innerHTML='<div class="empty">작업 목록을 읽는 중…</div>';
-  try{const j=await api(`api/scan/coils?date=${enc(day)}`,day<kstToday());const cs=j.coils||[];
+  try{const j=await apiR(`api/scan/coils?date=${enc(day)}`,day<kstToday(),()=>$('dIn').value===day,{max:60e3});const cs=j.coils||[];
     $('jobs').innerHTML=cs.length?cs.map(c=>`<button class="job" data-c="${esc(c.coil)}"><div class="a"><b>${esc(c.company||'거래처 미상')} · ${esc(c.spec||'규격 미상')}</b><span>코일 ${esc(c.coil)}${c.plan?' · 지시 '+esc(c.plan)+'장':''}</span></div><span class="tm">${esc(c.from)}~${esc(c.to)}</span></button>`).join('')
       :'<div class="empty">이 날은 레벨링 작업 기록이 없습니다 (장비 꺼짐).</div>';
     for(const c of cs){const el=[...$('jobs').querySelectorAll('.job')].find(b=>b.dataset.c===c.coil);if(!el)continue;
       api(`api/scan/coilsum?coil=${enc(c.coil)}&date=${enc(day)}`).then(m=>{const n=m.counts;if(!n||!el.isConnected)return;const sp=el.querySelector('.a span');
         sp.innerHTML+=` · <b style="color:#ff7a5c;display:inline;font-size:14px">많이 휨 ${n.ng}</b> · <b style="color:#ffc35c;display:inline;font-size:14px">주의 ${n.warn}</b> · 판정 못 함 ${fmt(n.low+n.none)}/${fmt(n.total)}`;}).catch(()=>{});}}
-  catch(e){$('jobs').innerHTML=`<div class="empty">못 읽었습니다: ${esc(e.message)}</div>`;}}
+  catch(e){if(!e.gone)$('jobs').innerHTML='<div class="empty">작업 목록을 아직 받지 못했습니다. 날짜를 다시 눌러 주세요.</div>';}}
 $('openPast').onclick=openPast;$('close').onclick=()=>{$('sheet').style.display='none';};
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').style.display='none';});
 $('dIn').addEventListener('change',e=>{quick();loadJobs(e.target.value);});
@@ -498,12 +513,12 @@ $('backLive').onclick=async()=>{S.mode='live';document.body.classList.remove('pa
   S.coil=null;S.day=null;S.lastLive=null;S.d=null;S.pass=null;S.meta=null;S.map=null;S.sheets=[];S.i=null;PREPKEY=null;dirty=true;
   const u=new URL(location.href);['date','coil','sheet'].forEach(k=>u.searchParams.delete(k));history.replaceState(null,'',u);
   setTop('low','불러오는 중',null);side();info();strip();navs();msg('');await tick();
-  if(!S.coil){idleMsg();setTop('low','작업 없음',null);info();}sched();};
+  if(!S.coil){if(!S.okAt){S.late=1;msg('불러오는 중…');}else{idleMsg();setTop('low','작업 없음',null);info();}}sched();};
 addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').style.display='none';});
 
 // ── 시작 ──
 (async()=>{if(qs.get('date')&&qs.get('coil')){goPast(qs.get('date'),qs.get('coil'),qs.get('sheet')?+qs.get('sheet'):null);return;}
-  await tick();if(!S.coil){idleMsg();setTop('low','작업 없음',null);info();}sched();})();
+  await tick();if(!S.coil){if(!S.okAt){S.late=1;msg('불러오는 중…');}else{idleMsg();setTop('low','작업 없음',null);info();}}sched();})();
 function idleMsg(){msg('지금 작업이 없습니다.<br><button class="go" id="goPast">지난 작업 찾기</button>');$('goPast').onclick=openPast;}
 </script>
 </body>
