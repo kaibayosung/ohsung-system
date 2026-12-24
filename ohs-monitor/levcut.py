@@ -793,15 +793,24 @@ def _belt_lump(P, Pbelt, slopes):
                 if ev and r[0] - ev[-1][1] <= 1.0:
                     ev[-1][1], ev[-1][2] = r[0], max(ev[-1][2], r[1 + sd])
                 else:
-                    ev.append([r[0], r[0], r[1 + sd]])
-        # 혼자 떨어진 짧은 들림만 봄: 가까이(4초 안) 이어 나오면 판이 멈춰 있거나 판 자체의 웨이브(12/23 G26L170025B 9번째)라 건드리지 않음
-        ev = [e for i, e in enumerate(ev) if e[1] - e[0] <= 2.5 and (i == 0 or e[0] - ev[i - 1][1] > 4)
-              and (i == len(ev) - 1 or ev[i + 1][0] - e[1] > 4)]
-        mid = [(e[0] + e[1]) / 2 for e in ev]
-        for i, e in enumerate(ev):
-            if any(abs(abs(mid[i] - m) - k * per) <= 0.3 + 0.2 * k for m in mid[max(0, i - 3):i + 4] for k in (1, 2)):
+                    ev.append([r[0], r[0], r[1 + sd], []])
+                ev[-1][3].append(r[1 + sd])
+        # 혼자 떨어져 시작한 들림만 봄: 앞 들림에 4초 안으로 이어 나오면 판이 흔들리거나 판 자체의 웨이브라 건드리지 않음
+        iso = [e for i, e in enumerate(ev) if (i == 0 or e[0] - ev[i - 1][1] > 4)
+               and (e[1] - e[0] > 2.5 or i == len(ev) - 1 or ev[i + 1][0] - e[1] > 4)]
+        # 벨트가 도는 시각으로 맞춤: 볼록한 곳이 레이저 밑에 온 채 라인·벨트가 서면 들림이 몇 분씩 이어짐(12/24 C-705 3·5·10·11번째).
+        # 그래서 길이가 아니라 '시작한 때'가 앞 들림의 시작 + 벨트 한 바퀴(두 바퀴)인지로 봄. 판을 자르며 잠깐 서는 만큼(약 1.5초) 늦어질 수 있음
+        for e in iso:
+            lng = e[1] - e[0] > 2.5
+            for o in iso:
+                d = e[0] - o[0]
+                if o is e or (o[1] - o[0] > 2.5 and (lng or d > 0)) or not any(-0.4 - 0.1 * k <= abs(d) - k * per <= 1.6 + 0.2 * (k - 1) for k in (1, 2)):
+                    continue
+                if lng and (d < 0 or not (0.5 * o[2] <= _med(e[3]) <= 1.8 * o[2])):
+                    continue
                 cnt += 1
                 cut.append((e[0] - 0.2, e[1] + 0.2))
+                break
     if not cut:
         return P, 0, 0
     cut.sort()
@@ -942,6 +951,10 @@ def _coil_calc(coil, day, live=False):
         P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
         P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes)
     Pplate = P
+    # 폭은 코일마다 가공 규격(예: 0.751X1040XC)에서 가져옴. 규격에 폭이 없으면 1,219로 어림하지 않고 레이저로 읽은 철판 폭을 씀(화면에 '레이저로 잰 폭'으로 표시)
+    wd_read = None
+    if binfo and str(binfo.get("by", "")).startswith("er") and len(P) >= 50:
+        wd_read = round(_pct([p[2] - p[1] for p in P], 0.7) * _env_f("OHS_LASER_MM_PX", 1.70))
     ga = gap_anchor(tr, gaps, cam_mm) if gaps else None
     if ga and ga[2] and not _env_f("OHS_CONV_MM_S", 0):
         tr["vc_est"] = ga[2]
@@ -1101,7 +1114,7 @@ def _coil_calc(coil, day, live=False):
            "lag": {"used": use_lag, "auto": lag, "score": score, "sharp": sharp, "samples": nch, "ok": lag_ok, "set": lag_set},
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
            "conv": {"n": st.get("conv", 0), "gone": st.get("gone", 0), "v": round(conv_speed(tr)[0]), "set": conv_speed(tr)[1]} if cam_mm < 0 else None,
-           "belt": binfo, "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
+           "wdRead": wd_read, "belt": binfo, "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
            "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
@@ -1355,14 +1368,14 @@ def surface(res, i, smooth=True):
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
            "pos": [round(p[0]) for p in sorted(pr) if p[3] > 0], "posStop": [round(p[0]) for p in sorted(pr) if p[3] < 0],
            "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"],
-           "wd": (res["erp"] or {}).get("wd"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
+           "wd": (res["erp"] or {}).get("wd") or res.get("wdRead"), "wdEst": not (res["erp"] or {}).get("wd") and bool(res.get("wdRead")), "wdRead": res.get("wdRead"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     # 줄마다 레이저가 실제로 본 폭 칸 [처음, 끝] — 그 밖의 칸은 옆 칸 값을 복사한 것(화면에서 '모름'으로 그림, 12/24)
     out["rx"] = s.get("rx")
     out["lt"] = {}                    # 읽은 줄마다 카메라 시각(그날 0시부터 초) — 화면이 '휜 순간' 녹화 장면을 찾는 데 씀
     for p in s["prof"]:
         out["lt"][min(nb - 1, max(0, int(p[0] / (s["cut"] or 2438) * nb)))] = round(p[2] % 86400, 1)
-    g, wd = s.get("geo"), (res["erp"] or {}).get("wd") or 0
+    g, wd = s.get("geo"), out["wd"] or 0
     mmpx = _env_f("OHS_LASER_MM_PX", 1.70)
     out["pad"] = round(max(0.0, (wd - (g[1] - g[0]) * mmpx) / 2)) if g and wd > 300 else 0    # 64칸 바깥, 한 번도 못 읽은 폭(한쪽 mm)
     gk = s.get("_gok")
