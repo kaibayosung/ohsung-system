@@ -392,7 +392,7 @@ function mini(cnv,p,nl,nw){const [c,W,H]=cvSize(cnv);if(!p.g){c.fillStyle='#3b45
 function strip(){const P0=S.map?S.map.plates:[],M=P0.filter(shows).sort((a,b)=>a.i-b.i),ng=M.filter(p=>isNg(p)&&hum(p.i)!=='ok'),list=S.filter==='bad'?ng:M;
   const w=M.filter(p=>meas(p)&&p.lv===2).length,hn=ng.filter(p=>hum(p.i)==='ng').length;
   $('fTitle').textContent=S.filter==='bad'?'휜 것으로 나온 판':'측정된 판';
-  $('fSub').innerHTML=S.map?(S.map.done?`${fmt(P0.length)}장 중 ${fmt(M.length)}장 측정 · 휜 판 <b style="color:${ng.length?KC.ng:'inherit'}">${fmt(ng.length)}장</b>${ng.length?hn===ng.length?'(사람 확인)':hn?`(확인 전 ${ng.length-hn}장)`:'(확인 전)':''} · 주의 <b style="color:${w?KC.warn:'inherit'}">${fmt(w)}장</b>`:`읽는 중… ${P0.length}/${S.map.total}장`):'';
+  $('fSub').innerHTML=S.map?(S.map.done?`${fmt(P0.length)}장 중 ${fmt(M.length)}장 측정 · 휜 판 <b style="color:${ng.length?KC.ng:'inherit'}">${fmt(ng.length)}장</b>${ng.length?hn===ng.length?'(사람 확인)':hn?`(확인 전 ${ng.length-hn}장)`:'(확인 전)':''} · 주의 <b style="color:${w?KC.warn:'inherit'}">${fmt(w)}장</b>${M.some(p=>p.rec)?' · <b style="color:#9fd3ff">녹화 영상에서 다시 읽은 값</b>':''}`:`읽는 중… ${P0.length}/${S.map.total}장`):'';
   const shown=list.slice(0,400),key=S.coil+S.day+S.filter+(S.map&&S.map.done)+shown.map(p=>p.i+':'+p.max+':'+p.n+(hum(p.i)||'')).join();
   if(S.stripKey!==key){S.stripKey=key;if(IO)IO.disconnect();
     $('strip').innerHTML=shown.length?shown.map(p=>{const v=pv(p);return `<button class="pc" data-i="${p.i}"><canvas></canvas><div class="t">${plab(p.i)} <span style="color:${KC[sayK(v,p.i)]}">${esc(sayW(v,p.i))}</span></div><div class="s">${esc(String(p.t||'').slice(11,16))}${p.max!=null?' · '+(p.max>0?'+':'')+p.max.toFixed(2)+'px':''}</div></button>`;}).join(''):`<div class="empty">${S.map&&S.map.done?(S.filter==='bad'?'휜 것으로 나온 판이 없습니다':'측정된 판이 없습니다'):'—'}</div>`;
@@ -406,7 +406,7 @@ $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)sho
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,rec:ix('rec')>=0&&!!p[ix('rec')],g:any?g:null};});}
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;
@@ -426,6 +426,9 @@ async function showSheet(i,animate){S.i=i;S.pass=null;const c0=S.coil,d0=S.day,l
     if(d.levels&&d.levels.length===4)LV=d.levels;if(!['ok','warn','ng'].includes(verdict(d).k)&&d.trust!=='ok')return back();S.d=d;msg('');
     topOf(d);S.anim0=animate?performance.now():0;dirty=true;side();strip();navs();return true;
   }catch(e){if(e.gone)return false;if(live&&soft(e)){S.redo=true;waiting('새 판 기다리는 중');}else waiting('');return back();}}
+/* 처음 보여 줄 휜 판: 한 장만 튄 것보다 여러 장 이어진 휜 판을 먼저(사이 1장 빠진 것까지 이어진 것으로 봄), 그 안에서 가장 큰 판 */
+function worst(B){const G=[];for(const p of B){const g=G[G.length-1];if(g&&p.i-g[g.length-1].i<=2)g.push(p);else G.push([p]);}
+  const mx=g=>Math.max(...g.map(p=>Math.abs(p.max||0)));G.sort((a,b)=>b.length-a.length||mx(b)-mx(a));return (G[0]||[]).sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0));}
 function showLast(){const p=MS().pop();return p?showSheet(p.i,false):S.lastLive!=null?showSheet(S.lastLive,false):false;}   // 마지막으로 측정된 판
 async function showPass(p){   // 지나가는 중인 판(레이저 지난 부분까지)
   try{const d=await api(`api/scan/surface?coil=${enc(S.coil)}&sheet=${p.i}&date=${enc(S.day)}&live=1`);d._v=Date.now();S.pass=d;S.i=p.i;
@@ -441,7 +444,7 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
     S.meta=j.meta;S.sheets=j.sheets||[];info();const done=S.sheets.filter(s=>!s.partial);
     if(!done.length){msg('아직 잘린 판이 없습니다');setTop('low','대기',null);}
     loadVer();const here=()=>S.coil===coil&&S.day===day;
-    loadMap().then(async()=>{if(!here()||!S.map||!S.map.done)return;if(S.d){if(!S.pass)topOf(S.d);return;}const M=MS(),bad=M.filter(p=>isNg(p)&&hum(p.i)!=='ok').sort((a,b)=>Math.abs(b.max||0)-Math.abs(a.max||0));
+    loadMap().then(async()=>{if(!here()||!S.map||!S.map.done)return;if(S.d){if(!S.pass)topOf(S.d);return;}const M=MS(),bad=worst(M.filter(p=>isNg(p)&&hum(p.i)!=='ok'));
       /* 고른 판 → 없거나 측정이 안 됐으면 가장 가까운 측정된 판. 고르지 않았으면 지난 작업 = 가장 많이 휜 판, 실시간 = 마지막 판 */
       const near=pick!=null&&pick<=done.length?M.slice().sort((a,b)=>Math.abs(a.i-pick)-Math.abs(b.i-pick))[0]:null,p=near||(S.mode==='past'&&bad[0])||M[M.length-1];
       if(p)await showSheet(p.i,false);else if(done.length&&!S.pass){setTop('low','측정된 판 없음',null);msg('이 코일은 측정된 판이 없습니다');}});

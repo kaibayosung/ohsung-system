@@ -17,15 +17,18 @@
   mm 환산은 한줌의 세로 보정값이 있어야 함(없으면 추정하지 않음).
 """
 import array
+import base64
 import bisect
 import calendar
 import collections
 import hashlib
 import io
+import json
 import os
 import sqlite3
 import threading
 import time
+import zlib
 
 try:
     from PIL import Image
@@ -613,11 +616,52 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
             "bold": bool(bold)}
 
 
+class Fill:
+    """녹화에서 다시 읽어 채운 단면(fill/*.json). 당시 화면 수집이 성겨 측정이 안 된 코일을 되살림(12/24 FPH14807C02: 판당 8줄 → 약 18줄).
+    채운 시간대(ranges)는 실시간으로 받은 단면 대신 이것만 씀(두 시계가 약 1초 달라 섞으면 안 됨). 실시간 기록(sqlite)은 그대로 둠."""
+
+    def __init__(self, folder):
+        self.ranges, self.rows = [], []
+        try:
+            for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+                if not name.endswith(".json"):
+                    continue
+                try:
+                    with open(os.path.join(folder, name), encoding="utf-8") as f:
+                        o = json.load(f)
+                    num, h = array.array("d"), array.array("h")
+                    num.frombytes(zlib.decompress(base64.b64decode(o["num"])))
+                    h.frombytes(zlib.decompress(base64.b64decode(o["h"])))
+                    if len(num) != o["n"] * 7 or len(h) != o["n"] * N:
+                        continue
+                    self.rows += [tuple(num[k * 7:k * 7 + 7]) + (h[k * N:k * N + N].tobytes(),) for k in range(o["n"])]
+                    self.ranges += [(a, b) for a, b in o["ranges"]]
+                except Exception:  # noqa: BLE001  (깨진 파일은 건너뜀 — 실시간 기록으로 계속)
+                    pass
+        except OSError:
+            pass
+        self.rows.sort(key=lambda r: r[0])
+        self.ts = [r[0] for r in self.rows]
+
+    def has(self, ts):
+        return any(a <= ts <= b for a, b in self.ranges)
+
+    def merge(self, rows, t0, t1, pick, limit):
+        """실시간 rows(첫 칸 = 시각)에서 채운 시간대를 빼고 녹화 단면을 넣음."""
+        if not any(a <= t1 and b >= t0 for a, b in self.ranges):
+            return rows
+        i, j = bisect.bisect_left(self.ts, t0), bisect.bisect_right(self.ts, t1)
+        out = [r for r in rows if not self.has(r[0])] + [pick(r) for r in self.rows[i:j]]
+        out.sort(key=lambda r: r[0])
+        return out[:limit]
+
+
 class Store:
     def __init__(self, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self.path = path
         self.lock = threading.Lock()
+        self.fill = Fill(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fill"))
         c = self._c()
         c.execute("CREATE TABLE IF NOT EXISTS prof (ts REAL, x0 REAL, x1 REAL, y REAL, slope REAL, peak INT, h BLOB)")
         c.execute("CREATE INDEX IF NOT EXISTS prof_ts ON prof(ts)")
@@ -645,6 +689,7 @@ class Store:
             c = self._c()
             rows = c.execute("SELECT ts,x0,x1,y,h FROM prof WHERE ts>=? AND ts<=? ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
             c.close()
+        rows = self.fill.merge(rows, t0, t1, lambda r: (r[0], r[1], r[2], r[3], r[7]), limit)
         out = []
         for ts, x0, x1, y, hb in rows:
             a = array.array("h")
@@ -658,7 +703,8 @@ class Store:
             c = self._c()
             rows = c.execute("SELECT ts,er FROM prof WHERE ts>=? AND ts<=? AND er IS NOT NULL ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
             c.close()
-        return {round(ts, 2): er for ts, er in rows}
+        rows = self.fill.merge(rows, t0, t1, lambda r: (r[0], r[6] if r[6] >= 0 else None), limit)
+        return {round(ts, 2): er for ts, er in rows if er is not None}
 
     def tilts(self, t0, t1, limit=80000):
         """{ts: 기울기(px/px)} — 단면에서 뺀 직선의 기울기. between()과 같은 범위(12/24)."""
@@ -666,6 +712,7 @@ class Store:
             c = self._c()
             rows = c.execute("SELECT ts,slope FROM prof WHERE ts>=? AND ts<=? AND slope IS NOT NULL ORDER BY ts LIMIT ?", (t0, t1, limit)).fetchall()
             c.close()
+        rows = self.fill.merge(rows, t0, t1, lambda r: (r[0], r[4]), limit)
         return {round(ts, 2): sl for ts, sl in rows}
 
     def keep_miss(self, ts, jpeg):

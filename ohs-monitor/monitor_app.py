@@ -616,6 +616,14 @@ class _ProfProxy:
 PROF = _ProfProxy()
 
 
+def _from_rec(t):
+    """이 판(자른 시각 t)의 단면이 실시간이 아니라 녹화에서 다시 읽은 것인가(levprofile.Fill)."""
+    try:
+        return bool(t) and _store().fill.has(esec(parse(str(t))))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @app.on_event("startup")
 def _start_sampler():
     if (_env("OHS_PROFILE", "1") or "1").strip() != "0":
@@ -1508,7 +1516,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
             if len(_MAP) > 20000:
@@ -1517,7 +1525,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
         plates.append(hit[1])
         buf.extend(hit[2])
     out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
-           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step"],
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step", "rec"],
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
@@ -1683,7 +1691,7 @@ def _coil_rows(coil, date):
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0]
             hit = (time.time(), row, g)
             _MAP[key] = hit
         rows.append(hit[1])

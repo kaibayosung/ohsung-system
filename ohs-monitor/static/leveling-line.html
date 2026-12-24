@@ -1098,7 +1098,7 @@ function fcWd(d){return !d?'':d.wd>300?(d.wdEst?'폭 약 '+fmt(Math.round(d.wd/1
 function fcPaint(){if(!fcOn())return;const R=fcRows(),BD=R.filter(fcBad),p=FC.p=(FC.sel!=null&&R.find(x=>x.i===FC.sel))||(fcRun()?null:BD[BD.length-1])||R[R.length-1]||null;const box=(id,t,col,v,sub)=>{$(id).style.borderColor=col;$(id).innerHTML='<div><small>'+t+'</small><b style="color:'+col+'">'+v+'</b></div><span>'+sub+'</span>';};
   const c=fcCoil(),m=c?META[c.c]||{}:{};
   if(p){fcSheet(p);if(FC.dk!==FC.key+'|'+p.i)FC.d=null;}else FC.d=null;
-  $('fct').textContent=c?co(m.company)+' · '+c.c+(p?' · 박스 '+fcBox(p)+' · '+p.i+'장째 ('+fcWd(FC.d)+fmt(p.cut)+'mm)'+(FC.sel==null&&p===R[R.length-1]&&fcLive()?' · 방금 지나간 판':''):''):'작업 코일 없음';
+  $('fct').textContent=c?co(m.company)+' · '+c.c+(p?' · 박스 '+fcBox(p)+' · '+p.i+'장째 ('+fcWd(FC.d)+fmt(p.cut)+'mm)'+(p.rec?' · 녹화에서 다시 읽음':'')+(FC.sel==null&&p===R[R.length-1]&&fcLive()?' · 방금 지나간 판':''):''):'작업 코일 없음';
   $('fcn').style.display=FC.sel!=null?'':'none';
   if(p){const q=fcJudge(p),d=FC.d,s=d?fcSpot():null;
     box('fcb1','① 평탄도',FCC[q.f[1]],q.f[0],q.f[1]==='bend'||q.f[1]==='slight'?(s?esc(s.side.replace(' 가장자리',' 옆이').replace(/가운데$/,'가운데가'))+' '+(s.v>0?'솟음':'꺼짐')+'<br>앞 끝에서 약 '+(s.f0!=null&&s.f1-s.f0>150?fcM(s.f0)+'~'+fcM(s.f1):fcM(s.at))+'m':'위치 확인 중'):q.f[1]==='no'?'읽은 것이 없거나<br>선이 튀어 판단 못 함':q.f[1]==='part'?'읽은 곳에서는<br>크게 휜 데 없음':'크게 휜 데 없음');
