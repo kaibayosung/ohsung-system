@@ -152,6 +152,12 @@ def is_cut(pm, pc, mv):
     return pm - mv > 100 and 100 <= pc < 20000 and pm >= pc - 600 and mv < 600
 
 
+def is_cut_sparse(pm, pc, mv, dtt, v):
+    """PLC 줄이 드문 구간(3초 이상 간격)의 절단: 절단 길이까지 남은 이송 + 다음 판 이송이 그 사이에 갈 수 있는 거리 안이면 절단.
+    12/24 09:47~09:57 간격이 2초 → 4~6초로 벌어져 101장 중 59장만 세던 것(직전 값·줄어든 값이 600mm를 넘음)."""
+    return pm - mv > 100 and 100 <= pc < 20000 and max(0.0, pc - pm) + max(0.0, mv) <= v * (dtt + 1)
+
+
 def build_track(coil, rows):
     """PLC 줄 → 움직임 매듭(시각, 누적 위치 mm)·절단 목록. 누적 위치 = 칼날을 지나간 판 길이."""
     # 다른 코일 번호(0000·빈 값 제외)가 섞이면 그 앞뒤로 자름
@@ -178,6 +184,8 @@ def build_track(coil, rows):
         v = (spset or 15) * 1000 / 60
     v = max(50.0, min(1500.0, v))
     D = [b["mv"] - a["mv"] for a, b in zip(rows, rows[1:])]
+    gap = [b["t"] - a["t"] for a, b in zip(rows, rows[1:])]
+    sparse = [sorted(gap[max(0, k - 5):k + 6])[len(gap[max(0, k - 5):k + 6]) // 2] >= 3 for k in range(len(gap))]   # 앞뒤 10줄 간격 중간값
     knots = [(rows[0]["t"], rows[0]["mv"])]
     done = 0.0                       # 지금 판 시작 위치(누적)
     L = rows[0]["mv"]
@@ -186,7 +194,7 @@ def build_track(coil, rows):
         ta, tb = a["t"], b["t"]
         dtt = max(0.1, tb - ta)
         La = done + a["mv"]
-        if is_cut(a["mv"], a["cut"], b["mv"]):
+        if is_cut(a["mv"], a["cut"], b["mv"]) or (sparse[k] and is_cut_sparse(a["mv"], a["cut"], b["mv"], dtt, v)):
             go1 = max(0.0, a["cut"] - a["mv"])           # 절단 길이까지 남은 이송
             go2 = max(0.0, b["mv"])                      # 다음 판 출발 후 이송
             t1, t2 = go1 / v, go2 / v
