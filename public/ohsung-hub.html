@@ -72,13 +72,28 @@ header .find{display:flex;margin:0 0 0 auto;height:56px;background:var(--card);b
 .cs b{font-size:19px;font-weight:800;min-width:78px}.cs span{font-size:16px;font-weight:700}.cs small{margin-left:auto;font-size:14.5px;font-weight:700;color:var(--mute);white-space:nowrap}
 .cd{padding:2px 14px 6px 36px}.cd div{display:flex;gap:12px;font-size:16px;font-weight:700;padding:4px 0;overflow-wrap:anywhere}.cd i{font-style:normal;color:var(--mute);min-width:96px}.cd .lk{padding-top:6px}
 .pk{display:block;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:rgba(255,255,255,.035)}.pk:hover{border-color:var(--acc)}.pk b{font-size:18px;overflow-wrap:anywhere}.pk span{display:block;margin-top:3px;font-size:15px;color:#c6d0de}
-/* 첫 화면: 공정 여섯 칸을 한 문장으로 읽음 */
-header{align-items:center;padding:16px 28px 30px}header h1{font-size:clamp(26px,2.5vw,42px)}header p{margin:0 0 2px;font-size:17px;color:#7dd3fc}
-.pin{width:clamp(150px,15.6vw,290px)}.pin .box{white-space:normal;padding:12px 12px 13px;border-width:2px;border-radius:16px;background:rgba(13,20,34,.94);word-break:keep-all}.pin:hover .box{background:#13213a}
-.pin .nm{display:block;font-size:15px!important;color:#cbd5e1!important;font-weight:700}.pin .box b{font-size:clamp(20px,1.75vw,31px);line-height:1.25;margin:3px 0 5px;letter-spacing:-.5px}.pin .box p{margin:0;font-size:clamp(15px,1.2vw,21px);line-height:1.35;font-weight:700;color:var(--c);text-wrap:balance}.pin .box em{color:#cbd5e1;font-size:14px;font-weight:700;margin-top:6px}
-.pin .stem:first-child{display:none}.pin.down{transform:translate(-50%,0)}.pin.down .stem:first-child{display:block;transform:scaleY(-1)}.pin.down .stem:last-child{display:none}
-body.zoom .pin{width:auto;transform:translate(-50%,-100%)}body.zoom .pin .stem:first-child{display:none}body.zoom .pin .stem:last-child{display:block}body.zoom .pin .box p,body.zoom .pin .box em,body.zoom .pin .box b{display:none}body.zoom .pin .nm{font-size:19px!important;color:#fff!important;font-weight:800;white-space:nowrap}.pin.sel .box{transform:none}
-#base{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}#base a,#base label{display:flex;align-items:center;min-height:48px;padding:0 15px;border-radius:13px;font-size:16px;font-weight:700;color:#cbd5e1;text-decoration:none;background:rgba(13,20,34,.7);border:1px solid var(--line)}#base a:hover{color:#fff;border-color:var(--acc)}
+/* 첫 화면: 공정 여섯 칸 */
+header{align-items:center;padding:14px 28px 26px}header h1{font-size:clamp(24px,2.3vw,40px)}header p{margin:0 0 2px;font-size:16px;color:#7dd3fc}
+.lg{margin-left:auto;display:flex;gap:16px;white-space:nowrap;font-size:16px;font-weight:700;color:#dbe4f0}header .find{margin-left:24px}.dot::before{width:12px;height:12px}
+.pin .box{border-width:2px;border-radius:14px;padding:9px 14px}.pin .nm{font-size:19px!important;color:#fff!important;font-weight:800;white-space:nowrap}.pin.sel .box{transform:none}
+.nm .no{color:#04111f;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--c);font-size:14px;font-weight:900;margin-right:7px}
+#home{position:fixed;left:0;right:0;top:92px;bottom:98px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}#home section{display:flex;flex-direction:column;gap:8px;padding:0 9px;min-height:0;min-width:0}
+#home section{position:relative}#home section+section::before{content:"";position:absolute;left:-15px;top:22px;z-index:1;width:30px;height:34px;background:#7dd3fc;clip-path:polygon(0 30%,45% 30%,45% 0,100% 50%,45% 100%,45% 70%,0 70%);filter:drop-shadow(0 0 4px #000)}#home section:nth-child(4)::before{content:"또는";clip-path:none;background:#0d1422;color:#7dd3fc;height:auto;width:auto;left:-20px;top:26px;padding:3px 6px;border:1px solid #7dd3fc;border-radius:9px;font-size:14px;font-weight:800;filter:none}
+#home button{font-family:inherit;color:var(--ink);cursor:pointer;box-sizing:border-box}
+.hc{border:2px solid var(--c);border-radius:15px;background:rgba(13,20,34,.94);padding:9px 6px 10px;word-break:keep-all}.hc:hover{background:#13213a}.hc .nm{font-size:15px;font-weight:700;color:#cbd5e1}.hc b{display:block;margin-top:4px;font-size:clamp(18px,1.6vw,30px);font-weight:800;letter-spacing:-.6px;white-space:nowrap}
+.gap{flex:0 0 clamp(86px,16.5vh,190px);background:none;border:0;padding:0}
+.tl{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:0;overflow:hidden;border:1.5px solid rgba(148,163,184,.4);border-radius:13px;background:#0d1422;text-align:left}.tl:hover{border-color:var(--c)}.ph{flex:1;min-height:0;overflow:hidden;display:block}.tl img{height:100%;width:100%;object-fit:cover;object-position:50% 0;display:block}.tl .dot{padding:7px 10px 8px;font-size:clamp(15px,1.2vw,22px);font-weight:800;white-space:nowrap;letter-spacing:-.4px}
+.tx{border:0;background:none;padding:1px 4px;font-size:clamp(14.5px,1.08vw,19px);font-weight:700;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.4px;display:block!important}.tx::before{display:inline-block!important;margin-right:7px}.tx:hover{text-decoration:underline}
+.mr{border:0;border-radius:10px;background:rgba(13,20,34,.75);min-height:38px;font-size:15px;font-weight:700;color:var(--c)!important}.mr:hover{background:#13213a}#home .dim{opacity:.3}
+body.zoom #home,body.story #home,body.wide #home{display:none}
+#base a small{display:block;font-size:13px;color:#93a3ba;margin-bottom:1px}#base a .dot{font-size:15.5px}#base a:not(.go):not(#all47){flex-direction:column;align-items:flex-start;justify-content:center}
+/* 서비스 크게 보기 */
+#big{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(4,8,16,.86);overflow:auto;padding:16px}#big>div{position:relative;width:min(1080px,100%);box-sizing:border-box;background:#0f1a2e;border:1px solid var(--acc);border-radius:20px;padding:22px 26px}#big h2{margin:0 130px 0 0;font-size:32px;font-weight:800}#big p{margin:6px 0 12px;font-size:18px;font-weight:700}#big h3{margin:14px 0 4px;font-size:23px;line-height:1.4;word-break:keep-all}#big .memo{color:#fde68a}#big .x{position:absolute;right:20px;top:20px}
+#big figure{margin:0}#big figure img{display:block;width:100%;max-height:calc(100vh - 350px);object-fit:contain;background:#070c16;border-radius:12px}#big figcaption{margin-top:6px;font-size:15px;font-weight:700;color:#a7b4c8}.no-img{font-size:90px;text-align:center;padding:30px 0}
+.dp{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#070c16;color:#a7b4c8;font-family:inherit;cursor:pointer;margin-bottom:10px}.dp img{display:block;width:100%;max-height:230px;object-fit:cover;object-position:50% 0}.dp small{display:block;padding:6px;font-size:14px;font-weight:700}
+#sS{grid-column:1;grid-row:2;align-self:center;min-height:0;min-width:0;max-height:100%}#sS button{display:block;width:100%;padding:0;text-align:left;font-family:inherit;color:var(--ink);background:#0d1422;border:2px solid var(--c);border-radius:20px;overflow:hidden;cursor:pointer}#sS .dot{display:flex;align-items:center;padding:12px 18px;font-size:21px;font-weight:800}#sS small{margin-left:auto;font-size:14.5px;color:#a7b4c8}#sS img{display:block;width:100%;max-height:calc(100vh - 480px);object-fit:cover;object-position:50% 0}
+.sr{display:flex;gap:9px;min-width:0;flex:1 1 0;overflow-x:auto}#sB .sv{flex:0 1 176px;min-width:112px;display:flex;flex-direction:column;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1422;color:var(--ink);font-family:inherit;cursor:pointer;text-align:left}#sB .sv:hover{border-color:var(--acc)}.sv img,.sv em{height:62px;width:100%;object-fit:cover;object-position:50% 0;display:grid;place-items:center;font-size:30px;font-style:normal}.sv .dot::before{flex:none}.sv .dot{padding:5px 8px;min-height:44px;box-sizing:border-box;align-items:center;font-size:14.5px;line-height:1.2;font-weight:700;word-break:keep-all}
+#base{position:fixed;left:50%;bottom:27px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}#base a,#base label{display:flex;align-items:center;min-height:48px;padding:0 15px;border-radius:13px;font-size:16px;font-weight:700;color:#cbd5e1;text-decoration:none;background:rgba(13,20,34,.7);border:1px solid var(--line)}#base a:hover{color:#fff;border-color:var(--acc)}
 #base .go{min-height:62px;padding:0 30px;margin-right:10px;font-size:23px;font-weight:800;background:var(--acc);color:#04111f}#base .go:hover{color:#04111f;background:#7dd3fc}
 #persona{position:static;all:unset;font:inherit;color:var(--ink);margin-left:8px;cursor:pointer;padding:6px 20px 6px 4px;background:linear-gradient(45deg,transparent 50%,#93a3ba 50%) right 6px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,#93a3ba 50%) right 0 center/6px 6px no-repeat}#persona option{background:#0d1422;color:#eef3fb}#persona:focus-visible{outline:3px solid #fff}
 body.zoom #base,body.story #base,body:not(.zoom) #flow{display:none}#flow .st small{display:none}#flow .btn{white-space:nowrap;flex:none;min-height:40px;font-size:16px;margin-right:6px}
@@ -90,14 +105,14 @@ body.zoom #base,body.story #base,body:not(.zoom) #flow{display:none}#flow .st sm
 .cols{columns:3 400px;column-gap:18px}.cols section{break-inside:avoid;margin:0 0 20px}.cols h2{margin:0 0 8px;font-size:20px;font-weight:800}.cols h2 small{font-size:15px;color:var(--mute);margin-left:6px}.cols .svc{margin-bottom:7px;break-inside:avoid}.cols .svc.dim{display:none}
 .note{color:#c6d0de;font-size:16px;font-weight:600;line-height:1.6;max-width:1000px}
 /* 이야기 보기 */
-body.story #flow,body.story #panel,body.story header,body.story .pin:not(.sel),body.story #mstaff{display:none!important}
-#story{position:fixed;inset:0;pointer-events:none;z-index:4;display:grid;grid-template-columns:minmax(0,1fr) minmax(440px,50vw);grid-template-rows:auto minmax(0,1fr) auto auto;gap:0 30px;padding:26px 36px 20px;background:linear-gradient(0deg,rgba(7,12,22,.97) 16%,rgba(7,12,22,.72) 34%,rgba(7,12,22,0) 56%),linear-gradient(180deg,rgba(7,12,22,.9),rgba(7,12,22,0) 15%)}
+body.story #flow,body.story #panel,body.story header,body.story #pins,body.story #mstaff{display:none!important}
+#story{position:fixed;inset:0;pointer-events:none;z-index:4;display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,44vw);grid-template-rows:auto minmax(0,1fr) auto auto;gap:0 30px;padding:26px 36px 20px;background:linear-gradient(0deg,rgba(7,12,22,.97) 16%,rgba(7,12,22,.72) 34%,rgba(7,12,22,0) 56%),linear-gradient(180deg,rgba(7,12,22,.9),rgba(7,12,22,0) 15%)}
 #story>*{pointer-events:auto}
 #sT{grid-column:1/-1;display:flex;align-items:center;gap:14px;font-size:34px;font-weight:800;letter-spacing:-.5px;text-shadow:0 2px 14px #070c16}#sT i{font-style:normal;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--c);color:#04111f;font-size:24px}#story.solo #sF{grid-column:1/-1;justify-self:center;width:min(1000px,100%);box-sizing:border-box}.solo .d47{grid-template-columns:repeat(16,1fr)}
 #sT ol{list-style:none;margin:0 0 0 auto;padding:0;display:flex;gap:4px;font-size:15px;font-weight:700;letter-spacing:0;color:#93a3ba}#sT li{padding:7px 9px;border-radius:9px;white-space:nowrap}#sT li.on{background:var(--c);color:#04111f}#sT li.ok{color:#dbe4f0}
 #sF{grid-column:2;grid-row:2;align-self:center;background:rgba(13,20,34,.93);border:1px solid var(--line);border-radius:20px;padding:24px 26px;max-height:100%;overflow:auto}
 #sL{grid-column:1/-1;margin:14px 0 12px;font-size:clamp(30px,2.9vw,50px);font-weight:800;line-height:1.32;letter-spacing:-.8px;word-break:keep-all;text-wrap:balance}
-#sB{grid-column:1/-1;display:flex;align-items:center;gap:9px;flex-wrap:wrap}#sB .nv{margin-left:auto;display:flex;gap:9px}#sH{font-size:17px;font-weight:700;color:#fde68a;width:100%;min-height:26px}
+#sB{grid-column:1/-1;display:flex;align-items:flex-end;gap:9px 20px;flex-wrap:wrap}#sB .nv{margin-left:auto;display:flex;gap:9px}#sH{font-size:17px;font-weight:700;color:#fde68a;width:100%;min-height:26px}
 #sB .sv{min-height:44px;font-size:16px;padding:4px 14px}#sB .bar{width:100%;height:5px;border-radius:9px;background:rgba(148,163,184,.25);overflow:hidden}#sB .bar i{display:block;height:100%;width:0;background:var(--acc)}
 #sP{position:fixed;left:36px;bottom:150px;width:min(480px,calc(100vw - 32px));background:#0f1a2e;border:1px solid var(--acc);border-radius:16px;padding:20px 22px;box-shadow:0 20px 60px #000;z-index:2}#sP h3{margin:0 40px 8px 0;font-size:24px}#sP p{margin:0 0 12px;font-size:18px;line-height:1.5;font-weight:600;color:#dbe4f0}#sP .x{position:absolute;right:10px;top:10px;min-height:42px;padding:0 13px}
 #start{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:rgba(7,12,22,.82);backdrop-filter:blur(5px);overflow:auto;padding:16px}#start>div{width:min(820px,100%);background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px 36px}#start h2{margin:0 0 6px;font-size:34px;font-weight:800}#start p{margin:0 0 20px;font-size:18px;font-weight:600;color:#cbd5e1;line-height:1.5}
@@ -117,14 +132,15 @@ body.story #flow,body.story #panel,body.story header,body.story .pin:not(.sel),b
 #paper article.sk{opacity:.45}
 body.nogl{background:#070c16 url(/ohsung-hub/home.jpg) center/contain no-repeat}body.nogl #cv,body.nogl #pins{display:none}
 @media print{html,body{height:auto;overflow:visible;background:#fff}body>*:not(#paper){display:none!important}#paper{position:static;padding:0}#paper .top{display:none}#paper .s{font-size:16pt}#paper article.sk{display:none}}
-@media(max-width:1300px){#sT ol{display:none}#flow .st{font-size:15px;padding:6px 5px}#flow{gap:2px}}
-@media(max-height:800px){.fr{padding:9px 14px;font-size:20px}.fg h3{font-size:21px}.ch2>div{font-size:19px;padding:12px 8px}.ch2>div em{font-size:34px}.pc u{height:34px}.pl i{height:36px}#sF{padding:16px 20px}}
-@media(max-width:1100px){#base a:not(.go),#base label{padding:0 10px;font-size:15px}#base .go{font-size:19px;padding:0 18px}#flow{flex-wrap:wrap;justify-content:center;width:calc(100vw - 32px)}.pin .box{padding:9px 8px}}
+@media(max-width:1300px){#base label{display:none}header h1{font-size:23px;white-space:nowrap}.lg{gap:10px;font-size:14.5px}#sT ol{display:none}#flow .st{font-size:15px;padding:6px 5px}#flow{gap:2px}}
+@media(max-height:860px){.t1{display:none!important}}@media(max-height:800px){.tx{display:none!important}.sv img,.sv em{height:44px}#home{top:80px}#sL{font-size:32px;margin:8px 0}#sS img{max-height:calc(100vh - 400px)}.fr{padding:9px 14px;font-size:20px}.fg h3{font-size:21px}.ch2>div{font-size:19px;padding:12px 8px}.ch2>div em{font-size:34px}.pc u{height:34px}.pl i{height:36px}#sF{padding:16px 20px}}
+@media(max-width:1100px){#base a:not(.go),#base label{padding:0 10px;font-size:15px}#base .go{font-size:19px;padding:0 18px}#flow{flex-wrap:wrap;justify-content:center;width:calc(100vw - 32px)}.lg{display:none}#home section{padding:0 5px}.hc b{font-size:17px;white-space:normal}#base a small{display:none}}
 @media(max-width:820px){
- html,body{overflow:auto;height:auto}#cv,#pins{display:none!important}header{position:static;flex-wrap:wrap;padding:52px 16px 10px;background:none}header h1{font-size:28px;word-break:keep-all}header .find{width:100%;margin:0}.find input{flex:1;width:0}
+ html,body{overflow:auto;height:auto}#cv,#pins{display:none!important}header{position:static;flex-wrap:wrap;padding:52px 16px 10px;background:none}header h1{font-size:26px;word-break:keep-all;white-space:normal}#home section::before{display:none!important}header .find{width:100%;margin:0}.find input{flex:1;width:0}
  #base{position:static;transform:none;flex-wrap:wrap;padding:6px 16px;white-space:normal}#base .go{width:100%;justify-content:center;margin:0}#base a[href^="#p/"]{display:none}#base a,#base label{flex:1 1 auto}
  body #flow{display:grid!important;position:static;transform:none;width:auto;grid-template-columns:1fr;gap:8px;padding:8px 16px 40px;background:none;border:0;margin:0;backdrop-filter:none}#flow .btn{display:none}#flow .st{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);padding:14px;font-size:20px;color:var(--ink);white-space:normal}#flow .st small{display:block;margin-top:5px;font-size:17px;font-weight:700;color:var(--c)}
  #sB .nv{width:100%;margin:6px 0 0}#sB .nv .btn{flex:1;padding:6px;font-size:16px}#panel{inset:0;width:auto;border-radius:0;background:#0b1322;z-index:5}.cols{columns:1}.full h1{font-size:26px}body.story #flow{display:none!important}
+ #home{position:static;grid-template-columns:1fr;gap:18px;padding:8px 7px 30px}.gap{display:none}#home section{display:grid;grid-template-columns:1fr 1fr}.hc,.mr{grid-column:1/-1}.hc b{font-size:23px}.ph{height:104px;flex:none}.tx{display:none!important}#back3{display:none!important}#sS{margin-top:14px}#sS img{max-height:none}#sS small{display:none}.sr{flex-basis:100%}body #flow{display:none!important}#big>div{padding:18px 14px}#big h2{font-size:24px;margin-right:100px}#big figure img{max-height:none}
  .gr{font-size:17px;gap:8px}body.story #cv{display:none}#story{display:block;overflow:auto;background:var(--bg);padding:18px 16px;grid-template-rows:none;align-content:start}#sT{font-size:25px;flex-wrap:wrap}#sT span{margin-left:0;width:100%}#sF{grid-column:1;grid-row:auto;padding:16px;margin-top:14px;max-height:none}#sL{font-size:27px}#sP{left:16px;bottom:20px}
  .pl{gap:3px}.pl i{font-size:12px}.ch2{flex-direction:column}.ch2>span{transform:rotate(90deg)}#start>div{padding:24px 20px}#start .ch{grid-template-columns:1fr}.fr{font-size:17px}#paper h2{flex-wrap:wrap}}
 body.wide #mstaff{display:none!important}#mstaff{top:auto!important;bottom:4px!important;left:28px!important;right:auto!important;font-size:12px!important;padding:2px 8px!important}
@@ -137,16 +153,19 @@ body.wide #mstaff{display:none!important}#mstaff{top:auto!important;bottom:4px!i
 <canvas id="cv" aria-hidden="true"></canvas>
 <div id="pins"></div>
 <header>
-  <div><p>오성철강 통합 서비스</p><h1>주문부터 출고까지, 공정마다 이렇게 돕습니다</h1></div>
+  <div><p>오성철강 통합 서비스</p><h1>주문부터 출고까지, 공정마다 이런 서비스를 만들었습니다</h1></div>
+  <div class="lg"><span class="dot k1">현장에서 씀</span><span class="dot k2">시험 중</span><span class="dot k3">시연</span></div>
   <form class="find"><input aria-label="코일 번호" placeholder="코일 번호" autocomplete="off" spellcheck="false"><button>코일 찾기</button></form>
 </header>
-<div id="base"><a class="go" href="#story">▶ 이야기 보기</a><a href="#p/mgmt">경영</a><a href="#p/data">자료 연결</a><a href="#p/all">공장 전체</a><a href="#list" id="all47"></a><label>보는 사람 <select id="persona"></select></label></div>
+<main id="home"></main>
+<div id="base"><a class="go" href="#story">▶ 이야기 보기</a><span id="back3" style="display:contents"></span><a href="#list" id="all47"></a><label>보는 사람 <select id="persona"></select></label></div>
 <nav id="flow" aria-label="공정"></nav>
 <aside id="panel" aria-live="polite"><div class="hd"><h2 id="pT"></h2><button class="x" id="pX" aria-label="닫기">✕</button></div>
   <div class="why" id="pW"></div><div class="ba" id="pB"></div><div class="live2" id="pL" hidden></div><div class="list" id="pS"></div></aside>
 <main id="list" class="full" hidden></main>
 <div id="start" hidden></div>
-<section id="story" hidden><div id="sT"></div><div id="sF" class="fg"></div><div id="sL" aria-live="polite"></div><div id="sB"></div><div id="sP" hidden></div></section>
+<section id="story" hidden><div id="sT"></div><div id="sS"></div><div id="sF" class="fg"></div><div id="sL" aria-live="polite"></div><div id="sB"></div></section>
+<div id="big" hidden></div>
 <main id="paper" class="full" hidden></main>
 <script src="/ohsung-hub/story.js"></script>
 <script>
@@ -162,14 +181,14 @@ const store={get:k=>{try{return localStorage.getItem(k)||'';}catch(e){return '';
 
 /* ───────── 구역 ───────── */
 const ZONES=[
- {id:'order',no:1,name:'고객 · 주문',c:'#f472b6',pos:[-46,0,0],verb:'주문을 받고',help:'작업이 뜸해진 거래처를 찾아 줍니다',bf:'뜸해진 거래처는 기억에 기대고, 팩스 주문은 다시 입력',nw:'뜸해진 거래처를 자료가 알려 줌. 주문 읽기는 아직 시연',why:'코일은 맡겨 두고 작업이 뜸해진 거래처를 찾고, 팩스와 카카오톡으로 온 주문을 읽어 작업지시로 잇습니다.'},
- {id:'stock',no:2,bf:'창고를 직접 돌며 코일을 찾음',nw:'거래처와 두께로 찾고, 오래 묵은 코일이 보임',name:'원자재 창고',c:'#fb923c',pos:[-25,0,0],verb:'코일을 꺼내',help:'맡긴 코일과 오래 묵은 코일을 찾아 줍니다',why:'고객사가 맡긴 코일이 얼마나 있고 얼마나 묵었는지, 다 됐는데 못 나간 것은 무엇인지 봅니다.'},
- {id:'slit',no:3,bf:'셋팅값·속도를 작업자 경험에 의존',nw:'같은 규격의 지난 작업과 비교해 안내. 시험 중',name:'슬리터 라인',c:'#38bdf8',pos:[1,0,-9.5],verb:'여러 줄로 자르거나',help:'할 일과 알맞은 속도를 알려 줍니다',why:'넓은 코일을 여러 줄로 자릅니다. 작업판과 현장 태블릿은 실제로 쓰고, 셋팅 계산과 속도·텐션 안내는 시험하고 있습니다.'},
- {id:'lev',no:4,bf:'옛 장비 화면은 사람이 눈으로 읽음',nw:'카메라와 AI가 읽음. 최근 575번 중 500번',name:'레벨링 라인',c:'#a78bfa',pos:[1,0,10],verb:'펴서 판으로 자르고',help:'옛 장비의 숫자를 카메라로 읽어 줍니다',why:'코일을 펴서 판으로 자릅니다. 숫자를 내보내지 못하는 옛 장비 화면을 카메라로 읽고, 작업자에게 지금 할 일을 알려 줍니다.'},
- {id:'qual',no:5,bf:'사람이 일부만 눈으로 검사',nw:'의심 위치와 휜 판을 기록. 불량인지는 사람이 정함',name:'AI 품질 검사',c:'#34d399',pos:[26,0,0],verb:'잘됐는지 검사해서',help:'흠과 휜 곳을 찾아 표시해 줍니다',why:'슬리터 2는 카메라로 표면을, 레벨링은 레이저로 판의 휨을 봅니다. 사람이 확인할 곳을 코일 길이와 판 번호로 남깁니다.'},
- {id:'ship',no:6,bf:'고객 문의에 일일이 찾아서 답함',nw:'거래처 이름으로 바로 찾음. 고객용 화면은 시연',name:'출고 · 고객',c:'#facc15',pos:[46,0,0],verb:'고객에게 보냅니다',help:'내 물건이 어디까지 됐는지 알려 줍니다',why:'전화가 오면 거래처 이름으로 코일이 어디까지 됐는지 찾습니다. 고객이 직접 보고 묻는 화면은 시연까지 만들었습니다.'},
- {id:'mgmt',no:7,bf:'오늘 얼마나 했는지 물어봐야 앎',nw:'작업 현황은 바로 봄. 자금 화면은 시험 중',name:'경영',c:'#f87171',pos:[20,0,-44],verb:'경영',help:'오늘 얼마나 했는지 휴대폰으로 봅니다',why:'세 라인의 오늘 작업을 휴대폰으로 봅니다. 입금과 손익, 말로 묻는 챗봇은 시험하고 있습니다.'},
- {id:'data',no:8,bf:'시스템마다 데이터가 따로 있음',nw:'그린ERP·장비·AI 카메라를 하나로 연결',name:'자료 연결',c:'#22d3ee',pos:[-16,0,-44],verb:'자료 연결',help:'작업지시가 저절로 넘어옵니다',why:'그린ERP, 장비, 카메라의 자료를 잇는 곳입니다. 작업지시를 자동으로 넘기고, 서버가 살아 있는지 늘 확인합니다.'}
+ {id:'order',no:1,name:'고객 · 주문',c:'#f472b6',pos:[-50,0,0],verb:'주문을 받고',help:'작업이 뜸해진 거래처를 찾아 줍니다',bf:'뜸해진 거래처는 기억에 기대고, 팩스 주문은 다시 입력',nw:'뜸해진 거래처를 자료가 알려 줌. 주문 읽기는 아직 시연',why:'코일은 맡겨 두고 작업이 뜸해진 거래처를 찾고, 팩스와 카카오톡으로 온 주문을 읽어 작업지시로 잇습니다.'},
+ {id:'stock',no:2,bf:'창고를 직접 돌며 코일을 찾음',nw:'거래처와 두께로 찾고, 오래 묵은 코일이 보임',name:'원자재 창고',c:'#fb923c',pos:[-30,0,0],verb:'코일을 꺼내',help:'맡긴 코일과 오래 묵은 코일을 찾아 줍니다',why:'고객사가 맡긴 코일이 얼마나 있고 얼마나 묵었는지, 다 됐는데 못 나간 것은 무엇인지 봅니다.'},
+ {id:'slit',no:3,bf:'셋팅값·속도를 작업자 경험에 의존',nw:'같은 규격의 지난 작업과 비교해 안내. 시험 중',name:'슬리터 라인',c:'#38bdf8',pos:[-10,0,0],verb:'여러 줄로 자르거나',help:'할 일과 알맞은 속도를 알려 줍니다',why:'넓은 코일을 여러 줄로 자릅니다. 작업판과 현장 태블릿은 실제로 쓰고, 셋팅 계산과 속도·텐션 안내는 시험하고 있습니다.'},
+ {id:'lev',no:4,bf:'옛 장비 화면은 사람이 눈으로 읽음',nw:'카메라와 AI가 읽음. 최근 575번 중 500번',name:'레벨링 라인',c:'#a78bfa',pos:[10,0,0],verb:'펴서 판으로 자르고',help:'옛 장비의 숫자를 카메라로 읽어 줍니다',why:'코일을 펴서 판으로 자릅니다. 숫자를 내보내지 못하는 옛 장비 화면을 카메라로 읽고, 작업자에게 지금 할 일을 알려 줍니다.'},
+ {id:'qual',no:5,bf:'사람이 일부만 눈으로 검사',nw:'의심 위치와 휜 판을 기록. 불량인지는 사람이 정함',name:'AI 품질 검사',c:'#34d399',pos:[30,0,0],verb:'잘됐는지 검사해서',help:'흠과 휜 곳을 찾아 표시해 줍니다',why:'슬리터 2는 카메라로 표면을, 레벨링은 레이저로 판의 휨을 봅니다. 사람이 확인할 곳을 코일 길이와 판 번호로 남깁니다.'},
+ {id:'ship',no:6,bf:'고객 문의에 일일이 찾아서 답함',nw:'거래처 이름으로 바로 찾음. 고객용 화면은 시연',name:'출고 · 고객',c:'#facc15',pos:[50,0,0],verb:'고객에게 보냅니다',help:'내 물건이 어디까지 됐는지 알려 줍니다',why:'전화가 오면 거래처 이름으로 코일이 어디까지 됐는지 찾습니다. 고객이 직접 보고 묻는 화면은 시연까지 만들었습니다.'},
+ {id:'mgmt',no:7,bf:'오늘 얼마나 했는지 물어봐야 앎',nw:'작업 현황은 바로 봄. 자금 화면은 시험 중',name:'경영',c:'#f87171',pos:[20,0,-70],verb:'경영',help:'오늘 얼마나 했는지 휴대폰으로 봅니다',why:'세 라인의 오늘 작업을 휴대폰으로 봅니다. 입금과 손익, 말로 묻는 챗봇은 시험하고 있습니다.'},
+ {id:'data',no:8,bf:'시스템마다 데이터가 따로 있음',nw:'그린ERP·장비·AI 카메라를 하나로 연결',name:'자료 연결',c:'#22d3ee',pos:[-16,0,-70],verb:'자료 연결',help:'작업지시가 저절로 넘어옵니다',why:'그린ERP, 장비, 카메라의 자료를 잇는 곳입니다. 작업지시를 자동으로 넘기고, 서버가 살아 있는지 늘 확인합니다.'}
 ];
 
 /* 어느 한 공정이 아닌 것. 지도에 핀은 없고 아래 줄에서 엶 */
@@ -177,57 +196,58 @@ const ALL={id:'all',no:9,name:'공장 전체',c:'#cbd5e1',pos:[2,0,-1],bf:'공�
 const ZI=Object.fromEntries([...ZONES,ALL].map(z=>[z.id,z]));
 
 /* ───────── 서비스 47가지: 연구실 카드 142장을 묶은 것 ─────────
-   [구역, 업무(GR 번호), 그림, 이름, 하는 일, 상태(1 씀·2 시험 중·3 시연), 보는 사람, 덧붙일 말, 카드 수, [[묶음 이름,[[글자,주소,이름 가리기(0 이름 없음·1 가릴 수 있음·2 못 가림)]]]]] */
+   [구역, 업무(GR 번호), 그림, 이름, 하는 일, 상태(1 씀·2 시험 중·3 시연), 보는 사람, 덧붙일 말, 카드 수, [[묶음 이름,[[글자,주소,이름 가리기(0 이름 없음·1 가릴 수 있음·2 못 가림)]]]], 그림(ohsung-hub/s/), 1 실제 화면·2 예시 자료] */
 const GR=["고객 찾기와 영업","주문과 발주","재고와 입출고","작업지시","가공","품질","출고와 고객 응대","경영","전체 안내와 관리"];
 const SV=[
- ["order",0,"🎯","잠재 고객 확인","코일은 맡겨 두고 작업이 뜸한 거래처를 위험·주의·정상으로 나눠 찾음",2,"scm","연락했다는 표시는 아직 저장 안 됨",1,[["화면",[["영업 대상 고객사","/?lab=sales-target",2]]]]],
- ["order",0,"💼","영업 요약과 고객용 검사 기록","고객사별 코일·판 수와 확인된 불량을 보고, 고객에게 줄 검사 기록 PDF를 만듦",2,"d","",1,[["화면",[["영업 요약","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-sales",2]]]]],
- ["order",1,"🔀","주문 통합 흐름","접수, 배차, 코일 확정을 한 화면에서 이어 봄",3,"osm","",1,[["화면",[["통합 흐름","/?lab=order-flow-v2",2]]]]],
- ["order",1,"📠","팩스 작업요청서 접수","팩스를 읽어 작업지시 초안을 만듦",3,"o","실제 팩스 수신은 7월 25일에 멈춤",1,[["화면",[["팩스 접수","/?lab=fax-joborder",2]]]]],
- ["order",1,"💬","카카오톡 주문 접수","대화로 온 주문을 접수함",3,"ok","",1,[["화면",[["카카오톡 접수","/?lab=kakao",2]]]]],
- ["order",1,"🧾","문서 글자 읽기","주문서 사진에서 글자를 뽑음",3,"o","",1,[["화면",[["문서 읽기","/?lab=ocr",2]]]]],
- ["order",1,"🚜","현장 코일 확정","꺼낼 코일을 태블릿에서 확정함",3,"f","",1,[["화면",[["코일 확정","/?lab=field-confirm",2]]]]],
- ["order",1,"🔎","원자재 코일 검색","발주서의 거래처와 두께로 맞는 재고 코일을 찾음",2,"of","",1,[["화면",[["코일 검색","/coil-inventory-search.html",2]]]]],
- ["stock",2,"📦","코일 재고와 미불출","고객사별 보관 코일, 재고 일수, 다 됐는데 못 나간 코일을 봄",2,"ocm","",1,[["화면",[["재고와 미불출","/stock-unshipped.html",1]]]]],
- ["stock",2,"🔁","입고와 출고 흐름","날마다 들어오고 나간 무게, 나가기까지 걸린 날을 봄",2,"ocm","",1,[["화면",[["입출고 흐름","/inout-flow.html",1]]]]],
- ["stock",2,"🏗️","공장 전체 재고 3D","날짜를 고르면 그날의 재고와 작업을 입체로 봄",2,"cm","자리와 지난 상태는 추정",1,[["화면",[["전체 재고 3D","/factory-stock-diorama.html",1]]]]],
- ["stock",2,"🛰️","재고 흐름 관제","거래처별 비중, 보관 기간, 소진 예측을 한 장에서 봄",2,"c","10월 6일에 저장한 자료",1,[["화면",[["재고 관제","/ohsung-flow-hud.html",2]]]]],
- ["stock",2,"🧊","코일 창고 3D와 출고 관리","보관 위치를 보고 출고를 처리함",2,"fo","현장에서 쓰는지 확인하는 중",1,[["화면",[["창고 3D","/warehouse-3d.html",2]]]]],
- ["data",3,"🔗","그린ERP 자동 연동","작업지시를 대시보드에 자동 등록하고, 잘 넘어갔는지 대조함",1,"om","",2,[["화면",[["연동 상태","/?lab=dashboard-sync-monitor",2],["ERP 대조","/?lab=dashboard-reconcile",2]]]]],
- ["slit",3,"📋","작업판과 라인 바꾸기","슬리터 1·2의 할 일을 나란히 보고 서로 옮김",1,"f","바꾼 기록 41번",3,[["화면",[["작업판","/slitter-board",2],["라인 바꾸기","/slitter-line-swap-kr.html",2],["영어","/slitter-line-swap-en.html",2]]]]],
- ["slit",3,"🧮","세퍼레이터 셋팅","폭에 맞는 스페이서 조합을 계산해 보여 줌",2,"fo","현장에서 쓰는지 확인하는 중",2,[["화면",[["현장 태블릿","/separator",2],["계산기","/?lab=separator-setup",2]]]]],
- ["all",4,"🏭","공장 공정 한눈에","세 라인의 상태와 어디가 밀렸는지 봄",2,"cdm","",1,[["화면",[["세 라인 한눈에","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-lines",2]]]]],
- ["slit",4,"🟩","슬리터 1 라인 화면","지금 작업, 기다리는 코일, 작업 흐름을 봄",2,"fom","장비 신호가 없어 시각은 추정",2,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line",1]]]]],
- ["slit",4,"🟦","슬리터 2 라인 화면","지금 작업, 속도 흐름, 지난 작업 다시 보기",2,"fom","",3,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line",1],["인터넷판","/slitter2-line.html",1]]]]],
- ["lev",4,"🟪","레벨링 라인 화면","지금 작업, 속도 흐름, 평탄도, 지난 작업 다시 보기",2,"fom","",4,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line",1],["작은 글씨","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line-small",1],["현장 태블릿","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-tablet",2]]]]],
- ["slit",4,"📟","슬리터 2 현장 태블릿","작업 목록을 보고 시작과 완료를 누름",1,"f","12월 24일에 8코일을 이 화면으로 작업함",3,[["화면",[["영어","/slitter2-floor-en.html",2],["한국어","/slitter2-floor-kr.html",2],["시연","/slitter2-floor-demo-kr.html",2]]]]],
- ["lev",4,"🧠","레벨러 AI 헬퍼","박스를 한 번 누르면 작업과 AI 검사가 시작되고, 할 일을 알려 줌",1,"fm","12월 23일부터 씀",19,[["화면",[["상용 최종","/leveler",2],["장비 그림 한 페이지","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/ai-helper",0]]],["이전 판",[["12/8 상용판","/leveler-helper",2],["통합판","/leveler-ai-helper-pro.html",2],["실시간판","/leveler-ai-helper.html",2],["라인 도식","/leveler-ai-helper-line.html",2],["v3","/leveler-ai-helper-v3.html",2],["작업 점검판","/leveler-run-check.html",2]]],["시안과 시연",[["v2","/leveler-ai-helper-v2-mock.html",0],["v4","/leveler-ai-helper-v4-mock.html",2],["운영자 시안","/leveler-ai-helper-ux-kr.html",2],["영어","/leveler-ai-helper-ux-en.html",2],["테스트","/leveler-ai-helper-kr.html",2],["영어","/leveler-ai-helper-en.html",2],["통합 시연","/leveler-ai-helper-demo.html",2],["다시 보기","/leveler-replay-mock.html",0],["영어","/leveler-replay-mock-en.html",0],["시연 리모컨","/leveler-defect-trigger.html",2]]]]],
- ["slit",4,"🤖","슬리터 2 AI 헬퍼","같은 규격의 지난 작업과 비교해 속도와 텐션을 알려 줌",2,"fd","",7,[["화면",[["작업용","/?lab=coil-ai-helper-work",2],["지난 작업","/?lab=coil-ai-helper",2],["코일 분석","/?lab=coil-analysis",2],["휴대폰","/ai-helper-mobile-kr.html",2],["영어","/ai-helper-mobile-en.html",2],["운행 정보","/slitter2-monitor-kr.html",2],["영어","/slitter2-monitor-en.html",2]]]]],
- ["lev",4,"📷","텐션 화면 읽기","숫자를 내보내지 못하는 옛 장치를 카메라와 AI로 읽음",2,"fdm","최근 575번 중 500번 읽음",4,[["화면",[["실시간 읽기","/ai-tension-monitor.html",0],["수신 확인","/taper-tension-ingestion-status.html",0],["원격 보기, 예시 자료","/taper-tension-monitor.html",0],["인식 검증","/ai-recognition-validation.html",2]]]]],
- ["lev",4,"🧭","외국인 작업 가이드","텐션을 언제 낮출지 큰 숫자로 안내함",3,"f","예시 자료",1,[["화면",[["작업 가이드","/taper-tension-guide.html",0]]]]],
- ["slit",4,"⏱️","슬리터 작업 시간 분석","작업 시간, 멈춘 시간, 개선 전후를 비교함",2,"dc","",4,[["화면",[["오늘 작업 시간","/slitter2-today-worktime.html",2],["정지 분석","/slitter2-stop-analysis-kr.html",2],["영어","/slitter2-stop-analysis-en.html",2],["개선 전후","/slitter-before-after-kr.html",2]]]]],
- ["lev",4,"🖥️","레벨링 현장 화면","오늘 작업 목록, 마감 전망, 지금 작업을 봄",2,"f","",3,[["화면",[["한국어","/leveling-floor-kr.html",2],["영어","/leveling-floor-en.html",2],["시연","/leveling-floor-demo-kr.html",2]]]]],
- ["lev",4,"🛰️","레벨링 관제와 현황","작업지시와 장비 값을 한 화면에 묶어 봄",2,"dc","",5,[["화면",[["통합 관제","/?lab=leveling-line-nms",2],["종합 현황판","/?lab=leveling-summary-board",2],["공정 모니터링","/?lab=leveling-stroke-monitor",2],["공정과 ERP","/?lab=leveling-process-dashboard",2],["작업 현황","/leveling-status.html",2]]]]],
- ["lev",4,"📈","레벨링 코일 분석과 장비 기록","코일마다 걸린 시간, 장수, 장비 값을 되짚어 봄",2,"do","",6,[["화면",[["코일 상세","/?lab=leveling-coil-detail",2],["코일별 시간","/leveling-coil-times.html",2],["통합 타임라인","/leveling-integrated-timeline.html",2],["장비 기록","/leveling-plc-viewer.html",2],["실시간 전체 값","/leveling-realtime-hmi.html",0],["코일 선택","/leveling-coil-select.html",2]]]]],
- ["all",4,"🎞️","3D 디오라마","장비가 실제 기록대로 움직이는 모습을 입체로 봄",2,"cm","",5,[["화면",[["두 라인","/factory-floor.html",1],["슬리터 2 장비별","/slitter2-live.html",1],["레벨링 장비별","/leveling-live.html",1],["슬리터 2","/slitter2-diorama.html",1],["레벨링","/leveling-diorama.html",1]]]]],
- ["qual",5,"📐","레벨링 평탄도, 판 입체","레이저로 잰 판을 한 장씩 입체로 보고 휜 판을 찾음",2,"fom","12월 24일 코일 FPH14807C02는 177장 중 87장 측정",23,[["화면",[["지금 판 입체","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-now",2],["평탄도 태블릿","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-flat-tablet",2],["불량 실시간","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-defect",0],["켜 두는 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-field",0],["판 모양과 지도","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-tablet",0],["3탭","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-3tab",0],["입체 경보","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-3d-live",0]]],["사무실용",[["품질 분석","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-quality",2],["운영 일지","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-ops",2],["등고선","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-scan",0],["절단 판","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-cut",2],["사무실 분석","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-pc",2]]],["보여 주기용",[["한눈에","/flatness-showcase.html",1],["작업자 태블릿","/flatness-field.html",1],["등고선 저장본","/flat-scan.html",0],["3D 사무실","/flatness-diorama.html",1]]],["이전 판",[["실시간 입체","/flat-3d-live",0],["입체 보기","/flat-3d",2],["단순 화면","/flat-live2",2],["영어","/flat-live2-en",2],["실시간","/flat-live",2],["영어","/flat-live-en",2],["모니터","/leveler-flatness-monitor.html",2]]]]],
- ["qual",5,"👁️","슬리터 2 AI 표면 검사","의심되는 위치를 코일 길이 지도에 표시하고 사진을 보여 줌",2,"fdm","12월 24일 의심 110곳, 사람 확인 전",6,[["화면",[["품질 화면","/slitter2-quality-live",2],["현장 태블릿","/slitter2-quality-tablet",2],["큰 화면","/slitter2-quality-room.html",1],["첫 시안","/slitter2-quality",0]]]]],
- ["qual",5,"🧱","레벨링 표면 품질","흠 위치, 사진, 영상을 코일과 박스마다 봄",2,"fd","약 3만 8천 건 중 84건만 사람이 확인",10,[["화면",[["품질 대시보드","/leveling-quality-dashboard",2],["코일 품질","/leveling-coil-quality.html",2],["현장 태블릿","/quality-tablet",2],["결함 지도","/leveler-quality",2],["실시간 영상","/leveler-cam",2],["관리자 화면, 예시 자료","/leveler-quality-admin.html",2],["큰 화면","/leveling-quality-room.html",1],["두 라인 큰 화면","/factory-quality.html",1]]]]],
- ["qual",5,"🗂️","불량 사진 등록과 조회","작업자가 찍어 올리고 관리자가 찾아봄",2,"fd","",1,[["화면",[["등록과 조회","/leveling-defect-hub.html",0]]]]],
- ["qual",5,"🧯","장애 원인 분석","장비 기록과 CCTV로 사고 원인을 찾음",3,"dc","실제 사고로 만든 예시",1,[["화면",[["원인 분석","/?lab=incident-analysis",2]]]]],
- ["ship",6,"☎️","거래처별 작업 확인","전화가 오면 거래처 이름으로 코일 상태를 찾음",2,"om","",1,[["화면",[["작업 확인","/work-status-lookup.html",2]]]]],
- ["ship",6,"🚚","고객 주문 진행 확인","접수부터 출고까지 다섯 단계 중 어디인지 봄",3,"k","",1,[["화면",[["진행 확인","/?lab=customer-order-tracker",2]]]]],
- ["ship",6,"💬","고객사 챗봇","고객이 작업, 출고, 미수금을 말로 물음",3,"k","고객사 이름이 나오는 화면",1,[["화면",[["챗봇","/?lab=customer-chatbot",2]]]]],
- ["mgmt",7,"📺","작업현황 대시보드","세 라인의 오늘 작업과 끝낼 수 있는지를 봄",1,"cdm","",3,[["화면",[["3판","/work-status-3.html",2],["2판","/?lab=work-status-board-2",2],["1판","/?lab=leveler-work-status",2]]]]],
- ["mgmt",7,"💡","대표님 챗봇","작업, 재고, 출고, 미수금을 말로 물으면 답함",2,"c","시험판",1,[["화면",[["챗봇","/ceo-chatbot-groq-test.html",2]]]]],
- ["mgmt",7,"📬","데일리 브리핑","메일과 일정에서 오늘 할 일을 정리함",2,"c","본인만 볼 수 있음",1,[["화면",[["브리핑","/?lab=daily-briefing",2]]]]],
- ["mgmt",7,"✍️","자금관리","지출결의서, 결재, 일계표를 엑셀 모양 그대로 옮김",3,"oc","예시 자료",1,[["화면",[["자금관리","/finance-lab.html",2]]]]],
- ["mgmt",7,"🧾","거래명세서 입금 확인","명세서와 통장 내역을 맞춰 안 들어온 돈을 찾음",2,"oc","",1,[["화면",[["입금 확인","/?lab=deposit-reconcile",2]]]]],
- ["mgmt",7,"💹","계좌 손익","통장 내역과 매출을 합쳐 월 손익을 셈함",2,"c","",1,[["화면",[["계좌 손익","/?lab=cashflow-pnl",2]]]]],
- ["all",8,"🗺️","서비스 지도","만든 서비스를 공장 그림 위에서 찾아 엶",2,"cdfosm","앞서 만든 지도. 일부 표시는 예전 것",1,[["화면",[["서비스 지도","/ohsung-services.html",1]]]]],
- ["all",8,"🌅","우리가 가려는 공장","구역마다 앞으로 필요한 것을 3D로 봄",3,"cm","제안. 회사 확정 전",1,[["화면",[["끝 그림","/factory-vision.html",0]]]]],
- ["data",8,"🩺","시스템 상태 모니터","서버, 카메라, 자료 창고가 살아 있는지 봄",1,"o","",1,[["화면",[["상태 확인","/service-monitor.html",0]]]]]
-].map(([z,g,ic,n,p,s,w,m,k,l],i)=>({z,g,ic,n,p,s,w,m,k,l,i}));
+ ["order",0,"🎯","잠재 고객 확인","코일은 맡겨 두고 작업이 뜸한 거래처를 위험·주의·정상으로 나눠 찾음",2,"scm","연락했다는 표시는 아직 저장 안 됨",1,[["화면",[["영업 대상 고객사","/?lab=sales-target",2]]]],"sales",2],
+ ["order",0,"💼","영업 요약과 고객용 검사 기록","고객사별 코일·판 수와 확인된 불량을 보고, 고객에게 줄 검사 기록 PDF를 만듦",2,"d","",1,[["화면",[["영업 요약","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-sales",2]]]],"",0],
+ ["order",1,"🔀","주문 통합 흐름","접수, 배차, 코일 확정을 한 화면에서 이어 봄",3,"osm","",1,[["화면",[["통합 흐름","/?lab=order-flow-v2",2]]]],"flow",2],
+ ["order",1,"📠","팩스 작업요청서 접수","팩스를 읽어 작업지시 초안을 만듦",3,"o","실제 팩스 수신은 7월 25일에 멈춤",1,[["화면",[["팩스 접수","/?lab=fax-joborder",2]]]],"fax",2],
+ ["order",1,"💬","카카오톡 주문 접수","대화로 온 주문을 접수함",3,"ok","",1,[["화면",[["카카오톡 접수","/?lab=kakao",2]]]],"kakao",2],
+ ["order",1,"🧾","문서 글자 읽기","주문서 사진에서 글자를 뽑음",3,"o","",1,[["화면",[["문서 읽기","/?lab=ocr",2]]]],"",0],
+ ["order",1,"🚜","현장 코일 확정","꺼낼 코일을 태블릿에서 확정함",3,"f","",1,[["화면",[["코일 확정","/?lab=field-confirm",2]]]],"confirm",2],
+ ["order",1,"🔎","원자재 코일 검색","발주서의 거래처와 두께로 맞는 재고 코일을 찾음",2,"of","",1,[["화면",[["코일 검색","/coil-inventory-search.html",2]]]],"coilsearch",2],
+ ["stock",2,"📦","코일 재고와 미불출","고객사별 보관 코일, 재고 일수, 다 됐는데 못 나간 코일을 봄",2,"ocm","",1,[["화면",[["재고와 미불출","/stock-unshipped.html",1]]]],"stock",2],
+ ["stock",2,"🔁","입고와 출고 흐름","날마다 들어오고 나간 무게, 나가기까지 걸린 날을 봄",2,"ocm","",1,[["화면",[["입출고 흐름","/inout-flow.html",1]]]],"inout",2],
+ ["stock",2,"🏗️","공장 전체 재고 3D","날짜를 고르면 그날의 재고와 작업을 입체로 봄",2,"cm","자리와 지난 상태는 추정",1,[["화면",[["전체 재고 3D","/factory-stock-diorama.html",1]]]],"stock3d",2],
+ ["stock",2,"🛰️","재고 흐름 관제","거래처별 비중, 보관 기간, 소진 예측을 한 장에서 봄",2,"c","10월 6일에 저장한 자료",1,[["화면",[["재고 관제","/ohsung-flow-hud.html",2]]]],"",0],
+ ["stock",2,"🧊","코일 창고 3D와 출고 관리","보관 위치를 보고 출고를 처리함",2,"fo","현장에서 쓰는지 확인하는 중",1,[["화면",[["창고 3D","/warehouse-3d.html",2]]]],"ware",2],
+ ["data",3,"🔗","그린ERP 자동 연동","작업지시를 대시보드에 자동 등록하고, 잘 넘어갔는지 대조함",1,"om","",2,[["화면",[["연동 상태","/?lab=dashboard-sync-monitor",2],["ERP 대조","/?lab=dashboard-reconcile",2]]]],"sync",2],
+ ["slit",3,"📋","작업판과 라인 바꾸기","슬리터 1·2의 할 일을 나란히 보고 서로 옮김",1,"f","바꾼 기록 41번",3,[["화면",[["작업판","/slitter-board",2],["라인 바꾸기","/slitter-line-swap-kr.html",2],["영어","/slitter-line-swap-en.html",2]]]],"swap",2],
+ ["slit",3,"🧮","세퍼레이터 셋팅","폭에 맞는 스페이서 조합을 계산해 보여 줌",2,"fo","현장에서 쓰는지 확인하는 중",2,[["화면",[["현장 태블릿","/separator",2],["계산기","/?lab=separator-setup",2]]]],"",0],
+ ["all",4,"🏭","공장 공정 한눈에","세 라인의 상태와 어디가 밀렸는지 봄",2,"cdm","",1,[["화면",[["세 라인 한눈에","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-lines",2]]]],"lines",1],
+ ["slit",4,"🟩","슬리터 1 라인 화면","지금 작업, 기다리는 코일, 작업 흐름을 봄",2,"fom","장비 신호가 없어 시각은 추정",2,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line",1]]]],"s1line",1],
+ ["slit",4,"🟦","슬리터 2 라인 화면","지금 작업, 속도 흐름, 지난 작업 다시 보기",2,"fom","",3,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line",1],["인터넷판","/slitter2-line.html",1]]]],"s2line",1],
+ ["lev",4,"🟪","레벨링 라인 화면","지금 작업, 속도 흐름, 평탄도, 지난 작업 다시 보기",2,"fom","",4,[["화면",[["라인 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line",1],["작은 글씨","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line-small",1],["현장 태블릿","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-tablet",2]]]],"lev",1],
+ ["slit",4,"📟","슬리터 2 현장 태블릿","작업 목록을 보고 시작과 완료를 누름",1,"f","12월 24일에 8코일을 이 화면으로 작업함",3,[["화면",[["영어","/slitter2-floor-en.html",2],["한국어","/slitter2-floor-kr.html",2],["시연","/slitter2-floor-demo-kr.html",2]]]],"pad",2],
+ ["lev",4,"🧠","레벨러 AI 헬퍼","박스를 한 번 누르면 작업과 AI 검사가 시작되고, 할 일을 알려 줌",1,"fm","12월 23일부터 씀",19,[["화면",[["상용 최종","/leveler",2],["장비 그림 한 페이지","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/ai-helper",0]]],["이전 판",[["12/8 상용판","/leveler-helper",2],["통합판","/leveler-ai-helper-pro.html",2],["실시간판","/leveler-ai-helper.html",2],["라인 도식","/leveler-ai-helper-line.html",2],["v3","/leveler-ai-helper-v3.html",2],["작업 점검판","/leveler-run-check.html",2]]],["시안과 시연",[["v2","/leveler-ai-helper-v2-mock.html",0],["v4","/leveler-ai-helper-v4-mock.html",2],["운영자 시안","/leveler-ai-helper-ux-kr.html",2],["영어","/leveler-ai-helper-ux-en.html",2],["테스트","/leveler-ai-helper-kr.html",2],["영어","/leveler-ai-helper-en.html",2],["통합 시연","/leveler-ai-helper-demo.html",2],["다시 보기","/leveler-replay-mock.html",0],["영어","/leveler-replay-mock-en.html",0],["시연 리모컨","/leveler-defect-trigger.html",2]]]],"helper",2],
+ ["slit",4,"🤖","슬리터 2 AI 헬퍼","같은 규격의 지난 작업과 비교해 속도와 텐션을 알려 줌",2,"fd","",7,[["화면",[["작업용","/?lab=coil-ai-helper-work",2],["지난 작업","/?lab=coil-ai-helper",2],["코일 분석","/?lab=coil-analysis",2],["휴대폰","/ai-helper-mobile-kr.html",2],["영어","/ai-helper-mobile-en.html",2],["운행 정보","/slitter2-monitor-kr.html",2],["영어","/slitter2-monitor-en.html",2]]]],"",0],
+ ["lev",4,"📷","텐션 화면 읽기","숫자를 내보내지 못하는 옛 장치를 카메라와 AI로 읽음",2,"fdm","최근 575번 중 500번 읽음",4,[["화면",[["실시간 읽기","/ai-tension-monitor.html",0],["수신 확인","/taper-tension-ingestion-status.html",0],["원격 보기, 예시 자료","/taper-tension-monitor.html",0],["인식 검증","/ai-recognition-validation.html",2]]]],"tension",2],
+ ["lev",4,"🧭","외국인 작업 가이드","텐션을 언제 낮출지 큰 숫자로 안내함",3,"f","예시 자료",1,[["화면",[["작업 가이드","/taper-tension-guide.html",0]]]],"guide",2],
+ ["slit",4,"⏱️","슬리터 작업 시간 분석","작업 시간, 멈춘 시간, 개선 전후를 비교함",2,"dc","",4,[["화면",[["오늘 작업 시간","/slitter2-today-worktime.html",2],["정지 분석","/slitter2-stop-analysis-kr.html",2],["영어","/slitter2-stop-analysis-en.html",2],["개선 전후","/slitter-before-after-kr.html",2]]]],"",0],
+ ["lev",4,"🖥️","레벨링 현장 화면","오늘 작업 목록, 마감 전망, 지금 작업을 봄",2,"f","",3,[["화면",[["한국어","/leveling-floor-kr.html",2],["영어","/leveling-floor-en.html",2],["시연","/leveling-floor-demo-kr.html",2]]]],"",0],
+ ["lev",4,"🛰️","레벨링 관제와 현황","작업지시와 장비 값을 한 화면에 묶어 봄",2,"dc","",5,[["화면",[["통합 관제","/?lab=leveling-line-nms",2],["종합 현황판","/?lab=leveling-summary-board",2],["공정 모니터링","/?lab=leveling-stroke-monitor",2],["공정과 ERP","/?lab=leveling-process-dashboard",2],["작업 현황","/leveling-status.html",2]]]],"",0],
+ ["lev",4,"📈","레벨링 코일 분석과 장비 기록","코일마다 걸린 시간, 장수, 장비 값을 되짚어 봄",2,"do","",6,[["화면",[["코일 상세","/?lab=leveling-coil-detail",2],["코일별 시간","/leveling-coil-times.html",2],["통합 타임라인","/leveling-integrated-timeline.html",2],["장비 기록","/leveling-plc-viewer.html",2],["실시간 전체 값","/leveling-realtime-hmi.html",0],["코일 선택","/leveling-coil-select.html",2]]]],"",0],
+ ["all",4,"🎞️","3D 디오라마","장비가 실제 기록대로 움직이는 모습을 입체로 봄",2,"cm","",5,[["화면",[["두 라인","/factory-floor.html",1],["슬리터 2 장비별","/slitter2-live.html",1],["레벨링 장비별","/leveling-live.html",1],["슬리터 2","/slitter2-diorama.html",1],["레벨링","/leveling-diorama.html",1]]]],"floor",1],
+ ["qual",5,"📐","레벨링 평탄도, 판 입체","레이저로 잰 판을 한 장씩 입체로 보고 휜 판을 찾음",2,"fom","12월 24일 코일 FPH14807C02는 177장 중 87장 측정",23,[["화면",[["지금 판 입체","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-now",2],["평탄도 태블릿","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-flat-tablet",2],["불량 실시간","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-defect",0],["켜 두는 화면","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-field",0],["판 모양과 지도","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-tablet",0],["3탭","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-3tab",0],["입체 경보","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-3d-live",0]]],["사무실용",[["품질 분석","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-quality",2],["운영 일지","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-ops",2],["등고선","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-scan",0],["절단 판","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-cut",2],["사무실 분석","https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-pc",2]]],["보여 주기용",[["한눈에","/flatness-showcase.html",1],["작업자 태블릿","/flatness-field.html",1],["등고선 저장본","/flat-scan.html",0],["3D 사무실","/flatness-diorama.html",1]]],["이전 판",[["실시간 입체","/flat-3d-live",0],["입체 보기","/flat-3d",2],["단순 화면","/flat-live2",2],["영어","/flat-live2-en",2],["실시간","/flat-live",2],["영어","/flat-live-en",2],["모니터","/leveler-flatness-monitor.html",2]]]],"plate",1],
+ ["qual",5,"👁️","슬리터 2 AI 표면 검사","의심되는 위치를 코일 길이 지도에 표시하고 사진을 보여 줌",2,"fdm","12월 24일 의심 110곳, 사람 확인 전",6,[["화면",[["품질 화면","/slitter2-quality-live",2],["현장 태블릿","/slitter2-quality-tablet",2],["큰 화면","/slitter2-quality-room.html",1],["첫 시안","/slitter2-quality",0]]]],"qroom",1],
+ ["qual",5,"🧱","레벨링 표면 품질","흠 위치, 사진, 영상을 코일과 박스마다 봄",2,"fd","약 3만 8천 건 중 84건만 사람이 확인",10,[["화면",[["품질 대시보드","/leveling-quality-dashboard",2],["코일 품질","/leveling-coil-quality.html",2],["현장 태블릿","/quality-tablet",2],["결함 지도","/leveler-quality",2],["실시간 영상","/leveler-cam",2],["관리자 화면, 예시 자료","/leveler-quality-admin.html",2],["큰 화면","/leveling-quality-room.html",1],["두 라인 큰 화면","/factory-quality.html",1]]]],"surf",1],
+ ["qual",5,"🗂️","불량 사진 등록과 조회","작업자가 찍어 올리고 관리자가 찾아봄",2,"fd","",1,[["화면",[["등록과 조회","/leveling-defect-hub.html",0]]]],"",0],
+ ["qual",5,"🧯","장애 원인 분석","장비 기록과 CCTV로 사고 원인을 찾음",3,"dc","실제 사고로 만든 예시",1,[["화면",[["원인 분석","/?lab=incident-analysis",2]]]],"incident",2],
+ ["ship",6,"☎️","거래처별 작업 확인","전화가 오면 거래처 이름으로 코일 상태를 찾음",2,"om","",1,[["화면",[["작업 확인","/work-status-lookup.html",2]]]],"lookup",2],
+ ["ship",6,"🚚","고객 주문 진행 확인","접수부터 출고까지 다섯 단계 중 어디인지 봄",3,"k","",1,[["화면",[["진행 확인","/?lab=customer-order-tracker",2]]]],"track",2],
+ ["ship",6,"💬","고객사 챗봇","고객이 작업, 출고, 미수금을 말로 물음",3,"k","고객사 이름이 나오는 화면",1,[["화면",[["챗봇","/?lab=customer-chatbot",2]]]],"",0],
+ ["mgmt",7,"📺","작업현황 대시보드","세 라인의 오늘 작업과 끝낼 수 있는지를 봄",1,"cdm","",3,[["화면",[["3판","/work-status-3.html",2],["2판","/?lab=work-status-board-2",2],["1판","/?lab=leveler-work-status",2]]]],"status",1],
+ ["mgmt",7,"💡","대표님 챗봇","작업, 재고, 출고, 미수금을 말로 물으면 답함",2,"c","시험판",1,[["화면",[["챗봇","/ceo-chatbot-groq-test.html",2]]]],"",0],
+ ["mgmt",7,"📬","데일리 브리핑","메일과 일정에서 오늘 할 일을 정리함",2,"c","본인만 볼 수 있음",1,[["화면",[["브리핑","/?lab=daily-briefing",2]]]],"",0],
+ ["mgmt",7,"✍️","자금관리","지출결의서, 결재, 일계표를 엑셀 모양 그대로 옮김",3,"oc","예시 자료",1,[["화면",[["자금관리","/finance-lab.html",2]]]],"",0],
+ ["mgmt",7,"🧾","거래명세서 입금 확인","명세서와 통장 내역을 맞춰 안 들어온 돈을 찾음",2,"oc","",1,[["화면",[["입금 확인","/?lab=deposit-reconcile",2]]]],"",0],
+ ["mgmt",7,"💹","계좌 손익","통장 내역과 매출을 합쳐 월 손익을 셈함",2,"c","",1,[["화면",[["계좌 손익","/?lab=cashflow-pnl",2]]]],"",0],
+ ["all",8,"🗺️","서비스 지도","만든 서비스를 공장 그림 위에서 찾아 엶",2,"cdfosm","앞서 만든 지도. 일부 표시는 예전 것",1,[["화면",[["서비스 지도","/ohsung-services.html",1]]]],"",0],
+ ["all",8,"🌅","우리가 가려는 공장","구역마다 앞으로 필요한 것을 3D로 봄",3,"cm","제안. 회사 확정 전",1,[["화면",[["끝 그림","/factory-vision.html",0]]]],"vision",2],
+ ["data",8,"🩺","시스템 상태 모니터","서버, 카메라, 자료 창고가 살아 있는지 봄",1,"o","",1,[["화면",[["상태 확인","/service-monitor.html",0]]]],"",0]
+].map(([z,g,ic,n,p,s,w,m,k,l,img,ik],i)=>({z,g,ic,n,p,s,w,m,k,l,img,ik,i}));
+const PIC=n=>'/ohsung-hub/s/'+n+'.jpg',KIND=['','실제 화면, 이름·금액 가림','예시 자료로 띄운 화면'];
 const ST=['','현장에서 씀','시험 중','시연'];
 const WHO={m:'방문객',c:'대표',d:'이사',s:'영업',f:'현장',o:'사무실',k:'고객'};
 const PERS=[['all','전체 보기','47가지 모두'],['c','대표','실적과 전체 흐름'],['d','이사·영업','고객과 품질'],['f','현장','작업에 쓰는 것'],['o','사무실','주문·재고·입금'],['k','고객','밖에서 보는 것'],['m','방문객','보여 드릴 것']];
@@ -240,7 +260,7 @@ const A=(t,u,m,c='')=>`<a class="${c}" href="${esc(url(u,m))}" target="_blank" r
 function links(s){const main=s.l[0][1].slice(0,5),n=s.l.reduce((a,g)=>a+g[1].length,0)-main.length;
   if(!S.more||!n)return `<div class="lk">${main.map(x=>A(...x)).join('')}${n?`<button data-more>나머지 ${n}개 보기</button>`:''}</div>`;
   return s.l.map(([h,l],i)=>`<div class="lk">${i?`<h4>${esc(h)}</h4>`:''}${l.map(x=>A(...x)).join('')}</div>`).join('')+'<div class="lk"><button data-more>접기</button></div>';}
-const card=s=>{const o=S.open===s.i;return `<div class="svc${fits(s)?'':' dim'}${o?' on':''}"><button data-s="${s.i}" aria-expanded="${o}"><div class="t"><span class="ic" aria-hidden="true">${s.ic}</span>${esc(s.n)}<span class="go">${o?'접기':'자세히'}</span></div><p>${esc(s.p)}</p><div class="chips"><span class="chip s${s.s===1?1:s.s===2?2:3}">● ${ST[s.s]}</span>${[...s.w].filter(c=>c!=='m').slice(0,4).map(c=>`<span class="chip">${WHO[c]}</span>`).join('')}</div></button>${o?`<div class="det">${s.m?`<p class="memo">${esc(s.m)}</p>`:''}${links(s)}</div>`:''}</div>`;};
+const card=s=>{const o=S.open===s.i;return `<div class="svc${fits(s)?'':' dim'}${o?' on':''}"><button data-s="${s.i}" aria-expanded="${o}"><div class="t"><span class="ic" aria-hidden="true">${s.ic}</span>${esc(s.n)}<span class="go">${o?'접기':'자세히'}</span></div><p>${esc(s.p)}</p><div class="chips"><span class="chip s${s.s===1?1:s.s===2?2:3}">● ${ST[s.s]}</span>${[...s.w].filter(c=>c!=='m').slice(0,4).map(c=>`<span class="chip">${WHO[c]}</span>`).join('')}</div></button>${o?`<div class="det">${s.img?`<button class="dp" data-big="${esc(s.n)}"><img src="${PIC(s.img)}" alt="${esc(s.n)} 화면"><small>${KIND[s.ik]}, 누르면 크게</small></button>`:''}${s.m?`<p class="memo">${esc(s.m)}</p>`:''}${links(s)}</div>`:''}</div>`;};
 
 /* ───────── 실제 자료(최근 작업일의 코일 수만. 이름·금액은 안 읽음) ───────── */
 const LIVE={};
@@ -253,18 +273,25 @@ async function loadLive(){
   const day=d=>d===kstDay()?'오늘':+d.slice(5,7)+'월 '+ +d.slice(8)+'일';
   if(s)LIVE.slit=`${day(s.d)} 슬리터 2 · ${s.a.length}코일`;
   if(l)LIVE.lev=`${day(l.d)} 레벨링 · ${l.a.length}코일`;
-  ZONES.forEach(z=>{z.pinEl.querySelector('em').textContent=LIVE[z.id]||'';});
   if(zn){$('pL').hidden=!LIVE[zn.id];$('pL').textContent=LIVE[zn.id]||'';}}
 
 /* ───────── 지도 위 단추 ───────── */
 const count=id=>SV.filter(s=>s.z===id).length,N=k=>SV.filter(s=>!k||s.s===k).length;
 ZONES.forEach(z=>{const el=document.createElement('button');el.className='pin'+(z.id==='lev'?' down':'')+(z.id==='mgmt'||z.id==='data'?' back':'');el.dataset.z=z.id;el.style.setProperty('--c',z.c);
-  el.innerHTML=`<div class="stem"></div><div class="box"><span class="nm"><span class="no">${z.no}</span>${esc(z.name)}</span><b>${esc(z.verb)}</b><p>${esc(z.help)}</p><em></em></div><div class="stem"></div>`;$('pins').appendChild(el);z.pinEl=el;});
+  el.innerHTML=`<div class="box"><span class="nm"><span class="no">${z.no}</span>${esc(z.name)}</span></div><div class="stem"></div>`;$('pins').appendChild(el);z.pinEl=el;});
+/* 첫 화면: 공정마다 [하는 일] [3D 그림이 비치는 자리] [대표 서비스 그림 둘 + 이름 둘 + 나머지 수]. 쉬운 이름을 따로 적음 */
+const REP={order:[['잠재 고객 확인','잠재 고객 찾기'],['카카오톡 주문 접수','카카오톡 주문 받기']],stock:[['코일 재고와 미불출','재고와 못 나간 코일'],['공장 전체 재고 3D','공장 재고 3D']],slit:[['슬리터 2 라인 화면','라인 화면'],['슬리터 2 현장 태블릿','작업자 태블릿']],lev:[['레벨러 AI 헬퍼','AI 작업 도우미'],['레벨링 라인 화면','라인 화면']],qual:[['레벨링 평탄도, 판 입체','휜 판 찾기'],['슬리터 2 AI 표면 검사','표면 흠 찾기']],ship:[['거래처별 작업 확인','거래처별 작업 확인'],['고객 주문 진행 확인','내 주문 어디쯤']]};
+/* 작은 그림에서 알아볼 만한 곳을 크게 보임: [배율, 기준 자리] */
+const ZOOM={sales:[1.55,'0 75%'],kakao:[1.7,'62% 12%'],lookup:[1.8,'0 100%'],track:[1.9,'100% 100%'],qroom:[2,'8% 78%'],stock:[1.35,'0 100%'],helper:[1.25,'0 0'],stock3d:[1.5,'55% 40%']};
+const by=n=>SV.find(s=>s.n===n);
+function home(){$('home').innerHTML=ZONES.filter(z=>REP[z.id]).map(z=>{const l=SV.filter(s=>s.z===z.id),t=REP[z.id].map(([n,e])=>[by(n),e]),o=l.filter(s=>!t.some(x=>x[0]===s)).sort((a,b)=>a.s-b.s);
+  return `<section style="--c:${z.c}"><button class="hc" data-z="${z.id}"><span class="nm"><span class="no">${z.no}</span>${esc(z.name)}</span><b>${esc(z.verb)}</b></button><button class="gap" data-z="${z.id}" aria-label="${esc(z.name)} 자세히"></button>${t.map(([s,e])=>`<button class="tl${fits(s)?'':' dim'}" data-big="${esc(s.n)}"><span class="ph"><img src="${PIC(s.img)}" alt="${esc(s.n)} 화면"${ZOOM[s.img]?` style="transform:scale(${ZOOM[s.img][0]});transform-origin:${ZOOM[s.img][1]}"`:''}></span><span class="dot k${s.s}">${esc(e)}</span></button>`).join('')}${o.slice(0,2).map((s,i)=>`<button class="tx t${i} dot k${s.s}${fits(s)?'':' dim'}" data-big="${esc(s.n)}">${esc(s.n)}</button>`).join('')}${o.length<2?'<span class="tx t1">&nbsp;</span>':''}<button class="mr" data-z="${z.id}">서비스 ${l.length}개 모두 보기</button></section>`;}).join('');
+  $('back3').innerHTML=[['mgmt','작업현황 대시보드'],['data','그린ERP 자동 연동'],['all','공장 공정 한눈에']].map(([id,n])=>`<a href="#p/${id}"><small>${esc(ZI[id].name)}</small><span class="dot k${by(n).s}">${esc(n)} 외 ${count(id)-1}개</span></a>`).join('');}
 $('flow').innerHTML='<a class="btn" href="#">← 전체</a>'+[...ZONES,ALL].map(z=>`<button class="st" data-z="${z.id}" style="--c:${z.c}"><i>${z.no}</i>${esc(z.name)}<small>${esc(z.help||'공장 일을 한 화면에서 봅니다')}</small></button>`).join('');
 $('all47').textContent=`전체 목록 ${N(0)}가지`;
 $('persona').innerHTML=PERS.map(([k,n])=>`<option value="${k}">${k==='all'?'모두':n}</option>`).join('');
-function paintWho(){$('persona').value=S.who;
-  ZONES.forEach(z=>{z.has=SV.some(s=>s.z===z.id&&fits(s));z.pinEl.classList.toggle('dim',!z.has);});if(window.MAP)MAP.dim();}
+function paintWho(){home();$('persona').value=S.who;
+  ZONES.forEach(z=>{z.has=SV.some(s=>s.z===z.id&&fits(s));});if(window.MAP)MAP.dim();}
 
 /* ───────── 오른쪽 창 ───────── */
 let zn=null;
@@ -364,13 +391,13 @@ const ST_=window.STORY||{names:['짧은 이야기','긴 이야기'],scenes:[]};
 const secT=s=>(s>=60?Math.floor(s/60)+'분':'')+(s%60?(s>=60?' ':'')+s%60+'초':'');
 const road=k=>ST_.scenes.filter(x=>x.sec[k]>0),total=k=>secT(road(k).reduce((a,x)=>a+x.sec[k],0));
 const FIG={
- replay:()=>`<h3>레벨링 라인 화면<small>화면 예시</small></h3><img src="/ohsung-hub/lev.jpg" alt="레벨링 라인을 입체로 다시 보는 화면"><div class="fr dot k1">날짜를 고르면 그날 작업이 다시 움직입니다</div>`,
+ replay:()=>`<h3>레벨링 라인 화면<small>화면 예시</small></h3><img src="/ohsung-hub/s/lev.jpg" alt="레벨링 라인을 입체로 다시 보는 화면"><div class="fr dot k1">날짜를 고르면 그날 작업이 다시 움직입니다</div>`,
  grade:()=>`<h3>마지막 작업 뒤 지난 날<small>예시, 회사 이름 가림</small></h3>${[['거래처 가','45일 넘음','연락하세요',100,'#f87171'],['거래처 나','21일 넘음','지켜보세요',52,'#fbbf24'],['거래처 다','이번 주','괜찮습니다',12,'#34d399']].map(x=>`<div class="gr"><b>${x[0]}</b><u><i style="width:${x[3]}%;background:${x[4]}">${x[3]>40?x[1]:''}</i>${x[3]>40?'':x[1]}</u><strong style="color:${x[4]}">${x[2]}</strong></div>`).join('')}`,
  order:()=>`<h3>주문이 들어오는 길<small>시연</small></h3><div class="ch2"><div><em>📠</em>팩스<br>카카오톡<small>글과 사진</small></div><span>→</span><div><em>🔎</em>AI가 읽음<small>글자를 뽑음</small></div><span>→</span><div><em>🙋</em>사람이 확인<small>틀린 곳 고침</small></div><span>→</span><div><em>📋</em>작업지시<small>초안</small></div></div>`,
  coil:()=>`<h3>코일 FPH14807C02</h3>${[['입고','창고에 들어옴',1],['작업지시','레벨링에 배정',1],['가공','12월 24일 작업 끝남',1],['검사','177장 중 87장 측정',2],['출고','아직 안 나감',0]].map(x=>`<div class="fr dot k${x[2]}">${x[0]}<b>${x[1]}</b></div>`).join('')}<div class="lk" style="margin-top:14px"><a href="#coil/FPH14807C02" target="_blank" rel="noopener">이 코일 직접 찾아보기 ↗</a></div>`,
  link:()=>`<h3>한 번 입력하면 이어집니다</h3><div class="ch2"><div><em>🖥️</em>그린ERP<small>쓰던 그대로</small></div><span>→</span><div style="border-color:var(--acc)"><em>🔗</em>1분마다<small>평일 낮, 저절로</small></div><span>→</span><div><em>📋</em>작업판<br>태블릿<br>대시보드<small>우리가 만든 화면</small></div></div>`,
  read:()=>`<div class="ch2"><div><em>📟</em>옛 장비 화면</div><span>→</span><div><em>📷</em>카메라로 찍고</div><span>→</span><div><em>🔢</em>AI가 숫자로</div></div><h3 style="margin-top:22px">읽는 데 성공한 비율</h3><div class="pc">처음<u><i style="width:15%;background:#64748b"></i></u><b>15%</b><small>1,452번 가운데 213번</small></div><div class="pc">최근<u><i style="width:87%;background:#38bdf8"></i></u><b>87%</b><small>575번 가운데 500번</small></div>`,
- last12:()=>`<h3>판 한 장을 입체로<small>화면 예시</small></h3><img src="/ohsung-hub/plate.jpg" alt="휜 곳을 붉게 표시한 판의 입체 그림"><h3 style="margin:18px 0 0">코일 끝의 열두 장</h3><div class="pl"><div style="grid-column:1/13;--k:#fbbf24">작업자: 마지막 12장이 나쁨</div>${Array.from({length:12},(_,i)=>`<i class="${i>5?'r':''}">${166+i}</i>`).join('')}<div style="grid-column:7/13;--k:#f87171">측정: 끝 6장이 휨</div></div>`,
+ last12:()=>`<h3>이 코일의 맨 끝 열두 장</h3><div class="pl"><div style="grid-column:1/13;--k:#fbbf24">작업자: 마지막 12장이 나쁨</div>${Array.from({length:12},(_,i)=>`<i class="${i>5?'r':''}">${166+i}</i>`).join('')}<div style="grid-column:7/13;--k:#f87171">측정: 끝 6장이 휨</div></div>`,
  ship:()=>`<h3>거래처를 고르면<small>예시, 회사 이름 가림</small></h3><div class="fr dot k1">코일 1<b>작업 끝, 출고 기다림</b></div><div class="fr dot k2">코일 2<b>슬리터 2에서 작업 중</b></div><div class="fr dot">코일 3<b>차례를 기다림</b></div>`,
  mgmt:()=>`<h3>만든 뒤에 알게 된 것</h3><div class="fr dot k1">작업현황 대시보드<b>매일 봄</b></div><div class="fr dot k3">지출결의서<b>9월 11일에 입력 멈춤</b></div><div class="fr dot k3">일계표<b>7월 31일에 입력 멈춤</b></div>`,
  count:()=>`<h3>연구실에서 만든 서비스 ${N(0)}가지</h3><div class="d47" aria-hidden="true">${SV.map(s=>s.s).sort().map(k=>`<i class="k${k}"></i>`).join('')}</div>${[1,2,3].map(k=>`<div class="fr dot k${k}">${ST[k]}<b>${N(k)}가지</b></div>`).join('')}`};
@@ -379,22 +406,22 @@ function startView(){$('start').innerHTML=`<div role="dialog" aria-label="이야
   <div class="ch">${ST_.names.map((n,k)=>`<button data-road="${k}"><b>${esc(n)}</b><span>장면 ${road(k).length}개, 모두 ${total(k)}<br>${k?'주문부터 경영까지 전부':road(k).map(x=>x.title).join(', ')}</span></button>`).join('')}</div>
   <div class="ft"><label><input type="checkbox" id="auto"${T.auto?' checked':''}>시간이 되면 저절로 넘기기</label><a class="btn" href="#say">하실 말씀 보기</a><a class="btn" href="#">닫기</a></div></div>`;$('start').hidden=false;const b=$('start').querySelectorAll('[data-road]')[ST_.start||0];if(b)b.focus();}
 function scene(k,i){const R=road(k);i=Math.max(0,Math.min(R.length-1,i));const x=R[i];if(!x)return;T.k=k;T.i=i;T.t0=performance.now();T.used=0;const z=ZI[x.zone]||ALL;
-  $('story').style.setProperty('--c',z.c);$('story').classList.toggle('solo',z===ALL);$('story').scrollTop=0;$('sT').innerHTML=`<i>${i+1}</i>${esc(x.title)}<ol>${R.map((y,n)=>`<li class="${n===i?'on':n<i?'ok':''}">${esc(y.title)}</li>`).join('')}</ol>`;
-  $('sF').innerHTML=(FIG[x.fig]||(()=>''))();$('sF').hidden=!FIG[x.fig];$('sL').textContent=x.line;$('sP').hidden=true;
-  $('sB').innerHTML=`<div id="sH">${esc(x.honest)}</div>${x.svc.map(n=>`<button class="btn sv" data-pop="${esc(n)}">${esc(n)}</button>`).join('')}<div class="nv"><button class="btn" data-nav="end">끝내기</button><button class="btn${T.auto?' on':''}" data-nav="auto" aria-pressed="${T.auto}">${T.auto?'■ 멈춤':'▶ 저절로'}</button><button class="btn" data-nav="-1"${i?'':' disabled style="opacity:.4"'}>← 이전</button><button class="btn pri" data-nav="1">${i<R.length-1?'다음 →':'마치기'}</button></div><div class="bar"><i id="sG"></i></div>`;
+  $('story').style.setProperty('--c',z.c);const m=x.show&&by(x.show);$('story').classList.toggle('solo',!m);$('sS').hidden=!m;$('sS').innerHTML=m?`<button data-big="${esc(m.n)}"><span class="dot k${m.s}">${esc(m.n)}<small>${KIND[m.ik]}</small></span><img src="${PIC(m.img)}" alt="${esc(m.n)} 화면"></button>`:'';$('story').scrollTop=0;$('sT').innerHTML=`<i>${i+1}</i>${esc(x.title)}<ol>${R.map((y,n)=>`<li class="${n===i?'on':n<i?'ok':''}">${esc(y.title)}</li>`).join('')}</ol>`;
+  $('sF').innerHTML=(FIG[x.fig]||(()=>''))();$('sF').hidden=!FIG[x.fig];$('sL').textContent=x.line;$('big').hidden=true;
+  $('sB').innerHTML=`<div id="sH">${esc(x.honest)}</div><div class="sr">${x.svc.map(n=>{const s=by(n);return `<button class="sv" data-big="${esc(n)}">${s.img?`<img src="${PIC(s.img)}" alt="">`:`<em>${s.ic}</em>`}<span class="dot k${s.s}">${esc(n)}</span></button>`;}).join('')}</div><div class="nv"><button class="btn" data-nav="end">끝내기</button><button class="btn${T.auto?' on':''}" data-nav="auto" aria-pressed="${T.auto}">${T.auto?'■ 멈춤':'▶ 저절로'}</button><button class="btn" data-nav="-1"${i?'':' disabled style="opacity:.4"'}>← 이전</button><button class="btn pri" data-nav="1">${i<R.length-1?'다음 →':'마치기'}</button></div><div class="bar"><i id="sG"></i></div>`;
   fly(z.id);}
-function pop(n){const s=SV.find(x=>x.n===n);if(!s)return;const l=s.l[0][1][0];
-  $('sP').innerHTML=`<button class="btn x" data-nav="pop" aria-label="닫기">✕</button><h3>${s.ic} ${esc(s.n)}</h3><p>${esc(s.p)}</p>${s.m?`<p class="memo">${esc(s.m)}</p>`:''}<div class="chips"><span class="chip s${s.s}">● ${ST[s.s]}</span></div><p></p>${l[2]===2?'<p style="margin:0">고객사 이름이 보일 수 있어 여기서는 열지 않습니다.</p>':`<div class="lk">${A('화면 열기',l[1],l[2])}</div>`}`;$('sP').hidden=false;}
-const nav=d=>{if(d==='end'){location.hash='';}else if(d==='pop')$('sP').hidden=true;else if(d==='auto'){T.auto=!T.auto;scene(T.k,T.i);}
+function big(n){const s=by(n);if(!s)return;const story=document.body.classList.contains('story'),l=story?s.l[0][1].filter(x=>x[2]!==2).slice(0,1):s.l[0][1].slice(0,4);
+  $('big').innerHTML=`<div role="dialog" aria-label="${esc(s.n)}"><button class="btn x" data-nav="pop">닫기 ✕</button><h2>${esc(s.n)}</h2><p class="dot k${s.s}">${ST[s.s]}</p>${s.img?`<figure><img src="${PIC(s.img)}" alt="${esc(s.n)} 화면"><figcaption>${KIND[s.ik]}</figcaption></figure>`:`<div class="no-img">${s.ic}</div>`}<h3>${esc(s.p)}</h3>${s.m?`<p class="memo">${esc(s.m)}</p>`:''}${l.length?`<div class="lk">${l.map(x=>A(story?'화면 열기':x[0],x[1],x[2])).join('')}</div>`:'<p>고객사 이름이 보일 수 있어 여기서는 열지 않습니다.</p>'}</div>`;$('big').hidden=false;$('big').querySelector('.x').focus();}
+const nav=d=>{if(d==='end'){location.hash='';}else if(d==='pop')$('big').hidden=true;else if(d==='auto'){T.auto=!T.auto;scene(T.k,T.i);}
   else{const i=T.i+ +d;if(i>=road(T.k).length)location.hash='';else if(i>=0)location.replace('#story/'+T.k+'/'+i);}};
 /* 띠는 그 장면에 쓰려던 시간. 저절로 넘기기를 켰을 때만 다 차면 넘어감(설명 창이 열려 있으면 기다림) */
-setInterval(()=>{if($('story').hidden||!road(T.k)[T.i])return;const now=performance.now();if($('sP').hidden)T.used+=now-T.t0;T.t0=now;const p=Math.min(1,T.used/1000/road(T.k)[T.i].sec[T.k]);$('sG').style.width=p*100+'%';if(p>=1&&T.auto){if(T.i<road(T.k).length-1)nav(1);else{T.auto=false;scene(T.k,T.i);}}},250);
+setInterval(()=>{if($('story').hidden||!road(T.k)[T.i])return;const now=performance.now();if($('big').hidden)T.used+=now-T.t0;T.t0=now;const p=Math.min(1,T.used/1000/road(T.k)[T.i].sec[T.k]);$('sG').style.width=p*100+'%';if(p>=1&&T.auto){if(T.i<road(T.k).length-1)nav(1);else{T.auto=false;scene(T.k,T.i);}}},250);
 function paper(k){$('paper').innerHTML=`<div class="in"><div class="top"><a class="btn" href="#">← 공장 지도</a>${ST_.names.map((n,i)=>`<a class="btn${i===k?' on':''}" href="#say/${i}">${esc(n)}</a>`).join('')}<button class="btn" data-print>종이로 뽑기</button></div><h1>하실 말씀</h1><p class="s" style="font-size:17px">${esc(ST_.names[k])}, 모두 ${total(k)}. 화면에는 안 나오는 글입니다.</p>
   ${ST_.scenes.map(x=>`<article class="${x.sec[k]?'':'sk'}"><h2>${esc(x.title)}<small>${x.sec[k]?secT(x.sec[k]):'건너뜀'}</small></h2><p class="s">${esc(x.say)}</p>${x.honest?`<p class="h">밝힐 것: ${esc(x.honest)}</p>`:''}</article>`).join('')}</div>`;}
 
 /* ───────── 이동: 뒤로 가기가 그대로 먹도록 주소의 # 뒤로 정함 ───────── */
 function route(){const p=location.hash.slice(1).split('/').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}}),h=p[0],st=h==='story'&&p[1]!=null;
-  $('list').hidden=h!=='list';$('paper').hidden=h!=='say';$('start').hidden=true;$('story').hidden=!st;document.body.classList.toggle('story',st);document.body.classList.toggle('wide',h==='list'||h==='say');
+  $('list').hidden=h!=='list';$('paper').hidden=h!=='say';$('start').hidden=$('big').hidden=true;$('story').hidden=!st;document.body.classList.toggle('story',st);document.body.classList.toggle('wide',h==='list'||h==='say');
   if(h!=='coil'){tok++;cur=null;}S.open=-1;S.more=false;
   if(h==='p')zone(p[1]);else if(h==='coil'&&p[1])coil(p[1],p[2]);else{shut();if(!st)fly('');}
   if(h==='list')list();if(h==='say')paper(+p[1]===1||p[1]==null&&ST_.start===1?1:0);if(h==='story'){if(st)scene(+p[1]?1:0,+p[2]||0);else startView();}
@@ -411,11 +438,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(d.f){S.f=+d.f;S.open=-1;if($('list').hidden)go('list');else{list();keep(`[data-f="${d.f}"]`);}}
   else if(d.step){coilView(+d.step);keep(`[data-step="${d.step}"]`);}
   else if(d.road){T.auto=$('auto').checked;go('story/'+d.road+'/0');}
-  else if(d.pop)pop(d.pop);else if(d.nav)nav(d.nav);else if('print' in d)print();});
+  else if(d.big)big(d.big);else if(d.nav)nav(d.nav);else if('print' in d)print();});
 $('persona').addEventListener('change',e=>{S.who=e.target.value;store.set('hub2-who',S.who);paintWho();});
 addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
-  if(!$('story').hidden){if(['ArrowRight','PageDown'].includes(e.key)||(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A')){e.preventDefault();nav(1);}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();nav(-1);}else if(e.key==='Escape')nav($('sP').hidden?'end':'pop');}
-  else if(e.key==='Escape'&&location.hash.length>1)go('');});
+  if(!$('story').hidden){if(['ArrowRight','PageDown'].includes(e.key)||(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A')){e.preventDefault();nav(1);}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();nav(-1);}else if(e.key==='Escape')nav($('big').hidden?'end':'pop');}
+  else if(e.key==='Escape'){if(!$('big').hidden)nav('pop');else if(location.hash.length>1)go('');}});
 paintWho();route();loadLive();setInterval(loadLive,300000);
 /* 3D를 못 그리면 사진을 바탕에 둠 */
 window.noMap=()=>{if(!window.MAP)document.body.classList.add('nogl');};setTimeout(noMap,15000);
@@ -525,20 +552,18 @@ function strip(g,x0,x1,y,z,w,col){const m=new THREE.MeshStandardMaterial({color:
 
 const PINY={order:8,stock:8,slit:8,lev:8,qual:8.5,ship:6,mgmt:15.5,data:13};
 ZONES.forEach(z=>{z.anchor=new THREE.Vector3(z.pos[0],PINY[z.id],z.pos[2]);});
-ZONES.find(z=>z.id==='lev').anchor.set(1,0,17);
+/* 두 라인은 칸 너비에 맞게 줄임 */
+['order','stock','slit','lev','qual','ship'].forEach(id=>{const z=ZI[id],k={slit:.74,lev:.74,stock:.98,qual:1.2}[id]||1.1;z.g.scale.setScalar(k);});ZONES.forEach(z=>{z.pad.visible=z.edge.visible=false;});
 /* 검사 칸: 붉은 표시가 난 철판 한 장 */
 const spots=[[-1.6,.8],[1.9,-.9]].map(([x,y],i)=>{box(7.4,.25,5.4,M.steel,0,1.6,0,ZI.qual.g).visible=!i;const s=new THREE.Mesh(new THREE.RingGeometry(.55,.85,32),new THREE.MeshBasicMaterial({color:'#ff4d4d',side:2}));s.rotation.x=-Math.PI/2;s.position.set(x,1.78,y);ZI.qual.g.add(s);const d=new THREE.Mesh(new THREE.CircleGeometry(.28,20),s.material);s.add(d);return s;});G.qual.holo.visible=false;
-/* 바닥 화살표: 왼쪽에서 오른쪽으로 차례로 밝아짐 */
-const shape=new THREE.Shape([[-3.4,-.9],[.6,-.9],[.6,-2.3],[3.6,0],[.6,2.3],[.6,.9],[-3.4,.9]].map(a=>new THREE.Vector2(...a)));
-const arrows=[[-36.8,0,0,0],[-13.4,-5.4,.62,1],[-13.4,5.6,-.62,1],[16,-5.4,-.62,2],[16,5.6,.62,2],[35.6,0,0,3]].map(([x,z,a,n])=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:'#7dd3fc',transparent:true}));m.rotation.set(-Math.PI/2,0,a);m.position.set(x,.12,z);m.n=n;scene.add(m);return m;});
-let move=null;
+let move=null,up=1,lift=1;
 window.MAP={
  fly(id){const z=ZONES.find(o=>o.id===id),V=(a,b,c)=>new THREE.Vector3(a,b,c),story=document.body.classList.contains('story');
   /* 전체: 화면 폭에 여섯 공정이 꼭 들어오는 거리. 공정: 오른쪽 창에 가리지 않게 왼쪽에 둠 */
-  let t1=V(0,0,2),d=Math.max(98,60/(.344*cam.aspect));if(z){t1=V(z.pos[0]+(story?13:9),z.id==='mgmt'?6:2,z.pos[2]);d=z.id==='mgmt'?66:story?56:50;}
-  const p1=t1.clone().add(V(z?-.12:0,.6,.8).multiplyScalar(d));
+  let t1=V(0,2.5,0),d=60/(Math.tan(19*Math.PI/180)*cam.aspect);if(z){t1=V(z.pos[0]+(story?13:9),z.id==='mgmt'?6:2,z.pos[2]);d=z.id==='mgmt'?66:['slit','lev'].includes(z.id)?40:46;}
+  const p1=t1.clone().add(z?V(-.12,.6,.8).multiplyScalar(d):V(0,.5,.866).multiplyScalar(d));up=z||id||story?0:1;
   /* 전체에서는 뒤에서 돕는 두 건물을 빼고, 이야기에서는 그 공정만 보임 */
-  ZONES.forEach(o=>{const on=o===z||!story&&!['mgmt','data'].includes(o.id);o.g.visible=o.pad.visible=o.edge.visible=on;});arrows.forEach(a=>{a.visible=!story;});
+  ZONES.forEach(o=>{const on=o===z||!story&&!['mgmt','data'].includes(o.id);o.g.visible=on;});
   move={t0:performance.now(),p0:cam.position.clone(),v0:ctl.target.clone(),p1,t1};if(still){cam.position.copy(p1);ctl.target.copy(t1);move=null;}},
  dim(){ZONES.forEach(z=>{z.pad.material.opacity=z.has?.09:.02;z.edge.material.opacity=z.has?.7:.12;});}};
 ctl.addEventListener('start',()=>{move=null;});
@@ -555,15 +580,11 @@ function draw(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1
   G.ship.tr.position.x=Math.sin(t*.25)*1.2;
   G.data.leds.forEach((l,i)=>{l.visible=Math.sin(t*6+i*1.7)>-.4;});G.data.cloud.position.y=10+Math.sin(t)*.3;
   spots.forEach((s,i)=>s.scale.setScalar(1.15+.25*Math.sin(t*3+i)));
-  arrows.forEach(a=>{a.material.opacity=.35+.6*Math.max(0,Math.cos(t*1.8-a.n*.9))**3;});
   R.render(scene,cam);
-  /* 이름표: 전체에서는 1·2·5·6을 한 줄에 맞추고, 슬리터는 위, 레벨링은 아래 */
-  const W=innerWidth,H=innerHeight,zoom=document.body.classList.contains('zoom'),at=[];
-  ZONES.forEach(z=>{const e=z.pinEl,on=zoom?e.classList.contains('sel'):!['mgmt','data'].includes(z.id);e.style.display=on?'':'none';if(!on)return;
-   if(z.id==='lev')z.anchor.set(1,zoom?8:0,zoom?10:17);v3.copy(z.anchor).project(cam);at.push([z,e,(v3.x+1)/2*W,(1-v3.y)/2*H,e.offsetHeight]);});
-  const row=Math.min(...at.filter(a=>!['slit','lev'].includes(a[0].id)).map(a=>a[3]));
-  at.forEach(([z,e,x,y,h])=>{const line=!zoom&&!['slit','lev'].includes(z.id);if(line){e.lastChild.style.height=Math.max(20,y-row+20)+'px';}else e.lastChild.style.height='';
-   e.style.left=x+'px';e.style.top=(z.id==='lev'&&!zoom?Math.min(y,H-104-h):Math.max(y,h+96))+'px';});}
+  /* 첫 화면에서는 여섯 공정이 칸 사이 빈 자리에 오도록 화면을 위아래로 옮김 */
+  const W=innerWidth,H=innerHeight,gp=document.querySelector('.gap');lift+=(up-lift)*(still?1:Math.min(1,dt*4));
+  if(gp&&lift>.001&&gp.offsetHeight){const b=gp.getBoundingClientRect();cam.setViewOffset(W,H,0,(H/2-(b.top+b.height*.56))*lift,W,H);}else if(cam.view&&cam.view.enabled)cam.clearViewOffset();
+  ZONES.forEach(z=>{const e=z.pinEl,on=e.classList.contains('sel');e.style.display=on?'':'none';if(!on)return;v3.copy(z.anchor).project(cam);e.style.left=(v3.x+1)/2*W+'px';e.style.top=Math.max((1-v3.y)/2*H,e.offsetHeight+96)+'px';});}
 const loop=now=>{if(!covered())draw(now);requestAnimationFrame(loop);};
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const s=document.querySelector('#flow .st.on');MAP.fly(s?s.dataset.z:'');});
 document.body.classList.remove('nogl');MAP.dim();const s0=document.querySelector('#flow .st.on');cam.position.set(-10,80,110);MAP.fly(s0?s0.dataset.z:'');
