@@ -304,6 +304,47 @@ def register(app, ctx):
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
+    res_path, res_lock = ctx["data"] / "coil_result.json", threading.Lock()
+
+    def res_all():
+        try:
+            return json.loads(res_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+
+    @app.get("/api/lv/result")
+    def lv_result(date: str = None):
+        """현장 결과(좋음·나쁨) — 그날 코일별. 개발 PC 파일(coil_result.json)에만 있음 (2026-12-24)."""
+        with res_lock:
+            try:
+                return j({"rows": res_all().get(ctx["safe_day"](date), {})})
+            except (OSError, ValueError) as e:
+                return j({"error": str(e)[:160]}, 503)
+
+    @app.post("/api/lv/result")
+    async def lv_result_save(request: Request):
+        """{date, coil, v}: v = good | bad | null(지움)."""
+        try:
+            b = await request.json()
+            day, coil, v = ctx["safe_day"](b.get("date")), str(b.get("coil") or "")[:40], b.get("v")
+        except (ValueError, AttributeError):
+            return j({"error": "bad json"}, 400)
+        if not coil or v not in ("good", "bad", None):
+            return j({"error": "value"}, 400)
+        with res_lock:
+            try:
+                d = res_all()              # 파일을 못 읽으면 덮어쓰지 않음
+                if v:
+                    d.setdefault(day, {})[coil] = {"v": v, "at": C["now_kst"]().strftime("%Y-%m-%d %H:%M:%S")}
+                else:
+                    d.get(day, {}).pop(coil, None)
+                tmp = res_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+                tmp.replace(res_path)
+            except (OSError, ValueError) as e:
+                return j({"error": str(e)[:160]}, 503)
+        return j({"ok": True})
+
     @app.get("/api/lv/flat")
     def lv_flat(request: Request, date: str = None):
         """평탄도 장비(한줌) 측정 기록 — 그날. 오늘 20초, 지난 날 1시간 캐시."""
