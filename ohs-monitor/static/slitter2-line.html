@@ -208,7 +208,7 @@ body.m #jw{inset:0;max-height:none;border-radius:0;padding:10px}body.m #jw .bd{d
 /* 공정만 보기(평소) ↔ 작업 내용 보기 (사용자 12/25: 글자가 많아 지금 작업이 안 보임) */
 #bsim{all:unset;pointer-events:auto;cursor:pointer;font-size:20px;font-weight:900;padding:10px 18px;border-radius:12px;background:#2563eb;color:#fff;white-space:nowrap;border:1px solid #93c5fd}#bsim:hover{background:#1d4ed8}#bsim:focus-visible{outline:3px solid #fff}
 #sim{display:none}
-body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #strip,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
+body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,body.sim h1 small,body.sim.past #state,body.sim #blive.on,body.sim #bspd,body.sim #bplay:not(.on){display:none}
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
@@ -228,6 +228,11 @@ body.sim .eq.nos{display:none!important}
 @media (max-width:1480px){#sim .j .c{font-size:30px}#sim .j .r{font-size:25px}#sim .x{font-size:20px}#sim .p{font-size:34px}}
 body.m #sim .j .c{font-size:26px;white-space:normal}body.m #sim .j .r{font-size:21px}body.m #sim .j .lv{font-size:16px}body.m #sim .st{font-size:21px}body.m #sim .x{font-size:18px;white-space:normal}body.m #sim .p{font-size:28px}
 @media (max-width:2100px){body:not(.m) #top h1 small{display:none}}
+/* 공정만 보기: 맨 아래 작업 속도 흐름, 그 위에 지금 작업 (사용자 12/25) */
+body.sim:not(.m) #strip{bottom:16px;height:170px}body.sim:not(.m) #sim{bottom:196px;padding:10px 24px 14px}
+@media (max-height:800px){body.sim:not(.m) #strip{height:140px}body.sim:not(.m) #sim{bottom:166px}}
+body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 12px;font-size:13px}body.m #sim .o{font-size:17px}
+*{scrollbar-width:thin;scrollbar-color:#475569 transparent}
 </style>
 </head>
 <body>
@@ -896,24 +901,28 @@ function drawStrip(){
   const HH=30*60e3;let a=Math.floor((f-10*60e3)/HH)*HH,b=Math.ceil((Math.max(l,LIVE?endT:l)+10*60e3)/HH)*HH;if(b-a<2*3600e3)b=a+2*3600e3;
   const PL=62,PR=12,PT=24,PB=24,pw=W-PL-PR,ph=H-PT-PB;const X=t=>PL+(t-a)/(b-a)*pw;Object.assign(SPAN,{a,b,pl:PL,pr:PR});
   let mx=0;for(const r of ROWS)if(r.lsv>mx)mx=r.lsv;const vmax=Math.max(100,Math.ceil(mx/50)*50);const Y=v=>PT+ph*(1-Math.max(0,Math.min(1,v/vmax)));
-  g.font='700 13px Pretendard,sans-serif';g.textBaseline='middle';
+  g.textBaseline='middle';
+  /* 지금 보는 시각 말풍선 자리(코일 번호 줄) — 겹치는 코일 번호는 이때만 뺌 */
+  let tip=null;if(T&&T>=a&&T<=b){const i=rowAt(T),v=i>=0?ROWS[i].lsv:null,tx=hms(T)+'  '+(v==null?'-':fmt(v))+' m/min';g.font='900 14px Pretendard,sans-serif';const w=g.measureText(tx).width+16,x=X(T);tip={x,tx,w,l:Math.min(W-PR-w,Math.max(PL,x-w/2))};}
+  const tags=[],tag=(t,x,y,c)=>tags.push([t,x,y,c]);
+  g.font='700 13px Pretendard,sans-serif';
   /* 눈금(속도) */
   for(let v=0;v<=vmax;v+=50){const y=Y(v);g.strokeStyle=v?'rgba(148,163,184,.16)':'rgba(148,163,184,.4)';g.lineWidth=1;g.beginPath();g.moveTo(PL,y);g.lineTo(W-PR,y);g.stroke();g.fillStyle='#94a3b8';g.textAlign='right';g.fillText(String(v),PL-8,y);}
   g.save();g.translate(14,PT+ph/2);g.rotate(-Math.PI/2);g.textAlign='center';g.fillStyle='#64748b';g.font='700 12px Pretendard,sans-serif';g.fillText('m/min',0,0);g.restore();
   /* 코일 구간 + 교체 시간 */
   COILS.forEach((c,i)=>{const x0=X(c.a),x1=X(c.b);g.fillStyle=i%2?'rgba(56,189,248,.05)':'rgba(56,189,248,.09)';g.fillRect(x0,PT,Math.max(1,x1-x0),ph);
     g.strokeStyle='rgba(148,163,184,.35)';g.beginPath();g.moveTo(x0,PT);g.lineTo(x0,PT+ph);g.stroke();
-    const m=META[c.c]||{};const t=(i+1)+' '+shortCo(m.company||'');g.fillStyle='#cbd5e1';g.font='800 13px Pretendard,sans-serif';g.textAlign='left';if(x1-x0>40)g.fillText(x1-x0>110?t:String(i+1),x0+4,PT-11);
+    const m=META[c.c]||{};const t=(i+1)+' '+shortCo(m.company||'');g.fillStyle='#cbd5e1';g.font='800 13px Pretendard,sans-serif';g.textAlign='left';if(x1-x0>40){const q=x1-x0>110?t:String(i+1);if(!tip||x0+4>tip.l+tip.w+4||x0+4+g.measureText(q).width<tip.l-4)g.fillText(q,x0+4,PT-11);}
     const nx=COILS[i+1];if(nx&&nx.a>c.b){const gx0=X(c.b),gx1=X(nx.a);g.fillStyle='rgba(148,163,184,.22)';g.fillRect(gx0,PT,gx1-gx0,ph);const mn=Math.round((nx.a-c.b)/60e3);
-      if(gx1-gx0>52){g.fillStyle='#cbd5e1';g.textAlign='center';g.font='800 13px Pretendard,sans-serif';g.fillText('교체 '+mn+'분',(gx0+gx1)/2,PT+ph*.55);}}});
+      if(gx1-gx0>58)tag('교체 '+mn+'분',(gx0+gx1)/2,PT+ph*.55,'#cbd5e1');}});
   /* 작업 중 정지·감속 */
   for(const c of COILS){const rs=[];for(const r of ROWS){if(r.ts<c.a)continue;if(r.ts>c.b)break;rs.push(r);}
     const run=rs.filter(r=>r.lsv>30).map(r=>r.lsv).sort((p,q)=>p-q);const med=run.length?run[Math.floor(run.length/2)]:0;
     const spans=(test,minMs)=>{const out=[];let s0=null,pv=null;for(const r of rs){const ok=test(r);if(ok&&s0==null)s0=r.ts;if(!ok&&s0!=null){if(pv-s0>=minMs)out.push([s0,pv]);s0=null;}pv=r.ts;}if(s0!=null&&pv-s0>=minMs)out.push([s0,pv]);return out;};
     for(const [p,q] of spans(r=>!(r.lsv>0),90e3)){const x0=X(p),x1=X(q);g.fillStyle='rgba(248,113,113,.28)';g.fillRect(x0,PT,Math.max(2,x1-x0),ph);
-      const mn=Math.round((q-p)/60e3);if(mn>=2&&x1-x0>44){g.fillStyle='#fca5a5';g.textAlign='center';g.font='900 13px Pretendard,sans-serif';g.fillText('정지 '+mn+'분',(x0+x1)/2,PT+ph*.3);}}
+      const mn=Math.round((q-p)/60e3);if(mn>=2&&x1-x0>44)tag('정지 '+mn+'분',(x0+x1)/2,PT+ph*.3,'#fca5a5');}
     if(med>0)for(const [p,q] of spans(r=>r.lsv>0&&r.lsv<med*.7,60e3)){const x0=X(p),x1=X(q);g.fillStyle='rgba(251,191,36,.30)';g.fillRect(x0,PT,Math.max(2,x1-x0),ph);
-      if(x1-x0>44){g.fillStyle='#fcd34d';g.textAlign='center';g.font='900 13px Pretendard,sans-serif';g.fillText('감속',(x0+x1)/2,PT+ph*.42);}}}
+      if(x1-x0>44)tag('감속',(x0+x1)/2,PT+ph*.42,'#fcd34d');}}
   /* 속도: 화면 1칸마다 최대값으로 채운 면 + 선 */
   const col=new Map();let pr=null;const segs=[];let cur=[];
   for(const r of ROWS){if(r.lsv==null)continue;if(pr&&r.ts-pr.ts>90e3){if(cur.length)segs.push(cur);cur=[];}const px=Math.round(X(r.ts));const lp=cur[cur.length-1];if(lp&&lp[0]===px){if(r.lsv>lp[1])lp[1]=r.lsv;}else cur.push([px,r.lsv]);pr=r;}
@@ -924,12 +933,13 @@ function drawStrip(){
   /* AI 불량 의심 */
   if(EXTRA.det){g.fillStyle='#f87171';for(const d of EXTRA.det){if(d.ts<a||d.ts>b)continue;g.fillRect(X(d.ts)-1,PT+ph-12,2.5,12);}}
   /* 시간 눈금 */
-  const step=(b-a)>6*3600e3?3600e3:HH;g.fillStyle='#94a3b8';g.font='700 13px Pretendard,sans-serif';g.textAlign='center';
-  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);g.fillText(hm(t),x,H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
+  let step=(b-a)>6*3600e3?3600e3:HH;while(step/(b-a)*pw<50)step*=2;g.fillStyle='#94a3b8';g.font='700 13px Pretendard,sans-serif';g.textAlign='center';
+  for(let t=Math.ceil(a/step)*step;t<=b;t+=step){const x=X(t);g.fillText(hm(t),Math.min(x,W-20),H-9);g.strokeStyle='rgba(148,163,184,.12)';g.beginPath();g.moveTo(x,PT);g.lineTo(x,PT+ph);g.stroke();}
   /* 지금 보는 시각 */
-  if(T&&T>=a&&T<=b){const x=X(T);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(x,PT-4);g.lineTo(x,PT+ph);g.stroke();
-    const i=rowAt(T),v=i>=0?ROWS[i].lsv:null;const tx=hms(T)+'  '+(v==null?'-':fmt(v))+' m/min';g.font='900 14px Pretendard,sans-serif';const tw=g.measureText(tx).width+16;
-    const bx=Math.min(W-PR-tw,Math.max(PL,x-tw/2));g.fillStyle='#f8fafc';g.beginPath();g.roundRect(bx,PT+2,tw,22,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.fillText(tx,bx+8,PT+13);}
+  if(tip){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(tip.x,PT-2);g.lineTo(tip.x,PT+ph);g.stroke();
+    g.fillStyle='#f8fafc';g.beginPath();g.roundRect(tip.l,0,tip.w,21,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.font='900 14px Pretendard,sans-serif';g.fillText(tip.tx,tip.l+8,11);}
+  /* 정지·교체 글자는 맨 위에 */
+  g.font='900 13px Pretendard,sans-serif';g.textAlign='center';g.lineJoin='round';for(const [t,x,y,c] of tags){g.strokeStyle='rgba(11,17,30,.85)';g.lineWidth=4;g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y);}
 }
 const SPAN={a:0,b:0,pl:0,pr:0};
 $('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.a+fx*(SPAN.b-SPAN.a);goReplay();T=t;paint();});
