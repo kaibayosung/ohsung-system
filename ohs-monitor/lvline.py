@@ -435,6 +435,8 @@ def register(app, ctx):
                 print("[surfrec]", str(e)[:160], flush=True)
         return dict(base, rows=rows, pend=pend)
 
+    C["surf_day"] = surf_day       # AI 헬퍼(aihelper.py)도 같은 결과를 씀
+
     def surf_counts():
         def f():
             frm = (ctx["now_kst"]() - dt.timedelta(days=45)).strftime("%Y-%m-%d")

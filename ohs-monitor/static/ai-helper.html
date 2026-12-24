@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Leveler AI Helper</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light;--navy:#1a3a6b;--ink:#17233b;--sec:#46536b;--red:#c42a18;--amb:#ffb52e;--gray:#5a6679;--ok:#12733d;--bg:#e6ebf4;--line:#d3dae6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 18px/1.3 Pretendard,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;text-align:center}
+button:focus-visible{outline:4px solid #ffb52e;outline-offset:2px}
+h1,h2,p,ol{margin:0}
+#s{min-height:100dvh;display:flex;flex-direction:column;gap:10px;padding:10px 12px}
+/* job list */
+#s>h1{font-size:clamp(32px,4.2vw,52px);font-weight:900;line-height:1.1;letter-spacing:-.02em;padding:4px 6px}
+.jobs{display:grid;gap:12px}
+.jobs button{background:#fff;border-radius:14px;padding:16px 22px;text-align:left;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1.5fr) auto;gap:6px 20px;align-items:center;min-height:104px;font-size:24px;font-weight:800}
+.jobs strong{font-size:clamp(28px,3vw,40px);font-weight:900;line-height:1.1}
+.tag{border-radius:8px;padding:4px 14px;font-size:20px;font-weight:900;background:#e8ecf3;color:var(--sec);white-space:nowrap}.tag.go{background:#dff3e7;color:var(--ok)}
+/* coil */
+.head{background:var(--navy);color:#fff;border-radius:14px;padding:9px 10px 9px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;font-size:clamp(19px,1.9vw,24px);font-weight:700}
+.head strong{font-size:clamp(28px,3.3vw,42px);font-weight:900;line-height:1.1;letter-spacing:-.01em}
+.head button{margin-left:auto;min-height:56px;padding:0 24px;border-radius:10px;background:#fff;color:var(--navy);font-size:22px;font-weight:900}
+.head.stop{background:var(--gray)}.head.none{background:var(--red)}.head.none button{color:var(--red)}
+/* boxes: tap one, the open one shows the count */
+.bxs{display:flex;flex-wrap:wrap;gap:10px;min-height:122px}
+.bxs button{flex:1 1 130px;border-radius:14px;background:#fff;font-size:20px;color:var(--sec);padding:8px 10px;box-shadow:inset 0 0 0 3px #b9c5d9}
+.bxs strong{display:block;font-size:clamp(28px,3vw,40px);font-weight:900;color:var(--ink);line-height:1.15}
+.bxs .dn{background:#dde3ee;box-shadow:none}
+.bxs .on{flex:3 1 480px;background:var(--navy);color:#fff;box-shadow:none;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 24px;padding:8px 26px}
+.bxs .on strong{color:#fff}.bxs .on span{text-align:right;font-size:clamp(24px,2.6vw,34px);font-weight:800;white-space:nowrap}
+.bxs .on span b{font-size:clamp(64px,7.4vw,96px);font-weight:900;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bxs .on i{grid-column:1/-1;height:12px;border-radius:6px;background:#48669a;overflow:hidden}.bxs .on i u{display:block;height:100%;background:#fff}
+.bxs p{flex:1;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 5px var(--red);color:var(--red);display:flex;align-items:center;justify-content:center;gap:16px;font-size:clamp(24px,2.8vw,36px);font-weight:900}.bxs p b{font-size:clamp(64px,7.4vw,96px);line-height:1}
+/* machine */
+.mc{background:#fff;border-radius:14px;flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden}
+.mc svg.m{flex:1 1 0;min-height:150px;width:100%;display:block}
+.st{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.st div{padding:6px 6px 10px;text-align:center;font-size:17px;color:var(--sec);border-left:1px solid var(--line)}.st div:first-child{border:0}
+.st b{display:block;color:var(--ink);font-size:18px;font-weight:800}
+.st strong{display:block;font-size:clamp(20px,1.95vw,25px);font-weight:900;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.st .g strong{color:var(--ok)}
+.st .bad{background:var(--red);border-color:var(--red)}.st .bad,.st .bad *{color:#fff}.st .warn{background:var(--amb);border-color:var(--amb)}.st .warn,.st .warn *{color:#2b1a00}
+/* problems: one row each */
+.pr{display:grid;gap:8px}
+.pr>div{border-radius:14px;padding:9px 18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:4px 24px;align-items:center;min-height:72px;background:#dff3e7;color:var(--ok)}
+.pr h2{font-size:clamp(23px,2.4vw,31px);font-weight:900;line-height:1.12}
+.pr p,.pr ol{font-size:clamp(19px,1.65vw,21px);font-weight:700}.pr ol{padding-left:26px}
+.pr .bad{background:var(--red);color:#fff}.pr .warn{background:var(--amb);color:#2b1a00}.pr .q{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 4px var(--navy)}
+.pr .bt{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.pr button{min-height:58px;padding:0 22px;border-radius:12px;background:#fff;color:var(--ink);font-size:22px;font-weight:900}
+.pr button+button{background:transparent;color:inherit;box-shadow:inset 0 0 0 3px currentColor}.pr .q button:first-child{background:var(--navy);color:#fff}
+.act{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.act button{min-height:66px;border-radius:14px;font-size:clamp(24px,2.5vw,32px);font-weight:900;background:var(--navy);color:#fff}
+.act .lite{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 3px var(--navy)}
+@media(max-width:820px){.jobs button{grid-template-columns:1fr}.jobs .tag{justify-self:start}.pr{order:2}.mc{order:3}.act{order:4}.bxs p{padding:10px 18px;justify-content:flex-start}.bxs .on span{font-size:20px}.bxs .on{gap:0 10px;padding:8px 18px}.head button{min-height:44px;padding:0 16px;font-size:19px}.pr>div{grid-template-columns:1fr}.pr .bt{justify-content:flex-start}
+ .bxs{flex-wrap:wrap}.bxs .on{flex:1 0 100%;order:-1}.bxs button{min-height:84px}
+ .mc svg.m{flex:none;min-height:0;aspect-ratio:1260/232}.st{grid-template-columns:1fr}.st div{display:grid;grid-template-columns:1.2fr 1fr;grid-template-areas:"n v" "s v";text-align:left;padding:8px 16px;border:0;border-top:1px solid var(--line)}.st b{grid-area:n}.st strong{grid-area:v;align-self:center;text-align:right}.st span{grid-area:s}}
+.pr>div:has(.bt){grid-template-columns:minmax(0,1fr) auto}.pr .q:has(.bt){grid-template-columns:minmax(0,1fr) auto}
+.jobs button{grid-template-columns:minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,1.5fr) 170px}.jobs .tag{justify-self:end}
+@media(max-width:820px){.pr>div:has(.bt),.pr .q:has(.bt),.jobs button{grid-template-columns:minmax(0,1fr)}.jobs .tag{justify-self:start}.pr .bt p{flex:1 0 100%}}
+#s>h1 small{display:block;font-size:20px;font-weight:700;color:var(--sec);letter-spacing:0}
+.jobs button[data-st=run]{box-shadow:inset 0 0 0 5px var(--navy)}.jobs button[data-st=done]{min-height:76px;background:#dde3ee;color:var(--sec)}.tag.run{background:var(--navy);color:#fff}
+.head span.w{color:#ffd98a}.pr .bt a{align-self:center;color:inherit;font-size:20px;font-weight:800;min-height:44px;display:flex;align-items:center}
+.pr .busy{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 4px var(--amb)}
+.wait{margin:auto;font-size:30px;font-weight:900;color:var(--sec)}
+button:disabled{opacity:.45;cursor:default}
+.ph{position:fixed;inset:0;background:#0b1322ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;border:0;width:100%;height:100%;max-width:none;max-height:none}
+.ph:not([open]){display:none}.ph img{max-width:100%;max-height:calc(100dvh - 110px);object-fit:contain}.ph button{min-height:60px;padding:0 40px;border-radius:12px;background:#fff;font-size:24px;font-weight:900}
+</style></head><body>
+<!-- 레벨러 AI 헬퍼(2026-12-24) — 서버는 aihelper.py. 화면 글자는 영어(사용자 요청). 판단은 서버, 여기는 보여 주기와 누르기만. -->
+<main id="s"><p class="wait">Loading</p></main>
+<dialog class="ph" id="ph"><img alt=""><button>Close</button></dialog>
+<script>{
+const $=i=>document.getElementById(i),nf=n=>Number(n).toLocaleString('en-US'),hm=t=>t?t.slice(11,16):'';
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let S=null,view='auto',sel=null,conf=null,sent=null,hideJob=null,lost=0,said=new Set(),last='';
+const btn=(a,x,c='')=>`<button data-a="${a}" class="${c}">${x}</button>`;
+/* line order: uncoiler, leveler, loop, cutter, conveyor with surface camera then laser, stacker */
+function machine(C,part){
+ const col=(k,base='#8496b3')=>C[k]==='bad'?'#c42a18':C[k]==='warn'?'#d98a00':base,ids=['ten','cam','lev','cut','surf','flat','stk'],
+  cam=x=>part===x?'#c42a18':'#8496b3',R=(x,y)=>`<circle cx="${x}" cy="${y}" r="13" fill="#e9eef6" stroke="${col('lev')}" stroke-width="6"/>`,S='#17233b';
+ return `<svg class="m" viewBox="0 0 1260 232" preserveAspectRatio="none" role="img" aria-label="Leveling line from uncoiler to stacker">
+ ${ids.map((k,i)=>C[k]?`<rect x="${i*180}" y="-300" width="180" height="532" fill="${C[k]==='bad'?'#fbdcd7':'#ffedc7'}"/>`:'').join('')}
+ <path d="M0 220H1260" stroke="#c3cddd" stroke-width="4"/>
+ <path d="M34 220L62 112L90 220Z" fill="#b4c0d4"/><circle cx="64" cy="100" r="56" fill="${col('ten')}"/><g fill="none" stroke="#fff" stroke-width="3" opacity=".75"><circle cx="64" cy="100" r="47"/><circle cx="64" cy="100" r="38"/><circle cx="64" cy="100" r="29"/></g><circle cx="64" cy="100" r="19" fill="#fff"/><circle cx="64" cy="100" r="8" fill="${S}"/>
+ <path d="M66 44L380 92H525Q560 92 565 125T590 158T612 125T640 92" fill="none" stroke="${S}" stroke-width="6"/>
+ <g transform="translate(-63 0)"><rect x="188" y="112" width="52" height="108" rx="5" fill="${col('ten')}"/><rect x="195" y="122" width="38" height="28" rx="3" fill="#10192b"/><path d="M201 136H227" stroke="#8ff0b4" stroke-width="6"/><circle cx="204" cy="170" r="5" fill="#fff"/><circle cx="224" cy="170" r="5" fill="#fff"/></g><g transform="translate(-34 0)">
+ <path d="M262 135L205 124V150Z" fill="${cam('phone')}" opacity=".35"/><path d="M272 160V196M272 190L256 220M272 190L288 220" stroke="${cam('phone')}" stroke-width="5" fill="none"/><rect x="261" y="112" width="22" height="50" rx="5" fill="${cam('phone')}"/><circle cx="266" cy="135" r="4" fill="#fff"/>
+ <rect x="300" y="140" width="52" height="38" rx="4" fill="${cam('pc')}"/><rect x="305" y="145" width="42" height="28" fill="#10192b"/><path d="M326 178V192M294 194H358M300 194V220M352 194V220" stroke="${cam('pc')}" stroke-width="5"/>
+ ${part?`<path d="${part==='pc'?'M314 148L338 170M338 148L314 170':'M258 122L286 152M286 122L258 152'}" stroke="${part==='pc'?'#ff8a7a':'#fff'}" stroke-width="6"/>`:''}</g>
+ <rect x="384" y="36" width="132" height="30" rx="5" fill="${col('lev')}"/><rect x="384" y="118" width="132" height="102" rx="5" fill="${col('lev')}"/>${[420,450,480].map(x=>R(x,76)).join('')}${[405,435,465,495].map(x=>R(x,108)).join('')}
+ <path d="M640 92H672" stroke="${S}" stroke-width="6"/><rect x="636" y="28" width="16" height="192" fill="${col('cut')}"/><rect x="700" y="28" width="16" height="192" fill="${col('cut')}"/><rect x="628" y="22" width="96" height="24" rx="4" fill="${col('cut')}"/><path d="M656 46H696V70L656 84Z" fill="${S}"/><rect x="654" y="102" width="44" height="26" fill="${col('cut')}"/>
+ <rect x="730" y="106" width="350" height="16" rx="8" fill="#7d8ca6"/>${[750,870,960,1060].map(x=>`<path d="M${x} 122V220" stroke="#b4c0d4" stroke-width="8"/>`).join('')}<path d="M736 98H880M900 98H1074" stroke="${S}" stroke-width="7"/>
+ <path d="M810 56L764 94H856Z" fill="${col('surf','#9fc3f0')}" opacity=".45"/><rect x="782" y="16" width="56" height="34" rx="6" fill="${col('surf')}"/><circle cx="810" cy="50" r="12" fill="${S}"/>
+ <path d="M990 54L936 94H1044Z" fill="${col('flat','#7fd6a0')}" opacity=".4"/><path d="M936 95H1044" stroke="${col('flat','#1f9d57')}" stroke-width="7"/><path d="M970 14H1010L1000 54H980Z" fill="${col('flat')}"/>
+ <path d="M1104 206H1236M1118 206V220M1222 206V220" stroke="#7d8ca6" stroke-width="10"/>${Array.from({length:9},(_,i)=>`<path d="M1110 ${195-i*10}H1230" stroke="${i%2?'#5f7393':'#8fa1bd'}" stroke-width="8"/>`).join('')}</svg>`}
+
+const jobOf=id=>S.jobs.find(x=>x.id===id),runKey=()=>S.run?[S.run.id,S.run.box]:null;
+const size=(j,len)=>`${j.th??'-'} × ${j.w?nf(j.w):'-'} × ${len?nf(len):'-'} mm`;
+const day=t=>t.slice(0,10)===S.now.slice(0,10)?'':`${+t.slice(5,7)}/${+t.slice(8,10)} `;
+/* what is wrong right now: [station, colour, value, small text, title, what to do, buttons] */
+function problems(r,box){
+ const T=S.ten,m=S.m,L=[],add=(at,c,v,s,t,d,b)=>L.push({at,c,v,s,t,d,b}),since=T.since?`Since ${day(T.since)}${hm(T.since)}`:'';
+ if(S.run&&!m.fresh)add('lev','warn','No data',m.at?`Since ${day(m.at)}${hm(m.at)}`:'','No data from the leveler','Check that the leveler power is on.');
+ if(T.cam==='phone')add('cam','bad','Stopped',since,'Tension camera stopped',['Check the phone power and Wi-Fi.','Open IP Webcam and start the server.']);
+ if(T.cam==='pc')add('cam','bad','PC stopped',since,'Tension PC stopped',['Check that the PC is on.','Run run_ocr_monitor.bat on the PC.']);
+ if(T.cam==='blind')add('cam','bad','Cannot read',since,'Camera cannot read the tension screen',['Check that the tension unit is on.','Point the phone at the tension screen.']);
+ if(T.cam==='paused')add('cam','warn','Turned off','','Tension reading is turned off','Turn it on in the tension reader.');
+ if(r){
+  if(T.diaOk===false)add('ten','bad',`${nf(T.dia)} mm`,`Should be about ${nf(T.want)}`,'Tension diameter is wrong',`Measure the coil. Start diameter should be about ${nf(T.want)} mm.${T.isW?` ${nf(T.dia)} is the coil width.`:''}`);
+  if(T.thkOk===false)add('ten','bad',`${T.thk} mm`,`Order ${T.thkWant}`,'Tension thickness is wrong',`Set the thickness to ${T.thkWant} mm.`);
+  if(m.fresh&&m.len&&box?.len&&Math.abs(m.len-box.len)>10)add('cut','bad',`${nf(Math.round(m.len))} mm`,`Order ${nf(box.len)}`,'Cut length is wrong',`Set the cut length to ${nf(box.len)} mm.`);
+  for(const [k,at,t] of [['surf','surf','Check the surface'],['flat','flat','Check the flatness']]){
+   const x=left(k);if(x.length<3)continue;
+   const sh=[...new Set(x.map(y=>y.k).filter(Boolean))].slice(-5);
+   add(at,'warn',`${x.length} suspects`,'Last 10 min',t,sh.length?`Look at sheet${sh.length>1?'s':''} ${sh.join(', ')}.`:'Look at the last sheets.',(k==='surf'?`<button data-a="photo">Photo</button>`:'')+btn('ng:'+k,'Defect')+btn('good:'+k,'No problem'));}
+  if(m.laser==='off')add('flat','warn','Not reading','','Flatness laser is not reading','Check the sheets by eye.');
+  if(!S.run.insp&&m.fresh&&(S.run.segAge>90||S.job?.part&&S.job.st==='fail')&&!busy())add('surf','warn','Off','','AI inspection is off','The box is started, but not recorded.',btn('again','Turn on'));
+ }
+ return L}
+const left=k=>(S[k]||[]).filter(x=>!said.has(k+x.i)),busy=()=>sent||S.job?.st==='busy';
+function rows(L){return L.map(x=>`<div class="${x.c}"><h2>${x.t}</h2>${x.b?`<div class="bt"><p style="margin:auto">${x.d}</p>${x.b}</div>`:Array.isArray(x.d)?`<ol>${x.d.map(y=>`<li>${y}</li>`).join('')}</ol>`:`<p>${x.d}</p>`}</div>`).join('')}
+const ask=(h,b,c='q')=>`<div class="${c}"><h2>${h}</h2><div class="bt">${b}</div></div>`;
+/* sending, or the last send that failed */
+function jobRow(){
+ const J=S.job;if(busy()){const k=sent||J;return `<div class="busy"><h2>${k.a==='complete'?`Finishing ${esc(k.coil)}`:`Starting ${esc(k.coil)} box ${k.box}`}</h2><p>Please wait. This can take up to a minute.</p></div>`}
+ if(J?.st!=='fail'||J.id===hideJob||J.part&&S.run)return '';
+ return ask(J.a==='complete'?`${esc(J.coil)} was not finished`:`${esc(J.coil)} box ${J.box} did not start`,btn('retry','Try again')+btn('hide','Close'),'bad')}
+function question(){
+ const a=S.ask;if(!a)return '';
+ const box=`${esc(a.coil)} box ${a.box}`;
+ if(a.k==='cont')return ask(`Continued ${box}${a.why==='lunch'?' after lunch':''}. Is it right?`,btn('yes','Yes')+btn('other','No, other coil'));
+ const old=day(a.at),t=old?`Same coil as ${old.trim()}?`:a.k==='lunch'?'Same coil after lunch?':'Same coil as before?';
+ return ask(`${t} ${box}, ${a.n} sheets so far.`,btn('yes','Yes')+btn('other','No, other coil'))}
+function confirmRow(){
+ const c=conf,r=S.run,rb=r?.boxes.find(x=>x.b===r.box),at=rb?`Box ${r.box} is at ${rb.n}${rb.plan?` of ${rb.plan}`:''}.`:'';
+ if(c.k==='finish')return ask(`Finish box ${r.box}? ${at}`,btn('conf','Finish')+btn('no','Not yet'));
+ if(c.k==='other')return ask(`Start ${esc(c.coil)} box ${c.box}? ${esc(r.coil)} is running and will be marked finished.`,btn('conf','Start')+btn('no','Cancel'));
+ if(c.k==='again')return ask(`Box ${c.box} is already done. Start it again?`,btn('conf',`Start box ${c.box}`)+btn('no','Cancel'));
+ return ask(`Start box ${c.box}? ${at}`,btn('conf',`Start box ${c.box}`)+btn('no',`Stay on box ${r.box}`))}
+function page(){
+ const a=!sel&&S.ask&&S.ask.k!=='cont'?S.ask:null,r=S.run&&(!sel||sel===S.run.id)?S.run:null;
+ const j=r||(sel?jobOf(sel):a?jobOf(a.id)||{...a,boxes:[]}:null),none=!r&&!sel&&(S.blank>=2||!j),b=r?.box,box=r?.boxes.find(x=>x.b===b),n=box?.n??0,m=S.m,T=S.ten,stop=r?.stop;
+ const len=box?.len??j?.len,L=problems(r,box),C={};
+ L.forEach(x=>{if(C[x.at]!=='bad')C[x.at]=x.c});
+ const dead=['phone','pc','blind','paused'].includes(T.cam),lastT=T.dia?`Last ${nf(T.dia)} mm`:'',watch=k=>!r?['-','']:S[k]===null?['Checking','']:left(k).length?[`${left(k).length} suspect${left(k).length>1?'s':''}`,'Last 10 min']:r.insp?['No suspects','Last 10 min',1]:['-',''];
+ const X={ten:['Tension',...(dead?['No reading',lastT]:T.dia&&!T.old?[`${nf(T.dia)} mm`,'Start diameter',T.diaOk&&T.thkOk!==false]:['No reading',lastT])],
+  cam:['Tension camera',...(T.cam==='ok'?['Reading','Phone and PC',1]:['-',''])],lev:['Leveler',...(m.fresh?[m.moving?String(m.spd??'-'):'Not moving',m.moving?'Speed':'']:['No data',''])],
+  cut:['Cutter',m.fresh&&m.len?`${nf(Math.round(m.len))} mm`:'-','Cut length',r&&m.fresh&&len&&m.len&&Math.abs(m.len-len)<=10],
+  surf:['Surface camera',...watch('surf')],flat:['Flatness laser',...watch('flat')],stk:['Stacker',r&&b?`Box ${b}`:none?'No coil':'-',r&&b?`${n} sheets`:'']};
+ const seen={};L.forEach(x=>{if(!seen[x.at]){seen[x.at]=1;X[x.at]=[X[x.at][0],x.v,x.s]}});
+ const pick=!r,part=T.cam==='phone'||T.cam==='blind'?'phone':T.cam==='pc'?'pc':'',J=jobRow(),q=conf?confirmRow():!sel?question():'';
+ const next=r?.boxes.find(x=>x.b!==b&&!x.done),full=box?.plan&&!box.est&&n>=box.plan;
+ let top=J+(J&&busy()?'':q);
+ if(none&&!q)top+=ask('Select the job and box now',btn('list','Select job'),'bad');
+ else if(pick&&!q&&!J&&sel)top+=`<div class="q"><h2>Tap a box to start</h2>${j.st==='done'?'<p>This job is already done.</p>':''}</div>`;
+ else if(r&&!b&&!q&&!J)top+='<div class="q"><h2>Tap a box to start</h2></div>';
+ if(r&&!q&&!J&&stop)top+=`<div class="q"><h2>Stopped. The coil ID is kept.</h2><p>It continues by itself when the line runs again, also tomorrow.</p></div>`;
+ else if(r&&!q&&!J&&full)top+=`<div class="q"><h2>Box ${b} has all ${box.plan} sheets</h2><p>${next?`Next is box ${next.b}.`:'This is the last box.'}</p></div>`;
+ return `<div class="head ${none?'none':stop||a?'stop':''}"><strong>${none?'No coil selected':esc(j.coil)}</strong>${none?'':`<span>${esc(j.cu)}</span><span>${size(j,len)}</span>${r?.memo?`<span class="w">${esc(r.memo)}</span>`:''}`}${btn('list','Job list')}</div>
+ <div class="bxs">${none?`<p>${S.blank?`<b>${S.blank}</b> sheet${S.blank>1?'s':''} cut without a coil ID`:'The machine has no coil ID'}</p>`:j.boxes.map(x=>r&&x.b===b?`<button class="on" data-b="${b}"><strong>Box ${b}</strong><span><b>${n}</b>${x.plan?` / ${x.est?'about ':''}${x.plan}`:''} sheets</span><i><u style="width:${x.plan?Math.min(100,n/x.plan*100):0}%"></u></i></button>`
+  :`<button data-b="${x.b}" class="${x.done?'dn':''}" ${busy()?'disabled':''}><strong>Box ${x.b}</strong>${x.done?'Done':x.n?`${x.n} of ${x.plan??'-'}`:x.plan?`${x.est?'About ':''}${x.plan} sheets`:'Start'}${x.len&&j.boxes.some(y=>y.len!==x.len)?`<br>${nf(x.len)} mm`:''}</button>`).join('')}</div>
+ <section class="mc">${machine(C,part)}<div class="st">${Object.entries(X).map(([k,x])=>`<div class="${C[k]||(x[3]?'g':'')}"><b>${x[0]}</b><strong>${x[1]}</strong><span>${x[2]}</span></div>`).join('')}</div></section>
+ <div class="pr" role="status">${top}${rows(L)}${!top&&!L.length?'<div><h2>No problems</h2></div>':''}</div>
+ ${r&&b&&!conf&&!busy()&&!S.ask?`<div class="act">${stop?btn('go','Continue'):''}${btn('finish',next?`Finish, go to box ${next.b}`:'Finish coil',stop?'lite':'')}${stop?'':btn('stop','Stop','lite')}</div>`:''}`}
+const RANK={run:0,wait:1,done:2};
+function list(){
+ const js=[...S.jobs].sort((x,y)=>RANK[x.st]-RANK[y.st]||x.id-y.id),cam=S.m.fresh?problems(null).filter(x=>x.at==='cam'):[];
+ return `<h1>Select a job</h1>${jobRow()||cam.length||S.blank>=2?`<div class="pr" role="status">${jobRow()}${S.blank>=2?`<div class="bad"><h2>${S.blank} sheets cut without a coil ID</h2><p>Select the job and box now.</p></div>`:''}${rows(cam)}</div>`:''}
+ <div class="jobs">${js.map(x=>{const d=x.boxes.filter(y=>y.done).length,st=S.ask&&S.ask.k!=='cont'&&x.id===S.ask.id?'wait':x.st;return `<button data-j="${x.id}" data-st="${st}"><strong>${esc(x.coil)}</strong><span>${esc(x.cu)}</span><span>${size(x,x.len)}</span><span class="tag ${st==='run'?'run':d?'go':''}">${st==='run'?'Running':st==='done'?'Done':`${d} of ${x.boxes.length} box${x.boxes.length>1?'es':''}`}</span></button>`}).join('')||'<p class="wait">No leveling jobs today</p>'}</div>`}
+function draw(){
+ if(!S?.ok)return;
+ if(sel&&!jobOf(sel))sel=null;
+ if(conf&&!['start','again'].includes(conf.k)&&!S.run)conf=null;
+ const auto=S.run||S.ask||S.blank>=2,l=view==='list'||!sel&&!auto;
+ const h=(lost>90?'<div class="pr"><div class="warn"><h2>Connection lost</h2><p>The numbers may be old. Trying again.</p></div></div>':'')+(l?list():page());
+ if(h===last)return;
+ last=h;$('s').innerHTML=h;fit()}
+/* extra height becomes sky, so the drawing is not stretched */
+function fit(){const m=document.querySelector('.m');if(!m)return;const H=1260*m.clientHeight/m.clientWidth;m.setAttribute('viewBox',H>232?`0 ${232-H} 1260 ${H}`:'0 0 1260 232')}
+
+addEventListener('resize',fit);
+/* server */
+let okAt=Date.now(),timer,wait=false;
+async function poll(){
+ clearTimeout(timer);
+ if(document.hidden)return;
+ if(!wait){wait=true;
+  try{const r=await fetch('api/ah/state',{cache:'no-store',signal:AbortSignal.timeout(15000)}),d=await r.json();
+   if(r.ok&&d.ok){S=d;if(!d.stale)okAt=Date.now()}}catch{}
+  wait=false}
+ lost=(Date.now()-okAt)/1000;draw();clearTimeout(timer);timer=setTimeout(poll,busy()?1500:3000)}
+async function post(u,b){try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-AH':'1'},body:JSON.stringify(b),signal:AbortSignal.timeout(40000)});return r.ok}catch{return false}}
+async function act(b,show){
+ conf=null;if(show){sent=show;view='auto';sel=null}
+ draw();
+ const ok=await post('api/ah/act',b);
+ await poll();sent=null;
+ if(!ok&&show&&S.job?.st!=='busy')S.job={id:'x'+Date.now(),st:'fail',...show};      /* not accepted: say so, nothing was sent */
+ last='';draw();return ok}
+const start=(j,box)=>act({a:'start',coil:j.coil,id:j.id,box,run:runKey()},{a:'start',coil:j.coil,oid:j.id,box});
+const finish=()=>{const r=S.run,nx=r.boxes.find(x=>x.b!==r.box&&!x.done);act({a:'finish',coil:r.coil,id:r.id,box:r.box,run:runKey()},nx?{a:'switch',coil:r.coil,oid:r.id,box:nx.b,from:r.box}:{a:'complete',coil:r.coil,oid:r.id,box:r.box})};
+const low=()=>{const r=S.run,x=r?.boxes.find(y=>y.b===r.box);return !!x&&(!x.plan||x.est||x.n<x.plan*.9)};
+function tapBox(k){
+ if(busy())return;
+ const r=S.run,j=sel?jobOf(sel):r||S.ask&&jobOf(S.ask.id),x=j?.boxes.find(y=>y.b===k);if(!x)return;
+ const c={id:j.id,coil:j.coil,box:k};
+ if(r&&r.id===j.id&&r.box===k)return;
+ if(r&&r.id!==j.id)conf={k:'other',...c};
+ else if(x.done)conf={k:'again',...c};
+ else if(r&&r.box&&low())conf={k:'start',...c};
+ else return start(j,k);
+ draw()}
+function verify(k,v){
+ const x=left(k),coil=S.run.coil;x.forEach(y=>said.add(k+y.i));draw();
+ x.forEach(async y=>{if(!await post('api/verify',k==='surf'?{coil,dbId:y.i,verdict:v,src:'surface'}:{coil,sheet:y.i,verdict:v,src:'ai-helper'})){said.delete(k+y.i);draw()}})}
+const A={list(){view='list';sel=null;conf=null;draw();scrollTo(0,0)},no(){conf=null;draw()},hide(){hideJob=S.job.id;draw()},
+ finish(){if(low()){conf={k:'finish'};draw()}else finish()},stop:()=>act({a:'stop'}),go:()=>act({a:'go'}),
+ conf(){const c=conf;c.k==='finish'?finish():start(c,c.box)},again:()=>start(S.run,S.run.box),
+ retry(){const J=S.job,o=jobOf(J.oid);hideJob=J.id;if(J.a==='complete')return S.run?finish():draw();if(o)start(o,J.box)},
+ yes(){const a=S.ask;a.k==='cont'?act({a:'seen',key:a.key}):start(a,a.box)},
+ async other(){const a=S.ask;await act({a:'seen',key:a.key,k:a.k,other:1});A.list()},
+ photo(){const x=left('surf').at(-1);if(!x)return;$('ph').querySelector('img').src='det/'+x.i;$('ph').showModal()}};
+$('s').addEventListener('click',e=>{const x=e.target.closest('button');if(!x||x.disabled)return;const d=x.dataset;
+ if(d.j){sel=+d.j;if(S.run?.id===sel)sel=null;view='auto';conf=null;draw();scrollTo(0,0)}
+ else if(d.b)tapBox(+d.b);
+ else{const [a,k]=d.a.split(':');a==='ng'?verify(k,'ng'):a==='good'?verify(k,'ok'):A[a]()}});
+$('ph').addEventListener('click',()=>$('ph').close());
+const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();poll()}});
+awake();poll();
+
+}</script></body></html>

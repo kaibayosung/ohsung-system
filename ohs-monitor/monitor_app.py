@@ -1849,3 +1849,12 @@ import fline as FL  # noqa: E402
 
 FL.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
                   "safe_day": _day, "next_day": _next_day, "static": STATIC})
+
+# 레벨러 AI 헬퍼 새 화면(2026-12-24 사용자: "새로운 UI를 개발 PC에 별도 URL로") — aihelper.py
+# 작업 목록 → 박스·장수·장비 그림·문제를 한 페이지에서. 누르기는 상용판(/leveler)과 같은 브리지로만 보냄.
+# /ai-helper, /api/ah/* 만 추가 — 기존 화면·API 변경 없음.
+import aihelper as AH  # noqa: E402
+
+AH.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j, "static": STATIC, "data": BASE / "data",
+                  "coil_rows": _coil_rows, "verified": _verified, "sensors": _sensors, "line_state": line_state,
+                  "phone": os.environ.get("OHS_TENSION_CAM", "http://100.98.52.80:8080/")})
