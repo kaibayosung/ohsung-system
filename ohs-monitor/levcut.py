@@ -549,7 +549,7 @@ def laser_pos(tr, tp, cam_mm, cut_t2=None, vc=None):
 EDGE_TRIM = 14   # px — 판 끝에서 선이 끝나는 자리(가장자리 몇 열은 선 끝 번짐·판 끝 단면)라 판정에 쓰지 않음(약 30mm)
 
 
-def _belt_split(P, kinds=None):
+def _belt_split(P, kinds=None, wd=None):
     """판 사이 빈 벨트 장면 골라내기. 12/23 확인: 레이저가 나이프 뒤 컨베이어 위라 잘린 판이 빠져나간 뒤 다음 판 앞 끝이
     올 때까지(한 주기 10초 중 약 3초) 레이저가 빈 파란 벨트를 비춤. 벨트는 판보다 넓고(712px vs 572px) 무늬 없이 고르게 보여
     선이 벨트 폭 끝까지 잡힘 → 이 장면을 판으로 넣으면 판 앞쪽에 벨트 모양(끝 꺼짐)이 들어가고, 판 폭 칸도 벨트 폭으로 잡힘.
@@ -576,11 +576,19 @@ def _belt_split(P, kinds=None):
         how = "er"
     else:
         belt = [w >= bw * 0.88 for w in ws]     # 예전 기록(er 없음): 판(벨트의 약 80%)과 벨트 사이 — 섞인 장면도 뺌
+    # 12/24: 선이 철판 폭보다 12cm 넘게 넓으면 철판일 수 없음 = 빈 벨트. 노출을 올린 뒤 벨트 장면만 읽힌 C-705(폭 1,040)에서
+    # 벨트 위 선(약 1,240mm)이 판 모양으로 들어가 '솟음'까지 표시되던 것
+    wmax = (wd + 120) / _env_f("OHS_LASER_MM_PX", 1.70) if wd and wd > 300 else None
+    over = [bool(wmax) and w > wmax for w in ws]
+    belt = [b or o for b, o in zip(belt, over)]
     frac = sum(belt) / len(belt)
     rest = [w for w, b in zip(ws, belt) if not b]
     # 12/23: er로 가를 때는 장면마다 직접 판단하므로 빈 벨트 비율 상한을 넓힘 — 라인이 오래 선 날(11:43~12:31 빈 벨트만)
     # 벨트 비율이 0.6을 넘어 나누기를 통째로 건너뛰어, 벨트 장면이 판에 섞이고 시각 맞춤도 사라졌던 것
     hi = 0.6 if how == "width" else 0.95
+    if frac > hi and sum(over) > len(over) * 0.5:      # 거의 다 폭으로 확인된 벨트 → 판으로 돌려보내지 않음
+        return ([p for p, b in zip(P, belt) if not b], [],
+                {"frac": round(frac, 2), "beltW": round(bw), "plateW": round(_med(rest)) if rest else 0, "gaps": 0, "by": "wide", "erPct": round(nk / len(P) * 100)})
     if not rest or not (0.05 <= frac <= hi) or (how == "width" and _med(rest) > bw * 0.9):
         return P, [], None
     gaps, cur = [], None
@@ -876,7 +884,7 @@ def _coil_calc(coil, day, live=False):
     sheets, boxes = sheets_of(tr, erp, live, cam_mm)
     Pall = C["prof"].between(tr["t0"] - 10, tr["t1"] + 10)
     kinds = C["prof"].kinds(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "kinds") else None
-    P, gaps, binfo = _belt_split(Pall, kinds) if cam_mm < 0 else (Pall, [], None)
+    P, gaps, binfo = _belt_split(Pall, kinds, (erp or {}).get("wd")) if cam_mm < 0 else (Pall, [], None)
     if binfo and str(binfo.get("by", "")) == "er":
         slopes = C["prof"].tilts(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "tilts") else {}
         P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
@@ -1398,6 +1406,9 @@ def media_of(res, i):
             # 녹화 시간 = 녹화 시작부터 흐른 실제 시간(12/10 판정 163건으로 확인: 기울기 1.0000, ±0.5초)
             out["video"] = {"seg": g["seg"], "file": f2.get("name"), "st": g["st"][11:19], "en": (g.get("en") or "")[11:19],
                             "t": max(0, int(ta - st - 3)), "dur": round(tb - ta + 6)}
+    if "video" not in out and db.q("SELECT segment_id seg FROM recording_segment "
+                                   f"WHERE started_at BETWEEN {lit(_ts(ta - 43200))} AND {lit(_ts(ta))} AND ended_at IS NULL LIMIT 1"):
+        out["recOpen"] = True        # 아직 녹화 중인 파일은 끝나야 열림(12/24 C-705)
     det = db.q("SELECT id,DATE_FORMAT(captured_at,'%H:%i:%s') t,metric m,score sc FROM detection_alert WHERE camera_id=2 AND captured_at BETWEEN "
                f"{lit(_ts(ta - 2))} AND {lit(_ts(tb + 2))} ORDER BY captured_at LIMIT 12")
     out["det"] = [{"id": r["id"], "t": r["t"], "m": r.get("m"), "sc": _num(r.get("sc"))} for r in det]

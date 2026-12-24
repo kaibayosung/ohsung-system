@@ -850,9 +850,9 @@ const fcLive=()=>LIVE&&DAY===todayK();
 function fcCoil(){const s=SNAP||snapshot(T);return s.cur||[...COILS].reverse().find(g=>g.a<=T)||null;}
 /* 판 1장 → 평탄도·인식 말. 줄 튐(step)은 측정 오류라 휨으로 안 봄 */
 function fcJudge(p){
-  const read=!p||!p.trust||p.max==null?'none':p.step?'step':p.edge?'edge':p.trust<2?'few':'ok';
-  const r={none:['거의 못 읽음','bad','레이저 선이 없음'],step:['선이 튐','bad','측정 오류 의심'],edge:['옆 끝 못 읽음','bad','양 옆 끝은 모름'],few:['듬성듬성','part','읽은 줄이 적음'],ok:['잘 읽음','ok','옆 끝까지 읽음']}[read];
-  const f=read==='none'||read==='step'?['확인 못 함','no','못 봄']:p.lv>=2?(Math.abs(p.max)>=1.5?['많이 휨','bend','많이 휨']:['살짝 휨','slight','살짝 휨']):read==='ok'?['괜찮음','ok','괜찮음']:['읽은 곳은 괜찮음','part',read==='edge'?'끝 모름':'듬성듬성'];
+  const read=!p||!p.trust||p.max==null?'none':p.step?'step':p.trust<2&&p.n<5&&p.cut>600*p.n?'thin':p.edge?'edge':p.trust<2?'few':'ok';   /* thin = 5줄 미만이고 줄 사이가 평균 60cm 넘음: 휨도 괜찮음도 말하지 않음 */
+  const r={none:['거의 못 읽음','bad','레이저 선이 없음'],step:['선이 튐','bad','측정 오류 의심'],edge:['옆 끝 못 읽음','bad','양 옆 끝은 모름'],thin:['거의 못 읽음','bad','읽은 줄이 너무 적음'],few:['듬성듬성','part','읽은 줄이 적음'],ok:['잘 읽음','ok','옆 끝까지 읽음']}[read];
+  const f=read==='none'||read==='step'||read==='thin'?['확인 못 함','no','못 봄']:p.lv>=2?(Math.abs(p.max)>=1.5?['많이 휨','bend','많이 휨']:['살짝 휨','slight','살짝 휨']):read==='ok'?['괜찮음','ok','괜찮음']:['읽은 곳은 괜찮음','part',read==='edge'?'끝 모름':'듬성듬성'];
   return {read,r,f};}
 /* 휜 것으로 나온 판(많이 휨 + 읽은 줄 10줄 이상) = 불량 의심. 평탄도 태블릿과 같은 기준. 사람이 자로 재서 괜찮다고 한 판은 빼고, 휘었다고 한 판은 넣음 */
 const fcBad=x=>{const v=(FC.ver[x.i]||{}).v;return v==='ng'||v!=='ok'&&fcJudge(x).f[1]==='bend'&&(x.trust===2||x.n>=10);};
@@ -931,7 +931,7 @@ function fcPaint(){if(!fcOn())return;const R=fcRows(),BD=R.filter(fcBad),p=FC.p=
   $('fct').textContent=c?co(m.company)+' · '+c.c+(p?' · 박스 '+(p.box??'-')+' · '+p.i+'장째 ('+fmt(p.cut)+'mm)'+(FC.sel==null&&p===R[R.length-1]&&fcLive()?' · 방금 지나간 판':''):''):'작업 코일 없음';
   $('fcn').style.display=FC.sel!=null?'':'none';
   if(p){const q=fcJudge(p),d=FC.d,s=d?fcSpot():null;
-    box('fcb1','① 평탄도',FCC[q.f[1]],q.f[0],q.f[1]==='bend'||q.f[1]==='slight'?(s?esc(s.side.replace(' 가장자리',' 옆이').replace(/가운데$/,'가운데가'))+' '+(s.v>0?'솟음':'꺼짐')+'<br>앞 끝에서 약 '+(s.f0!=null&&s.f1-s.f0>150?fcM(s.f0)+'~'+fcM(s.f1):fcM(s.at))+'m':'위치 확인 중'):q.f[1]==='no'?'읽은 것이 없거나<br>선이 튀어 판단 못 함':q.f[1]==='part'?'읽은 곳에서는<br>크게 휜 데 없음':'크게 휜 데 없음');
+    box('fcb1','① 평탄도',FCC[q.f[1]],q.f[0],q.f[1]==='bend'||q.f[1]==='slight'?(s?esc(s.side.replace(' 가장자리',' 옆이').replace(/가운데$/,'가운데가'))+' '+(s.v>0?'솟음':'꺼짐')+'<br>앞 끝에서 약 '+(s.f0!=null&&s.f1-s.f0>150?fcM(s.f0)+'~'+fcM(s.f1):fcM(s.at))+'m':'위치 확인 중'):q.read==='thin'?'읽은 줄이 너무 적어<br>판단하지 않음':q.f[1]==='no'?'읽은 것이 없거나<br>선이 튀어 판단 못 함':q.f[1]==='part'?'읽은 곳에서는<br>크게 휜 데 없음':'크게 휜 데 없음');
     const u=d?fcUnk(d):null,w=u&&d.wd?Math.round(d.edgeMiss&&d.edgeMiss.mm!=null?d.edgeMiss.mm/10:((d.pad||0)+(u.a+u.b)/2/(d.qN||64)*(d.wd-2*(d.pad||0)))/10):null;
     box('fcb2','② 레이저 인식',FCC[q.r[1]],q.r[0],(q.read==='edge'&&w>=2?'한쪽에 약 '+w+'cm는 높이 모름':q.r[2])+'<br>'+(p.cut/1000).toFixed(1)+'m에 '+(d?d.n:p.n)+'줄 읽음');}
   else{const w=FC.err?'자료를 못 받음':FC.loaded?'아직 지나간 판 없음':'불러오는 중';box('fcb1','① 평탄도',FCC.no,'-',w);box('fcb2','② 레이저 인식',FCC.no,'-',w);}
@@ -961,7 +961,7 @@ function fcDraw(){const cv=$('fcc'),dpr=Math.min(2,devicePixelRatio||1),CW=cv.cl
   const sc=Math.max(.02,Math.min((CW-60)/(x1-x0),(CH-70)/(y1-y0)))*FC.zoom,ox=CW/2-(x0+x1)/2*sc,oy=CH/2-(y0+y1)/2*sc,P=(x,y,z)=>{const q=pj(x,y,z);return [ox+q[0]*sc,oy+q[1]*sc,q[2]];};
   const M=Math.min(120,nb*2),Q=[],at=(f,j)=>{const a=Math.floor(f),t=f-a;return row(a)[j]*(1-t)+row(Math.min(nb-1,a+1))[j]*t;};
   /* 바닥 = 녹색 컨베이어 벨트, 철판 = 은색(높을수록 밝게), 휜 곳만 주황·빨강 — 상용 평탄도 화면들과 같은 색(12/24 사용자) */
-  const hue=h=>{const a=Math.abs(h);return a>=1.5?[225,60,40]:a>=1?[240,150,40]:h<-.6?[150,156,164]:h<-.3?[172,178,186]:h<.3?[196,201,207]:h<.6?[214,218,223]:[230,233,237];};
+  const thin=FC.p&&fcJudge(FC.p).read==='thin',hue=h=>{if(thin)return [196,201,207];const a=Math.abs(h);return a>=1.5?[225,60,40]:a>=1?[240,150,40]:h<-.6?[150,156,164]:h<-.3?[172,178,186]:h<.3?[196,201,207]:h<.6?[214,218,223]:[230,233,237];};
   {const z=-.07,poly=(q,col)=>{c.fillStyle=col;c.beginPath();q.forEach((p,n)=>n?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill();};poly([P(bx0,by0,z),P(bx1,by0,z),P(bx1,by1,z),P(bx0,by1,z)],'#2f9e4f');c.strokeStyle='#25863f';c.lineWidth=1.2;for(let x=Math.ceil(bx0/200)*200;x<bx1;x+=200){const p=P(x,by0,z),q=P(x,by1,z);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke();}
     const sh=(p,q,col)=>poly([p,q,[q[0],q[1]+9],[p[0],p[1]+9]],col);sh(P(bx0,by0,z),P(bx1,by0,z),'#1f7a3a');sh(P(bx1,by0,z),P(bx1,by1,z),'#196632');}
   for(let m=0;m<M;m++)for(let j=0;j<N-1;j++){const f0=m/M*(nb-1),f1=(m+1)/M*(nb-1),X0=L-m/M*L,X1=L-(m+1)/M*L,Y0=yj(j),Y1=yj(j+1),h=[at(f0,j),at(f0,j+1),at(f1,j+1),at(f1,j)],q=[P(X0,Y0,h[0]),P(X0,Y1,h[1]),P(X1,Y1,h[2]),P(X1,Y0,h[3])];
@@ -975,6 +975,7 @@ function fcDraw(){const cv=$('fcc'),dpr=Math.min(2,devicePixelRatio||1),CW=cv.cl
   c.strokeStyle='rgba(29,78,216,.9)';c.lineWidth=2;for(const k of lines){const w=unk.by[k]||[unk.a,unk.b];c.beginPath();let on=false;for(let j=w[0];j<N-w[1];j++){const p=P(L-k/(nb-1)*L,yj(j),R[k][j]);on?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]);on=true;}c.stroke();}
   const sd=d.sides||['작업자 쪽','카메라 쪽'],tx=(x,y,s,al)=>{const p=P(x,y,0);say(s,Math.max(40,Math.min(CW-40,p[0])),Math.max(20,Math.min(CH-12,p[1]+6)),'#e2e8f0',al);};
   tx(L+110,W/2,'앞 끝');tx(-110,W/2,'뒤 끝');tx(L*.82,by0-70,sd[0]);tx(L*.2,by1+60,sd[1]);
+  if(thin)say('읽은 줄이 너무 적어 휘었는지 판단하지 않습니다',CW/2,CH-18,'#fbbf24','center',19);
   const s=fcSpot();if(FC.p&&['bend','slight'].includes(fcJudge(FC.p).f[1])&&s){const g=s.reg,k0=g?g.k0:s.k-1,k1=g?g.k1:s.k+1,j=Math.max(unk.a+2,Math.min(N-unk.b-3,s.j)),a=P(L-k0/(nb-1)*L,yj(j),R[s.k]?s.v*.7:0),b=P(L-k1/(nb-1)*L,yj(j),s.v*.7),cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2,rx=Math.max(28,Math.hypot(a[0]-b[0],a[1]-b[1])/2+14);
     c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(cx,cy,rx,Math.max(18,Math.min(34,rx*.5)),Math.atan2(a[1]-b[1],a[0]-b[0]),0,7);c.stroke();
     const dn=cy<CH*.62,ty=dn?Math.min(CH-46,cy+95):cy-85,lx=Math.max(170,Math.min(CW-170,cx-70));c.beginPath();c.moveTo(cx-10,cy+(dn?26:-26));c.lineTo(lx+20,ty-(dn?20:-6));c.stroke();
@@ -987,7 +988,8 @@ function fcMeasure(src,w,h){const c=document.createElement('canvas');c.width=128
   const mid=col(640,8);let ym=30;for(let y=30;y<70;y++)if(mid[y]>mid[ym])ym=y;const med=a=>[...a].sort((p,q)=>p-q)[a.length>>1];
   const bg=x=>{const o=col(x,1);return med([...o.slice(Math.max(0,ym-34),ym-9),...o.slice(ym+9,ym+34)]);},con=x=>{const o=col(x,6),b=med([...o.slice(ym-22,ym-9),...o.slice(ym+9,ym+22)]);return Math.max(...o.slice(ym-6,ym+7))-b;};
   const edge=(a,b)=>{let t=0,e=null;const s=Math.sign(b-a);for(let x=a;(b-x)*s>=0;x+=4*s){const i=(bg(x-4*s)+bg(x-8*s))/2,o=(bg(x+4*s)+bg(x+8*s))/2,d=Math.abs(o-i);if(d>t&&d>=Math.max(12,.3*i)){t=d;e=x;}}return e;};
-  const cm=med([560,600,640,680,720].map(con)),L=edge(400,264),R=edge(880,1020),ed=(L&&R)?(con(L+14)+con(R-14))/2:null,py=x=>{const o=col(x,6);let y=ym-14;for(let i=ym-14;i<=ym+14;i++)if(o[i]>o[y])y=i;return y;},yl=L?py(L+18):0,yr=R?py(R-18):0,lf=(L&&R)?[py(276)-yl,(yl+yr)/2-py((L+R)>>1),py(1012)-yr]:[0,0,0];return {c,y:y0+ym,L,R,mid:cm,ends:ed,lift:lf,ew:(con(300)+con(985))/2/Math.max(1,cm)};}
+  /* pb = 철판 바탕 밝기: 카메라 노출이 높으면(150↑) 철판이 벨트보다 훨씬 밝아 옆 끝이 찾아지면 철판 장면 */
+  const pb=med([560,600,640,680,720].map(bg)),cm=med([560,600,640,680,720].map(con)),L=edge(400,264),R=edge(880,1020),ed=(L&&R)?(con(L+14)+con(R-14))/2:null,py=x=>{const o=col(x,6);let y=ym-14;for(let i=ym-14;i<=ym+14;i++)if(o[i]>o[y])y=i;return y;},yl=L?py(L+18):0,yr=R?py(R-18):0,lf=(L&&R)?[py(276)-yl,(yl+yr)/2-py((L+R)>>1),py(1012)-yr]:[0,0,0];return {c,y:y0+ym,L,R,mid:cm,ends:ed,lift:lf,pb,ew:pb>=150&&L&&R?.1:(con(300)+con(985))/2/Math.max(1,cm)};}
 /* at = 휜 줄을 읽은 시각(그날 0시부터 초). 그 앞뒤 1.2초에서 철판이 가장 들린 장면을 고름. 없으면 판이 지나는 동안 철판만 보이는 장면 */
 async function fcVideo(m,at,side){const v=m&&m.video;if(!v||!v.file||!/\.ts\.net$/.test(location.hostname))return null;const st=fcWall(v.st),en=fcWall(v.en),fr=at!=null?at-1.2:fcWall((m.from||'').slice(11));if(st==null||en==null||fr==null||en<=st)return null;
   const q='seg='+encodeURIComponent(v.seg)+'&file='+encodeURIComponent(v.file),J2=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json();},inf=await J2('/levvid/info?'+q),dur=en-st,k=inf.mediaDur/dur,tg=Math.max(0,(fr-st)*k);let f=Math.min(.999,Math.max(0,(fr-st)/dur)),s;
@@ -997,21 +999,22 @@ async function fcVideo(m,at,side){const v=m&&m.video;if(!v||!v.file||!/\.ts\.net
   try{await new Promise((ok,no)=>{el.oncanplay=ok;el.onerror=no;setTimeout(no,12e3);});const a=Math.max(0,tg-(s.sec||0)),b=a+(at!=null?2.4:Math.max(4,(m.sec||7)))*k,t0=Date.now();let best=null,nx=a;await el.play();
     while(el.currentTime<b&&!el.ended&&Date.now()-t0<25e3){if(el.currentTime>=nx){nx=el.currentTime+(at!=null?.15:.5);const r=fcMeasure(el,el.videoWidth,el.videoHeight);if(r.mid>60&&r.ew<.33&&r.L&&r.R&&(!best||sc(r)>sc(best)))best=r;}await new Promise(r=>setTimeout(r,20));}
     return best;}finally{el.pause();el.removeAttribute('src');el.load();}}
-async function fcShot(p){const key=p?FC.key+'|'+p.i:'';if(!p){fcCam();return;}const h=FC.shots.get(key);if(h){if(h!==1)fcPhoto(h.r,h.at!=null?'이 판이 휘어 보인 순간의 녹화 장면':'이 판이 지나갈 때 녹화 장면');else if(fcLive()&&p.ts>T-9e4)fcCam();else fcPhoto(null,'이 판은 볼 수 있는 녹화 장면이 없습니다');return;}
+const FCREC='이 작업은 아직 녹화 중이라 지난 장면을 볼 수 없습니다. 녹화가 끝나면 나옵니다';
+async function fcShot(p){const key=p?FC.key+'|'+p.i:'';if(!p){fcCam();return;}const h=FC.shots.get(key);if(h&&!(h.rec&&Date.now()-h.t>6e4)){if(h.r)fcPhoto(h.r,h.at!=null?'이 판이 휘어 보인 순간의 녹화 장면':'이 판이 지나갈 때 녹화 장면');else if(fcLive()&&p.ts>T-9e4)fcCam();else fcPhoto(null,h.rec?FCREC:'이 판은 볼 수 있는 녹화 장면이 없습니다');return;}
   if(FC.shotB||!FC.d)return;if(FC.shotK!==key){FC.shotK=key;FC.shotAt=Date.now();}if(Date.now()-FC.shotAt<500||fcLive()&&p.ts>T-9e4){fcCam();return;}
-  const D=FC.d,Mx=D.max||{},bd=['bend','slight'].includes(fcJudge(p).f[1]),lt=bd&&D.lt||{},lk=Object.keys(lt).sort((a,b)=>Math.abs(a-Mx.li)-Math.abs(b-Mx.li))[0],at=lk!=null?lt[lk]:null;FC.shotB=true;$('fcw').textContent='이 판 녹화 장면 찾는 중…';let r=null;try{r=await fcVideo(await API('api/cut/media?coil='+encodeURIComponent(FC.coil)+'&date='+DAY+'&live='+(fcLive()?1:0)+'&sheet='+p.i),at,Mx.zone);}catch(e){}
-  FC.shotB=false;if(FC.shots.size>40)FC.shots.clear();FC.shots.set(key,r?{r,at}:1);if(fcOn())fcPaint();}
+  const D=FC.d,Mx=D.max||{},bd=['bend','slight'].includes(fcJudge(p).f[1]),lt=bd&&D.lt||{},lk=Object.keys(lt).sort((a,b)=>Math.abs(a-Mx.li)-Math.abs(b-Mx.li))[0],at=lk!=null?lt[lk]:null;FC.shotB=true;$('fcw').textContent='이 판 녹화 장면 찾는 중…';let r=null,rec=false;try{const m=await API('api/cut/media?coil='+encodeURIComponent(FC.coil)+'&date='+DAY+'&live='+(fcLive()?1:0)+'&sheet='+p.i);rec=!!m.recOpen;r=await fcVideo(m,at,Mx.zone);}catch(e){}
+  FC.shotB=false;if(FC.shots.size>40)FC.shots.clear();FC.shots.set(key,r?{r,at}:{rec,t:Date.now()});if(fcOn())fcPaint();}
 /* 지금 카메라 그림(실시간일 때, 4초마다) */
 async function fcCam(){if(!fcLive()){fcPhoto(null,'이 판은 볼 수 있는 녹화 장면이 없습니다');return;}if(Date.now()-FC.cam<4e3)return;FC.cam=Date.now();
   try{const im=new Image();im.src='api/live/frame?kind=raw&_='+Date.now();const [r]=await Promise.all([API('api/live/profile'),im.decode()]);const q=r.profile;if(!q||!(r.age<15))throw 0;const m=fcMeasure(im,im.naturalWidth,im.naturalHeight),belt=q.er!=null&&q.er>=.33;fcPhoto(Object.assign(m,{x0:q.x0,x1:q.x1,belt}),belt?'지금 카메라 · 판 없음(빈 벨트)':'지금 카메라');}
   catch(e){fcPhoto(null,'카메라 그림을 못 받았습니다');}}
-function fcPhoto(r,cap){const cv=$('fcq'),g=cv.getContext('2d'),W=cv.width,H=cv.height,X=x=>(x-240)*W/800;$('fcw').textContent=cap+(r?' · 높이만 약 2배로 늘려 보여 줌':'');g.fillStyle='#0b1220';g.fillRect(0,0,W,H);FC.ph=r;if(!r){fcWhy(null);return;}
-  g.filter='brightness(3.4)';g.drawImage(r.c,240,r.y-22,800,38,0,0,W,H-52);g.filter='none';const d=FC.d,x0=r.x0||(d&&d.rx?d.rx[0]:null),x1=r.x1||(d&&d.rx?d.rx[1]:null);
+function fcPhoto(r,cap){const cv=$('fcq'),g=cv.getContext('2d'),W=cv.width,H=cv.height,X=x=>(x-240)*W/800;$('fcw').textContent=cap+(r?' · 높이만 약 2배로 늘려 보여 줌':'');g.fillStyle='#0b1220';g.fillRect(0,0,W,H);FC.ph=r;if(!r){g.font='800 34px sans-serif';g.textAlign='center';g.fillStyle='#94a3b8';g.fillText(cap,W/2,H/2+12);$('fcw').textContent='레이저 사진';fcWhy(null);return;}
+  g.filter='brightness('+(r.pb>=150?1:3.4)+')';g.drawImage(r.c,240,r.y-22,800,38,0,0,W,H-52);g.filter='none';const d=FC.d,x0=r.x0||(d&&d.rx?d.rx[0]:null),x1=r.x1||(d&&d.rx?d.rx[1]:null);
   if(!r.belt&&x0&&x1){const hw=((d&&d.wd)||1219)/1.7/2,m=(x0+x1)/2,L=Math.min(x0,r.L&&r.R?r.L:m-hw),R=Math.max(x1,r.L&&r.R?r.R:m+hw),bar=(a,b,col)=>{if(b-a>1){g.fillStyle=col;g.fillRect(X(a),H-46,X(b)-X(a),40);}};bar(L,x0,'#ef4444');bar(x1,R,'#ef4444');bar(x0,x1,'#16a34a');
     g.font='800 26px sans-serif';g.textAlign='center';g.fillStyle='#fff';g.fillText('읽은 곳',X((x0+x1)/2),H-17);const lab=(a,b)=>{const w=Math.round((b-a)*.17);if(w>=2){g.font='800 24px sans-serif';g.lineWidth=5;g.strokeStyle='#0b1220';const x=X((a+b)/2);g.strokeText(w+'cm',x,H-54);g.fillStyle='#fca5a5';g.fillText(w+'cm',x,H-54);}};lab(L,x0);lab(x1,R);}
   fcWhy(r);}
 function fcWhy(r){const p=FC.p,d=FC.d,el=$('fcy');if(!p){el.innerHTML='';return;}const q=fcJudge(p).read,pc=r&&!r.belt&&r.ends!=null&&r.mid>0?Math.max(1,Math.round(100*r.ends/r.mid)):null,
-  t={edge:['옆 끝 레이저 선이 너무 흐립니다',(pc!=null&&pc<60?'이 장면에서 옆 끝 선 밝기는 가운데의 약 '+pc+'%입니다. ':'')+'철판이 거울처럼 빛을 옆으로 튕겨 내서로 봅니다(추정).'],none:['레이저 선을 찾지 못했습니다','판이 지나갈 때 읽힌 줄이 없습니다. 빛 반사나 카메라 끊김일 수 있습니다(추정).'],step:['레이저 선이 계단처럼 튑니다','판 모양이 아니라 빛 반사 때문으로 봅니다(추정). 그래서 판정에서 뺐습니다.'],few:['읽은 줄이 적습니다','판 1장에 '+(d?d.n:p.n)+'줄만 읽었습니다'+(d&&d.gap?', 가장 넓은 빈틈은 약 '+Math.round(d.gap/10)+'cm':'')+'입니다.'],ok:['옆 끝까지 잘 읽었습니다','가운데와 양 옆 끝을 모두 읽은 판입니다.']}[q];
+  t={edge:['옆 끝 레이저 선이 너무 흐립니다',(pc!=null&&pc<60?'이 장면에서 옆 끝 선 밝기는 가운데의 약 '+pc+'%입니다. ':'')+'철판이 거울처럼 빛을 옆으로 튕겨 내서로 봅니다(추정).'],none:['레이저 선을 찾지 못했습니다','판이 지나갈 때 읽힌 줄이 없습니다. 빛 반사나 카메라 끊김일 수 있습니다(추정).'],step:['레이저 선이 계단처럼 튑니다','판 모양이 아니라 빛 반사 때문으로 봅니다(추정). 그래서 판정에서 뺐습니다.'],thin:['읽은 줄이 너무 적습니다','판 1장에 '+(d?d.n:p.n)+'줄뿐이라 휘었는지 판단하지 않습니다.'],few:['읽은 줄이 적습니다','판 1장에 '+(d?d.n:p.n)+'줄만 읽었습니다'+(d&&d.gap?', 가장 넓은 빈틈은 약 '+Math.round(d.gap/10)+'cm':'')+'입니다.'],ok:['옆 끝까지 잘 읽었습니다','가운데와 양 옆 끝을 모두 읽은 판입니다.']}[q];
   el.innerHTML='<small>'+(q==='ok'?'읽은 상태':'왜 다 못 읽었나')+'</small><b style="color:'+FCC[fcJudge(p).r[1]]+'">'+t[0]+'</b><span>'+t[1]+'</span>';}
 function openFlatOld(sel){const s=SNAP||snapshot(T);const c=s.cur||[...COILS].reverse().find(g=>g.a<=T)||COILS[COILS.length-1];let u='flat-now',txt;
   if(LIVE&&s.fresh&&sel==null){txt='지금 작업 중인 판';}else if(c){const n=sel||CUTS.filter(x=>x.c===c.c&&x.ts<=T).length||1;u+='?date='+encodeURIComponent(DAY)+'&coil='+encodeURIComponent(c.c)+'&sheet='+n;txt=DAY+' · '+co((META[c.c]||{}).company)+' · '+c.c+' · '+n+'번째 판 근처';}else{txt='코일 없음';}
