@@ -17,7 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 
-PATCH = {"ver": "v1.1", "at": "2026-12-21", "note": "텐션 1~4 따로, 앞에 남은 코일·작업한 코일 3D"}
+PATCH = {"ver": "v1.2", "at": "2026-12-24", "note": "코일 정보 창·기다리는 코일 줄, 두께·줄 수·감는 횟수로 난이도와 빠르기 비교"}
 C = {}
 
 COLS = [("ID", "id"), ("TIMESTAMP", "ts"), ("COIL_ID", "c"), ("UNCOILER_SPEED", "us"), ("UNCOILER_CURRENT", "uc"),
@@ -97,6 +97,120 @@ def _vims(qs, ttl):
     return C["cached"]("s2v:" + qs, ttl, f)
 
 
+# ───── 지난 작업 기록(작업 난이도 비교용, 12/24) ─────
+# 코일별 속도·길이를 하루치씩만 읽어 파일에 남김 → 지난 날은 한 번 읽으면 다시 읽지 않음(공장 DB 부담 줄이기).
+# 오늘 것은 이미 받아 둔 메모리(_bufs)로 계산해서 DB를 더 읽지 않음.
+JOB_DAYS = 140
+_jobs, _jlock = {"days": None, "run": False}, threading.Lock()   # days: 날짜 → [[코일, 시작, 끝, 속도합, 개수, 길이], ...]
+
+
+def _jobs_file():
+    return C["static"].parent / "data" / "s2_jobs.json"
+
+
+def _jobs_need():
+    d = C["now_kst"]().date()
+    return [(d - dt.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, JOB_DAYS + 1)]
+
+
+def _jobs_missing():
+    need = _jobs_need()
+    # 최근 3일이 비어 있으면(기록이 늦게 올라온 날) 6시간 뒤 다시 확인
+    return [d for i, d in enumerate(need) if d not in _jobs["days"]
+            or (i < 3 and not _jobs["days"][d] and time.time() - _jobs.get("chk:" + d, 0) > 6 * 3600)]
+
+
+def _jobs_fill():
+    try:
+        fail = 0
+        for i, day in enumerate(_jobs_missing()):
+            try:
+                rows = C["db"].q(
+                    "SELECT COIL_ID c, MIN(TIMESTAMP) a, MAX(TIMESTAMP) b, "
+                    "SUM(CASE WHEN LINE_SPEED_VALUE>30 THEN LINE_SPEED_VALUE ELSE 0 END) s, "
+                    "SUM(CASE WHEN LINE_SPEED_VALUE>30 THEN 1 ELSE 0 END) n, MAX(LENGTH) len FROM plc_data "
+                    f"WHERE TIMESTAMP>={C['lit'](day)} AND TIMESTAMP<{C['lit'](C['next_day'](day))} GROUP BY COIL_ID")
+            except Exception:  # noqa: BLE001  (다음 요청 때 다시)
+                fail += 1
+                if fail >= 3:
+                    break
+                time.sleep(5)
+                continue
+            _jobs["days"][day] = [[r["c"], str(r["a"])[:19].replace(" ", "T"), str(r["b"])[:19].replace(" ", "T"),
+                                   float(r["s"] or 0), int(r["n"] or 0), float(r["len"] or 0)]
+                                  for r in rows if r.get("c") and r["c"] != "0000000000" and int(r["n"] or 0) > 0]
+            _jobs["chk:" + day] = time.time()
+            if i % 20 == 19:
+                _jobs_save()
+            time.sleep(0.25)   # 다른 화면의 조회가 사이에 끼어들 수 있게
+        _jobs_save()
+    finally:
+        _jobs["run"] = False
+
+
+def _jobs_save():
+    try:
+        keep = set(_jobs_need())
+        f = _jobs_file()
+        f.parent.mkdir(exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: v for k, v in _jobs["days"].items() if k in keep}, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        pass
+
+
+def _jobs_today():
+    b = _bufs.get(_today())
+    g = {}
+    ci, ti, si, li = (KEYS.index(k) for k in ("c", "ts", "lsv", "len"))
+    for r in list((b or {}).get("rows") or []):
+        c = r[ci]
+        if not c or c == "0000000000":
+            continue
+        x = g.setdefault(c, [c, r[ti][:19], r[ti][:19], 0.0, 0, 0.0])
+        x[2] = r[ti][:19]
+        if (r[si] or 0) > 30:
+            x[3] += r[si]
+            x[4] += 1
+        x[5] = max(x[5], r[li] or 0)
+    return [x for x in g.values() if x[4] > 0]
+
+
+def _jobs_rows():
+    """코일 1개 = 1줄: 코일, 시작, 평균 속도, 걸린 분(날마다 처음~끝, 멈춤 포함), 길이, 규격, 가공 규격, 회사."""
+    with _jlock:
+        if _jobs["days"] is None:
+            try:
+                _jobs["days"] = json.loads(_jobs_file().read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                _jobs["days"] = {}
+        miss = len(_jobs_missing())
+        if miss and not _jobs["run"]:
+            _jobs["run"] = True
+            threading.Thread(target=_jobs_fill, daemon=True).start()
+    d0 = (C["now_kst"]().date() - dt.timedelta(days=JOB_DAYS + 20)).strftime("%Y-%m-%d")
+    erp = {}
+    for r in C["cached"]("s2:joberp", 600, lambda: C["db"].q(
+            "SELECT product_name p,company_name co,specification s,process_rule r,status st FROM erp_data "
+            f"WHERE work_type='SLITING2' AND work_date>={C['lit'](d0)} ORDER BY id")):
+        if r["st"] == "완료" or r["p"] not in erp or erp[r["p"]]["st"] != "완료":
+            erp[r["p"]] = r   # 같은 번호가 여러 지시에 있으면 끝난 지시의 규격
+    m = {}
+    days = dict(_jobs["days"])
+    days[_today()] = _jobs_today()
+    for day in sorted(days):
+        for c, a, b, s, n, ln in days[day]:
+            x = m.setdefault(c, [a, 0.0, 0, 0.0, 0.0])
+            x[1] += s
+            x[2] += n
+            x[3] += (dt.datetime.fromisoformat(b) - dt.datetime.fromisoformat(a)).total_seconds() / 60
+            x[4] = max(x[4], ln)
+    out = [[c, a + "Z", round(s / n, 1), round(mn, 1), round(ln), erp[c]["s"], erp[c]["r"], erp[c]["co"]]
+           for c, (a, s, n, mn, ln) in m.items() if n >= 60 and ln >= 300 and c in erp]
+    return {"cols": ["c", "a", "spd", "span", "len", "s", "r", "co"], "rows": out, "miss": miss}
+
+
 def register(app, ctx):
     from fastapi import Request
     from fastapi.responses import FileResponse, Response
@@ -153,6 +267,14 @@ def register(app, ctx):
             return {"sp": sp, "er": er}
         try:
             return send(request, C["cached"]("s2:base", 6 * 3600, f))
+        except Exception as e:  # noqa: BLE001
+            return j({"error": str(e)[:160]}, 503)
+
+    @app.get("/api/s2/jobs")
+    def s2_jobs(request: Request):
+        """지난 작업 기록(최근 140일 코일별 속도 + 가공 규격) — 화면이 '비슷한 작업'을 찾아 난이도·빠르기를 비교 (12/24)."""
+        try:
+            return send(request, _jobs_rows())
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:160]}, 503)
 
