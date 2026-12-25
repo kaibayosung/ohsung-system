@@ -113,6 +113,12 @@ footer{border-top:1px solid var(--line);background:#101821;padding:8px 18px 10px
 .quick button.none{opacity:.45}
 .chip{min-height:40px}
 @media (prefers-reduced-motion:reduce){.pill i,.ring{animation:none}}
+/* 시험 점수(12/25) — 지금 판정 옆에 함께 보여 주기만 함 */
+.trial{position:absolute;left:16px;top:14px;z-index:2;display:none;align-items:center;gap:10px;pointer-events:none;border-radius:12px;padding:8px 14px 8px 8px;background:rgba(14,20,27,.82);border:1px solid var(--line2);font-size:19px;font-weight:850;line-height:1.3}
+.trial i{font-style:normal;font-size:14px;font-weight:800;border-radius:7px;padding:3px 8px;background:#2e3f52;color:#c3ccd6}
+.trial small{display:block;font-size:14px;font-weight:700;color:var(--ink2)}
+.trial.hit{border-color:var(--warn)}.trial.hit b{color:var(--warn)}
+html.embed .trial{left:10px;top:8px;font-size:16px;padding:5px 10px 5px 6px}html.embed .trial small{font-size:13px}
 /* ?embed=1 — 레벨링 현장 태블릿 안에 끼워 넣을 때: 판정 띠 + 판 입체만 */
 html.embed .info,html.embed #openPast,html.embed footer,html.embed aside,html.embed .past,html.embed #dnav,html.embed .hold,html.embed #live{display:none!important}
 html.embed main{grid-template-columns:1fr!important;grid-template-rows:minmax(0,1fr)!important}html.embed .top{padding:6px 12px}html.embed .word{font-size:26px}html.embed .pno{font-size:19px}
@@ -147,6 +153,7 @@ html.embed .leg{font-size:12px}html.embed #lgt{display:none}
       <div class="lab cam" id="lbCam">카메라 쪽 (반대편)</div>
       <div class="lab" id="lbGhost" style="color:#c3ccd6">아직 안 온 부분</div>
       <div class="leg"><span>철판 은색 · 주의 주황 · 많이 휨 빨강 · 녹색 벨트</span><span class="b" id="lgb"></span><span id="lgt">· 기준: 1.0 넘으면 주의, 1.5 넘으면 많이 휨 · 높이는 크게 과장해서 그림</span><button id="reset">↺ 처음 각도</button></div>
+      <div class="trial" id="trial"></div>
       <div class="msg" id="msg"></div>
     </div>
     <aside>
@@ -184,7 +191,7 @@ const kst=()=>new Date(Date.now()+9*3600e3),kstToday=()=>kst().toISOString().sli
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 // ── 받기(작게, 지난 날짜는 캐시) ──
 const MEM=new Map();
-async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=2';if(keep&&MEM.has(u))return MEM.get(u);
+async function api(u,keep){u+=(u.includes('?')?'&':'?')+'v=3';if(keep&&MEM.has(u))return MEM.get(u);
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),u.includes('tnow')?8000:30000);let r;
   try{r=await fetch(u,{cache:keep?'default':'no-store',signal:ac.signal});}catch(e){throw new Error(e.name==='AbortError'?'응답 없음':'연결 끊김');}finally{clearTimeout(to);}if(!r.ok)throw new Error('HTTP '+r.status);let j=await r.json();if(j&&j.error)throw new Error(j.error);
   if(j&&j.q)j=unq(j);if(keep){MEM.set(u,j);if(MEM.size>300)MEM.delete(MEM.keys().next().value);}net();return j;}
@@ -365,8 +372,17 @@ function sensors(){const s=(S.now&&S.now.sensors)||[];
     all?`<span class="chip ok"><i></i><b>센서 ${s.length}개 모두 켜짐</b></span>`:`<span class="chip idle"><i></i><b>라인 쉼</b><span>센서 대기</span></span>`;
   el.onclick=()=>{S.sensOpen=!S.sensOpen;sensors();};}
 
+// ── 시험 점수(12/25) ── 판정(verdict)·장수에는 쓰지 않음. 서버 levcut.trial 이 계산
+const TW={edge:'옆 끝 물결',cen:'가운데 솟음'};
+/* 가운데가 솟아 가는 중 = 이 판까지 점수가 있는 5장의 가운데 값 중앙이 0.25를 넘음(12/24 첫 코일은 나쁜 마지막 12장보다 4장 앞에서 넘었음) */
+function rising(i){const P=(S.map?S.map.plates:[]).filter(p=>p.tc!=null&&p.i<=i).sort((a,b)=>a.i-b.i).slice(-5).map(p=>Math.abs(p.tc)).sort((a,b)=>a-b);return P.length===5&&P[2]>0.25;}
+function trialBox(){const e=$('trial'),t=!S.pass&&S.d&&S.d.trial;if(!t||t.hit==null){e.style.display='none';return;}
+  const n=S.map&&S.map.done?S.map.plates.filter(p=>shows(p)&&p.th>0).length:null,up=t.hit!=='cen'&&rising(S.d.i),side=((S.d.sides||[])[t.side]||'').trim();
+  e.className='trial'+(t.hit||up?' hit':'');
+  e.innerHTML=`<i>시험</i><span><b>${t.hit==='edge'?esc(side+' '+TW.edge):t.hit?TW[t.hit]:up?'가운데가 솟아 가는 중':'물결 안 보임'}</b>${n!=null?`<small>이 코일 ${fmt(n)}장에서 나옴</small>`:''}</span>`;e.style.display='flex';}
+
 // ── 오른쪽 칸 ──
-function side(){const d=S.pass||S.d;if(!d){$('vbtns').style.display='none';$('where').textContent='—';$('whereSub').textContent='';$('acc').textContent='—';return;}
+function side(){trialBox();const d=S.pass||S.d;if(!d){$('vbtns').style.display='none';$('where').textContent='—';$('whereSub').textContent='';$('acc').textContent='—';return;}
   const v=verdict(d),m=d.max||{};
   if(S.pass){$('wh').textContent='지금 보이는 것';$('where').innerHTML=m.v!=null&&Math.abs(m.v)>=LV[1]?`지금까지 ${esc(m.where||'')}<br>앞 끝에서 ${(m.fromFront/1000).toFixed(1)} m`:'지금까지 괜찮음';
     $('whereSub').textContent='판이 다 지나가 잘리면 최종 판정으로 바뀝니다.';}
@@ -406,13 +422,13 @@ $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b)sho
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,rec:ix('rec')>=0&&!!p[ix('rec')],g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,rec:ix('rec')>=0&&!!p[ix('rec')],th:ix('tHit')>=0?p[ix('tHit')]:null,tc:ix('tCen')>=0?p[ix('tCen')]:null,g:any?g:null};});}
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;
     try{const j=await apiR(`api/scan/coilmap?coil=${enc(S.coil)}&date=${enc(S.day)}&a=${a}&b=${Math.min(last,a+99)}${past?'':'&live=1'}`,past,()=>S.map===m);if(S.map!==m)return;if(j.levels&&j.levels.length===4)LV=j.levels;m.nl=j.nl;m.nw=j.nw;m.plates.push(...decodeMap(j));}
     catch(e){if(!e.gone)$('fSub').textContent='판 목록을 아직 받지 못했습니다';return;}strip();info();}
-  m.done=true;strip();info();}
+  m.done=true;strip();info();trialBox();}
 async function mapAdd(i){if(!S.map)return;try{const j=await api(`api/scan/coilmap?coil=${enc(S.coil)}&date=${enc(S.day)}&a=${i}&b=${i}&live=1`);
   for(const p of decodeMap(j)){S.map.plates=S.map.plates.filter(x=>x.i!==p.i);S.map.plates.push(p);}S.map.plates.sort((a,b)=>a.i-b.i);strip();info();}catch(e){}}
 

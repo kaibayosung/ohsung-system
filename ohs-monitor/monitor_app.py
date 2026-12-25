@@ -1491,6 +1491,12 @@ def _map_ttl(hit):
         return 600
 
 
+def _trial_cols(o):
+    """시험 점수(12/25) 두 칸: 1=옆 끝 물결 · 2=가운데 솟음 · 0=괜찮음 · None=점수 없음, 그리고 가운데 값."""
+    t = o.get("trial") or {}
+    return {"edge": 1, "cen": 2, "": 0}.get(t.get("hit")), t.get("cen")
+
+
 @app.get("/api/scan/coilmap")
 def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live: int = 0, a: int = 1, b: int = 9999):
     sh, st = _scan_call("/api/cut/sheets", coil=coil, date=date, live=live)
@@ -1516,7 +1522,8 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0,
+                   *_trial_cols(o)]
             hit = (time.time(), row, g)
             _MAP[key] = hit
             if len(_MAP) > 20000:
@@ -1525,7 +1532,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
         plates.append(hit[1])
         buf.extend(hit[2])
     out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
-           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step", "rec"],
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step", "rec", "tHit", "tCen"],
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
@@ -1691,7 +1698,8 @@ def _coil_rows(coil, date):
             row = [i, s.get("box"), s.get("cut"), s.get("t"), m.get("v"), m.get("level") or 0,
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
-                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0]
+                   1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0,
+                   *_trial_cols(o)]
             hit = (time.time(), row, g)
             _MAP[key] = hit
         rows.append(hit[1])

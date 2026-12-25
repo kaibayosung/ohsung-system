@@ -1450,6 +1450,58 @@ def _regions(grid, filled, N, nb, L, thr, sides):
     return merged[:6]
 
 
+# ───────────────────────── 시험 점수(12/25) ─────────────────────────
+# 지금 판정(가장 튄 한 곳의 높이)과 따로 내는 점수. 판정·장수에는 쓰지 않고 화면에 '시험'으로만 보여 줌(12/25 사용자 선택).
+#   옆 끝 = 줄마다 (끝 4칸 − 안쪽 10칸)의 평균 크기(가장 튄 줄 1개는 뺌) · 가운데 = (가운데 − 양옆)의 중앙값, 단위 px
+#   기준 = 12/24 첫 코일 좋은 판(홀수 번) 최대값 × 1.2. 같은 날 CR 102장(기준을 정할 때 안 씀)에서 잘못 잡은 판 0장.
+TRIAL_EDGE, TRIAL_CEN, TRIAL_MIN_N = 0.33, 0.59, 8
+_LUMP_T = (4.7, 3.9, 3.1, 2.1, 1.1, 0.3, 0.0, -0.2, -0.2, -0.1, -0.1, -0.4, -0.4, -0.4, -0.7, -0.6)   # 벨트 볼록한 곳의 모양(4칸마다)
+
+
+def _lump_like(h):
+    """작업자 쪽 끝이 벨트 볼록한 곳과 똑같은 모양으로 들린 줄인가(상관 0.95 초과)."""
+    x = [h[k * 4] for k in range(16)]
+    mx, mt = sum(x) / 16, sum(_LUMP_T) / 16
+    sxt = sum((a - mx) * (b - mt) for a, b in zip(x, _LUMP_T))
+    sxx, stt = sum((a - mx) ** 2 for a in x), sum((b - mt) ** 2 for b in _LUMP_T)
+    return sxx > 0 and sxt / math.sqrt(sxx * stt) > 0.95
+
+
+def trial(s):
+    """판 1장의 시험 점수 {edge, side, cen, hit, n}. 줄이 모자라면 hit=None(점수 없음)."""
+    pr = sorted((p for p in s["prof"] if p[3] > 0 and len(p[1]) == 64), key=lambda p: p[2])
+    keep = []
+    for p in pr:                                   # 라인이 선 채 되풀이해 찍힌 줄은 1줄로
+        if keep:
+            d = [abs(a - b) for a, b in zip(p[1], keep[-1][1])]
+            if _med(d) < 0.03 and max(d) < 0.12:
+                continue
+        keep.append(p)
+    o = {"n": len(keep), "edge": None, "side": None, "cen": None, "hit": None}
+    if len(keep) < TRIAL_MIN_N:
+        return o
+    at = ({}, {}, {})                              # 작업자 쪽 · 카메라 쪽 · 가운데, 길이 5cm마다
+    for u, h, _, _ in keep:
+        k = round(u / 50)
+        el = _med(h[0:4]) - _med(h[10:20])
+        if not (el > 0.8 and _lump_like(h)):
+            at[0].setdefault(k, []).append(el)
+        at[1].setdefault(k, []).append(_med(h[60:64]) - _med(h[44:54]))
+        at[2].setdefault(k, []).append(_med(h[26:38]) - (_med(h[8:14]) + _med(h[50:56])) / 2)
+    size = []
+    for side in (0, 1):
+        q = sorted(_med(v) ** 2 for v in at[side].values())
+        size.append(math.sqrt(sum(q[:-1]) / (len(q) - 1)) if len(q) > 6 else None)
+    got = [(v, k) for k, v in enumerate(size) if v is not None]
+    if not got:
+        return o
+    edge, side = max(got)
+    cen = _med([_med(v) for v in at[2].values()])
+    o.update(edge=round(edge, 2), side=side, cen=round(cen, 2),
+             hit="edge" if edge > TRIAL_EDGE else "cen" if abs(cen) > TRIAL_CEN else "")
+    return o
+
+
 def surface(res, i, smooth=True):
     s = next((x for x in res["sheets"] if x["i"] == i), None)
     if not s:
@@ -1470,6 +1522,7 @@ def surface(res, i, smooth=True):
     out["lt"] = {}                    # 읽은 줄마다 카메라 시각(그날 0시부터 초) — 화면이 '휜 순간' 녹화 장면을 찾는 데 씀
     for p in s["prof"]:
         out["lt"][min(nb - 1, max(0, int(p[0] / (s["cut"] or 2438) * nb)))] = round(p[2] % 86400, 1)
+    out["trial"] = trial(s)           # 시험 점수(12/25) — 판정에는 쓰지 않음
     g, wd = s.get("geo"), out["wd"] or 0
     mmpx = _env_f("OHS_LASER_MM_PX", 1.70)
     out["pad"] = round(max(0.0, (wd - (g[1] - g[0]) * mmpx) / 2)) if g and wd > 300 else 0    # 64칸 바깥, 한 번도 못 읽은 폭(한쪽 mm)
