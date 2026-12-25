@@ -1874,3 +1874,11 @@ import aihelper as AH  # noqa: E402
 AH.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j, "static": STATIC, "data": BASE / "data",
                   "coil_rows": _coil_rows, "verified": _verified, "sensors": _sensors, "line_state": line_state,
                   "phone": os.environ.get("OHS_TENSION_CAM", "http://100.98.52.80:8080/")})
+
+# 평탄도 알람 기록(2026-12-25 사용자: "소리 없이 며칠 기록 먼저") — levalarm.py
+# 판마다 시험 점수를 보고 알람이 울렸을 때를 data/flat_alarm/날짜.jsonl 에 적기만 함(소리·화면 알람·라인 신호 없음).
+# /flat-alarm-log, /api/alarm/log 만 추가 — 기존 화면·API 변경 없음. 끄기: OHS_ALARM_LOG=0
+import levalarm as LA  # noqa: E402
+
+LA.register(app, {"now_kst": now_kst, "cached": cached, "json": _j, "safe_day": _day, "static": STATIC, "data": BASE / "data",
+                  "line_state": line_state, "verified": _verified})
