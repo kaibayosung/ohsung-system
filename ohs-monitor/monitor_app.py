@@ -1882,3 +1882,21 @@ import levalarm as LA  # noqa: E402
 
 LA.register(app, {"now_kst": now_kst, "cached": cached, "json": _j, "safe_day": _day, "static": STATIC, "data": BASE / "data",
                   "line_state": line_state, "verified": _verified})
+
+# 오성 통합 시스템(2026-12-26 사용자: "영업·인사·ERP·생산·PLC·빔스·평탄도를 모두 고려한 최적의 시스템을 개발 서버에") — one_sys.py
+# 코일 번호 하나로 모든 기록을 잇고, 여러 시스템의 문제를 '할 일' 한 줄로 모음. 읽기만, 쓰는 곳은 data/one.db 뿐(라인·그린ERP·빔스로 보내는 것 없음).
+# /ohsung, /api/one/* 만 추가 — 기존 화면·API 변경 없음. 끄기: OHS_ONE=0
+
+
+def _one_profile():
+    """레이저 단면이 마지막으로 저장된 시각(한국 시각 글자). 아직 없으면 None."""
+    sp = _PROF.get("sampler")
+    return fmt(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=sp.last["ts"])) if sp and sp.last else None
+
+
+try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
+    import one_sys as ONE  # noqa: E402
+    ONE.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j, "static": STATIC, "data": BASE / "data",
+                       "coil_rows": _coil_rows, "profile": _one_profile, "db_state": _db_state})
+except Exception as _x:  # noqa: BLE001
+    print("[one] 통합 시스템을 켜지 못함:", repr(_x)[:300], flush=True)
