@@ -53,6 +53,7 @@ const PROJECTS = [
   { key: 'leveling-flat-tablet-live-devpc', label: '레벨링 평탄도 태블릿 — 발주사·규격·코일·박스·장수 + 실시간 판 입체 + 앞뒤 불량 (개발 PC)', icon: '📱', category: '다크팩토리', desc: '현장에 세워 두는 가로 태블릿. 맨 위에 발주사·규격·코일 ID·박스(번호·이 박스 장수·계획)·장수를 크게, 그 아래 판이 레이저를 지나가는 동안 입체로 솟아오르고 잘리면 최종 판정(괜찮음·주의·많이 휨). ◀ 앞 불량 / 다음 불량 ▶ 으로 이 코일의 불량·주의 판을 넘겨 보고, 2분 안 누르면 지금 판으로 돌아옵니다. 아래 줄 = 이 코일 불량·주의 판. 장비 판정은 사람 확인 전. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-flat-tablet', badge: '실데이터 연동', isNew: true, updated: '2026-12-21' },
   { key: 'leveling-tablet-devpc', label: '레벨링 현장 태블릿 — 지금 코일·박스·상태 (개발 PC)', icon: '📟', category: '다크팩토리', desc: '레벨링 라인 옆에 띄워 두는 큰 글씨 화면. 가동/정지, 지금 코일(발주처·규격·코일 ID·무게), 판 수와 계획, 박스별 장수·남은 장수, 분당 판 수, 오늘 실적, 평탄도 확인 필요 수. 화면 꺼짐 방지. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-tablet', badge: '실데이터 연동', isNew: true, updated: '2026-12-21' },
   // ── 장관 시연 (2026-12-20) — 대형 화면·태블릿용, 실데이터 읽기 전용. 매출 금액은 표시 안 함 ──────────────
+  { key: 'minister-dark-factory', label: '다크팩토리 엔드이미지', icon: '🌙', category: '장관 시연', thumb: '/dark-factory/card.jpg', desc: '우리 공장이 가려는 마지막 모습. 코일 하나가 입고 → 주문 → 코일 고르기 → 내부 물류 → 가공 → 고객 알림 → 배송을 지나는 길을 3D로 보여 주고, 「지금 / 최종 모습」을 바꿔 봅니다.', external: '/dark-factory.html', badge: '제안', isNew: true, updated: '2026-12-25' },
   { key: 'minister-services-map', label: '오성철강 스마트 공장 서비스 지도 (3D)', icon: '🗺️', category: '장관 시연', desc: '주문 접수 → 창고 → 슬리터·레벨링 → AI 품질 → 출하·고객사 → 경영 → 데이터 센터까지 8개 구역을 3D 공장 지도로 보여 주고, 구역을 누르면 그 공정에서 쓰는 서비스 50개를 목적·사용자·단계(현장 사용/실데이터/시연)와 함께 바로 엽니다. 장관·대표님·이사·현장·고객사별 보기, 자동 둘러보기. 가동 상태·코일 수·AI 기록은 실데이터.', external: '/ohsung-services.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
   { key: 'minister-factory-floor', label: '현장 상태 디오라마 — 슬리터2 · 레벨링 3D', icon: '🏭', category: '장관 시연', desc: '실사형 3D 공장에서 슬리터2·레벨링이 실제 PLC 값으로 움직입니다(라인 정지면 장비도 멈춤, 「시연 동작」 버튼은 예시 표시). 장비를 누르면 오늘(작업 없으면 최근 작업일) 생산 코일·무게, 속도와 같은 규격 평균 비교, AI 외관 검사(세이지 빔스)·판 1장마다 평탄도 결과가 나옵니다.', external: '/factory-floor.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
   { key: 'minister-factory-quality', label: '품질 관제 — AI 외관 검사 + 판 1장마다 평탄도', icon: '🔍', category: '장관 시연', desc: '큰 화면 한 장에 슬리터2 AI 외관 검사 실제 사진·코일 길이 지도(의심 위치)와 레벨링 판 지도·측정 사진을 6초마다 자동으로 넘겨 보여 줍니다. AI 기록은 사람 확인 전 의심 기록으로 표시. 날짜 선택 가능.', external: '/factory-quality.html', badge: '실데이터 연동', isNew: true, updated: '2026-12-20' },
@@ -310,7 +311,8 @@ function getDeepLinkView() {
 function ProjectCard({ p, onOpen }) {
   const badgeStyle = p.badge ? (BADGE_COLORS[p.badge] || { bg: COLORS.greenBg, color: COLORS.green }) : null;
   return (
-    <div className="op-project-card" style={styles.projectCard} onClick={() => onOpen(p)}>
+    <div className="op-project-card" style={p.thumb ? { ...styles.projectCard, flexWrap: 'wrap' } : styles.projectCard} onClick={() => onOpen(p)}>
+      {p.thumb && <img src={p.thumb} alt="" loading="lazy" style={styles.cardThumb} />}
       <div style={styles.cardIconWrap}>{p.icon}</div>
       <div style={styles.cardBody}>
         <div style={styles.cardTitleRow}>
@@ -496,6 +498,7 @@ const styles = {
     border: `1px solid ${COLORS.border}`, borderRadius: '16px', padding: '20px 20px 20px 18px',
     cursor: 'pointer', boxShadow: COLORS.shadowSm,
   },
+  cardThumb: { width: '100%', aspectRatio: '2 / 1', objectFit: 'cover', borderRadius: '11px', display: 'block' },
   cardIconWrap: {
     width: '48px', height: '48px', borderRadius: '13px', backgroundColor: COLORS.accentSoft,
     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', flexShrink: 0,
