@@ -1900,3 +1900,12 @@ try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
                        "coil_rows": _coil_rows, "profile": _one_profile, "db_state": _db_state})
 except Exception as _x:  # noqa: BLE001
     print("[one] 통합 시스템을 켜지 못함:", repr(_x)[:300], flush=True)
+
+# 코일별 두께·표면 불량 사진(2026-12-26 사용자: "두께나 불량 이미지를 각 코일별로 넣게, 개발서버에, 핸드폰용으로") — coilphoto.py
+# 휴대폰에서 올린 사진·두께 값·불량 종류를 이 PC data/coil_photo.sqlite 와 data/coil_photo/ 에만 저장(그린ERP·공장 DB·라인으로 보내는 것 없음).
+# /coil-photo, /coil-photo-slitter1·-slitter2·-leveler(영어, 장비마다 따로), /api/cp/* 만 추가 — 기존 화면·API 변경 없음. 끄기: OHS_COIL_PHOTO=0
+try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
+    import coilphoto as CP  # noqa: E402
+    CP.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "json": _j, "static": STATIC, "data": BASE / "data"})
+except Exception as _x:  # noqa: BLE001
+    print("[coil-photo] 켜지 못함:", repr(_x)[:300], flush=True)
