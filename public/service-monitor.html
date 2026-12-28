@@ -100,7 +100,7 @@ var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6I
 
 /* ── 구성 (연결이 바뀌면 여기만 고치면 됨) ──
    s: 점검 항목 key. 첫 번째가 칸의 색을 정하고, 어느 하나라도 끊기면 빨강. 없으면 상태를 재지 않는 칸.
-   공유기: 회사 서버 쪽(osungsteel), ring 2f = 수집·녹화 쪽(ohsung-ai, 다른 인터넷 회선), 개발 PC 쪽(192.168.0.1, 회사 서버와 같은 회선으로 보임).
+   공유기: 회사 서버 쪽(osungsteel), ring 2f = 수집·녹화 쪽(ohsung-ai, 다른 인터넷 회선), osung steel = 개발 PC 쪽(192.168.0.1, 와이파이 이름은 12/28 PC에서 확인, 회사 서버와 같은 회선으로 보임).
    12/28 슬리터2 값과 녹화 기록이 함께 끊긴 원인 = ring 2f가 죽은 것(대균 님 확인).
    12/28 확인: 파이는 회선 B에서 인터넷을 거쳐 회사 DB에 값을 넣고, VIMS는 회사 DB와 같은 공장 안 네트워크에 있음. */
 var N={
@@ -119,7 +119,7 @@ var N={
   lt:{t:'텐션 장치 화면',p:'휴대폰 카메라로 비춤'},
   dev:{t:'개발 PC',p:'텐션 숫자 읽기, 현장 화면(/mon)',s:['devserver','tension'],l:['PC','텐션']},
   rb:{t:'ring 2f',p:'수집·녹화 쪽 공유기',s:['routerB'],r:1},
-  rc:{t:'개발 PC 공유기',p:'192.168.0.1',s:['routerC'],r:1},
+  rc:{t:'osung steel',p:'개발 PC 쪽 공유기',s:['routerC'],r:1},
   ra:{t:'회사 서버 공유기',p:'인터넷에서 서버로 들어오는 문',s:['routerA'],r:1},
   db:{t:'회사 DB',p:'지시, 장비 값, 검사 결과',s:['mariadb']},
   dash:{t:'사내 대시보드 · PAD',p:'한줌 비전 서버',s:['vision']},
