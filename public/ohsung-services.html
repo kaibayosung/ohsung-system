@@ -92,7 +92,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
 <header>
   <div>
     <h1>오성철강 스마트 공장 서비스 지도</h1>
-    <p>주문부터 출하·경영까지, 직접 만든 서비스가 공정마다 어디서 일하는지 한 장에 · 2026년 12월 28일 기준</p>
+    <p>주문부터 출하·경영까지, 직접 만든 서비스가 공정마다 어디서 일하는지 한 장에 · 2026년 12월 29일 기준</p>
     <div class="live" id="live"><i></i><span>실데이터 연결 중</span></div>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -102,6 +102,7 @@ header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.5px}header p{
   <div class="qg"><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-3d" target="_blank" rel="noopener">🏭 오성철강 3D 공장 🔑<small>작업지시·완료·불량 의심이 오가는 모습</small></a><div class="qs"><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line" target="_blank" rel="noopener">슬리터 1</a><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line" target="_blank" rel="noopener">슬리터 2</a><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line" target="_blank" rel="noopener">레벨링</a></div></div>
   <div class="qg"><a href="/equipment-tech.html">🎬 장비에 들어간 기술 11가지<small>슬리터 2·레벨링, 움직이는 그림</small></a><div class="qs"><a href="/slitter2-tech.html">슬리터 2</a><a href="/leveling-tech.html">레벨링</a></div></div>
   <div class="qg"><a href="/flatness-showcase.html">📐 평탄도 쇼케이스<small>모은 값으로 오성이 해낸 것</small></a><div class="qs"><a href="https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/flat-now" target="_blank" rel="noopener">지금 판 입체</a><a href="/flatness-insights.html">찾은 것</a></div></div>
+  <div class="qg"><a href="/quality-report.html?line=s2">📑 품질 결과서<small>코일 하나를 3D로 다시 보기</small></a><div class="qs"><a href="/quality-report.html?line=s2">슬리터</a><a href="/quality-report.html?line=lv">레벨러</a></div></div>
   <div class="qg"><a href="/factory-quality.html">🔍 품질 관제<small>AI 표면 검사와 판 평탄도</small></a><div class="qs"><a href="/slitter2-quality-room.html">슬리터 2만</a><a href="/leveling-quality-room.html">레벨링만</a></div></div>
   <div class="qg"><a href="/factory-stock-diorama.html">🏗️ 공장 전체 재고 (날짜별)</a><div class="qs"><a href="/stock-unshipped.html">재고·미불출</a><a href="/inout-flow.html">입고·출고</a></div></div>
   <div class="qg"><a href="/dark-factory.html">🌙 다크팩토리 엔드이미지</a></div>
@@ -178,6 +179,7 @@ const SV=[
  ['lev','🧭','외국인 근로자 작업 가이드','코일 길이에 따라 텐션을 언제 낮출지 큰 숫자로 안내합니다(예시 자료).',3,'f','/taper-tension-guide.html'],
  ['lev','🛠️','레벨링 장비별 3D','텐션·이송·레이저·절단·적재를 장비마다 실제 값으로. 지난 날 다시 보기.',2,'cd','/leveling-live.html',[['레벨링만 크게','/leveling-diorama.html']]],
 
+ ['qual','📑','코일 품질 결과서','코일 하나를 실제 장비 기록대로 3D로 다시 돌려 보고, AI가 표시한 자리와 휜 판을 사진·영상으로 확인합니다. 한국어·영어, 인쇄됩니다.',2,'mcdk','/quality-report.html?line=s2',[['레벨러','/quality-report.html?line=lv'],['English','/quality-report.html?line=s2&lang=en']],{nw:1}],
  ['qual','📐','평탄도 쇼케이스','장비가 모은 값에서 오성이 찾아낸 것. 판 입체, 휜 자리, 현장 알림, 사무실 분석까지 한눈에.',2,'mcd','/flatness-showcase.html',[['데이터에서 찾은 것','/flatness-insights.html'],['3D 사무실','/flatness-diorama.html'],['등고선','/flat-scan.html']]],
  ['qual','🧱','지금 판 입체 (평탄도)','레이저로 잰 판을 입체로 보고 휜 판만 골라 봅니다. 측정이 모자란 판은 「측정 부족」으로 따로 표시합니다.',2,'mfd',PC+'flat-now',[['평탄도 태블릿',PC+'leveling-flat-tablet'],['불량 실시간',PC+'flat-defect'],['절단 판 하나씩',PC+'flat-cut']],{nw:1}],
  ['qual','🔬','평탄도 품질 분석 (사무실)','판 입체 옆에 그때 녹화 영상과 판정 사진을 같이 보고, 사람이 맞는지 확인해 남깁니다.',2,'do',PC+'flat-quality',[['판 목록 분석',PC+'flat-pc'],['운영 일지',PC+'flat-ops'],['알람 기록',PC+'flat-alarm-log']],{nw:1}],
@@ -210,7 +212,7 @@ const SV=[
  ['data','🩺','시스템 상태 구성도','공유기·서버·장비가 어떻게 이어졌는지 그림으로 보고, 끊긴 곳과 장비 값이 멈춘 것을 바로 압니다.',1,'od','/service-monitor.html',[],{nw:1}]
 ].map(([z,ic,n,p,s,w,u,more,o])=>({z,ic,n,p,s,w,u,more:more||[],nw:!!(o&&o.nw),run:!!(o&&o.run)}));
 /* 🔒 직원(고객) 로그인, 🔑 개발 PC 접속 코드 — 주소를 보고 정함 */
-const LOGIN=/^\/(\?lab=.*|portal|factory-(floor|quality|stock-diorama|vision)\.html|flat-scan\.html|flatness-.*|inout-flow\.html|leveling-(diorama|live|quality-room)\.html|ohsung-(hub|roles)\.html|slitter2-(diorama|live|quality-room)\.html|stock-unshipped\.html)?$/;
+const LOGIN=/^\/(\?lab=.*|portal|quality-report\.html.*|factory-(floor|quality|stock-diorama|vision)\.html|flat-scan\.html|flatness-.*|inout-flow\.html|leveling-(diorama|live|quality-room)\.html|ohsung-(hub|roles)\.html|slitter2-(diorama|live|quality-room)\.html|stock-unshipped\.html)?$/;
 const key=u=>/ts\.net/.test(u)?'🔑 ':LOGIN.test(u)?'🔒 ':'';
 const ST={1:['현장에서 씀','s1'],2:['실데이터','s2'],3:['시연','s3'],4:['제안','s4']};
 const WHO={m:'장관 시연',c:'대표님',d:'이사',f:'현장 근로자',k:'고객사',o:'사무실'};
