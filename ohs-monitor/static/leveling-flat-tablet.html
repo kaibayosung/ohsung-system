@@ -436,7 +436,7 @@ $('strip').addEventListener('click',e=>{const b=e.target.closest('.pc');if(b){ho
 $('flt').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;S.filter=b.dataset.f;[...$('flt').children].forEach(x=>x.classList.toggle('on',x===b));strip();});
 function decodeMap(j){const b=atob(j.g||''),n=j.nl*j.nw,c=j.cols||[],ix=k=>c.indexOf(k);
   return (j.plates||[]).map((p,k)=>{const g=new Array(n);let any=false;for(let x=0;x<n;x++){let v=b.charCodeAt(k*n+x);if(v===128){g[x]=null;continue;}if(v>127)v-=256;g[x]=v*j.qs;any=true;}
-    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,rec:ix('rec')>=0&&!!p[ix('rec')],g:any?g:null};});}
+    return {i:p[ix('i')],box:p[ix('box')],cut:p[ix('cut')]||2438,t:p[ix('t')],max:p[ix('max')],lv:p[ix('lv')]||0,trust:p[ix('trust')],filt:p[ix('filtered')]||0,mp:ix('measPct')>=0?p[ix('measPct')]:null,n:p[ix('n')]||0,edge:ix('edge')>=0?!!p[ix('edge')]:false,rec:ix('rec')>=0&&!!p[ix('rec')],warm:ix('warm')>=0&&!!p[ix('warm')],g:any?g:null};});}
 async function loadMap(){const key=S.coil+'|'+S.day,done=S.sheets.filter(s=>!s.partial);const m={key,plates:[],done:false,nl:24,nw:8,total:done.length};S.map=m;strip();
   if(!done.length){m.done=true;strip();return;}const past=S.mode==='past'||S.day<kstToday(),last=done[done.length-1].i;
   for(let a=done[0].i;a<=last;a+=100){if(S.map!==m)return;
@@ -477,7 +477,7 @@ async function openCoil(coil,day,pick){S.coil=coil;S.day=day;S.map=null;S.d=null
     loadMap().then(async()=>{if(!here()||!S.map||!S.map.done)return;if(S.d){if(!S.pass)topOf(S.d);return;}const M=MS(),bad=worst(M.filter(p=>isNg(p)&&hum(p.i)!=='ok'));
       /* 고른 판 → 없거나 측정이 안 됐으면 가장 가까운 측정된 판. 고르지 않았으면 지난 작업 = 가장 많이 휜 판, 실시간 = 마지막 판 */
       const near=pick!=null&&pick<=done.length?M.slice().sort((a,b)=>Math.abs(a.i-pick)-Math.abs(b.i-pick))[0]:null,p=near||(S.mode==='past'&&bad[0])||M[M.length-1];
-      if(p)await showSheet(p.i,false);else if(done.length&&!S.pass){setTop('low','측정된 판 없음',null);msg('이 코일은 측정된 판이 없습니다');}});
+      if(p)await showSheet(p.i,false);else if(done.length&&!S.pass){setTop('low','측정된 판 없음',null);msg(S.mode==='live'&&S.map.plates.some(p=>p.warm)?'코일을 막 시작했습니다. 판이 몇 장 더 지나가면 나옵니다':'이 코일은 판마다 읽은 줄이 너무 적어 보여 드릴 판이 없습니다');}});
     if(S.mode==='live')for(let k=done.length-1;k>=Math.max(0,done.length-4)&&here()&&!S.d;k--)await showSheet(done[k].i,false);   // 실시간은 목록을 다 읽기 전에 마지막 판부터
   }catch(e){if(e.gone)return;if(S.mode==='live'&&soft(e)){S.coil=null;msg('새 판 기다리는 중…');}   // 다음 확인 때 다시 엶
     else msg('이 코일은 보여 드릴 판 기록이 없습니다');}}

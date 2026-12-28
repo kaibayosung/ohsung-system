@@ -600,7 +600,8 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     # 버려서 판당 0~3줄만 남았음. 이럴 때는 선 바로 위·아래 바탕이 벨트보다 밝은지로 가름
     bg = _line_bg(best, lum, h, vs) if raw else None
     if bg and not plate:
-        if er >= BELT_ER and min(bg) >= PLATE_BG and max(bg) >= PLATE_BG + 2:
+        # 철판은 천장 등이 비쳐 아래쪽이 위쪽보다 밝음(23/27, 27/32). 벨트는 위아래가 거의 같음(13/16, 밝은 날도 21/22)
+        if er >= BELT_ER and (min(bg) >= PLATE_BG and max(bg) >= PLATE_BG + 2 or bg[0] >= PLATE_BG - 3 and 3 <= bg[1] - bg[0] <= 8):
             er = 0.2
         elif 0.26 <= er < BELT_ER and 8 <= min(bg) <= 18:
             er = 0.4

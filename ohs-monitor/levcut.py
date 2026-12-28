@@ -912,6 +912,25 @@ def _lump_more(seq, cut, P, Pbelt, slopes, per, hi=2.0, lo=0.5):
     return add
 
 
+def _edge_jump(P, thr=2.0, k=5):
+    """판 맨 끝 몇 칸만 옆 칸보다 thr(px) 넘게 뛴 것 지우기. 한 칸은 폭 약 19mm라 철판이 그 안에서 그만큼 꺾일 수 없음:
+    작업자 손·판 밖 벨트에 비친 선이 판 끝에 이어 붙은 것(12/28 유창 22번째: 끝 두 칸만 +6, 바로 안쪽은 0 → '많이 휨' 3.98)."""
+    out = []
+    for p in P:
+        h, n, new = p[4], len(p[4]), None
+        for j in range(k, 0, -1):
+            if abs(h[j - 1] - h[j]) > thr:
+                new = [h[j]] * j + list(h[j:])
+                break
+        g = new or h
+        for j in range(n - 1 - k, n - 1):
+            if abs(g[j + 1] - g[j]) > thr:
+                new = list(g[:j + 1]) + [g[j]] * (n - 1 - j)
+                break
+        out.append((p[0], p[1], p[2], p[3], new) if new else p)
+    return out
+
+
 def _despike(P, thr=0.6, gap=1.0):
     """한 장면에만 튄 칸 없애기(시간 방향 3장 중앙값). 철판 굴곡은 길이 방향 수백 mm라 연속 여러 장면에 이어서 보이는데,
     레이저 선이 반사·흐림으로 한 장면만 1~3px 튀는 경우(12/22 녹화)가 판정 최대값을 만들던 것을 막음."""
@@ -1150,7 +1169,7 @@ def _coil_calc(coil, day, live=False):
             n = len(P[0][4])
             sig = _smooth_w([_med([h[x] for h in stp]) - _med([h[x] for h in mvp]) for x in range(n)])
     st = {}
-    P = _despike(P)
+    P = _despike(_edge_jump(P))
     prof = assign(tr, P, use_lag, cam_mm, st, tmap, events, sig)
     starts = [s["start"] for s in sheets]
     per = {}
