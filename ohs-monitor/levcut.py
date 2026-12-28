@@ -54,6 +54,7 @@ _took = {}        # 코일별 마지막 계산에 걸린 시간(초)
 STALE_S = 60      # 진행 중 코일: 직전 결과가 이 시간 안이면 바로 주고 새 계산은 뒤에서
 _calib = {}       # 코일별 기준면·시간 차(진행 중 코일은 2분마다만 다시 계산)
 _last_lag = {}    # 마지막으로 확실히 맞춘 카메라↔PLC 시간 차
+_last_off = {}          # 빈 벨트로 잰 카메라-PLC 시계 차이(그날 마지막 코일)
 
 BIN_MM = 50
 NOISE_PX = 0.4        # 칸 흔들림(중앙 절대 편차×1.48) 기준: 이보다 크면 그 받침 상태에서 그 칸은 판정에 안 씀
@@ -1052,6 +1053,7 @@ def _coil_calc(coil, day, live=False):
     if live and cal and time.time() - cal[0] < 120 and len(P0) >= 200:
         base, (lag, score, nch, sharp), use_lag, lag_ok = cal[1], cal[2], cal[3], cal[4]
         bph = cal[5] if len(cal) > 5 else None
+        cal_warm = len(cal) > 6 and cal[6]
         P = _sub_base(P0, base, bph, tr, cam_mm, lambda ts: ts - use_lag)
         P0 = None
     if P0 is not None and len(P) >= 200:
@@ -1067,6 +1069,13 @@ def _coil_calc(coil, day, live=False):
         elif _last_lag.get("v") is not None:
             # 코일 시작 직후처럼 단면이 적으면, 앞서 확실히 맞춘 시간 차(장비 고유 값)를 이어 씀
             use_lag = _last_lag["v"]
+        # 12/28: 빈 벨트로 잰 두 시계 차이(ga)가 있으면 그것과 크게 어긋난 자동 맞춤은 쓰지 않음
+        # (유창 H3D263063902 앞부분: 실제 -4.4초인데 자동 맞춤이 +4.5초를 골라 판마다 줄이 옆 판으로 넘어감). 코일 시작이면 같은 날 앞 코일 값
+        off = ga[1] if ga else _last_off["v"] if _last_off.get("day") == day else None
+        if off is not None and (not lag_ok or abs(use_lag - off) > 1.5):
+            use_lag, lag_ok = round(off, 1), bool(ga)
+        if ga and len(ga[0]) >= 8:
+            _last_off["v"], _last_off["day"] = ga[1], day
     Praw = Pplate
     events = [] if gaps else detect_events(Praw)
     mt = None if gaps else match_events(events, tr, Praw)
@@ -1098,6 +1107,9 @@ def _coil_calc(coil, day, live=False):
         anchor = {"n": len(mt[0]), "cuts": mt[2], "off": round(mt[1], 1), "events": len(events)}
     elif events:
         anchor = {"n": len(mt[0]) if mt else 0, "cuts": mt[2] if mt else 0, "off": round(mt[1], 1) if mt else None, "events": len(events), "unused": True}
+    # 코일 앞부분: 비교할 기준면이 아직 없으면(판 장면 200개, 앞·뒤쪽 각 60개 전) 카메라에 늘 찍히는 옆 끝 처짐(-2px)이 그대로 남아
+    # 멀쩡한 판이 '많이 휨'으로 나옴(12/28 유창 2·3번째) → 기준이 쌓일 때까지 판정하지 않음
+    warm = base is None or (P0 is None and cal_warm)
     if P0 is not None and len(P0) >= 200:
         # 2차 기준면: 판이 움직일 때 단면만(멈춤 표시·서 있을 때 처짐이 기준면에 섞이지 않게)
         evs = [e[0] - 0.5 for e in events]
@@ -1114,14 +1126,17 @@ def _coil_calc(coil, day, live=False):
             ga = [p for p, f in zip(P0, ph) if f is True and not _in_ev(p[0]) and speed_at(tr, tpf(p[0])) > 40]
             gc = [p for p, f in zip(P0, ph) if f is False and not _in_ev(p[0])]
             mv = ga + gc
+            warm = 5 <= min(len(ga), len(gc)) < 60
             if len(ga) >= 60 and len(gc) >= 60:
                 bph = (_smooth_w([_med([p[4][x] for p in ga]) for x in range(n)]), _smooth_w([_med([p[4][x] for p in gc]) for x in range(n)]))
         else:
             mv = [p for p in P0 if not _in_ev(p[0]) and speed_at(tr, tpf(p[0])) > 40]
         src = mv if len(mv) >= 100 else P0
         base = _smooth_w([_med([p[4][x] for p in src]) for x in range(n)])
+        if cam_mm >= 0:
+            warm = False
         P = _sub_base(P0, base, bph, tr, cam_mm, tpf)
-        _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok, bph)
+        _calib[key] = (time.time(), base, (lag, score, nch, sharp), use_lag, lag_ok, bph, warm)
     # 멈춤 모양 = (멈춤 단면 중앙값) − (움직일 때 단면 중앙값), 열마다. 멈춤 단면에서 빼면 그 자리 판 모양 추정
     sig = None
     if events and len(P) >= 200:
@@ -1210,7 +1225,7 @@ def _coil_calc(coil, day, live=False):
            "camMm": cam_mm, "camSet": cam_mm != 0, "at": time.time(), "still": st.get("still", 0), "moving": st.get("moving", 0),
            "conv": {"n": st.get("conv", 0), "gone": st.get("gone", 0), "v": round(conv_speed(tr)[0]), "set": conv_speed(tr)[1]} if cam_mm < 0 else None,
            "wdRead": wd_read, "belt": binfo, "anchor": anchor, "stopSig": [round(x, 2) for x in sig] if sig else None,
-           "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
+           "warm": warm, "base": {"v": [round(x, 2) for x in base], "max": round(max(base, key=abs), 2)} if base else None}
     with _lock:
         _memo[key] = (time.time(), res)
         _took[key] = time.time() - t_start
@@ -1514,7 +1529,7 @@ def surface(res, i, smooth=True):
            "fed": round(s["fed"]) if s.get("partial") else None,
            "rows": grid, "have": have, "filled": filled, "N": N, "nb": nb, "binMm": round(L / nb, 1), "smooth": smooth,
            "pos": [round(p[0]) for p in sorted(pr) if p[3] > 0], "posStop": [round(p[0]) for p in sorted(pr) if p[3] < 0],
-           "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"],
+           "warm": bool(res.get("warm")), "n": sum(1 for p in pr if p[3] > 0), "nStop": sum(1 for p in pr if p[3] < 0), "cov": s["cov"], "wcov": s.get("wcov"), "wpx": s.get("wpx"), "gap": s["gap"],
            "wd": (res["erp"] or {}).get("wd") or res.get("wdRead"), "wdEst": not (res["erp"] or {}).get("wd") and bool(res.get("wdRead")), "wdRead": res.get("wdRead"), "unit": "px", "levels": _levels(), "levelNames": LV_NAME,
            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"]}
     # 줄마다 레이저가 실제로 본 폭 칸 [처음, 끝] — 그 밖의 칸은 옆 칸 값을 복사한 것(화면에서 '모름'으로 그림, 12/24)
@@ -1867,6 +1882,7 @@ def register(app, ctx):
             a, b = C["esec"](C["parse"](t0)), C["esec"](C["parse"](t1))
             b = min(b, a + 1200)
             P = C["prof"].between(a, b)
-            return j({"rows": [[round(ts, 2), x0, x1, y, [round(v, 2) for v in h]] for ts, x0, x1, y, h in P]})
+            er = C["prof"].kinds(a, b)
+            return j({"rows": [[round(ts, 2), x0, x1, y, [round(v, 2) for v in h], er.get(round(ts, 2))] for ts, x0, x1, y, h in P]})
         except Exception as e:  # noqa: BLE001
             return j({"error": str(e)[:200]}, 503)

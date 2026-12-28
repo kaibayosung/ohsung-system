@@ -1330,6 +1330,9 @@ def _scan_trust(o):
     n, cov = o.get("n") or 0, o.get("cov") or 0
     o["trust"] = "none" if not meas else ("low" if n < 10 or cov < 0.3 or not real else "ok")
     o["edgeTrim"] = EDGE_TRIM
+    if o.get("warm"):      # 코일 앞부분: 비교 기준이 아직 없음 → 휨 값을 말하지 않음(12/28)
+        o["trust"], o["max"], o["regions"] = "none", {"v": None}, []
+        o["cause"] = {"k": "base", "label": "기준 잡는 중", "text": "코일을 막 시작해 비교할 기준이 아직 없습니다. 판이 몇 장 더 지나가면 앞 판까지 함께 나옵니다."}
     # 12/23 사용자 확인(G26L170025B 판 전부 옆 끝 웨이브인데 대부분 '괜찮음'): 레이저가 판 옆 끝까지 못 읽으면
     # 옆 끝은 측정 안 된 것 → '괜찮음'이 아니라 '옆 끝 측정 안 됨'. 판 폭(mm) ÷ _MM_PX 와 읽힌 폭(wpx)을 비교.
     wpx, wd = o.get("wpx"), o.get("wd") or 0
@@ -1355,7 +1358,7 @@ def _scan_cause(o, coil, date, sheet, live):
     ① 레이저 선을 못 찾은 그림(data/miss, 3일 보관) 또는 한줌 '가림 의심' 기록 → 반사·가림
     ② 한줌 녹화가 유휴(IDLE) → 한줌 검사 꺼짐(PAD 박스 시작 확인)
     ③ 그 밖 → 카메라 그림을 못 받음"""
-    if o.get("trust") == "ok" or o.get("stepErr"):   # 계단 오류는 _scan_trust가 이미 까닭을 적음
+    if o.get("trust") == "ok" or o.get("stepErr") or o.get("warm"):   # 계단 오류는 _scan_trust가 이미 까닭을 적음
         return
     key = (coil, date, sheet)
     if key in _CAUSE:
@@ -1453,6 +1456,15 @@ def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None =
     return _scan_send(request, o, st, day=date, live=live)
 
 
+@app.get("/api/scan/shot")
+def api_scan_shot(at: float, date: str | None = None):
+    """판이 레이저를 지나갈 때 남겨 둔 사진(at = 그날 0시부터 초). 녹화가 끝나기 전에도 바로 보임(12/28)."""
+    r = _store().shot(_day(date) if date else now_kst().strftime("%Y-%m-%d"), max(0.0, min(86400.0, at)))
+    if not r:
+        return Response(status_code=404, content=b"no shot", media_type="text/plain", headers={"Cache-Control": "no-store"})
+    return Response(content=r[0], media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600", "X-Shot-At": "%.2f" % r[1]})
+
+
 # 코일 전체 한눈에(2026-12-20 사용자: '적재 더미 옆모습' + '코일 한 장 지도')
 # 판마다 길이 24칸 × 폭 8칸으로 줄인 높이(측정한 줄만, 이물질·반사 걸러낸 뒤) — 판 1장 192바이트.
 # 500장 코일 전체 약 100KB → gzip 약 40KB, 지난 날짜는 브라우저 캐시 7일. 실시간은 새 판 1장만(a=b=판 번호).
@@ -1482,11 +1494,11 @@ def _scan_mini(o):
 
 
 def _map_ttl(hit):
-    """판 계산 보관 시간(초). 막 자른 판(90초 안)은 뒤쪽이 아직 레이저를 지나는 중이라 8초, 그 뒤 10분 (2026-12-24)."""
+    """판 계산 보관 시간(초). 막 자른 판(90초 안)은 뒤쪽이 아직 레이저를 지나는 중이라 3초, 그 뒤 10분 (2026-12-24)."""
     try:
         cut = parse(str(hit[1][3]))
         made = dt.datetime.utcfromtimestamp(hit[0] + 9 * 3600)
-        return 8 if (made - cut.replace(tzinfo=None)).total_seconds() < 90 else 600
+        return 3 if (made - cut.replace(tzinfo=None)).total_seconds() < 90 else 600
     except Exception:  # noqa: BLE001
         return 600
 
@@ -1510,6 +1522,10 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
             continue
         key = (coil, date, i)
         hit = _MAP.get(key)
+        # 12/28: 다시 계산해 이 판에 들어간 줄이 바뀌었으면 옛 값을 버림('많이 휨'인데 '0줄 읽음'으로 함께 나오던 것)
+        sig = (s.get("n") or 0, s.get("hmax") or 0)
+        if hit and live and time.time() - hit[0] > 3 and (hit[3][0] != sig[0] or abs(hit[3][1] - sig[1]) > 0.1):
+            hit = None
         if not hit or time.time() - hit[0] > (21600 if past else _map_ttl(hit)):   # 지난 날도 6시간마다 다시 계산(계산을 고치면 반영)
             o, _ = _scan_call("/api/cut/surface", coil=coil, sheet=i, date=date, live=live, raw=0)
             if o.get("error"):
@@ -1523,8 +1539,8 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
                    1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0,
-                   *_trial_cols(o)]
-            hit = (time.time(), row, g)
+                   *_trial_cols(o), 1 if o.get("warm") else 0]
+            hit = (time.time(), row, g, sig)
             _MAP[key] = hit
             if len(_MAP) > 20000:
                 for k in list(_MAP)[:5000]:
@@ -1532,7 +1548,7 @@ def api_scan_coilmap(request: Request, coil: str, date: str | None = None, live:
         plates.append(hit[1])
         buf.extend(hit[2])
     out = {"coil": coil, "day": date, "nl": _MAP_NL, "nw": _MAP_NW, "qs": _MAP_Q,
-           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step", "rec", "tHit", "tCen"],
+           "cols": ["i", "box", "cut", "t", "max", "lv", "trust", "filtered", "measPct", "n", "edge", "step", "rec", "tHit", "tCen", "warm"],
            "plates": plates, "g": _b64.b64encode(bytes(buf)).decode("ascii"), "levels": _MAP_LV[0],
            "sides": ["작업자 쪽", "카메라 쪽"], "total": sum(1 for s in sh.get("sheets") or [] if not s.get("partial"))}
     return _scan_send(request, out, st, day=date, live=live)
@@ -1699,8 +1715,8 @@ def _coil_rows(coil, date):
                    {"ok": 2, "low": 1}.get(o.get("trust"), 0), len(o.get("filtered") or []),
                    round((meas[1] - meas[0]) / (o.get("cut") or 2438) * 100) if meas else 0, o.get("n") or 0,
                    1 if o.get("edgeMiss") else 0, 1 if o.get("stepErr") else 0, 1 if _from_rec(s.get("t")) else 0,
-                   *_trial_cols(o)]
-            hit = (time.time(), row, g)
+                   *_trial_cols(o), 1 if o.get("warm") else 0]
+            hit = (time.time(), row, g, (s.get("n") or 0, s.get("hmax") or 0))
             _MAP[key] = hit
         rows.append(hit[1])
     return rows, sh

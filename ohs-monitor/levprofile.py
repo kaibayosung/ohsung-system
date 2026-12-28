@@ -21,10 +21,12 @@ import base64
 import bisect
 import calendar
 import collections
+import glob
 import hashlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -44,6 +46,8 @@ FPS = float(os.environ.get("OHS_PROFILE_FPS", "4"))   # 초당 받는 장수(카
 WORKERS = max(1, int(os.environ.get("OHS_PROFILE_WORKERS", "3")))   # 겹쳐 받는 수(12/24: 한 장씩이면 실제 초당 1.8장)
 KEEP_DAYS = 14
 MISS_KEEP_DAYS = int(os.environ.get("OHS_MISS_KEEP_DAYS", "3"))   # 레이저 선 못 찾은 원본 그림 보관 일수
+SHOT_KEEP_DAYS = int(os.environ.get("OHS_SHOT_KEEP_DAYS", "1"))   # 지나간 판 레이저 사진 보관(오늘+어제, 그 뒤는 녹화로 봄)
+SHOT_GAP = float(os.environ.get("OHS_SHOT_GAP_S", "0.4"))         # 사진 사이 간격(초)
 REREAD_FROM = os.environ.get("OHS_REREAD_FROM", "2026-12-24")   # 이 날짜부터 못 읽은 그림을 다시 읽음
 
 
@@ -248,6 +252,22 @@ def _bold_plate(pts, lum, cols, h, vs):
 
 BELT_ER = float(os.environ.get("OHS_BELT_ER", "0.33"))   # er 이 값 이상 = 빈 벨트(12/23 실측 벨트 0.43~0.64, 판 0.12~0.25)
 EXT_MIN = int(os.environ.get("OHS_LASER_EXT_MIN", "24"))   # 판 끝 이어 읽기 최소 대비(r+g+b 합, 회색 약 8)
+
+
+PLATE_BG = float(os.environ.get("OHS_PLATE_BG", "24"))   # 레이저 선 위·아래 바탕 밝기가 둘 다 이 값 이상 = 철판(12/28 실측: 철판 27·32, 벨트 13~21)
+
+
+def _line_bg(best, lum, h, vs):
+    """레이저 선 바로 위·아래 바탕 밝기(0~255). 선이 놓인 곳이 철판인지 벨트인지 봄. 위·아래가 다르면 판 끝이 선 위에 걸친 장면."""
+    n = len(best)
+    up, dn = [], []
+    for cx, cy, _ in best[int(n * 0.15):max(int(n * 0.85), 1):3]:
+        c = lum[cx]
+        up += c[max(0, int(cy - 34 * vs)):max(0, int(cy - 10 * vs)):3]
+        dn += c[int(cy + 10 * vs):min(h, int(cy + 34 * vs)):3]
+    if len(up) < 20 or len(dn) < 20:
+        return None
+    return round(sorted(up)[len(up) // 2] / 3), round(sorted(dn)[len(dn) // 2] / 3)
 
 
 def _extend(best, lum, cols, h, vs, win, glare, side):
@@ -576,6 +596,14 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
     er = round(ends_[len(ends_) // 2] / max(1, mid_[len(mid_) // 2]), 3)
     if plate:      # 노출이 높으면 철판 위 선도 폭 전체가 고르게 밝아 이 비율로는 못 가름 → 바탕 밝기로 철판임을 확인했으므로 철판 값으로 남김
         er = min(er, 0.2)
+    # 12/28 유창 H3D263063902: 카메라가 12/24보다 밝아져 철판 위 선도 폭 전체가 고르게 밝음(판 0.36~0.79, 벨트 0.29~0.46) → 철판을 모두 벨트로 보고
+    # 버려서 판당 0~3줄만 남았음. 이럴 때는 선 바로 위·아래 바탕이 벨트보다 밝은지로 가름
+    bg = _line_bg(best, lum, h, vs) if raw else None
+    if bg and not plate:
+        if er >= BELT_ER and min(bg) >= PLATE_BG and max(bg) >= PLATE_BG + 2:
+            er = 0.2
+        elif 0.26 <= er < BELT_ER and 8 <= min(bg) <= 18:
+            er = 0.4
     # 4) 직선 맞춤(양 끝 5% 제외) → 높이
     # (이어 읽은 옆 끝은 기준 직선에 넣지 않음 — 끝이 휘면 그만큼 그대로 드러나게)
     k = max(1, int(len(best) * 0.05), len(more_l), len(more_r)) if raw and len(best) > 40 else max(1, int(len(best) * 0.05))
@@ -613,7 +641,7 @@ def extract(jpeg: bytes, raw: bool = False, span=None):
             "glare": len([c for c in glare if best[0][0] <= c <= best[-1][0]]),
             "y": round((y0 + mys) / vs, 1), "slope": round(slope * s / vs, 5), "peak": round(ref / 3), "cols": len(best), "er": er if raw else None,
             "e0": None if ea is None else round((x0 + ea) / s, 1), "e1": None if eb is None else round((x0 + eb) / s, 1),
-            "bold": bool(bold)}
+            "bold": bool(bold), "bg": bg}
 
 
 class Fill:
@@ -669,6 +697,11 @@ class Store:
             c.execute("ALTER TABLE prof ADD COLUMN er REAL")
         except sqlite3.OperationalError:
             pass
+        for col in ("b0", "b1"):   # 12/28: 레이저 선 위·아래 바탕 밝기(카메라 밝기가 바뀌었을 때 다시 가를 수 있게)
+            try:
+                c.execute("ALTER TABLE prof ADD COLUMN " + col + " REAL")
+            except sqlite3.OperationalError:
+                pass
         c.commit()
         c.close()
 
@@ -679,8 +712,8 @@ class Store:
         hv = array.array("h", [max(-32000, min(32000, int(round(v * 100)))) for v in p["h"]]).tobytes()
         with self.lock:
             c = self._c()
-            c.execute("INSERT INTO prof (ts,x0,x1,y,slope,peak,h,er) VALUES (?,?,?,?,?,?,?,?)",
-                      (ts, p["x0"], p["x1"], p["y"], p["slope"], p["peak"], hv, p.get("er")))
+            c.execute("INSERT INTO prof (ts,x0,x1,y,slope,peak,h,er,b0,b1) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (ts, p["x0"], p["x1"], p["y"], p["slope"], p["peak"], hv, p.get("er"), *(p.get("bg") or (None, None))))
             c.commit()
             c.close()
 
@@ -730,21 +763,59 @@ class Store:
         except Exception:  # noqa: BLE001
             pass
 
+    def keep_shot(self, ts, jpeg):
+        """철판이 지나가는 장면의 레이저 사진: data/shots/날짜/시분초_밀리초.jpg. 녹화는 작업이 끝나야 열려서, 자르는 동안 볼 사진을 따로 남김(12/28)."""
+        try:
+            if abs(ts - getattr(self, "_shot_at", 0)) < SHOT_GAP:
+                return
+            self._shot_at = ts
+            root = os.path.join(os.path.dirname(self.path), "shots")
+            os.makedirs(root, exist_ok=True)
+            if ts - getattr(self, "_disk_at", 0) > 60:
+                self._disk_at = ts
+                self._disk_ok = shutil.disk_usage(root).free > 5e9      # 디스크가 5GB보다 적게 남으면 사진은 안 남김(측정이 먼저)
+            if not self._disk_ok:
+                return
+            tm = time.gmtime(ts)
+            d = os.path.join(root, time.strftime("%Y-%m-%d", tm))
+            os.makedirs(d, exist_ok=True)
+            f = os.path.join(d, time.strftime("%H%M%S", tm) + "_%03d.jpg" % int((ts % 1) * 1000))
+            with open(f + ".tmp", "wb") as w:
+                w.write(jpeg)
+            os.replace(f + ".tmp", f)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def shot(self, day, at, near=1.5):
+        """그날 at초(0시부터)에 가장 가까운 레이저 사진 (jpeg, 찍은 때) 또는 None."""
+        d = os.path.join(os.path.dirname(self.path), "shots", day)
+        best = None
+        for h in range(int(at - near), int(at + near) + 1):     # 앞뒤 초만 봄
+            pre = "%02d%02d%02d_" % (h // 3600, h % 3600 // 60, h % 60)
+            for f in glob.glob(os.path.join(glob.escape(d), pre + "*.jpg")):
+                t = h + int(os.path.basename(f)[7:10]) / 1000.0
+                if abs(t - at) <= near and (best is None or abs(t - at) < abs(best[0] - at)):
+                    best = (t, f)
+        if not best:
+            return None
+        with open(best[1], "rb") as f:
+            return f.read(), best[0]
+
     def prune(self, keep_days=KEEP_DAYS):
         with self.lock:
             c = self._c()
             c.execute("DELETE FROM prof WHERE ts<?", (time.time() + 9 * 3600 - keep_days * 86400,))
             c.commit()
             c.close()
-        try:
-            root = os.path.join(os.path.dirname(self.path), "miss")
-            old = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - MISS_KEEP_DAYS * 86400))
-            for name in os.listdir(root) if os.path.isdir(root) else []:
-                if name < old:
-                    import shutil
-                    shutil.rmtree(os.path.join(root, name), ignore_errors=True)
-        except Exception:  # noqa: BLE001
-            pass
+        for sub, days in (("miss", MISS_KEEP_DAYS), ("shots", SHOT_KEEP_DAYS)):
+            try:
+                root = os.path.join(os.path.dirname(self.path), sub)
+                old = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - days * 86400))
+                for name in os.listdir(root) if os.path.isdir(root) else []:
+                    if name < old:
+                        shutil.rmtree(os.path.join(root, name), ignore_errors=True)
+            except Exception:  # noqa: BLE001
+                pass
 
     def first(self):
         """가장 오래된 단면 시각(KST 초) — 수집 시작(또는 보관 기간 시작) 시점."""
@@ -903,6 +974,8 @@ class Sampler:
                     continue
                 ts = fa + 9 * 3600       # KST naive 초(DB 시각과 같은 눈금)
                 self.store.add(ts, p)
+                if src == "raw" and p.get("er") is not None and p["er"] < BELT_ER:
+                    self.store.keep_shot(ts, body if len(body) < 90000 else self.ll._shrink(body))
                 with self._state:
                     if not self.last or ts > self.last["ts"]:
                         self.last = dict(p, ts=ts)
