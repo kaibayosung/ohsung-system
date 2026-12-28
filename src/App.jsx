@@ -28,8 +28,18 @@ function getDeepLinkPage() {
   try {
     const params = new URLSearchParams(window.location.search);
     if (params.has('lab')) return 'lab';
+    if (params.has('portal')) return 'customer';
   } catch { /* SSR/구형 브라우저 등 URLSearchParams 미지원 환경 방어 */ }
   return null;
+}
+
+// [딥링크] ?portal=<회사명> 으로 접속하면 로그인 후 바로 그 회사의 고객사 포털(회사 고정)을 엽니다.
+// 장관 시연용 예: /?portal=(주)대한강재 — 다른 거래처 목록은 보이지 않습니다.
+function getDeepLinkPortalCompany() {
+  try {
+    const v = new URLSearchParams(window.location.search).get('portal');
+    return v && v.trim() ? v.trim() : null;
+  } catch { return null; }
 }
 
 function App() {
@@ -332,7 +342,7 @@ function App() {
       {/* 메인 콘텐츠 영역 (선택된 메뉴의 화면을 렌더링) */}
       <main className="app-main" style={styles.mainContent}>
         {currentPage === 'sales' && <SalesWorkflowPage />}
-        {currentPage === 'customer' && <CustomerPortalPage />}
+        {currentPage === 'customer' && <CustomerPortalPage key={getDeepLinkPortalCompany() || 'all'} lockedCompanyName={getDeepLinkPortalCompany() || undefined} />}
         {currentPage === 'inboundfax' && <InboundFaxPage />}
         {currentPage === 'worklog' && <WorkLog />}
         {/* [수정됨] 이제 구버전이 아닌 새로운 LedgerPage를 보여줍니다. */}
