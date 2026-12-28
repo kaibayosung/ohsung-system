@@ -49,6 +49,15 @@
   .cmeta b{color:var(--ink);font-weight:900}
 
   .err{background:var(--badbg);border:2px solid #f0bdb3;color:#9a2a1b;border-radius:14px;padding:13px 16px;font-size:15px;font-weight:800;margin:12px 0;display:none}
+  .cmeta,.gap,.alert,.foot{word-break:keep-all}
+  /* 장비 값 수집이 끊겼을 때 맨 위에 뜨는 안내 */
+  .alert{background:var(--bad);color:#fff;border-radius:18px;padding:18px 20px;margin:12px 0 4px;display:none}
+  .alert .at{font-size:24px;font-weight:900;letter-spacing:-.5px;line-height:1.3}
+  .alert .ad{font-size:16px;margin-top:6px;line-height:1.5}
+  .alert .ao{background:#fff;color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.5}
+  .alert .ao b{color:var(--bad);font-weight:900}
+  .gap{font-size:13.5px;font-weight:800;color:#9a5410;background:var(--warnbg);border-radius:9px;padding:6px 10px;margin-top:8px}
+
   .foot{font-size:12.5px;color:var(--mut);font-weight:700;text-align:center;margin-top:24px;line-height:1.7}
   .skel{color:var(--mut);font-size:16px;padding:30px;text-align:center}
 </style>
@@ -60,16 +69,18 @@
 </div>
 
 <div class="err" id="err"></div>
+<div class="alert" id="alert"><div class="at"></div><div class="ad"></div><div class="ao"><b>할 일</b> <span></span></div></div>
 <div id="hero"></div>
 <div id="body"><div class="skel">불러오는 중…</div></div>
 <div class="foot">15초마다 자동 점검 · 각 서버를 Supabase 함수가 서버 쪽에서 확인합니다.<br>
+장비 값은 작업이 진행중인데 5분 넘게 안 들어오면 중단으로 봅니다.<br>
 <span style="color:var(--ok)">●정상</span> &nbsp; <span style="color:var(--bad)">■중단</span> &nbsp; <span style="color:var(--warn)">◐대기</span> &nbsp; <span style="color:var(--gray)">?확인불가(내부망 등)</span></div>
 
 <script>
 var API='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/service-monitor';
 var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo';
 var META={ok:{t:'정상',c:'s-ok'},down:{t:'중단',c:'s-down'},unknown:{t:'확인불가',c:'s-unknown'},idle:{t:'대기',c:'s-idle'}};
-var GROUPS=['인프라','비전서버','AI 서버','클라우드'];
+var GROUPS=['장비 값 수집','인프라','비전서버','AI 서버','클라우드'];
 
 function fmtMs(m){return m>0?m+'ms':'—';}
 async function load(){
@@ -102,9 +113,17 @@ function render(d){
     +(unk?'<span class="pill gray">? 확인불가 '+unk+'</span>':'')
     +'</div></div>';
 
+  var al=document.getElementById('alert');
+  al.style.display=d.alert?'block':'none';
+  if(d.alert){
+    al.querySelector('.at').textContent='⚠ '+d.alert.title;
+    al.querySelector('.ad').textContent=d.alert.text;
+    al.querySelector('.ao span').textContent=d.alert.todo;
+  }
+
   var html='';
   GROUPS.forEach(function(g){
-    var items=svc.filter(s=>s.group===g);
+    var items=svc.filter(s=>(s.section||s.group)===g);
     if(!items.length)return;
     html+='<div class="grp">'+g+'<span class="ln"></span></div><div class="grid">';
     items.forEach(function(s){
@@ -117,8 +136,9 @@ function render(d){
       html+='<div class="card '+m.c+'"><div class="crow"><div class="cname"><span class="sdot"></span>'+s.name+'</div>'
         +'<span class="cbadge">'+m.t+'</span></div>'
         +'<div class="caddr">'+(s.addr||'')+'</div>'
-        +(s.note?'<div class="caddr" style="color:#aeb6c4">'+s.note+'</div>':'')
-        +'<div class="cmeta">'+meta+'</div></div>';
+        +(s.note&&!s.section?'<div class="caddr" style="color:#aeb6c4">'+s.note+'</div>':'')
+        +'<div class="cmeta">'+meta+'</div>'
+        +(s.note&&s.section?'<div class="gap">'+s.note+'</div>':'')+'</div>';
     });
     html+='</div>';
   });
