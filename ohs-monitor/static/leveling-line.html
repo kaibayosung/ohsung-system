@@ -227,6 +227,7 @@ body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 1
 #sim .spd{font-size:42px;font-weight:900;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}#sim .spd u{text-decoration:none;font-size:18px;font-weight:800;color:#b6c2d4;margin:0 7px}#sim .spd u:first-child{margin-left:0}
 @media (max-width:1480px){#sim .spd{font-size:34px}#sim .spd u{font-size:16px}}
 body.m #sim .spd{font-size:30px}body.m #sim .spd u{font-size:15px}
+#sim [data-last]{all:unset;cursor:pointer;font-size:18px;font-weight:900;padding:7px 14px;border-radius:10px;background:#1e293b;border:1px solid #64748b;color:#fff}#sim [data-last]:focus-visible{outline:3px solid #fff}
 </style>
 </head>
 <body>
@@ -470,16 +471,19 @@ function buildCoils(){
   if(!IS2)for(const g of COILS){const q=CUTS.filter(x=>x.c===g.c);g.sheets=q.length;g.z=q.length?q[q.length-1].ts:g.b;}
 }
 function rowAt(t){let lo=0,hi=ROWS.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(ROWS[m].ts<=t){ans=m;lo=m+1;}else hi=m-1;}return ans;}
+let NETERR=false;
 async function pollLive(){
   if(!LIVE)return;
+  if(!document.hidden&&dayOf(NOWK())!==DAY){if(!pollLive.roll){pollLive.roll=1;try{await goLive();}finally{pollLive.roll=0;}}return;} /* 켜 둔 채 자정이 지나면 오늘로 */
   if(document.hidden)return; /* 탭을 안 보고 있으면 조회 안 함(트래픽 절약) */
   pollLive.n=(pollLive.n||0)+1;
   const idle=lastRowT&&Math.max(NOWK(),lastRowT)-lastRowT>5*60e3; /* 5분 넘게 새 기록 없음 = 라인 멈춤 → 30초에 한 번만 */
   if(idle&&pollLive.n%10){T=Math.max(NOWK(),lastRowT||0);return;}
-  try{const raw=R2O(await API('api/lv/rows?date='+DAY+'&after='+lastId));
+  const day0=DAY;try{const raw=R2O(await API('api/lv/rows?date='+DAY+'&after='+lastId));NETERR=false;if(!LIVE||DAY!==day0)return;
     if(raw.length){const add=raw.map(norm).filter(r=>dayOf(r.ts)===DAY);
       ROWS.push(...add);if(!IS2){cutsFrom(ROWS);spmFrom();RUNMIN=null;}lastId=raw[raw.length-1].id;lastRowT=ROWS.length?ROWS[ROWS.length-1].ts:lastRowT;buildCoils();}
-  }catch(e){}
+  }catch(e){NETERR=true;}
+  if(!LIVE||DAY!==day0)return;
   T=Math.max(NOWK(),lastRowT||0); /* PLC 시계가 실제보다 조금 빠를 수 있음 */
   if(!pollLive.et||Date.now()-pollLive.et>30e3){pollLive.et=Date.now();erpRows(DAY).then(r=>{ERP=r;fixMeta();}).catch(()=>{});loadSurf(DAY).then(r=>{SURF=r;if($('sfp').classList.contains('on')&&SF.day===DAY&&SF.follow)openSurf();}).catch(()=>{});
     API('api/lv/status?date='+DAY).then(w=>{for(const c of [...(w.done||[]),...(w.running?[w.running]:[]),...(w.waiting||[])])META[c.coil]=Object.assign(META[c.coil]||{},{company:c.company,spec:c.spec,w:+c.weight||0,amt:+c.amount||0,surf:c.surf,erp:c.status,sheetsErp:c.sheets});}).catch(()=>{});}
@@ -919,14 +923,17 @@ function paintSim(s){const el=$('sim'),v=s.v,run=s.st==='run',pl=s.cur?planOf(s.
   const gj=s.cur||COILS.filter(q=>q.b<=T).pop();let job='';if(gj){const J=jobsOf(gj),j=J.filter(x=>x.cs.length&&x.cs[0].ts<=T).pop()||J[0],r=j.row||{},m=META[gj.c]||{},Rr=ruleRows(parseRule(r.r)),sp=r.s||m.spec,
     tx=esc(co(r.co||m.company)),rt=thkTxt(sp)+(Rr.length?' · '+Rr.slice(0,3).map(x=>wTxt(x.w)+' × '+fmt(x.L)+'mm').join(', ')+(Rr.length>3?' 외 '+(Rr.length-3):''):'');
     job=s.cur?'<div class="j"><span class="c">'+tx+'</span><span class="r">'+esc(rt)+'</span></div>':'<div class="j"><span class="x"><u style="margin:0 8px 0 0">방금 끝낸 작업</u>'+tx+' · '+esc(rt)+'</span></div>';}
-  const h=(LIVE?'':'<div class="o">'+(ROWS.length?(openDay.auto?'오늘은 장비 기록이 없습니다 · ':'')+esc((DAY||'').slice(5).replace('-','/'))+' 하루 '+COILS.length+'코일 작업 · '+hm(T)+(PLAY?' 재생 중':' 때의 모습입니다'):esc((DAY||'').slice(5).replace('-','/'))+'에는 작업 기록이 없습니다 · 다른 날짜를 골라 주세요')+'</div>')+
-    job+'<div class="a"><span class="st">'+(run?(LIVE||PLAY?'자르는 중':'자르던 때'):COILS.length&&inLunch(T)?'점심시간':s.st==='stop'?(s.cur?'멈춤':'코일 교체 중')+(idle>0?' '+dur(idle*60e3)+'째':''):!LIVE&&!ROWS.length?'작업 없음':'라인 꺼짐')+'</span><span class="spd"><u>속도</u>'+(s.fresh&&v.lsv!=null?fmt(v.lsv,1):'-')+'<u>장/분'+(s.fresh&&v.mpm?' ('+fmt(v.mpm,1)+' m/분)':'')+'</u></span>'+
+  const none=LIVE&&!ROWS.length,Y=none?yardLists(T,null).wait:null;
+  if(none)job='<div class="j"><span class="x"><u style="margin:0 8px 0 0">기다리는 작업</u>'+Y.length+'코일'+(Y.length?' · '+fmt(Y.reduce((q,x)=>q+(x.w||0),0)/1000,1)+'t':'')+'</span>'+(LASTD?'<button data-last>지난 작업('+(+LASTD.slice(5,7))+'/'+(+LASTD.slice(8))+') 보기</button>':'')+'</div>';
+  const h=(none?'<div class="o">오늘('+(+DAY.slice(5,7))+'/'+(+DAY.slice(8))+') '+(NETERR?'장비 기록을 기다리는 중입니다':'장비 기록이 아직 없습니다')+'</div>':LIVE?'':'<div class="o">'+(ROWS.length?esc((DAY||'').slice(5).replace('-','/'))+' 하루 '+COILS.length+'코일 작업 · '+hm(T)+(PLAY?' 재생 중':' 때의 모습입니다'):esc((DAY||'').slice(5).replace('-','/'))+'에는 작업 기록이 없습니다 · 다른 날짜를 골라 주세요')+'</div>')+
+    job+'<div class="a"><span class="st">'+(run?(LIVE||PLAY?'자르는 중':'자르던 때'):COILS.length&&inLunch(T)?'점심시간':s.st==='stop'?(s.cur?'멈춤':'코일 교체 중')+(idle>0?' '+dur(idle*60e3)+'째':''):!LIVE&&!ROWS.length?'작업 없음':none?'기록 기다리는 중':'라인 꺼짐')+'</span><span class="spd"><u>속도</u>'+(s.fresh&&v.lsv!=null?fmt(v.lsv,1):'-')+'<u>장/분'+(s.fresh&&v.mpm?' ('+fmt(v.mpm,1)+' m/분)':'')+'</u></span>'+
     (s.cur&&n!=null?'<span class="n">'+fmt(n)+'<u>장째'+(pl&&pl.n?' / '+(pl.src==='작업 지시'?'':'약 ')+fmt(pl.n)+'장':'')+'</u></span>'+(v.box!=null?'<span class="x"><u style="margin:0 5px 0 0">박스 '+v.box+'</u>'+fmt(v.bsheets)+'<u>장</u></span>':'')+(p!=null?'<span class="p">'+p+'%</span>':''):'')+
     '</div>'+(s.cur&&p!=null?'<div class="pbar"><b style="width:'+p+'%"></b></div>':'');
   if(h===paintSim.h)return;paintSim.h=h;const y0=el.offsetHeight;el.innerHTML=h;if(Math.abs(el.offsetHeight-y0)>4)requestAnimationFrame(onSize);}
 function setSim(on){SIM=on;document.body.classList.toggle('sim',on);$('bsim').textContent=on?'📋 작업 내용 보기':'🏭 공정만 보기';CARDH=0;
   if(on){OPEN=null;$('panel').classList.remove('on');}paint();if(VIEW!=='all')setView('all');VT=null;onSize();requestAnimationFrame(()=>{place();onSize();});}
 $('bsim').addEventListener('click',()=>setSim(!SIM));
+$('sim').addEventListener('click',e=>{if(e.target.closest('[data-last]'))openDay(LASTD);});
 function paintKpi(s){const el=$('kpi');el.classList.add('on');
   const t=T,isToday=DAY===dayOf(NOWK());const done=COILS.filter(g=>g.b<t-60e3||(s.cur&&g.c!==s.cur.c&&g.a<s.cur.a));
   const sw=a=>a.reduce((p,g)=>p+((META[g.c]||{}).w||0),0),sa=a=>a.reduce((p,g)=>p+((META[g.c]||{}).amt||0),0);
@@ -1010,7 +1017,7 @@ function drawStrip(){
   const g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);
   const lg=(c,t,st)=>'<span><i style="background:'+c+';'+(st||'')+'"></i>'+t+'</span>';
   $('sh').innerHTML='<b style="color:#e2e8f0">작업 속도 흐름</b>'+lg('#38bdf8','분당 판 수 (장/분)')+lg('rgba(248,113,113,.55)','작업 중 정지','height:12px;width:14px')+lg('rgba(251,191,36,.6)','감속 (이 코일 평소의 70% 아래)','height:12px;width:14px')+lg('rgba(148,163,184,.35)','코일 교체·셋팅','height:12px;width:14px')+lg('#c084fc','휜 판 (사람 확인 전)','height:12px;width:3px')+'<span style="margin-left:auto">누르면 그 시각부터 재생</span>';
-  if(!ROWS.length)return;
+  if(!ROWS.length){g.fillStyle='#94a3b8';g.font='800 18px Pretendard,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(LIVE?'오늘은 장비 기록이 아직 없습니다':'이날은 장비 기록이 없습니다',W/2,H/2);return;}
   let f=null,l=null;for(const r of ROWS)if(r.lsv>0){if(f==null)f=r.ts;l=r.ts;}
   const lastT=ROWS[ROWS.length-1].ts, endT=LIVE?Math.max(T||0,lastT):lastT;if(f==null){f=ROWS[0].ts;l=endT;}
   const HH=30*60e3;let a=Math.floor((f-10*60e3)/HH)*HH,b=Math.ceil((Math.max(l,LIVE?endT:l)+10*60e3)/HH)*HH;if(b-a<2*3600e3)b=a+2*3600e3;
@@ -1325,17 +1332,18 @@ let liveTimer=null;
 function setMode(){document.body.classList.toggle('past',!LIVE);const m=$('mode');m.className=LIVE?'live':'replay';m.textContent=LIVE?'● 실시간':'다시 보기';$('blive').classList.toggle('on',LIVE);$('bplay').classList.toggle('on',PLAY);$('bplay').textContent=PLAY?'■ 멈춤':LIVE?'▶ 다시 보기':'▶ 재생';}
 function goReplay(){if(LIVE){LIVE=false;clearInterval(liveTimer);}setMode();}
 async function goLive(){const today=dayOf(NOWK());PLAY=false;
-  if(DAY!==today){$('load').style.display='flex';$('load').textContent='오늘 기록 불러오는 중…';try{await loadDay(today);}catch(e){}$('load').style.display='none';RUNMIN=null;renderList();}
+  if(DAY!==today){$('load').style.display='flex';$('load').textContent='오늘 기록 불러오는 중…';ROWS=[];COILS=[];CUTS=[];lastId=0;lastRowT=0;NETERR=false;try{await loadDay(today);}catch(e){NETERR=true;}$('load').style.display='none';RUNMIN=null;renderList();}
   LIVE=true;T=NOWK();clearInterval(liveTimer);if(!goLive.vis){goLive.vis=1;document.addEventListener('visibilitychange',()=>{if(!document.hidden&&LIVE){pollLive().then(paint);}});}liveTimer=setInterval(async()=>{await pollLive();paint();},3000);setMode();paint();
-  if(!lastRowT||NOWK()-lastRowT>10*60e3){/* 오늘 기록이 없으면 마지막 작업일 다시 보기로 */const d=await lastWorkDay();if(d!==today){LIVE=false;clearInterval(liveTimer);await openDay(d,true);}}
+  if(!ROWS.length)lastWorkDay().then(d=>{if(d<today){LASTD=d;if(LIVE)paint();}}).catch(()=>{}); /* 오늘 기록이 아직 없으면 오늘 화면에 두고, 지난 작업 단추만 보여 줌 */
 }
-async function openDay(d,auto){openDay.auto=!!auto;$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
-  try{await loadDay(d);}catch(e){console.warn('day',e.message);$('load').textContent='장비 기록을 기다리는 중…';setTimeout(()=>{if(!LIVE&&DAY===d&&$('load').style.display!=='none')openDay(d,auto);},5000);return;}
+let LASTD=null; /* 마지막으로 라인이 움직인 날 */
+async function openDay(d){$('load').style.display='flex';$('load').textContent=d+' 기록 불러오는 중…';
+  try{await loadDay(d);}catch(e){console.warn('day',e.message);$('load').textContent='장비 기록을 기다리는 중…';setTimeout(()=>{if(!LIVE&&DAY===d&&$('load').style.display!=='none')openDay(d);},5000);return;}
   if(DAY!==d)return;   /* 12/24: 오류 글 대신 조용히 다시 받음 */
   $('load').style.display='none';RUNMIN=null;renderList();LIVE=false;clearInterval(liveTimer);
   const lc=COILS[COILS.length-1];T=lc?midRun(lc):(ROWS.length?ROWS[ROWS.length-1].ts:Date.parse(d+'T12:00:00Z'));
   setMode();paint();if(Q.get('eq'))openEq(Q.get('eq'));if(Q.get('flat'))setTimeout(openFlat,200);if(Q.get('surf'))setTimeout(()=>openSurf(true),1500);if(Q.get('play')){SPD=+Q.get('spd')||1;$('bspd').textContent='×'+SPD;PLAY=true;setMode();} /* 시험용 */
-  $('foot').innerHTML=(auto?'오늘은 장비 기록이 없어 마지막 작업일('+esc(d)+')을 보여 줍니다. · ':'')+'장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보는 아직 받지 못함':'');}
+  $('foot').innerHTML='장비 값은 PLC 기록 그대로(약 2초 간격). 「단위 미확인」 값은 PLC 원값이라 단위를 현장에서 확인해야 합니다. AI 검출·평탄도 「확인 필요」는 사람 확인 전. 3D 움직임은 기록 값(속도·지름·루프·판 위치)으로 그립니다.'+(EXTRA.metaErr?' · 코일 정보는 아직 받지 못함':'');}
 $('dt').addEventListener('click',()=>{$('dt').max=dayOf(NOWK());try{$('dt').showPicker();}catch(e){}});   /* 칸 어디를 눌러도 달력이 열림 */
 $('dt').addEventListener('change',()=>{const d=$('dt').value;if(!d||d<'2020'||d===DAY)return;PLAY=false;if(d>=dayOf(NOWK()))goLive();else openDay(d);});
 $('blive').addEventListener('click',()=>goLive());
