@@ -398,7 +398,8 @@ def state():
     if not b or not p:
         return {"ok": False, "now": nw}
     j = running()
-    out = {"ok": True, "now": nw, "stale": age("base") > 60 or age("plc") > 60, "job": JOB["cur"], "blank": 0, "ask": None, "run": None}
+    out = {"ok": True, "now": nw, "stale": age("base") > 60 or age("plc") > 60, "job": JOB["cur"], "blank": 0, "ask": None, "run": None,
+           "key": [int(j["o"]["id"]), j["box"]] if j else None}      # 누를 때 되돌려 보내는 값: 화면이 아는 '지금 작업'
     # 오늘 지시 + 어제까지 시작했는데 덜 끝난 지시(다음 날 목록에서도 고를 수 있게)
     open_ = {(M.get("stop") or {}).get("id"), (last_job() or {"o": {}})["o"].get("id")}
     begun = {x["coil"] for x in b["segs"]}
@@ -425,7 +426,9 @@ def state():
     m["laser"] = "off" if p["moving"] and "err" in ((val("sens") or {}).get("laser"), (val("sens") or {}).get("cam")) else "ok"
     out["ten"] = tension(j, cnt)
     # 코일 번호가 비어 있을 때: 무엇을 물을지
-    lost = not j or not j["box"] or p["fresh"] and p["blank"] and not out["run"]["insp"]
+    # 검사 구간이 열려 있어도 장비에서 번호가 빠졌으면(전원을 껐다 켬) 번호 없이 잘림. 막 시작한 20초는 번호가 들어가는 중이라 기다림
+    off = p["fresh"] and p["blank"] and (not p["numAt"] or secs(nw, p["numAt"]) > 20)
+    lost = not j or not j["box"] or off and not (JOB["cur"] or {}).get("st") == "busy" and (out["run"]["segAge"] or 99) > 20
     stop, L = M.get("stop"), last_job() if lost else None
     if lost:
         if stop:
@@ -452,6 +455,8 @@ def state():
             if q["key"] != M.get("seen"):
                 out["ask"] = q
                 out["run"] = None            # 코일 번호가 빠진 상태: 장비는 지금 이 작업을 모름
+        if out["run"] and out["run"]["box"]:
+            out["run"]["off"] = off          # 물을 후보가 없어도(다 채운 박스, 이미 답함) 번호가 빠진 것은 알림
     elif not out["run"]["stop"]:
         # 방금 저절로 이어진 작업이면 맞는지 한 번 물음(30분)
         a = M.get("auto")

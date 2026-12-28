@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Leveler AI Helper</title>
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -62,6 +63,7 @@ h1,h2,p,ol{margin:0}
 .jobs button[data-st=run]{box-shadow:inset 0 0 0 5px var(--navy)}.jobs button[data-st=done]{min-height:76px;background:#dde3ee;color:var(--sec)}.tag.run{background:var(--navy);color:#fff}
 .head span.w{color:#ffd98a}.pr .bt a{align-self:center;color:inherit;font-size:20px;font-weight:800;min-height:44px;display:flex;align-items:center}
 .pr .busy{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 4px var(--amb)}
+#s .pr h2 small{display:block;font-size:.72em;font-weight:800}
 .wait{margin:auto;font-size:30px;font-weight:900;color:var(--sec)}
 button:disabled{opacity:.45;cursor:default}
 .ph{position:fixed;inset:0;background:#0b1322ee;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;border:0;width:100%;height:100%;max-width:none;max-height:none}
@@ -95,17 +97,17 @@ function machine(C,part){
  <path d="M990 54L936 94H1044Z" fill="${col('flat','#7fd6a0')}" opacity=".4"/><path d="M936 95H1044" stroke="${col('flat','#1f9d57')}" stroke-width="7"/><path d="M970 14H1010L1000 54H980Z" fill="${col('flat')}"/>
  <path d="M1104 206H1236M1118 206V220M1222 206V220" stroke="#7d8ca6" stroke-width="10"/>${Array.from({length:9},(_,i)=>`<path d="M1110 ${195-i*10}H1230" stroke="${i%2?'#5f7393':'#8fa1bd'}" stroke-width="8"/>`).join('')}</svg>`}
 
-const jobOf=id=>S.jobs.find(x=>x.id===id),runKey=()=>S.run?[S.run.id,S.run.box]:null;
+const jobOf=id=>S.jobs.find(x=>x.id===id),runKey=()=>S.key;
 const size=(j,len)=>`${j.th??'-'} × ${j.w?nf(j.w):'-'} × ${len?nf(len):'-'} mm`;
 const day=t=>t.slice(0,10)===S.now.slice(0,10)?'':`${+t.slice(5,7)}/${+t.slice(8,10)} `;
 /* what is wrong right now: [station, colour, value, small text, title, what to do, buttons] */
 function problems(r,box){
- const T=S.ten,m=S.m,L=[],add=(at,c,v,s,t,d,b)=>L.push({at,c,v,s,t,d,b}),since=T.since?`Since ${day(T.since)}${hm(T.since)}`:'';
+ const T=S.ten,m=S.m,L=[],add=(at,c,v,s,t,d,b)=>L.push({at,c,v,s,t,d,b}),keep=S.run?'<small>You can keep cutting</small>':'',since=T.since?`Since ${day(T.since)}${hm(T.since)}`:'';
  if(S.run&&!m.fresh)add('lev','warn','No data',m.at?`Since ${day(m.at)}${hm(m.at)}`:'','No data from the leveler','Check that the leveler power is on.');
- if(T.cam==='phone')add('cam','bad','Stopped',since,'Tension camera stopped',['Check the phone power and Wi-Fi.','Open IP Webcam and start the server.']);
- if(T.cam==='pc')add('cam','bad','PC stopped',since,'Tension PC stopped',['Check that the PC is on.','Run run_ocr_monitor.bat on the PC.']);
- if(T.cam==='blind')add('cam','bad','Cannot read',since,'Camera cannot read the tension screen',['Check that the tension unit is on.','Point the phone at the tension screen.']);
- if(T.cam==='paused')add('cam','warn','Turned off','','Tension reading is turned off','Turn it on in the tension reader.');
+ if(T.cam==='phone')add('cam','warn','Stopped',since,'Tension camera stopped'+keep,['Check the phone power, Wi-Fi and Tailscale.','Open IP Webcam and start the server.']);
+ if(T.cam==='pc')add('cam','warn','PC stopped',since,'Tension PC stopped'+keep,['Check that the PC is on.','Run run_ocr_monitor.bat on the PC.']);
+ if(T.cam==='blind')add('cam','warn','Cannot read',since,'Tension screen cannot be read'+keep,['Check that the tension unit is on.','Point the phone at the tension screen.']);
+ if(T.cam==='paused')add('cam','warn','Turned off','','Tension reading is turned off'+keep,'Turn it on in the tension reader.');
  if(r){
   if(T.diaOk===false)add('ten','bad',`${nf(T.dia)} mm`,`Should be about ${nf(T.want)}`,'Tension diameter is wrong',`Measure the coil. Start diameter should be about ${nf(T.want)} mm.${T.isW?` ${nf(T.dia)} is the coil width.`:''}`);
   if(T.thkOk===false)add('ten','bad',`${T.thk} mm`,`Order ${T.thkWant}`,'Tension thickness is wrong',`Set the thickness to ${T.thkWant} mm.`);
@@ -114,8 +116,9 @@ function problems(r,box){
    const x=left(k);if(x.length<3)continue;
    const sh=[...new Set(x.map(y=>y.k).filter(Boolean))].slice(-5);
    add(at,'warn',`${x.length} suspects`,'Last 10 min',t,sh.length?`Look at sheet${sh.length>1?'s':''} ${sh.join(', ')}.`:'Look at the last sheets.',(k==='surf'?`<button data-a="photo">Photo</button>`:'')+btn('ng:'+k,'Defect')+btn('good:'+k,'No problem'));}
+  if(S.run.off)add('lev','bad','No coil ID','','The machine lost the coil ID',`Send ${esc(S.run.coil)} again.`,btn('again','Send again'));
   if(m.laser==='off')add('flat','warn','Not reading','','Flatness laser is not reading','Check the sheets by eye.');
-  if(!S.run.insp&&m.fresh&&(S.run.segAge>90||S.job?.part&&S.job.st==='fail')&&!busy())add('surf','warn','Off','','AI inspection is off','The box is started, but not recorded.',btn('again','Turn on'));
+  if(!S.run.insp&&!S.run.off&&m.fresh&&(S.run.segAge>90||S.job?.part&&S.job.st==='fail')&&!busy())add('surf','warn','Off','','AI inspection is off','The box is started, but not recorded.',btn('again','Turn on'));
  }
  return L}
 const left=k=>(S[k]||[]).filter(x=>!said.has(k+x.i)),busy=()=>sent||S.job?.st==='busy';
@@ -157,7 +160,7 @@ function page(){
  else if(r&&!b&&!q&&!J)top+='<div class="q"><h2>Tap a box to start</h2></div>';
  if(r&&!q&&!J&&stop)top+=`<div class="q"><h2>Stopped. The coil ID is kept.</h2><p>It continues by itself when the line runs again, also tomorrow.</p></div>`;
  else if(r&&!q&&!J&&full)top+=`<div class="q"><h2>Box ${b} has all ${box.plan} sheets</h2><p>${next?`Next is box ${next.b}.`:'This is the last box.'}</p></div>`;
- return `<div class="head ${none?'none':stop||a?'stop':''}"><strong>${none?'No coil selected':esc(j.coil)}</strong>${none?'':`<span>${esc(j.cu)}</span><span>${size(j,len)}</span>${r?.memo?`<span class="w">${esc(r.memo)}</span>`:''}`}${btn('list','Job list')}</div>
+ return `<div class="head ${none?'none':stop||a?'stop':''}"><strong>${none?'No coil selected':esc(j.coil)}</strong>${none?'':`${r&&b?`<span class="tag ${stop?'':'go'}">${stop?'Stopped':'Started'}</span>`:''}<span>${esc(j.cu)}</span><span>${size(j,len)}</span>${r?.memo?`<span class="w">${esc(r.memo)}</span>`:''}`}${btn('list','Job list')}</div>
  <div class="bxs">${none?`<p>${S.blank?`<b>${S.blank}</b> sheet${S.blank>1?'s':''} cut without a coil ID`:'The machine has no coil ID'}</p>`:j.boxes.map(x=>r&&x.b===b?`<button class="on" data-b="${b}"><strong>Box ${b}</strong><span><b>${n}</b>${x.plan?` / ${x.est?'about ':''}${x.plan}`:''} sheets</span><i><u style="width:${x.plan?Math.min(100,n/x.plan*100):0}%"></u></i></button>`
   :`<button data-b="${x.b}" class="${x.done?'dn':''}" ${busy()?'disabled':''}><strong>Box ${x.b}</strong>${x.done?'Done':x.n?`${x.n} of ${x.plan??'-'}`:x.plan?`${x.est?'About ':''}${x.plan} sheets`:'Start'}${x.len&&j.boxes.some(y=>y.len!==x.len)?`<br>${nf(x.len)} mm`:''}</button>`).join('')}</div>
  <section class="mc">${machine(C,part)}<div class="st">${Object.entries(X).map(([k,x])=>`<div class="${C[k]||(x[3]?'g':'')}"><b>${x[0]}</b><strong>${x[1]}</strong><span>${x[2]}</span></div>`).join('')}</div></section>
@@ -174,13 +177,17 @@ function draw(){
  if(conf&&!['start','again'].includes(conf.k)&&!S.run)conf=null;
  const auto=S.run||S.ask||S.blank>=2,l=view==='list'||!sel&&!auto;
  const h=(lost>90?'<div class="pr"><div class="warn"><h2>Connection lost</h2><p>The numbers may be old. Trying again.</p></div></div>':'')+(l?list():page());
- if(h===last)return;
+ if(h===last||down)return;
  last=h;$('s').innerHTML=h;fit()}
 /* extra height becomes sky, so the drawing is not stretched */
 function fit(){const m=document.querySelector('.m');if(!m)return;const H=1260*m.clientHeight/m.clientWidth;m.setAttribute('viewBox',H>232?`0 ${232-H} 1260 ${H}`:'0 0 1260 232')}
 
 addEventListener('resize',fit);
 /* server */
+/* do not redraw under a finger: the tap would be lost */
+let down=false;
+addEventListener('pointerdown',()=>{down=true});
+for(const k of ['pointerup','pointercancel'])addEventListener(k,()=>setTimeout(()=>{down=false;draw()},50));
 let okAt=Date.now(),timer,wait=false;
 async function poll(){
  clearTimeout(timer);
