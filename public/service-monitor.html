@@ -85,7 +85,9 @@
 <div class="guide"><h2>이렇게 끊기면 여기부터</h2><dl>
   <dt>슬리터 2 값과 녹화 서버가 함께 끊김</dt><dd>ring 2f 전원과 인터넷 (12/28 원인). 그 뒤에도 값이 없으면 라즈베리 파이를 껐다 켜고 몇 분 기다리기</dd>
   <dt>슬리터 2 값만 끊김</dt><dd>라즈베리 파이를 껐다 켜고 몇 분 기다리기, 그다음 랜선과 수집 프로그램</dd>
-  <dt>회사 DB, 대시보드, VIMS가 함께 끊김</dt><dd>회사 서버 쪽 통신사 장비와 인터넷 선, 그다음 서버 전원</dd>
+  <dt>회사 DB, 대시보드, VIMS, 개발 PC가 함께 끊김</dt><dd>인터넷 단말(통신사 장비) 전원과 인터넷 선</dd>
+  <dt>개발 PC는 되는데 회사 서버만 모두 끊김</dt><dd>회사 서버 컴퓨터의 전원과 랜선</dd>
+  <dt>개발 PC만 끊김</dt><dd>osung steel 전원, 그다음 개발 PC</dd>
   <dt>텐션만 끊김</dt><dd>휴대폰 충전과 카메라 앱, 그다음 개발 PC</dd>
 </dl></div>
 <div class="foot" id="foot" hidden>
@@ -101,7 +103,7 @@ var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6I
 /* ── 구성 (연결이 바뀌면 여기만 고치면 됨) ──
    s: 점검 항목 key. 첫 번째가 칸의 색을 정하고, 어느 하나라도 끊기면 빨강. 없으면 상태를 재지 않는 칸.
    공유기는 두 대(대균 님 12/28): ring 2f = 수집·녹화 쪽(ohsung-ai), osung steel = 개발 PC 쪽(192.168.0.1, 와이파이로 붙은 것 확인).
-   회사 서버(DB·대시보드·VIMS)는 우리 공유기 없이 통신사 장비에 바로 붙은 것으로 봄(대균 님도 추측, 확인 전). ring 2f가 죽은 동안에도 응답했음.
+   회사 서버(DB·대시보드·VIMS)와 osung steel은 같은 인터넷 단말(172.30.1.254, KT로 보임) 아래(12/28 ipconfig·tracert, 같은 공인 주소). ring 2f는 다른 회선.
    12/28 슬리터2 값과 녹화 기록이 함께 끊긴 원인 = ring 2f가 죽은 것(대균 님 확인).
    12/28 확인: 파이는 ring 2f에서 인터넷을 거쳐 회사 DB에 값을 넣고, VIMS는 회사 DB와 같은 공장 안 네트워크에 있음. */
 var N={
@@ -121,7 +123,7 @@ var N={
   dev:{t:'개발 PC',p:'텐션 숫자 읽기, 현장 화면(/mon)',s:['devserver','tension'],l:['PC','텐션']},
   rb:{t:'ring 2f',p:'수집·녹화 쪽 공유기',s:['routerB'],r:1},
   rc:{t:'osung steel',p:'개발 PC 쪽 공유기',s:['routerC'],r:1},
-  ra:{t:'통신사 장비 (추정)',p:'우리 공유기를 거치지 않고 바로 연결',s:['routerA'],r:1},
+  ra:{t:'인터넷 단말 (KT로 보임)',p:'회사 서버와 osung steel이 물린 곳',s:['routerA'],r:1},
   db:{t:'회사 DB',p:'지시, 장비 값, 검사 결과',s:['mariadb']},
   dash:{t:'사내 대시보드 · PAD',p:'한줌 비전 서버',s:['vision']},
   supa:{t:'Supabase',p:'텐션, 그린ERP 사본, 화면용 함수',s:['supabase']},
@@ -132,12 +134,13 @@ var LANES=[
   {eq:'작업 지시',rows:[{n:['erp','sync'],w:'인터넷',to:'db'}]},
   {eq:'슬리터 1',rows:[{n:['s1','s1p'],w:'인터넷',to:'db',nosig:1}]},
   {eq:'슬리터 2',rows:[{n:['s2c','vims'],w:'공장 안 연결',to:'db'},{n:['s2p','pi'],b:'rb',to:'db'}]},
-  {eq:'레벨러',rows:[{n:['lc','rec'],b:'rb',to:'db'},{n:['lp','lpc'],w:'길 확인 필요',q:1,to:'db'},{n:['lt','dev'],b:'rc',w:'인터넷',to:'supa',by:'tension'}]}
+  {eq:'레벨러',rows:[{n:['lc','rec'],b:'rb',to:'db'},{n:['lp','lpc'],w:'길 확인 필요',q:1,to:'db'},{n:['lt','dev'],b:'rc',to:'supa',by:'tension'}]}
 ];
 
 /* '먼저 확인'에 걸린 곳마다 할 일 */
 var DO={
-  ra:'회사 서버 쪽 통신사 장비의 전원과 인터넷 선부터 보고, 그다음 서버 전원을 보세요. 회사 DB, 대시보드, VIMS가 함께 응답이 없습니다.',
+  ra:'인터넷 단말(통신사 장비)의 전원과 인터넷 선부터 보세요. 회사 DB, 대시보드, VIMS, 개발 PC가 함께 응답이 없습니다.',
+  db:'회사 서버 컴퓨터의 전원과 랜선부터 보세요. 개발 PC는 응답하므로 인터넷은 살아 있습니다.',
   rb:'ring 2f의 전원과 인터넷 불부터 보세요. 살아난 뒤에도 슬리터2 값이 안 들어오면 라즈베리 파이 전원을 뽑았다 다시 꽂고, 켜지는 데 한참 걸리니 몇 분 기다리세요. (12/28에 이렇게 살렸습니다)',
   pi:'라즈베리 파이 전원을 뽑았다 다시 꽂고 몇 분 기다리세요. 켜지는 데 한참 걸립니다. 그래도 안 들어오면 파이의 랜선과 수집 프로그램을 보세요.'
 };
@@ -171,24 +174,23 @@ function at(r,c,rs,cs){return 'grid-row:'+r+(rs?'/span '+rs:'')+';grid-column:'+
 function conn(cls,style,w){return '<div class="c '+cls+'" style="'+style+'">'+(w?'<span>'+w+'</span>':'')+'</div>';}
 
 function drawMap(){
-  var h='',r=2,bRows=[],dbRows=[],supaRow=0;
+  var h='',r=2,bRows=[],rows=0,dst=stOf('ra')==='down'?'ra':'db';
   [['장비',1],['어디서 나오나',2],['누가 모으나',4],['공유기',6],['회사 서버',8],['클라우드',10]].forEach(function(x){h+='<div class="ch" style="'+at(1,x[1])+'">'+x[0]+'</div>';});
   LANES.forEach(function(L){
     h+='<div class="band" style="'+at(r,1,L.rows.length,4)+'"></div><div class="eq" style="'+at(r,1,L.rows.length)+'">'+L.eq+'</div>';
     L.rows.forEach(function(w){
       var a=w.n[0],b=w.n[1],src=lk(b,0,0,w.by);
       h+=node(a,at(r,2))+(w.nosig?'':conn(src,at(r,3)))+node(b,at(r,4));
-      if(w.to==='supa'){h+=conn(src,at(r,5))+node(w.b,at(r,6))+conn(src,at(r,7,0,3),w.w);supaRow=r;}
-      else if(w.b){h+=conn(lk(b,w.b),at(r,5))+conn(lk(b,w.b)==='down'?'down':lk(b,'ra'),at(r,7));bRows.push(r);}
-      else h+=conn(lk(b,b==='vims'?0:'ra',w.q),at(r,5,0,3),w.w);
-      if(w.to==='db') dbRows.push(r);
-      r++;
+      if(w.to==='supa'){h+=conn(src,at(r,5))+node(w.b,at(r,6))+conn(lk(b,'ra',0,w.by),at(r,7));}
+      else if(w.b){h+=conn(lk(b,w.b),at(r,5))+conn(lk(b,w.b)==='down'?'down':lk(b,dst),at(r,7));bRows.push(r);}
+      else h+=conn(lk(b,b==='vims'&&dst==='ra'?0:dst,w.q),at(r,5,0,3),w.w);
+      r++;rows++;
     });
   });
   h+=node('rb',at(bRows[0],6,bRows.length));
-  h+='<div class="grp" style="'+at(dbRows[0],8,dbRows.length)+'">'+node('ra')+node('db')+node('dash')+'</div>';
-  h+=conn(lk('db'),at(dbRows[0],9,dbRows.length));
-  h+='<div class="grp" style="'+at(dbRows[0],10,supaRow-dbRows[0]+1)+'">'+node('supa')+node('vercel')+'</div>';
+  h+='<div class="grp" style="'+at(2,8,rows)+'">'+node('ra')+node('db')+node('dash')+'</div>';
+  h+=conn(lk('db'),at(2,9,rows));
+  h+='<div class="grp" style="'+at(2,10,rows)+'">'+node('supa')+node('vercel')+'</div>';
   document.getElementById('map').innerHTML=h;
 }
 function drawPhone(){
@@ -210,10 +212,13 @@ function render(d){
   var OK={status:'ok',detail:'뒤쪽 장치와 연결됨'};
   S.routerB=up('airec')||up('reset')?OK:is('airec','down')||is('reset','down')?{status:'down',detail:'뒤쪽 장치 두 곳이 함께 응답 없음'}
     :is('airec','idle')?{status:'idle',detail:'뒤쪽 장치 응답 없음 (작업이 없을 때는 꺼져 있을 수 있음)'}:{status:'unknown'};
-  S.routerA=up('mariadb')||up('vision')||up('saige')?OK:S.mariadb?{status:'down',detail:'뒤쪽 서버 세 곳이 함께 응답 없음'}:{status:'unknown'};
+  var srv=up('mariadb')||up('vision')||up('saige');
+  S.routerA=srv||up('devserver')?OK:S.mariadb?{status:'down',detail:'뒤쪽 서버와 개발 PC가 함께 응답 없음'}:{status:'unknown'};
+  /* 개발 PC는 되는데 회사 서버만 모두 응답이 없으면 인터넷이 아니라 서버 쪽 */
+  if(!srv&&up('devserver')&&S.mariadb) ['mariadb','vision'].forEach(function(k){S[k]={status:'down',detail:'응답 없음'};});
   S.routerC=up('devserver')?OK:{status:'unknown',detail:'개발 PC 응답이 없어 확인 못 함'};
   var sl=is('plc_slitter2','down'),down=Object.keys(N).filter(function(k){return stOf(k)==='down';});
-  first=S.routerA.status==='down'?'ra':S.routerB.status==='down'?'rb':sl?'pi':down[0]||null;
+  first=S.routerA.status==='down'?'ra':S.routerB.status==='down'?'rb':stOf('db')==='down'?'db':sl?'pi':down[0]||null;
   drawMap();drawPhone();
   var e=document.getElementById('sum'),unk=Object.keys(N).filter(function(k){return stOf(k)==='unknown';}),nm=function(k){return N[k].t;};
   if(d.alert) e.innerHTML='<div class="sum bad">'+esc(d.alert.title)+'<div class="ad">'+esc(d.alert.text)+'</div><div class="ao"><b>할 일</b> '+esc(DO[first]||d.alert.todo)+'</div></div>';
