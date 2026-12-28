@@ -1925,3 +1925,12 @@ try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
     CP.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "json": _j, "static": STATIC, "data": BASE / "data"})
 except Exception as _x:  # noqa: BLE001
     print("[coil-photo] 켜지 못함:", repr(_x)[:300], flush=True)
+
+# 3D 공장 현황(2026-12-28 사용자: "공장을 3D로, 거기서 각자 선택, 사무실·서버와 작업지시·완료·불량이 오가는 것도 역동적으로") — f3d.py
+# 세 라인·사무실·서버 3D, 그날 실제 기록의 시각대로 정보 카드가 움직임. /factory-3d, /api/f3/day 만 추가 — 읽기만(오늘 10초 캐시), 기존 화면·API 변경 없음.
+try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
+    import f3d as F3  # noqa: E402
+    F3.register(app, {"db": db, "cached": cached, "now_kst": now_kst, "lit": lit, "send": _scan_send, "json": _j,
+                      "safe_day": _day, "next_day": _next_day, "static": STATIC})
+except Exception as _x:  # noqa: BLE001
+    print("[factory-3d] 켜지 못함:", repr(_x)[:300], flush=True)

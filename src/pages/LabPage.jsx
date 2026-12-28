@@ -38,6 +38,7 @@ import { DailyBriefingScreen } from './test/dailyBriefingScreen';
 // 배포일)으로 재정렬했습니다. 목업 승인 내역은 대화 기록 참고.
 const PROJECTS = [
   // ── 라인 화면 (2026-12-25 사용자: "연구실에 탭을 만들어서 링크를 추가해줘") — 세 라인 화면만 모은 바로가기. 같은 주소의 '다크팩토리' 카드는 그대로 둠 ──
+  { key: 'line-factory-3d', label: '3D 공장 — 세 라인 · 사무실 · 서버', icon: '🏭', category: '라인 화면', desc: '공장을 3D로 보면서 라인이나 사무실을 눌러 가까이 갑니다. 작업지시는 사무실에서 라인으로, 작업 완료와 불량 의심은 라인에서 사무실로 오가는 모습을 실제 기록으로 보여 줍니다. 실시간과 하루 다시 보기가 있습니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/factory-3d', badge: '실데이터 연동', isNew: true, updated: '2026-12-28' },
   { key: 'line-slitter1', label: '슬리터 1 라인', icon: '🟩', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보와 작업 난이도, 작업 흐름을 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. PLC가 없어 시작·완료 시각은 그린ERP 기록으로 추정합니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter1-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
   { key: 'line-slitter2', label: '슬리터 2 라인', icon: '🧵', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보와 작업 난이도, 작업 속도 흐름을 PLC 실데이터로 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/slitter2-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
   { key: 'line-leveling', label: '레벨링 라인', icon: '📐', category: '라인 화면', desc: '지금 작업, 기다리는 코일, 코일 정보, 작업 속도 흐름, 평탄도를 PLC 실데이터로 봅니다. 「공정만 보기 / 작업 내용 보기」와 날짜 고르기가 있습니다. 개발 PC 접속 코드 필요.', external: 'https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/leveling-line', badge: '실데이터 연동', isNew: true, updated: '2026-12-25' },
