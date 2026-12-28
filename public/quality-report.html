@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오성철강 품질 결과서</title>
+<script src="/minister-auth.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#1f2630;--paper:#fff;--ink:#14181f;--mute:#6b7280;--line:#e3e6ea;--navy:#191878;--acc:#c8281e;--ok:#1f9d55;--warn:#e08a00;--ng:#d63c3c;--sf:#2563eb;--fl:#c8281e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+.bar{position:sticky;top:0;z-index:20;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 22px;background:#12171e;border-bottom:1px solid #2c3542;color:#e8edf3}
+.bar b.t{font-size:17px;margin-right:8px}
+.tabs{display:flex;background:#1d2430;border-radius:10px;padding:3px}
+.tabs button{all:unset;cursor:pointer;padding:8px 16px;border-radius:8px;font-weight:700;font-size:15px;color:#a9b4c2}
+.tabs button.on{background:#fff;color:#14181f}
+.bar input,.bar select{background:#1d2430;color:#e8edf3;border:1px solid #344052;border-radius:9px;padding:8px 10px;font:600 14px Pretendard,sans-serif;max-width:420px}
+.bar .sp{flex:1}
+.bar .pbtn{all:unset;cursor:pointer;background:#2563eb;color:#fff;font-weight:800;padding:9px 14px;border-radius:9px;font-size:14px}
+.note{color:#9aa6b5;font-size:13px}
+.paper{max-width:1120px;margin:22px auto 60px;background:var(--paper);border-radius:14px;box-shadow:0 14px 50px rgba(0,0,0,.35);padding:34px 40px 40px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--navy);padding-bottom:14px;margin-bottom:18px;gap:20px}
+.hd .brand{display:flex;align-items:center;gap:14px}
+.hd img{height:42px}
+.hd h1{margin:0;font-size:28px;letter-spacing:-.5px}
+.hd h1 small{display:block;font-size:14px;color:var(--mute);font-weight:600;letter-spacing:0;margin-top:4px}
+.hd .no{text-align:right;font-size:12.5px;color:var(--mute);line-height:1.6}
+.hd .no b{color:var(--ink);font-size:15px}
+table.info{width:100%;border-collapse:collapse;margin-bottom:22px;font-size:14px}
+table.info th,table.info td{border:1px solid var(--line);padding:9px 12px;text-align:left}
+table.info th{background:#f5f6f8;width:13%;font-weight:700;color:#374151}
+.verdict{display:flex;align-items:center;gap:18px;border-radius:12px;padding:16px 20px;margin-bottom:22px;background:#f1f7f3;border:1px solid #cfe7d8}
+.verdict.w{background:#fff7ec;border-color:#f4d9b2}
+.verdict .big{font-size:24px;font-weight:800}
+.verdict .sub{font-size:13.5px;color:#4b5563;line-height:1.55}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 18px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:28px;letter-spacing:-.5px}
+.kpi span{font-size:13.5px;font-weight:700}
+.kpi em{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:3px}
+.kpi.ok b{color:var(--ok)}.kpi.ng b{color:var(--ng)}.kpi.w b{color:var(--warn)}
+h2{font-size:20px;margin:34px 0 4px;display:flex;align-items:center;gap:10px}
+h2 .n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff;font-size:15px}
+h2 .tag{font-size:12px;font-weight:700;color:#fff;background:var(--acc);border-radius:6px;padding:3px 8px}
+.desc{color:var(--mute);font-size:13.5px;margin:0 0 12px;line-height:1.55}
+h3{font-size:15.5px;margin:22px 0 8px;border-left:4px solid var(--navy);padding-left:9px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.bars .r{display:grid;grid-template-columns:130px 1fr 60px;align-items:center;gap:10px;font-size:13.5px;margin:6px 0}
+.bars .r i{display:block;height:14px;border-radius:4px;min-width:3px}
+.bars .r .v{text-align:right;font-weight:700}
+.lenmap{position:relative;height:56px;background:#f3f4f6;border-radius:8px;margin:8px 0 24px;border:1px solid var(--line)}
+.lenmap i{position:absolute;top:8px;width:4px;height:40px;border-radius:2px;transform:translateX(-2px);cursor:pointer}
+.lenmap .ax{position:absolute;top:60px;font-size:11px;color:var(--mute);transform:translateX(-50%)}
+.wall{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0 4px}
+.wall span{width:9px;height:14px;border-radius:2px;background:#cdebd8}
+.wall span.sf{background:var(--sf)}.wall span.fl{background:var(--fl)}.wall span.ob{background:repeating-linear-gradient(45deg,#bbb 0 2px,#eee 2px 4px)}
+.lg{display:flex;gap:14px;font-size:12px;color:#4b5563;flex-wrap:wrap;margin-bottom:8px}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.gal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.gal figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;background:#0b0e14;position:relative}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;opacity:.95}
+.gal figcaption{background:#fff;padding:7px 9px;font-size:12px;line-height:1.45;color:#374151}
+.gal figcaption b{color:var(--ink)}
+.gal .vb{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px}
+.more{all:unset;cursor:pointer;display:inline-block;margin-top:10px;color:#2563eb;font-weight:700;font-size:13.5px}
+.vids{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.vids .v{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vids video{width:100%;display:block;background:#000;aspect-ratio:16/9}
+.vids .c{padding:8px 10px;font-size:12.5px;color:#374151}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:13px;color:var(--ink);text-decoration:none;font-weight:600;background:#fafbfc}
+.links a:hover{border-color:#2563eb;color:#2563eb}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0b0e14}
+.frame iframe{width:100%;height:640px;border:0;display:block}
+.hist{display:flex;align-items:flex-end;gap:8px;height:150px;padding:10px 6px 0;border-bottom:1px solid var(--line)}
+.hist div{flex:1;text-align:center;font-size:12px;color:#374151}
+.hist div i{display:block;background:var(--fl);border-radius:4px 4px 0 0;margin:0 auto 4px;width:70%}
+.hist div.okb i{background:#7cc49a}
+.hlab{display:flex;gap:8px;padding:4px 6px 0}.hlab span{flex:1;text-align:center;font-size:11.5px;color:var(--mute)}
+table.l{width:100%;border-collapse:collapse;font-size:13px}
+table.l th,table.l td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+table.l th{background:#f6f7f8}
+table.l td.n,table.l th.n{text-align:right}
+.fine{font-size:12px;color:var(--mute);line-height:1.6;margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+.sign{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+.sign div{border:1px solid var(--line);border-radius:8px;height:70px;padding:8px 10px;font-size:12px;color:var(--mute);position:relative}
+.sign img{position:absolute;right:12px;bottom:6px;height:52px;opacity:.85}
+.ph{padding:40px;text-align:center;color:var(--mute);font-size:15px}
+.load{padding:80px;text-align:center;color:#9aa6b5;font-size:16px}
+#lb{position:fixed;inset:0;z-index:50;background:rgba(5,8,12,.9);display:none;place-items:center;padding:24px}
+#lb.on{display:grid}
+#lb .box{max-width:min(1200px,96vw);width:100%;background:#0f141b;border-radius:14px;overflow:hidden;color:#e8edf3}
+#lb .top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;gap:12px}
+#lb .top b{font-size:16px}
+#lb .top button{all:unset;cursor:pointer;font-size:22px;padding:0 6px}
+#lb .media{background:#000;display:grid;place-items:center;max-height:72vh}
+#lb .media img,#lb .media video{max-width:100%;max-height:72vh;display:block}
+#lb .act{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px}
+#lb .act button,#lb .act a{all:unset;cursor:pointer;background:#1f2937;border:1px solid #374151;border-radius:8px;padding:8px 12px;font-weight:700;font-size:13.5px;color:#e8edf3}
+#lb .act button.on{background:#2563eb;border-color:#2563eb}
+#lb .act .nav{margin-left:auto}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.gal{grid-template-columns:repeat(2,1fr)}.two,.vids{grid-template-columns:1fr}.paper{padding:22px 18px}}
+@media print{
+  html,body{background:#fff}.bar,#lb,#mstaff,.noprint,.more{display:none!important}
+  .paper{box-shadow:none;margin:0;max-width:none;padding:6mm;border-radius:0}
+  .gal{grid-template-columns:repeat(4,1fr)}.gal figure{break-inside:avoid}
+  h2{break-after:avoid}section{break-inside:auto}
+  @page{size:A4;margin:10mm}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b class="t">품질 결과서</b>
+  <div class="tabs" id="tabs"><button data-l="s2">슬리터</button><button data-l="lv">레벨러</button></div>
+  <input type="date" id="day">
+  <select id="coil"><option>불러오는 중…</option></select>
+  <span class="note" id="dnote"></span>
+  <span class="sp"></span>
+  <button class="pbtn" onclick="window.print()">🖨 인쇄 · PDF 저장</button>
+</div>
+<main class="paper" id="paper"><div class="load">불러오는 중…</div></main>
+<div id="lb"><div class="box"><div class="top"><b id="lbt"></b><button id="lbx" aria-label="닫기">✕</button></div><div class="media" id="lbm"></div><div class="act" id="lba"></div></div></div>
+<script>
+{
+// ===== 오성철강 품질 결과서 (장관 시연 · 읽기 전용, 2026-12-29) =====
+// 슬리터 2: vims(세이지 빔스 AI 외관 검사) 검출 기록 · 사진 · 히트맵 · 검출 순간 영상 · 코일 전체 녹화
+// 레벨러: leveling-quality(판 1장마다 표면 카메라 + 평탄도 레이저) · 사진 · 녹화 영상(개발 PC 중계) · 평탄도 3D(leveling-flat-3d.html)
+// AI 판정은 사람이 확인하기 전 기록입니다. ?line=s2|lv &date=YYYY-MM-DD &coil=코일번호 &names=0(고객사 가림)
+const Q=new URLSearchParams(location.search);
+const FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1';
+const NAMES=Q.get('names')!=='0';
+const OBST=25; // 평탄도 지수가 이보다 크면 장애물·반사로 인한 측정 오류로 봄 (품질 관제와 같은 기준)
+const $=i=>document.getElementById(i);
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(v,d=0)=>v==null||isNaN(v)?'-':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const kstDay=(o=0)=>new Date(Date.now()+9*3600e3-o*864e5).toISOString().slice(0,10);
+const dayAdd=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const kdate=d=>d?d.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1. $2. $3.'):'';
+const hm=ms=>new Date(+ms+9*3600e3).toISOString().slice(11,19);
+async function J(u,ms=45000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{cache:'no-store',signal:c.signal});if(!r.ok)throw new Error(r.status);return await r.json();}finally{clearTimeout(t);}}
+const CO={};const co=n=>{if(NAMES||!n)return n||'';if(!CO[n]){let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))>>>0;CO[n]='고객사 '+String.fromCharCode(65+h%26);}return CO[n];};
+const S={line:Q.get('line')==='lv'?'lv':'s2',day:Q.get('date')||kstDay(0),coil:Q.get('coil')||null,list:[],seq:0,gal:[],lbi:0,heat:false};
+
+/* ---------- 작업 목록 (고른 날, 없으면 그 전 가장 가까운 작업일, 최대 10일) ---------- */
+const worked=c=>(+c.cams>0)||!!c.work_start;
+async function listFor(line,d){
+  if(line==='s2'){const v=await J(FN+'/vims?mode=worklist&date='+d);return (v.coils||[]).filter(worked).sort((a,b)=>(b.t_start||0)-(a.t_start||0));}
+  const x=await J(FN+'/leveling-status?mode=list&date='+d);if(!x||!x.ok)return [];
+  return [...(x.running?[Object.assign({status:'진행중'},x.running)]:[]),...(x.done||[]).slice().reverse()];
+}
+async function findDay(line,from){let fail=0;for(let i=0;i<10;i++){const d=dayAdd(from,-i);try{const a=await listFor(line,d);if(a.length)return{d,a};}catch(e){if(++fail>=2)throw e;}}return{d:from,a:[]};}
+
+function setTabs(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.l===S.line));}
+async function loadList(pickCoil){
+  const my=++S.seq;setTabs();$('paper').innerHTML='<div class="load">작업 목록을 불러오는 중…</div>';$('coil').innerHTML='<option>불러오는 중…</option>';
+  let r;try{r=await findDay(S.line,S.day);}catch(e){if(my!==S.seq)return;$('paper').innerHTML='<div class="ph">데이터 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.</div>';return;}
+  if(my!==S.seq)return;
+  S.list=r.a;S.wday=r.d;$('day').value=S.day;
+  $('dnote').textContent=r.a.length?(r.d!==S.day?`${kdate(S.day)}에는 작업이 없어 ${kdate(r.d)} 작업을 보여 줍니다`:''):'';
+  if(!r.a.length){$('coil').innerHTML='<option>작업 없음</option>';$('paper').innerHTML='<div class="ph">최근 10일 동안 이 라인의 작업이 없습니다.</div>';return;}
+  $('coil').innerHTML=r.a.map(c=>`<option value="${esc(c.coil)}">${esc(c.coil)} · ${esc(co(c.company))} · ${esc(c.spec||'')}${S.line==='s2'?` · AI 검출 ${fmt(c.ng)}곳`:` · ${fmt(c.sheets)}장`}</option>`).join('');
+  const want=pickCoil&&r.a.find(c=>c.coil===pickCoil)?pickCoil:(S.line==='s2'?(r.a.slice().sort((a,b)=>(+b.ng||0)-(+a.ng||0))[0].coil):r.a[0].coil);
+  $('coil').value=want;show(want);
+}
+function show(coil){S.coil=coil;const u=new URL(location.href);u.searchParams.set('line',S.line);u.searchParams.set('date',S.wday||S.day);u.searchParams.set('coil',coil);history.replaceState(null,'',u);
+  (S.line==='s2'?showS2:showLv)(coil);}
+
+/* ---------- 공통 조각 ---------- */
+function header(kind,row,extra){
+  const no=`QR-${(S.wday||'').replace(/-/g,'')}-${kind==='s2'?'S2':'LV'}-${esc(row.coil)}`;
+  return `<div class="hd"><div class="brand"><img src="/ohsung-logo.jpg" alt="오성철강" onerror="this.remove()"><h1>품질 결과서 <small>${kind==='s2'?'슬리터 2 · AI 외관 검사 (코일 전체 길이)':'레벨러 · 판 1장마다 표면 카메라 + 평탄도 레이저'}</small></h1></div>
+  <div class="no">문서 번호 <b>${no}</b><br>발행 ${kdate(kstDay(0))} · 오성철강사</div></div>
+  <table class="info"><tr><th>코일 번호</th><td><b>${esc(row.coil)}</b></td><th>고객사</th><td>${esc(co(row.company))}</td><th>규격</th><td>${esc(row.spec||'')}</td></tr>
+  <tr><th>작업일</th><td>${kdate(S.wday)}</td><th>작업 시간</th><td>${esc(extra.time||'-')}</td><th>${esc(extra.k||'무게')}</th><td>${esc(extra.v||'-')}</td></tr></table>`;
+}
+function verdict(ok,big,sub){return `<div class="verdict ${ok?'':'w'}"><div class="big">${ok?'✅':'⚠️'} ${esc(big)}</div><div class="sub">${sub}</div></div>`;}
+const kpi=(b,s,e,c)=>`<div class="kpi ${c||''}"><b>${esc(b)}</b><span>${esc(s)}</span><em>${esc(e||'')}</em></div>`;
+const foot=src=>`<div class="sign"><div>검사 · AI 자동 검사</div><div>확인 · 품질 담당</div><div>승인 · 오성철강사<img src="/ohsung-stamp.png" alt="" onerror="this.remove()"></div></div>
+  <p class="fine">이 결과서는 ${src} 기록으로 만든 시범 결과서입니다. AI 판정은 사람이 확인하기 전의 의심 기록이며, 불량 확정을 뜻하지 않습니다. 사진과 영상은 검사 서버에 저장된 실제 기록입니다.</p>`;
+function bars(rows){const mx=Math.max(1,...rows.map(r=>r.n));return '<div class="bars">'+rows.map(r=>`<div class="r"><span>${esc(r.k)}</span><i style="width:${r.n/mx*100}%;background:${esc(r.c||'#64748b')}"></i><span class="v">${fmt(r.n)}</span></div>`).join('')+'</div>';}
+function gallery(id,items,limit=8){S['g_'+id]=items;const vis=items.slice(0,limit);
+  return `<div class="gal" id="${id}">`+vis.map((x,i)=>`<figure data-g="${id}" data-i="${i}"><img src="${esc(x.img)}" alt="" loading="lazy">${x.vid||x.vlink?'<span class="vb">▶ 영상</span>':''}<figcaption><b>${esc(x.t)}</b><br>${esc(x.s)}</figcaption></figure>`).join('')+'</div>'+
+   (items.length>limit?`<button class="more" data-more="${id}" data-lim="${limit}">사진 ${fmt(items.length-limit)}장 더 보기</button>`:'');}
+document.addEventListener('click',e=>{const f=e.target.closest('figure[data-g]');if(f){openLb(f.dataset.g,+f.dataset.i);return;}
+  const m=e.target.closest('[data-more]');if(m){const id=m.dataset.more,items=S['g_'+id],g=$(id);g.outerHTML=gallery(id,items,items.length);m.remove();}});
+
+/* ---------- 확대 보기 ---------- */
+function openLb(g,i){S.gal=S['g_'+g]||[];S.lbi=i;S.heat=false;$('lb').classList.add('on');drawLb(false);}
+function drawLb(video){const x=S.gal[S.lbi];if(!x)return;$('lbt').textContent=x.t+' — '+x.s;
+  $('lbm').innerHTML=video&&x.vid?`<video src="${esc(x.vid)}" controls autoplay playsinline></video>`:`<img src="${esc(S.heat&&x.heat?x.heat:x.img)}" alt="">`;
+  $('lba').innerHTML=(x.heat?`<button id="lbh" class="${S.heat&&!video?'on':''}">🔥 AI 히트맵</button>`:'')+(x.vid?`<button id="lbv" class="${video?'on':''}">▶ 검출 순간 영상</button>`:'')+(x.vlink?`<a href="${esc(x.vlink)}" target="_blank" rel="noopener">▶ 녹화 영상에서 이 순간 보기</a>`:'')+
+    `<span class="nav"></span><button id="lbp">◀ 이전</button><button id="lbn">다음 ▶</button>`;
+  const h=$('lbh');if(h)h.onclick=()=>{S.heat=!S.heat;drawLb(false);};const v=$('lbv');if(v)v.onclick=()=>drawLb(!video);
+  $('lbp').onclick=()=>{S.lbi=(S.lbi-1+S.gal.length)%S.gal.length;drawLb(false);};$('lbn').onclick=()=>{S.lbi=(S.lbi+1)%S.gal.length;drawLb(false);};}
+function closeLb(){$('lb').classList.remove('on');$('lbm').innerHTML='';}
+$('lbx').onclick=closeLb;$('lb').addEventListener('click',e=>{if(e.target.id==='lb')closeLb();});
+document.addEventListener('keydown',e=>{if(!$('lb').classList.contains('on'))return;if(e.key==='Escape')closeLb();if(e.key==='ArrowRight')$('lbn').click();if(e.key==='ArrowLeft')$('lbp').click();});
+
+/* ---------- 슬리터 2 ---------- */
+const vimsU=p=>p?FN+'/vims'+p:null;
+const camShort=n=>String(n||'').replace('[실시간] ','').replace('슬리팅 ','슬리팅 ');
+async function showS2(coil){const my=++S.seq;const row=S.list.find(c=>c.coil===coil)||{coil};
+  $('paper').innerHTML='<div class="load">AI 검사 기록을 불러오는 중…</div>';
+  let v,vids;try{[v,vids]=await Promise.all([J(FN+'/vims?mode=coil&key='+encodeURIComponent(coil)+'&ng=1&date='+S.wday),J(FN+'/vims?mode=coilvideos&coil='+encodeURIComponent(coil)).catch(()=>null)]);}
+  catch(e){if(my===S.seq)$('paper').innerHTML='<div class="ph">AI 검사 서버에 연결하지 못했습니다.</div>';return;}
+  if(my!==S.seq)return;
+  const R=(v&&v.results||[]).slice().sort((a,b)=>(+a.distance||0)-(+b.distance||0));
+  const n=R.length,unrev=R.filter(r=>r.review_status==='UNREVIEWED').length,cams=+row.cams||new Set(R.map(r=>r.camera_name)).size;
+  const t=((+row.uweight||+row.oweight||0)/1000);
+  const cls={},cam={};R.forEach(r=>{const k=r.class_name||'기타';(cls[k]=cls[k]||{k,n:0,c:r.class_color}).n++;const c=camShort(r.camera_name);(cam[c]=cam[c]||{k:c,n:0,c:'#191878'}).n++;});
+  const mxd=Math.max(1,...R.map(r=>+r.distance||0));
+  const g=R.filter(r=>r.image_url).slice().sort((a,b)=>(+b.max_score)-(+a.max_score)).map(r=>({img:vimsU(r.image_url),heat:vimsU(r.heatmap_url),vid:vimsU(r.video_url),
+    t:`${r.class_name||'검출'} · ${fmt(+r.distance,1)}m`,s:`${camShort(r.camera_name)} · ${hm(r.inspection_time)} · AI 점수 ${fmt(+r.max_score,0)}`}));
+  const clips=g.filter(x=>x.vid).slice(0,4);
+  const full=(vids&&vids.videos||[]).map(x=>{const m=String(x.name).match(/_(\[[^\]]*\][^_]*?)_(\d{6})_\d+-(\d{6})_\d+\.mp4$/);const tt=s=>s?s.replace(/(\d\d)(\d\d)(\d\d)/,'$1:$2:$3'):'';
+    return {u:x.redirect?FN+'/vims'+x.redirect:x.direct,k:m?`${camShort(m[1])} · ${tt(m[2])}~${tt(m[3])}`:x.name};});
+  let h=header('s2',row,{time:row.work_start?`${row.work_start} ~ ${row.work_end||''}`:'-',k:'코일 무게',v:t?fmt(t,2)+' t':'-'});
+  h+=verdict(n===0,n===0?'AI 외관 검사 — 이상 없음':`AI 외관 검사 — 확인이 필요한 위치 ${fmt(n)}곳`,
+    `코일이 풀리는 동안 카메라 ${fmt(cams)}대가 철판 표면 <b>전체 길이</b>를 빠짐없이 검사했습니다. ${n?`AI가 표시한 ${fmt(n)}곳은 위치(코일 시작에서 m)와 사진·영상으로 모두 남아 있어, 고객 문의에 바로 근거를 보여 드릴 수 있습니다.`:'검사 구간 전체에서 AI가 표시한 이상 위치가 없습니다.'}`);
+  h+=`<section><h2><span class="n">1</span>검사 통계</h2><p class="desc">세이지 빔스 AI 외관 검사 실제 기록 · 슬리팅 이전/이후 카메라</p>
+   <div class="kpis">${kpi('전수','검사 범위','코일 전체 길이 · 사람 검사는 10장 중 1장','ok')}${kpi(fmt(cams)+'대','검사 카메라','슬리팅 이전 · 이후')}${kpi(fmt(n)+'곳','AI 확인 필요 위치','사람 확인 전 기록',n?'w':'ok')}${kpi(fmt(unrev)+'곳','사람 확인 대기','검토 상태 UNREVIEWED')}</div>
+   ${n?`<div class="two"><div><h3>결함 종류별</h3>${bars(Object.values(cls).sort((a,b)=>b.n-a.n))}</div><div><h3>카메라별</h3>${bars(Object.values(cam).sort((a,b)=>b.n-a.n))}</div></div>
+   <h3>코일 길이 지도 — 어디에서 나왔나</h3><p class="desc">막대 하나가 AI가 표시한 위치 1곳입니다. 누르면 그 사진을 크게 봅니다.</p>
+   <div class="lenmap">${R.map((r,i)=>`<i title="${esc(r.class_name)} ${fmt(+r.distance,1)}m" data-r="${i}" style="left:${(+r.distance||0)/mxd*99}%;background:${esc(r.class_color||'#d63c3c')}"></i>`).join('')}${[0,.25,.5,.75,1].map(f=>`<span class="ax" style="left:${f*98+1}%">${fmt(mxd*f)}m</span>`).join('')}</div>`:''}
+  </section>`;
+  h+=`<section><h2><span class="n">2</span>검출 사진 <span class="tag">AI 히트맵</span></h2><p class="desc">AI 점수가 높은 순서입니다. 사진을 누르면 크게 보고, AI 히트맵(어디를 보고 판정했는지)과 검출 순간 영상으로 바꿔 볼 수 있습니다.</p>
+   ${g.length?gallery('gs2',g,8):'<div class="ph">이 코일은 AI 검출 사진이 없습니다.</div>'}</section>`;
+  h+=`<section class="noprint"><h2><span class="n">3</span>영상</h2><p class="desc">AI가 표시한 순간의 실제 영상과, 코일 한 개를 처음부터 끝까지 찍은 녹화 영상입니다.</p>
+   ${clips.length?`<h3>검출 순간 영상</h3><div class="vids">${clips.map(x=>`<div class="v"><video src="${esc(x.vid)}" poster="${esc(x.img)}" controls preload="none" playsinline></video><div class="c"><b>${esc(x.t)}</b> · ${esc(x.s)}</div></div>`).join('')}</div>`:'<div class="ph">검출 순간 영상이 없습니다.</div>'}
+   ${full.length?`<h3>코일 전체 녹화 (${fmt(full.length)}개)</h3><div class="links">${full.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">📹 ${esc(x.k)}</a>`).join('')}</div><p class="desc" style="margin-top:6px">녹화 영상은 검사 서버에서 새 창으로 열립니다.</p>`:''}</section>`;
+  h+=foot('세이지 빔스 AI 외관 검사(슬리터 2)와 그린ERP 작업 지시');
+  $('paper').innerHTML=h;
+  document.querySelectorAll('.lenmap i').forEach(el=>el.onclick=()=>{const r=R[+el.dataset.r];const i=g.findIndex(x=>x.img===vimsU(r.image_url));if(i>=0)openLb('gs2',i);});
+}
+
+/* ---------- 레벨러 ---------- */
+async function showLv(coil){const my=++S.seq;const row=S.list.find(c=>c.coil===coil)||{coil};
+  $('paper').innerHTML='<div class="load">판 1장마다 검사 기록을 불러오는 중…</div>';
+  let q,sg;try{[q,sg]=await Promise.all([J(FN+'/leveling-quality?mode=coil&coil='+encodeURIComponent(coil)+'&date='+S.wday,60000),J(FN+'/leveling-quality?mode=segments&coil='+encodeURIComponent(coil)+'&date='+S.wday).catch(()=>null)]);}
+  catch(e){if(my===S.seq)$('paper').innerHTML='<div class="ph">레벨러 검사 서버에 연결하지 못했습니다.</div>';return;}
+  if(my!==S.seq)return;
+  if(!q||!q.ok){$('paper').innerHTML='<div class="ph">이 코일의 검사 기록이 없습니다.</div>';return;}
+  const N=+q.sheets||+row.sheets||0,D=q.defects||[];
+  const segs={};((sg&&sg.segments)||[]).forEach(s=>{let f=[];try{f=JSON.parse(s.files||'[]');}catch(e){}segs[s.segment_id]={st:s.st,en:s.en,f};});
+  const vlink=(x,cam)=>{const s=segs[x.seg];if(!s||x.vms==null)return null;const f=s.f.find(y=>+y.camera===cam);if(!f)return null;
+    return '/leveling-video.html?'+new URLSearchParams({seg:x.seg,file:f.name,st:s.st,en:s.en,t:String(Math.max(0,Math.round(x.vms/1000)-3)),title:`${coil} · ${x.abs||x.sheet}번째 판 · ${cam===2?'평탄도 레이저':'표면 카메라'}`});};
+  const no=x=>+(x.abs||x.sheet)||0;
+  const SF=D.filter(x=>+x.cam!==2),FLall=D.filter(x=>+x.cam===2),OB=FLall.filter(x=>x.warp!=null&&+x.warp>OBST),FL=FLall.filter(x=>!(x.warp!=null&&+x.warp>OBST));
+  const sfSheets=new Set(SF.map(no).filter(Boolean)),flSheets=new Set(FL.map(no).filter(Boolean)),obSheets=new Set(OB.map(no).filter(Boolean));
+  const okSf=Math.max(0,N-sfSheets.size),okFl=Math.max(0,N-flSheets.size);
+  const pct=(a,b)=>b?fmt(a/b*100,1)+'%':'-';
+  const w=FL.map(x=>+x.warp).filter(v=>!isNaN(v)),wmax=w.length?Math.max(...w):null,wavg=w.length?w.reduce((a,b)=>a+b,0)/w.length:null;
+  const wall=(set,cls)=>{let s='';for(let i=1;i<=N;i++)s+=`<span class="${set.has(i)?cls:(cls==='fl'&&obSheets.has(i)?'ob':'')}" title="${i}번째 판"></span>`;return `<div class="wall">${s}</div>`;};
+  const one=arr=>{const seen={};return arr.filter(x=>{const k=no(x);if(seen[k])return false;seen[k]=1;return true;});};
+  const lvImg=x=>FN+'/leveling-quality?mode=img&id='+x.id;
+  const gSf=one(SF.filter(x=>x.hasImg).slice().sort((a,b)=>(+b.score||0)-(+a.score||0))).map(x=>({img:lvImg(x),vlink:vlink(x,1),t:`${fmt(no(x))}번째 판 · 표면`,s:`${String(x.at||'').slice(11,19)} · ${x.box?x.box+'번 박스 · ':''}AI 점수 ${fmt(+x.score,0)}`}));
+  const gFl=one(FL.filter(x=>x.hasImg).slice().sort((a,b)=>(+b.warp||0)-(+a.warp||0))).map(x=>({img:lvImg(x),vlink:vlink(x,2),t:`${fmt(no(x))}번째 판 · 평탄도 ${fmt(+x.warp,1)}`,s:`${String(x.at||'').slice(11,19)} · ${x.box?x.box+'번 박스 · ':''}레이저 단면`}));
+  const boxes=(q.boxes||[]).map(b=>{let s=0,f=0;for(let i=b.s1;i<=b.s2;i++){if(sfSheets.has(i))s++;if(flSheets.has(i))f++;}return {...b,s,f};});
+  const hb=[[0,5],[5,10],[10,15],[15,20],[20,OBST]].map(([a,b])=>({k:`${a}~${b}`,n:w.filter(v=>v>=a&&v<b).length}));
+  const hmx=Math.max(1,...hb.map(x=>x.n));
+  const segList=Object.entries(segs);
+  const recLinks=cam=>segList.map(([id,s])=>{const f=s.f.find(y=>+y.camera===cam);return f?`<a href="${esc('/leveling-video.html?'+new URLSearchParams({seg:id,file:f.name,st:s.st,en:s.en,title:`${coil} · ${cam===2?'평탄도 레이저':'표면 카메라'}`}))}" target="_blank" rel="noopener">📹 ${esc(s.st)} ~ ${esc(s.en)}</a>`:'';}).join('');
+  const allOk=sfSheets.size===0&&flSheets.size===0;
+  let h=header('lv',row,{time:row.start?`${row.start} ~ ${row.end||''}`:'-',k:'판 수 · 무게',v:`${fmt(N)}장 · ${row.weight?fmt(row.weight/1000,2)+' t':'-'}`});
+  h+=verdict(allOk,allOk?'표면 · 평탄도 — 이상 없음':`전체 ${fmt(N)}장 중 확인이 필요한 판 — 표면 ${fmt(sfSheets.size)}장 · 평탄도 ${fmt(flSheets.size)}장`,
+    `잘린 판 <b>1장도 빠짐없이</b> 표면 카메라와 평탄도 레이저로 검사했습니다. 확인이 필요한 판은 몇 번째 판인지, 사진과 녹화 영상까지 남아 있습니다.${OB.length?` 장애물·반사로 측정이 흐려진 ${fmt(obSheets.size)}장은 판정에서 뺐습니다.`:''}`);
+  h+=`<section><h2><span class="n">1</span>표면 검사 — 통계</h2><p class="desc">표면 카메라 AI가 판마다 긁힘·찍힘·이물을 봅니다.</p>
+   <div class="kpis">${kpi(fmt(N)+'장','전수 검사','사람 검사는 10장 중 1장','ok')}${kpi(fmt(okSf)+'장','이상 없음',pct(okSf,N),'ok')}${kpi(fmt(sfSheets.size)+'장','확인 필요 판','사람 확인 전 AI 판정',sfSheets.size?'w':'ok')}${kpi(fmt(SF.length)+'건','AI 표시 건수','같은 판에 여러 번 표시될 수 있음')}</div>
+   <h3>판 지도 — 표면</h3><div class="lg"><span><i style="background:#cdebd8"></i>이상 없음</span><span><i style="background:var(--sf)"></i>표면 확인 필요</span></div>${wall(sfSheets,'sf')}
+   ${boxes.length?`<h3>박스별</h3><table class="l"><tr><th>박스</th><th>판 번호</th><th class="n">판 수</th><th class="n">표면 확인</th><th class="n">평탄도 확인</th><th class="n">절단 길이</th></tr>${boxes.map(b=>`<tr><td>${b.n}번</td><td>${b.s1} ~ ${b.s2}</td><td class="n">${fmt(b.size)}</td><td class="n">${fmt(b.s)}</td><td class="n">${fmt(b.f)}</td><td class="n">${fmt(b.cut)} mm</td></tr>`).join('')}</table>`:''}</section>`;
+  h+=`<section><h2><span class="n">2</span>표면 검사 — 사진 · 영상</h2><p class="desc">판마다 대표 사진 1장입니다. 사진을 누르면 크게 보고, 녹화 영상에서 그 순간으로 바로 갑니다.</p>
+   ${gSf.length?gallery('gsf',gSf,8):'<div class="ph">표면 확인이 필요한 판이 없습니다.</div>'}
+   ${segList.length?`<div class="noprint"><h3>표면 카메라 녹화 영상</h3><div class="links">${recLinks(1)}</div></div>`:''}</section>`;
+  h+=`<section><h2><span class="n">3</span>평탄도 — 통계</h2><p class="desc">레이저 선이 판 위를 지나며 휨(물결·들뜸·꺾임)을 잽니다. 숫자가 클수록 많이 휜 판입니다.</p>
+   <div class="kpis">${kpi(fmt(N)+'장','전수 측정','판마다 레이저 단면','ok')}${kpi(fmt(okFl)+'장','평탄도 양호',pct(okFl,N),'ok')}${kpi(fmt(flSheets.size)+'장','확인 필요 판','사람 확인 전 AI 판정',flSheets.size?'w':'ok')}${kpi(wmax==null?'-':fmt(wmax,1),'가장 큰 휨 지수',wavg==null?'':'확인 필요 판 평균 '+fmt(wavg,1))}</div>
+   <div class="two"><div><h3>판 지도 — 평탄도</h3><div class="lg"><span><i style="background:#cdebd8"></i>양호</span><span><i style="background:var(--fl)"></i>평탄도 확인 필요</span>${OB.length?'<span><i style="background:repeating-linear-gradient(45deg,#bbb 0 2px,#eee 2px 4px)"></i>측정 흐림(제외)</span>':''}</div>${wall(flSheets,'fl')}</div>
+   <div><h3>휨 지수 분포 (확인 필요 판)</h3>${w.length?`<div class="hist">${hb.map(x=>`<div><i style="height:${x.n/hmx*110+2}px"></i>${fmt(x.n)}</div>`).join('')}</div><div class="hlab">${hb.map(x=>`<span>${x.k}</span>`).join('')}</div>`:'<div class="ph">평탄도 확인이 필요한 판이 없습니다.</div>'}</div></div></section>`;
+  h+=`<section class="noprint"><h2><span class="n">4</span>평탄도 — 3D</h2><p class="desc">판을 입체로 그립니다. 빨간 곳이 휜 곳입니다. 마우스로 돌려 보고, 판을 누르면 그 판의 측정 사진이 나옵니다.</p>
+   <div class="frame"><iframe src="/leveling-flat-3d.html?coil=${encodeURIComponent(coil)}" loading="lazy" title="평탄도 3D"></iframe></div>
+   <p class="desc" style="margin-top:8px">3D는 평탄도 장비가 판을 잴 때마다 남긴 기록으로 그립니다. 한 판을 여러 번 재기도 해서, 위쪽 판 수(측정 횟수)는 결과서의 판 수와 다를 수 있습니다.</p><div class="links" style="margin-top:8px"><a href="/leveling-flat-3d.html?coil=${encodeURIComponent(coil)}" target="_blank" rel="noopener">⛶ 3D 크게 보기</a><a href="/flat-scan.html" target="_blank" rel="noopener">🗻 판 입체 등고선 보기</a></div></section>`;
+  h+=`<section><h2><span class="n">5</span>평탄도 — 사진 · 영상</h2><p class="desc">휨이 큰 순서입니다. 레이저 선이 꺾이거나 물결치는 모습이 그대로 찍혀 있습니다.</p>
+   ${gFl.length?gallery('gfl',gFl,8):'<div class="ph">평탄도 확인이 필요한 판이 없습니다.</div>'}
+   ${segList.length?`<div class="noprint"><h3>평탄도 레이저 녹화 영상</h3><div class="links">${recLinks(2)}</div></div>`:''}</section>`;
+  h+=foot('레벨러 표면 카메라·평탄도 레이저 검사, PLC 절단 기록, 그린ERP 작업 지시');
+  $('paper').innerHTML=h;
+}
+
+/* ---------- 조작 ---------- */
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.l===S.line)return;S.line=b.dataset.l;S.coil=null;loadList(null);});
+$('day').addEventListener('change',()=>{if($('day').value){S.day=$('day').value;loadList(null);}});
+$('coil').addEventListener('change',()=>show($('coil').value));
+$('day').value=S.day;setTabs();
+(window.STAFF_READY||Promise.resolve()).then(()=>loadList(S.coil));
+}
+</script>
+</body>
+</html>
