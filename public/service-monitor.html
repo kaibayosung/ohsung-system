@@ -3,151 +3,237 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>시스템 상태</title>
+<title>시스템 상태 · 네트워크 구성도</title>
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
 <style>
-  :root{--ink:#0f1e33;--sec:#44506a;--mut:#8a93a6;--line:#e3e8f0;--acc:#796cbf;--bg:#f3f5fe;
-    --ok:#1f9d57;--okbg:#eafaf1;--bad:#d5331f;--badbg:#fdecea;--warn:#e07b1a;--warnbg:#fdf4e8;--gray:#95a0b3;--graybg:#eef1f7}
+  :root{--ink:#0f1e33;--sec:#44506a;--mut:#7d879b;--line:#d9dfea;--bg:#f3f5fe;
+    --ok:#1f9d57;--okbg:#eafaf1;--bad:#d5331f;--badbg:#fdecea;--warn:#b8620f;--warnbg:#fdf4e8;--gray:#95a0b3;--graybg:#eef1f7}
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  body{font-family:Pretendard,system-ui,sans-serif;font-weight:700;background:var(--bg);color:var(--ink);
-    padding:16px 16px 40px;max-width:900px;margin:0 auto;-webkit-font-smoothing:antialiased;font-size:16px}
-  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
-  h1{font-size:24px;letter-spacing:-.4px}
-  .refresh{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--sec);font-weight:700}
-  .dot-live{width:9px;height:9px;border-radius:50%;background:var(--ok);animation:pulse 2s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,157,87,.45)}70%{box-shadow:0 0 0 7px rgba(31,157,87,0)}100%{box-shadow:0 0 0 0 rgba(31,157,87,0)}}
+  body{font-family:Pretendard,system-ui,sans-serif;font-weight:600;background:var(--bg);color:var(--ink);
+    padding:16px 16px 40px;max-width:1400px;margin:0 auto;font-size:15px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  h1{font-size:24px;font-weight:800;letter-spacing:-.4px}
+  #rtxt{font-size:14px;color:var(--sec)}
+  .err{background:var(--badbg);border:2px solid #f0bdb3;color:#9a2a1b;border-radius:14px;padding:13px 16px;margin:12px 0;display:none}
+  .sum{border-radius:16px;padding:14px 18px;margin:12px 0 16px;font-size:20px;font-weight:800;background:var(--okbg);color:#157a42}
+  .sum.unk{background:var(--graybg);color:var(--sec)}
+  .sum.bad{background:var(--bad);color:#fff}
+  .sum .ad{font-size:16px;font-weight:600;margin-top:4px}
+  .sum .ao{background:#fff;color:var(--ink);border-radius:12px;padding:11px 14px;margin-top:10px;font-size:16px;font-weight:600}
+  .sum .ao b{color:var(--bad)}
 
-  .hero{background:#fff;border:2px solid var(--line);border-radius:18px;padding:16px 20px;margin:12px 0 4px;
-    display:flex;align-items:center;gap:20px;flex-wrap:wrap}
-  .hero .big{font-size:40px;font-weight:900;letter-spacing:-1.5px;line-height:1}
-  .hero .big.ok{color:var(--ok)}.hero .big.bad{color:var(--bad)}
-  .hero .lab{font-size:13px;color:var(--mut);font-weight:700;margin-top:3px}
-  .hero .pills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
-  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:11px;padding:6px 12px;font-size:14px;font-weight:900}
-  .pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}
-  .pill.warn{background:var(--warnbg);color:var(--warn)}.pill.gray{background:var(--graybg);color:var(--gray)}
+  /* 구성도(넓은 화면) */
+  .map{display:grid;grid-template-columns:96px minmax(0,1fr) 34px minmax(0,1.22fr) 34px minmax(0,.8fr) 34px minmax(0,1fr) 34px minmax(0,1fr);row-gap:10px}
+  .ch{font-size:14px;color:var(--sec);text-align:center;padding-bottom:2px;align-self:end}
+  .band{border-radius:16px;background:#e6eafa;margin:-2px 0}
+  .eq{display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:800;padding:8px;z-index:1}
+  .n{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;z-index:1;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+  .n h3{font-size:16px;font-weight:800;letter-spacing:-.2px}
+  .n p{font-size:13.5px;color:var(--sec);margin-top:2px}
+  .n .st{display:flex;gap:7px;font-size:14px;margin-top:6px}
+  .n .st i{flex:0 0 auto;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--gray)}
+  .st.ok i{background:var(--ok)}.st.idle i{background:#e3a04f}.st.down i{background:var(--bad)}
+  .st.down{color:var(--bad);font-weight:800}
+  .n.ok{border-color:#9ed8b7}.n.down{border-color:var(--bad);background:var(--badbg)}.n.idle{border-color:#eccb9f}
+  .n .gap{font-size:13.5px;color:#8a4a0c;background:var(--warnbg);border-radius:8px;padding:4px 8px;margin-top:6px}
+  .n .first{align-self:flex-start;background:var(--bad);color:#fff;font-size:13.5px;font-weight:800;border-radius:8px;padding:3px 9px;margin-bottom:6px}
+  .n.rt{border-width:3px;border-radius:24px}
+  .n.plain{background:#f8f9fd;border-style:solid}
+  .grp{border:2px solid var(--line);border-radius:16px;background:#fff;padding:12px;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .grp>h2{font-size:15px;font-weight:800;text-align:center;color:var(--sec)}
+  .grp .n{align-self:auto}
+  /* 연결선 */
+  .c{position:relative;align-self:center;height:4px;background:#b3bccd;z-index:1}
+  .c::after{content:'';position:absolute;right:0;top:50%;transform:translateY(-50%);border-left:10px solid #b3bccd;border-top:7px solid transparent;border-bottom:7px solid transparent}
+  .c.ok{background:var(--ok)}.c.ok::after{border-left-color:var(--ok)}
+  .c.down{background:repeating-linear-gradient(90deg,var(--bad) 0 5px,transparent 5px 9px)}.c.down::after{border-left-color:var(--bad)}
+  .c.q{background:repeating-linear-gradient(90deg,#8f9ab0 0 6px,transparent 6px 11px)}.c.q::after{border-left-color:#8f9ab0}
+  .c span{position:absolute;left:0;right:12px;bottom:8px;text-align:center;font-size:13.5px;color:var(--sec)}
 
-  .grp{font-size:14px;font-weight:900;color:var(--sec);margin:18px 2px 2px;display:flex;align-items:center;gap:8px}
-  .grp .ln{flex:1;height:2px;background:var(--line);border-radius:2px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:11px;margin-top:9px}
-  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  /* 휴대폰: 장비마다 위에서 아래로 */
+  .phone{display:none}
+  .lane{background:#e6eafa;border-radius:18px;padding:14px;margin-bottom:14px}
+  .lane>h2{font-size:20px;font-weight:800;margin-bottom:8px}
+  .chain+.chain{margin-top:16px;padding-top:16px;border-top:2px solid #cfd6ec}
+  .v{position:relative;width:4px;height:24px;margin:0 0 0 26px;background:#b3bccd}
+  .v::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);border-top:10px solid #b3bccd;border-left:7px solid transparent;border-right:7px solid transparent}
+  .v.ok{background:var(--ok)}.v.ok::after{border-top-color:var(--ok)}
+  .v.down{background:repeating-linear-gradient(var(--bad) 0 5px,transparent 5px 9px)}.v.down::after{border-top-color:var(--bad)}
+  .v.q{background:repeating-linear-gradient(#8f9ab0 0 5px,transparent 5px 9px)}.v.q::after{border-top-color:#8f9ab0}
+  .v span{position:absolute;left:18px;top:1px;white-space:nowrap;font-size:13.5px;color:var(--sec)}
+  .end{display:inline-block;background:#fff;border-radius:10px;padding:6px 12px;font-weight:800}
+  .phone .stack{display:grid;gap:10px}
+  @media(max-width:1099px){.map{display:none}.phone{display:block}}
 
-  .card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 15px 14px 16px;position:relative;overflow:hidden}
-  .card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px}
-  .card.s-ok::before{background:var(--ok)}.card.s-down::before{background:var(--bad)}
-  .card.s-unknown::before{background:var(--gray)}.card.s-idle::before{background:var(--warn)}
-  .crow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .cname{font-size:18px;font-weight:900;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
-  .sdot{width:13px;height:13px;border-radius:50%;flex:0 0 auto}
-  .s-ok .sdot{background:var(--ok)}.s-down .sdot{background:var(--bad)}
-  .s-unknown .sdot{background:var(--gray)}.s-idle .sdot{background:var(--warn)}
-  .cbadge{font-size:13px;font-weight:900;border-radius:9px;padding:4px 10px;white-space:nowrap}
-  .s-ok .cbadge{background:var(--okbg);color:var(--ok)}.s-down .cbadge{background:var(--badbg);color:var(--bad)}
-  .s-unknown .cbadge{background:var(--graybg);color:var(--gray)}.s-idle .cbadge{background:var(--warnbg);color:var(--warn)}
-  .caddr{font-size:12.5px;color:var(--mut);font-weight:700;margin-top:6px;word-break:break-all;font-variant-numeric:tabular-nums}
-  .cmeta{font-size:13px;color:var(--sec);font-weight:700;margin-top:7px}
-  .cmeta b{color:var(--ink);font-weight:900}
-
-  .err{background:var(--badbg);border:2px solid #f0bdb3;color:#9a2a1b;border-radius:14px;padding:13px 16px;font-size:15px;font-weight:800;margin:12px 0;display:none}
-  .cmeta,.gap,.alert,.foot{word-break:keep-all}
-  /* 장비 값 수집이 끊겼을 때 맨 위에 뜨는 안내 */
-  .alert{background:var(--bad);color:#fff;border-radius:18px;padding:18px 20px;margin:12px 0 4px;display:none}
-  .alert .at{font-size:24px;font-weight:900;letter-spacing:-.5px;line-height:1.3}
-  .alert .ad{font-size:16px;margin-top:6px;line-height:1.5}
-  .alert .ao{background:#fff;color:var(--ink);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.5}
-  .alert .ao b{color:var(--bad);font-weight:900}
-  .gap{font-size:13.5px;font-weight:800;color:#9a5410;background:var(--warnbg);border-radius:9px;padding:6px 10px;margin-top:8px}
-
-  .foot{font-size:12.5px;color:var(--mut);font-weight:700;text-align:center;margin-top:24px;line-height:1.7}
-  .skel{color:var(--mut);font-size:16px;padding:30px;text-align:center}
+  .guide{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 18px;margin-top:18px}
+  .guide h2{font-size:17px;font-weight:800;margin-bottom:6px}
+  .guide dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 18px}
+  .guide dt,.guide dd{padding:8px 0;border-top:1px solid var(--line)}
+  .guide dd{font-weight:800}
+  .foot{font-size:14px;color:var(--sec);margin-top:18px;display:grid;gap:6px}
+  .lg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+  .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+  .lg u{display:inline-block;width:26px;height:4px;margin-right:6px;vertical-align:middle}
 </style>
 </head>
 <body>
-<div class="top">
-  <h1>시스템 상태</h1>
-  <div class="refresh"><span class="dot-live"></span><span id="rtxt">갱신 중…</span></div>
-</div>
-
+<div class="top"><h1>시스템 상태 · 네트워크 구성도</h1><div id="rtxt">불러오는 중…</div></div>
 <div class="err" id="err"></div>
-<div class="alert" id="alert"><div class="at"></div><div class="ad"></div><div class="ao"><b>할 일</b> <span></span></div></div>
-<div id="hero"></div>
-<div id="body"><div class="skel">불러오는 중…</div></div>
-<div class="foot">15초마다 자동 점검 · 각 서버를 Supabase 함수가 서버 쪽에서 확인합니다.<br>
-장비 값은 작업이 진행중인데 5분 넘게 안 들어오면 중단으로 봅니다.<br>
-<span style="color:var(--ok)">●정상</span> &nbsp; <span style="color:var(--bad)">■중단</span> &nbsp; <span style="color:var(--warn)">◐대기</span> &nbsp; <span style="color:var(--gray)">?확인불가(내부망 등)</span></div>
+<div id="sum"></div>
+<div class="map" id="map"></div>
+<div class="phone" id="phone"></div>
+<div class="guide"><h2>이렇게 끊기면 여기부터</h2><dl>
+  <dt>슬리터 2 값과 녹화 서버가 함께 끊김</dt><dd>ring 2f 전원과 인터넷 (12/28 원인). 그 뒤에도 값이 없으면 라즈베리 파이를 껐다 켜고 몇 분 기다리기</dd>
+  <dt>슬리터 2 값만 끊김</dt><dd>라즈베리 파이를 껐다 켜고 몇 분 기다리기, 그다음 랜선과 수집 프로그램</dd>
+  <dt>회사 DB, 대시보드, VIMS가 함께 끊김</dt><dd>회사 서버 공유기 전원과 인터넷</dd>
+  <dt>텐션만 끊김</dt><dd>휴대폰 충전과 카메라 앱, 그다음 개발 PC</dd>
+</dl></div>
+<div class="foot" id="foot" hidden>
+  <div class="lg"><span><i style="background:var(--ok)"></i>정상</span><span><i style="background:#e3a04f"></i>쉬는 중</span><span><i style="background:var(--bad)"></i>끊김</span><span><i style="background:var(--gray)"></i>확인 못 함</span>
+    <span><u style="background:repeating-linear-gradient(90deg,#8f9ab0 0 6px,transparent 6px 11px)"></u>길을 아직 확인하지 못한 연결</span></div>
+  <div>15초마다 스스로 점검합니다. 장비 값은 작업이 진행중인데 5분 넘게 안 들어오면 끊김으로 봅니다.</div>
+</div>
 
 <script>
 var API='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/service-monitor';
 var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ubG5id2NiZ2ZnZnRkZ2F3YW5oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo';
-var META={ok:{t:'정상',c:'s-ok'},down:{t:'중단',c:'s-down'},unknown:{t:'확인불가',c:'s-unknown'},idle:{t:'대기',c:'s-idle'}};
-var GROUPS=['장비 값 수집','인프라','비전서버','AI 서버','클라우드'];
 
-function fmtMs(m){return m>0?m+'ms':'—';}
+/* ── 구성 (연결이 바뀌면 여기만 고치면 됨) ──
+   s: 점검 항목 key. 첫 번째가 칸의 색을 정하고, 어느 하나라도 끊기면 빨강. 없으면 상태를 재지 않는 칸.
+   공유기: 회사 서버 쪽(osungsteel), ring 2f = 수집·녹화 쪽(ohsung-ai, 다른 인터넷 회선), 개발 PC 쪽(192.168.0.1, 회사 서버와 같은 회선으로 보임).
+   12/28 슬리터2 값과 녹화 기록이 함께 끊긴 원인 = ring 2f가 죽은 것(대균 님 확인).
+   12/28 확인: 파이는 회선 B에서 인터넷을 거쳐 회사 DB에 값을 넣고, VIMS는 회사 DB와 같은 공장 안 네트워크에 있음. */
+var N={
+  erp:{t:'그린ERP',p:'사무실에서 작업 지시 입력'},
+  sync:{t:'작업 지시 자동 연동',p:'클라우드에서 1분마다 (평일 8~17시)',s:['erpsync']},
+  s1:{t:'장비 신호 없음',p:'PLC가 없어 속도·길이를 모름'},
+  s1p:{t:'작업 시작·완료 기록',p:'현장에서 누른 시각만 남음',s:['plc_slitter1']},
+  s2c:{t:'검사 카메라',p:'슬리팅 표면'},
+  vims:{t:'VIMS 서버 (세이지)',p:'표면 AI 검사',s:['saige']},
+  s2p:{t:'PLC',p:'속도·길이·텐션. HMI에는 따로 바로 나옴'},
+  pi:{t:'라즈베리 파이',p:'장비 값 수집, 길이 리셋',s:['plc_slitter2','reset'],l:['값','장치']},
+  lc:{t:'카메라 2대 + 레이저',p:'표면, 평탄도'},
+  rec:{t:'녹화·AI 서버 (한줌)',p:'불량 판정, 영상 저장',s:['airec']},
+  lp:{t:'PLC',p:'이송, 절단 길이, 속도'},
+  lpc:{t:'수집 프로그램 (한줌)',p:'장비 값 수집',s:['plc_leveler']},
+  lt:{t:'텐션 장치 화면',p:'휴대폰 카메라로 비춤'},
+  dev:{t:'개발 PC',p:'텐션 숫자 읽기, 현장 화면(/mon)',s:['devserver','tension'],l:['PC','텐션']},
+  rb:{t:'ring 2f',p:'수집·녹화 쪽 공유기',s:['routerB'],r:1},
+  rc:{t:'개발 PC 공유기',p:'192.168.0.1',s:['routerC'],r:1},
+  ra:{t:'회사 서버 공유기',p:'인터넷에서 서버로 들어오는 문',s:['routerA'],r:1},
+  db:{t:'회사 DB',p:'지시, 장비 값, 검사 결과',s:['mariadb']},
+  dash:{t:'사내 대시보드 · PAD',p:'한줌 비전 서버',s:['vision']},
+  supa:{t:'Supabase',p:'텐션, 그린ERP 사본, 화면용 함수',s:['supabase']},
+  vercel:{t:'Vercel 앱',p:'폰·태블릿·사무실 PC 화면',s:['vercel']}
+};
+/* 한 줄 = 하나의 흐름. b: 거치는 공유기, w: 마지막 연결선에 적을 말, q: 길을 확인하지 못함 */
+var LANES=[
+  {eq:'작업 지시',rows:[{n:['erp','sync'],w:'인터넷',to:'db'}]},
+  {eq:'슬리터 1',rows:[{n:['s1','s1p'],w:'인터넷',to:'db',nosig:1}]},
+  {eq:'슬리터 2',rows:[{n:['s2c','vims'],w:'공장 안 연결',to:'db'},{n:['s2p','pi'],b:'rb',to:'db'}]},
+  {eq:'레벨러',rows:[{n:['lc','rec'],b:'rb',to:'db'},{n:['lp','lpc'],w:'길 확인 필요',q:1,to:'db'},{n:['lt','dev'],b:'rc',w:'인터넷',to:'supa',by:'tension'}]}
+];
+
+/* '먼저 확인'에 걸린 곳마다 할 일 */
+var DO={
+  ra:'회사 서버 공유기의 전원과 인터넷 불부터 보세요. 회사 DB, 대시보드, VIMS가 함께 끊겼습니다.',
+  rb:'ring 2f의 전원과 인터넷 불부터 보세요. 살아난 뒤에도 슬리터2 값이 안 들어오면 라즈베리 파이 전원을 뽑았다 다시 꽂고, 켜지는 데 한참 걸리니 몇 분 기다리세요. (12/28에 이렇게 살렸습니다)',
+  pi:'라즈베리 파이 전원을 뽑았다 다시 꽂고 몇 분 기다리세요. 켜지는 데 한참 걸립니다. 그래도 안 들어오면 파이의 랜선과 수집 프로그램을 보세요.'
+};
+var S={},first=null;
+function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+function stOf(id){
+  var ks=(N[id].s||[]).map(function(k){return S[k]?S[k].status:'unknown';});
+  return !ks.length?'':ks.indexOf('down')>=0?'down':ks[0];
+}
+function say(s){
+  if(!s) return '확인 못 함';
+  if(s.detail) return s.detail;
+  if(s.status==='ok') return s.ms>0?'정상 · 응답 '+(s.ms>=1000?(s.ms/1000).toFixed(1)+'초':s.ms+'ms'):'정상';
+  return s.status==='down'?'응답 없음':'확인 못 함';
+}
+function node(id,style){
+  var d=N[id],st=stOf(id);
+  return '<div class="n '+(st||'plain')+(d.r?' rt':'')+'"'+(style?' style="'+style+'"':'')+'>'+(first===id?'<div class="first">먼저 확인</div>':'')
+    +'<h3>'+d.t+'</h3><p>'+d.p+'</p>'
+    +(d.s||[]).map(function(k,i){var s=S[k];return '<div class="st '+(s?s.status:'unknown')+'"><i></i><span>'+(d.l?d.l[i]+': ':'')+esc(say(s))+'</span></div>'
+      +(s&&s.section&&s.note?'<div class="gap">'+esc(s.note)+'</div>':'');}).join('')+'</div>';
+}
+/* 선 색: 값을 보내는 칸이 끊기면 빨강, 정상이면 초록, 쉬면 회색. by = 선 색을 정할 점검 항목이 따로 있을 때 */
+function lk(a,b,q,by){
+  var x=stOf(a),y=b?stOf(b):'';
+  if(x==='down'||y==='down') return 'down';
+  if(by) x=S[by]?S[by].status:'';
+  return q?'q':x==='ok'?'ok':'';
+}
+function at(r,c,rs,cs){return 'grid-row:'+r+(rs?'/span '+rs:'')+';grid-column:'+c+(cs?'/span '+cs:'');}
+function conn(cls,style,w){return '<div class="c '+cls+'" style="'+style+'">'+(w?'<span>'+w+'</span>':'')+'</div>';}
+
+function drawMap(){
+  var h='',r=2,bRows=[],dbRows=[],supaRow=0;
+  [['장비',1],['어디서 나오나',2],['누가 모으나',4],['공유기',6],['회사 서버',8],['클라우드',10]].forEach(function(x){h+='<div class="ch" style="'+at(1,x[1])+'">'+x[0]+'</div>';});
+  LANES.forEach(function(L){
+    h+='<div class="band" style="'+at(r,1,L.rows.length,4)+'"></div><div class="eq" style="'+at(r,1,L.rows.length)+'">'+L.eq+'</div>';
+    L.rows.forEach(function(w){
+      var a=w.n[0],b=w.n[1],src=lk(b,0,0,w.by);
+      h+=node(a,at(r,2))+(w.nosig?'':conn(src,at(r,3)))+node(b,at(r,4));
+      if(w.to==='supa'){h+=conn(src,at(r,5))+node(w.b,at(r,6))+conn(src,at(r,7,0,3),w.w);supaRow=r;}
+      else if(w.b){h+=conn(lk(b,w.b),at(r,5))+conn(lk(b,w.b)==='down'?'down':lk(b,'ra'),at(r,7));bRows.push(r);}
+      else h+=conn(lk(b,b==='vims'?0:'ra',w.q),at(r,5,0,3),w.w);
+      if(w.to==='db') dbRows.push(r);
+      r++;
+    });
+  });
+  h+=node('rb',at(bRows[0],6,bRows.length));
+  h+='<div class="grp" style="'+at(dbRows[0],8,dbRows.length)+'">'+node('ra')+node('db')+node('dash')+'</div>';
+  h+=conn(lk('db'),at(dbRows[0],9,dbRows.length));
+  h+='<div class="grp" style="'+at(dbRows[0],10,supaRow-dbRows[0]+1)+'">'+node('supa')+node('vercel')+'</div>';
+  document.getElementById('map').innerHTML=h;
+}
+function drawPhone(){
+  var v=function(c,w){return '<div class="v '+c+'">'+(w?'<span>'+w+'</span>':'')+'</div>';};
+  document.getElementById('phone').innerHTML=LANES.map(function(L){
+    return '<section class="lane"><h2>'+L.eq+'</h2>'+L.rows.map(function(w){
+      var a=w.n[0],b=w.n[1];
+      return '<div class="chain">'+node(a)+(w.nosig?'<div style="height:10px"></div>':v(lk(b,0,0,w.by)))+node(b)
+        +(w.b?v(lk(b,w.b,0,w.by))+node(w.b)+v(lk(b,w.b,0,w.by),'인터넷'):v(lk(b,0,w.q,w.by),w.w))+'<div class="end">'+N[w.to].t+'</div></div>';
+    }).join('')+'</section>';
+  }).join('')+'<section class="lane"><h2>회사 서버</h2><div class="stack">'+node('ra')+node('db')+node('dash')+'</div></section>'
+   +'<section class="lane"><h2>클라우드</h2><div class="stack">'+node('supa')+node('vercel')+'</div></section>';
+}
+
+function render(d){
+  S={};(d.services||[]).forEach(function(s){S[s.key]=s;});
+  /* 공유기는 직접 재지 못한다. 그 뒤의 장치가 함께 응답이 없으면 공유기나 인터넷 쪽으로 본다 */
+  var up=function(k){return S[k]&&S[k].status==='ok';},is=function(k,x){return S[k]&&S[k].status===x;};
+  var OK={status:'ok',detail:'뒤쪽 장치와 연결됨'};
+  S.routerB=up('airec')||up('reset')?OK:is('airec','down')||is('reset','down')?{status:'down',detail:'뒤쪽 장치 두 곳이 함께 응답 없음'}
+    :is('airec','idle')?{status:'idle',detail:'뒤쪽 장치 응답 없음 (작업이 없을 때는 꺼져 있을 수 있음)'}:{status:'unknown'};
+  S.routerA=up('mariadb')||up('vision')||up('saige')?OK:S.mariadb?{status:'down',detail:'뒤쪽 서버 세 곳이 함께 응답 없음'}:{status:'unknown'};
+  S.routerC=up('devserver')?OK:{status:'unknown',detail:'개발 PC 응답이 없어 확인 못 함'};
+  var sl=is('plc_slitter2','down'),down=Object.keys(N).filter(function(k){return stOf(k)==='down';});
+  first=S.routerA.status==='down'?'ra':S.routerB.status==='down'?'rb':sl?'pi':down[0]||null;
+  drawMap();drawPhone();
+  var e=document.getElementById('sum'),unk=Object.keys(N).filter(function(k){return stOf(k)==='unknown';}),nm=function(k){return N[k].t;};
+  if(d.alert) e.innerHTML='<div class="sum bad">'+esc(d.alert.title)+'<div class="ad">'+esc(d.alert.text)+'</div><div class="ao"><b>할 일</b> '+esc(DO[first]||d.alert.todo)+'</div></div>';
+  else if(down.length) e.innerHTML='<div class="sum bad">끊긴 곳이 있습니다: '+down.map(nm).join(', ')+(DO[first]?'<div class="ao"><b>할 일</b> '+DO[first]+'</div>':'')+'</div>';
+  else if(unk.length) e.innerHTML='<div class="sum unk">끊긴 곳은 없습니다. 확인하지 못한 곳: '+unk.map(nm).join(', ')+'</div>';
+  else e.innerHTML='<div class="sum">끊긴 곳이 없습니다</div>';
+  document.getElementById('foot').hidden=false;
+  var t=new Date(d.ts),z=function(x){return String(x).padStart(2,'0');};
+  document.getElementById('rtxt').textContent=z(t.getHours())+':'+z(t.getMinutes())+':'+z(t.getSeconds())+' 점검';
+}
 async function load(){
+  var el=document.getElementById('err');
   try{
     var r=await fetch(API,{headers:{apikey:ANON,Authorization:'Bearer '+ANON}});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    var d=await r.json();
-    document.getElementById('err').style.display='none';
-    render(d);
+    render(await r.json());el.style.display='none';
   }catch(e){
-    var el=document.getElementById('err');
-    el.style.display='block';
-    el.textContent='⚠ 점검 서버에 연결하지 못했습니다 ('+e.message+'). 잠시 후 다시 시도합니다.';
-    document.getElementById('rtxt').textContent='연결 실패';
+    el.style.display='block';el.textContent='점검 서버에 연결하지 못했습니다 ('+e.message+'). 아래는 마지막으로 점검한 상태입니다. 15초 뒤 다시 시도합니다.';
   }
 }
-function render(d){
-  var svc=d.services||[];
-  var ok=svc.filter(s=>s.status==='ok').length;
-  var down=svc.filter(s=>s.status==='down').length;
-  var idle=svc.filter(s=>s.status==='idle').length;
-  var unk=svc.filter(s=>s.status==='unknown').length;
-  var allOk=(down===0);
-  document.getElementById('hero').innerHTML=
-    '<div class="hero"><div><div class="big '+(allOk?'ok':'bad')+'">'+ok+'<span style="font-size:22px;color:var(--mut)">/'+svc.length+'</span></div>'
-    +'<div class="lab">정상 가동</div></div><div class="pills">'
-    +'<span class="pill ok">● 정상 '+ok+'</span>'
-    +(down?'<span class="pill bad">■ 중단 '+down+'</span>':'')
-    +(idle?'<span class="pill warn">◐ 대기 '+idle+'</span>':'')
-    +(unk?'<span class="pill gray">? 확인불가 '+unk+'</span>':'')
-    +'</div></div>';
-
-  var al=document.getElementById('alert');
-  al.style.display=d.alert?'block':'none';
-  if(d.alert){
-    al.querySelector('.at').textContent='⚠ '+d.alert.title;
-    al.querySelector('.ad').textContent=d.alert.text;
-    al.querySelector('.ao span').textContent=d.alert.todo;
-  }
-
-  var html='';
-  GROUPS.forEach(function(g){
-    var items=svc.filter(s=>(s.section||s.group)===g);
-    if(!items.length)return;
-    html+='<div class="grp">'+g+'<span class="ln"></span></div><div class="grid">';
-    items.forEach(function(s){
-      var m=META[s.status]||META.unknown;
-      var meta='';
-      if(s.detail) meta=s.detail;
-      else if(s.status==='ok') meta='응답 <b>'+fmtMs(s.ms)+'</b>'+(s.code&&s.code>1?' · HTTP '+s.code:'');
-      else if(s.status==='down') meta='<b style="color:var(--bad)">응답 없음</b>'+(s.err?' · '+s.err:'');
-      else if(s.status==='unknown') meta='클라우드에서 확인 불가'+(s.err?'':'');
-      html+='<div class="card '+m.c+'"><div class="crow"><div class="cname"><span class="sdot"></span>'+s.name+'</div>'
-        +'<span class="cbadge">'+m.t+'</span></div>'
-        +'<div class="caddr">'+(s.addr||'')+'</div>'
-        +(s.note&&!s.section?'<div class="caddr" style="color:#aeb6c4">'+s.note+'</div>':'')
-        +'<div class="cmeta">'+meta+'</div>'
-        +(s.note&&s.section?'<div class="gap">'+s.note+'</div>':'')+'</div>';
-    });
-    html+='</div>';
-  });
-  document.getElementById('body').innerHTML=html;
-  var t=new Date(d.ts);
-  document.getElementById('rtxt').textContent='방금 갱신 · '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+':'+String(t.getSeconds()).padStart(2,'0');
-}
-load();
-setInterval(load,15000);
+load();setInterval(load,15000);
 </script>
 </body>
 </html>
