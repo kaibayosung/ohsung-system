@@ -134,6 +134,7 @@ function question(){
  const a=S.ask;if(!a)return '';
  const box=`${esc(a.coil)} box ${a.box}`;
  if(a.k==='cont')return ask(`Continued ${box}${a.why==='lunch'?' after lunch':''}. Is it right?`,btn('yes','Yes')+btn('other','No, other coil'));
+ if(a.k==='auto')return ask(`${box} starts when the line moves.`,btn('yes','Start now')+btn('other','No, other coil'));
  const old=day(a.at),t=old?`Same coil as ${old.trim()}?`:a.k==='lunch'?'Same coil after lunch?':'Same coil as before?';
  return ask(`${t} ${box}, ${a.n} sheets so far.`,btn('yes','Yes')+btn('other','No, other coil'))}
 function confirmRow(){

@@ -511,6 +511,8 @@ def state():
                 q["k"] = "stopped"
             else:
                 q["k"] = "ask"
+                if carry_job()[0] and same_setting(L):
+                    q["k"] = "auto"          # 라인이 움직이면 저절로 시작함을 알림
             if q["key"] != M.get("seen"):
                 out["ask"] = q
                 out["run"] = None            # 코일 번호가 빠진 상태: 장비는 지금 이 작업을 모름
@@ -630,37 +632,63 @@ def keep_tick():
     return go_on(s["coil"], s["box"], o["id"], s["at"])
 
 
-def carry():
-    """어제 못 끝낸 작업을 아침에 저절로 이음(12/29 사용자: "작업이 다 완료 안될 경우 다음날 아침에 그 작업부터 시작되게").
-    오늘 아무도 작업을 안 골랐고, 번호 없이 3장을 어제와 같은 길이로 잘랐고, 텐션 장치의 두께가 지시와 다르지 않을 때만."""
+def setting(rows):
+    """장비 셋팅 (절단 길이, 라인 속도, 절단 속도). 전원을 켠 첫 줄은 0이라 값이 있는 마지막 줄."""
+    a, v, c = (LV.KEYS.index(k) for k in ("cutlen", "spd", "cspd"))
+    return next(((r[a], r[v], r[c]) for r in reversed(rows) if r[a] and r[v] and r[c]), None)
+
+
+def same_setting(L):
+    """지금 셋팅이 어제 그 작업을 마칠 때와 같은지."""
+    day = L["seg"]["s"][:10]
+    was = C["cached"]("ah:set:" + day, 3600, lambda: setting(LV._buf(day)["rows"]))
+    is_ = setting(LV._buf(val("base")["day"])["rows"])
+    return bool(was and is_) and abs(was[0] - is_[0]) <= 2 and was[1:] == is_[1:]
+
+
+def carry_job():
+    """아침에 저절로 이을 작업(last_job) 또는 안 되는 까닭."""
     memo, p, b = C["memo"], val("plc"), val("base")
-    nw, day = now().strftime("%Y-%m-%d %H:%M:%S"), b["day"]
-    if not p["fresh"] or not p["blank"] or not p["moving"] or p["day"] != day or memo.d.get("carry") == day:
-        return "no"
-    if any(x["s"][:10] == day for x in b["segs"]) or p["numAt"]:
-        return "started"
+    if not p["fresh"] or not p["blank"] or p["day"] != b["day"] or memo.d.get("carry") == b["day"]:
+        return None, "no"
+    if any(x["s"][:10] == b["day"] for x in b["segs"]) or p["numAt"]:
+        return None, "started"
     L, j = last_job(), running()
     if not L or L["seg"] is not b["segs"][-1] or j and j["o"]["coil"] != L["o"]["coil"]:      # 어제 끝에 다른 코일을 눌러 두었으면 묻기만 함
-        return "none"
+        return None, "none"
     if memo.d.get("seen") == f"{L['o']['coil']}|{L['box']}|{L['seg']['s']}":
-        return "answered"
-    n = len([1 for t, c in p["cuts"] if not ok_coil(c)])
-    if n < 3:
-        return "few"
-    if not L["len"] or not p["last"]["len"] or abs(p["last"]["len"] - L["len"]) > 10:
-        return "length"
+        return None, "answered"
+    return L, ""
+
+
+def carry():
+    """어제 못 끝낸 작업을 아침에 저절로 이음(12/29 사용자: "작업이 다 완료 안될 경우 다음날 아침에 그 작업부터 시작되게").
+    셋팅이 어제와 같으면 라인이 움직이자마자(12/30 사용자: "작업 셋팅이 어제와 같다면 그냥 연속해서 자동으로 시작해줘").
+    속도만 바뀌고 절단 길이가 같으면 3장(두께를 못 읽으면 10장)을 보고 이음. 오늘 읽은 두께가 지시와 다르면 묻기만 함."""
+    p, day = val("plc"), val("base")["day"]
+    if not p["moving"]:
+        return "no"
+    L, why = carry_job()
+    if not L:
+        return why
+    n, same = len([1 for t, c in p["cuts"] if not ok_coil(c)]), same_setting(L)
+    if not same:
+        if n < 3:
+            return "few"
+        if not L["len"] or not p["last"]["len"] or abs(p["last"]["len"] - L["len"]) > 10:
+            return "length"
     try:
         pull_tension()
         thk = [x["thk"] / 1000 for x in val("ten")["rows"] if x["thk"] and x["t"][:10] == day][:2]
     except Exception:  # noqa: BLE001
         thk = []
     th, _ = spec(L["o"]["spec"])
-    if len(thk) < 2 and n < 10:
-        return "wait"                       # 텐션 화면을 아직 못 읽음: 10장까지 기다림(그동안 자른 판도 나중에 이 작업으로 셈)
     if len(thk) == 2 and th and all(abs(x - th) > .06 for x in thk):
         return "thick"                      # 두께가 다르면 다른 코일 → 화면이 묻기만 함
-    memo.set(carry=day)
-    return go_on(L["o"]["coil"], L["box"], L["o"]["id"], max(b["segs"][-1]["s"], day))
+    if not same and len(thk) < 2 and n < 10:
+        return "wait"
+    C["memo"].set(carry=day)
+    return go_on(L["o"]["coil"], L["box"], L["o"]["id"], max(val("base")["segs"][-1]["s"], day))
 
 
 def go_on(coil, box, oid, since):
