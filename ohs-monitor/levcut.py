@@ -931,6 +931,48 @@ def _lump_more(seq, cut, P, Pbelt, slopes, per, hi=2.0, lo=0.5):
     return add
 
 
+def _drop_hop(P, ref=None, up=0.9, most=1.2):
+    """판이 통째로 잠깐 튀어 오른 장면 빼기. 12/29 유창 126·240·243·245·253·254·256·257번째: 자르는 순간 등에 레이저 선 전체가 1~2.7px 올라갔다가
+    0.5초쯤 뒤 제자리로 돌아옴 → 그 사이 한쪽만 더 들린 모양이 '많이 휨'으로 나왔음. 판이 정말 휜 곳(12/23 4·8번째, 12/24 C02 끝)은 선 전체 높이가 그대로임.
+    라인이 서서 같은 장면이 되풀이되는 동안은 시간이 흐르지 않은 것으로 셈(126번째: 튀어 오른 채 14초 서 있었음). ref = 비교할 선 높이(없으면 앞뒤 45초 중앙값). 반환: (단면, 뺀 수)"""
+    if not P or (ref is None and len(P) < 60):
+        return P, 0
+    grp = []                                       # [대표 장면, 포함된 번호들] — 서 있는 동안 되풀이된 장면은 하나로
+    for i, p in enumerate(P):
+        if grp and p[0] - P[i - 1][0] < 2:
+            q = grp[-1][0]
+            d = [abs(a - b) for a, b in zip(p[4][3:-3], q[4][3:-3])]
+            if abs(p[3] - q[3]) < 0.5 and _med(d) < 0.08 and max(d) < 0.35:
+                grp[-1][1].append(i)
+                continue
+        grp.append((p, [i]))
+    T = [g[0][0] for g in grp]
+    Y = [g[0][3] for g in grp]
+    hi = []
+    for t, y in zip(T, Y):
+        m = ref
+        if m is None:
+            m = _med(Y[bisect.bisect_left(T, t - 45):bisect.bisect_right(T, t + 45)])
+        hi.append(y < m - up)
+    bad, k = set(), 0
+    while k < len(grp):
+        if not hi[k]:
+            k += 1
+            continue
+        j, mv = k, 0.0
+        while j + 1 < len(grp) and hi[j + 1]:
+            g = P[grp[j + 1][1][0]][0] - P[grp[j][1][-1]][0]
+            if g > 0.8:
+                break
+            mv += g
+            j += 1
+        if mv <= most:
+            for q in range(k, j + 1):
+                bad.update(grp[q][1])
+        k = j + 1
+    return [p for i, p in enumerate(P) if i not in bad], len(bad)
+
+
 def _edge_jump(P, thr=2.0, k=5):
     """판 맨 끝 몇 칸만 옆 칸보다 thr(px) 넘게 뛴 것 지우기. 한 칸은 폭 약 19mm라 철판이 그 안에서 그만큼 꺾일 수 없음:
     작업자 손·판 밖 벨트에 비친 선이 판 끝에 이어 붙은 것(12/28 유창 22번째: 끝 두 칸만 +6, 바로 안쪽은 0 → '많이 휨' 3.98)."""
@@ -1079,6 +1121,7 @@ def _coil_calc(coil, day, live=False):
         P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes, seen)
     if binfo and str(binfo.get("by", "")) == "er":
         _lumps[key] = seen
+        P, binfo["hop"] = _drop_hop(P)
     Pplate = P
     # 폭은 코일마다 가공 규격(예: 0.751X1040XC)에서 가져옴. 규격에 폭이 없으면 1,219로 어림하지 않고 레이저로 읽은 철판 폭을 씀(화면에 '레이저로 잰 폭'으로 표시)
     wd_read = None
@@ -1620,6 +1663,9 @@ def _passing(res, cal, ref, now, lumps=()):
     if done and len(Q) > 3:
         Q = Q[:-1]                                 # 뒤 끝 = 철판과 벨트가 한 장면에 섞임
     Q = Q[1:]                                      # 앞 끝도 같음
+    Q = _drop_hop(Q, ref[1])[0]
+    if not Q:
+        return None
     # 앞쪽(아직 붙어 있음)·뒤쪽(잘린 뒤)은 받침이 달라 기준면이 다름. 자른 때를 아직 모르므로 두 기준에 가장 잘 맞는 자리에서 나눔
     F, B = bph
     n = len(F)

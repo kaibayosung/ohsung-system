@@ -1135,7 +1135,8 @@ function fcKpi(){fcLoad();const c=fcCoil(),same=c&&FC.key===c.c+'|'+DAY,R=same?f
   const bad=R.filter(x=>fcJudge(x).read!=='ok').length;
   const nr=R.filter(x=>!['none','thin','step','warm'].includes(fcJudge(x).read)).length,sum=p&&!off&&s&&s.st!=='run';
   const card=(id,t,col,v,sub)=>'<div class="k click" id="'+id+'" style="--kc:'+col+'"><div class="l"><span>'+t+'</span><span>👆 입체</span></div><div class="v" style="color:'+col+';font-size:29px">'+v+'</div><div class="s">'+sub+'</div></div>';
-  if(sum)return card('kflat','① 이 코일 평탄도',nb?FCC.bad:dr?FCC.drift:nr>=R.length*.8?FCC.ok:FCC.part,nb?'휜 판 '+nb+'장':dr?'가운데 '+(dr.dr>0?'솟음':'꺼짐'):'휜 판 없음',dr?fmt(dr.drF)+'장째부터 가운데가 계속 '+(dr.dr>0?'솟음':'꺼짐'):'읽은 '+nr+'장 기준 · 사람 확인 전')+
+  const dz=[...R].reverse().find(x=>x.dr!=null)||null;   /* 멈춘 뒤에는 이 코일에서 마지막으로 이어진 솟음을 계속 보여 줌 */
+  if(sum)return card('kflat','① 이 코일 평탄도',nb?FCC.bad:dz?FCC.drift:nr>=R.length*.8?FCC.ok:FCC.part,nb?'휜 판 '+nb+'장':dz?'가운데 '+(dz.dr>0?'솟음':'꺼짐'):'휜 판 없음',dz?fmt(dz.drF)+'장째부터 가운데가 계속 '+(dz.dr>0?'솟음':'꺼짐'):'읽은 '+nr+'장 기준 · 사람 확인 전')+
     card('krec','② 레이저 인식',nr>=R.length*.8?FCC.ok:nr?FCC.part:FCC.bad,nr+' / '+R.length+'장 읽음',bad?'그중 읽은 줄이 적은 판 '+Math.max(0,bad-(R.length-nr))+'장'+(R.length-nr?' · 못 읽은 판 '+(R.length-nr)+'장':''):'모두 잘 읽음');
   return card('kflat','① '+(fcLive()?'지금':'이때')+' 판 평탄도',J_?FCC[J_.f[1]]:FCC.no,J_?J_.f[0]:'-',J_?dr?fmt(dr.drF)+'장째부터 가운데가 계속 '+(dr.dr>0?'솟음':'꺼짐')+' · 쌓이면 휠 수 있음':fmt(p.i)+'장째 · 휜 판 '+nb+'장(확인 전)':wait)+
     card('krec','② 레이저 인식',off?FCC.bad:J_?FCC[J_.r[1]]:FCC.no,off?'안 들어옴':J_?J_.r[0]:'-',off?esc(off.name+' · '+off.txt):J_?(bad?'덜 읽은 판 '+bad+'/'+R.length+'장':R.length+'장 모두 잘 읽음'):wait);}
