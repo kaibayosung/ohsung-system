@@ -2,7 +2,7 @@
 // 슬리터 2: vims(세이지 빔스 AI 외관 검사) + PLC(plc_data) · 레벨러: leveling-quality(표면·평탄도 카메라) + leveling-status(PLC)
 // 대표 결과서(PACK)는 사진·영상·판 입체를 quality-report/ 폴더에 담아 두어 서버나 개발 PC가 꺼져도 열림. 다른 코일은 실시간으로 불러옴.
 // ?line=s2|lv &date= &coil= &lang=en &names=0(고객사 가림)
-const Q=new URLSearchParams(location.search),FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1',DIR='/quality-report/';
+const Q=new URLSearchParams(location.search),FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1',DIR=new URL('./',import.meta.url).href,DEV=!/vercel\.app$/.test(location.hostname)&&!window.QR_VERCEL,TS='https://desktop-tdp9hrt.tail8d1b48.ts.net',vf=u=>u&&(DEV?DIR+'vims'+u:FN+'/vims'+u);/* DEV = 개발 PC(/mon/quality-report): 사진·영상은 개발 PC가 받아 보관해 둔 것을 줌 */
 const PACK={s2:[{coil:'ACG2612160002',date:'2026-12-28',spec:'0.38X4XC'}],lv:[{coil:'FPH14807C02',date:'2026-12-24',spec:'0.80X4XC'},{coil:'H3D263063902',date:'2026-12-28',spec:'0.75X4XC'}]};
 const NAMES=Q.get('names')!=='0';
 let EN=Q.get('lang')==='en';try{if(!Q.get('lang')&&localStorage.getItem('qr-lang')==='en')EN=true;}catch(e){}
@@ -46,7 +46,7 @@ async function open(coil,date){const my=++S.seq;clearInterval(S.timer);S.coil=co
 /* ---------- 함께 쓰는 조각 ---------- */
 const tick='<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.6"><circle cx="24" cy="24" r="20.5"/><path d="m15 24.5 6.4 6.4L33.5 18" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const look='<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"><circle cx="21" cy="21" r="14"/><path d="m31.5 31.5 11 11M21 14.5v8M21 27.6v.1"/></svg>';
-function qr(){try{const q=qrcode(0,'L');const u=new URL(location);u.searchParams.delete('auth');q.addData(u.href.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/,'https://ohsung-system.vercel.app'));q.make();return q.createSvgTag({cellSize:3,margin:0,scalable:true});}catch(e){return'';}}
+function qr(){try{const q=qrcode(0,'L');const u=new URL(location);u.searchParams.delete('auth');q.addData(u.href.replace(/^http:\/\/[\d.a-z]+(:\d+)?/,TS+'/mon'));q.make();return q.createSvgTag({cellSize:3,margin:0,scalable:true});}catch(e){return'';}}
 const f=(k,v,c='',id='')=>`<div class="f ${c}"><span>${k}</span><b${id?` id="${id}"`:''}>${v}</b></div>`;
 function cert(o){return `<section class="cert"><div class="hero ${o.fin[0]?'':'w'}" id="hero"><canvas id="h3" aria-hidden="true"></canvas>
   <div class="ht"><div class="hl"><div class="brand"><div class="os">OS</div><div><h1>${L('코일 품질 결과서','Coil Quality Report')} <span>${o.line}</span></h1></div></div><p class="cust" id="cust">${esc(co(o.co))||'…'}</p><div class="no">${esc(S.coil)}</div><p class="facts">${o.facts.map(x=>`<span>${x}</span>`).join('')}</p></div>
@@ -76,7 +76,7 @@ function chart(series,o){const W=460,H=190,l=40,r=10,t=14,b=26,X=x=>l+(x-o.x0)/(
 function light(t,h){$('lbt').textContent=t;$('lbm').innerHTML=h;$('lb').classList.add('on');}
 function shut(){$('lb').classList.remove('on');$('lbm').innerHTML='';}
 $('lbx').onclick=shut;$('lb').onclick=e=>{if(e.target.id==='lb')shut();};
-const rec=(sg,c,t,title)=>{const u='/leveling-video.html?'+new URLSearchParams({seg:sg.id,file:sg.f[c],st:sg.st,en:sg.en,t:String(Math.max(0,Math.round(t||0))),title});light(title,`<iframe src="${esc(u)}" allow="fullscreen"></iframe>`);};
+const rec=(sg,c,t,title)=>{const u=(DEV&&location.origin===TS?DIR+'leveling-video.html?':DEV?'https://ohsung-system.vercel.app/leveling-video.html?':'/leveling-video.html?')+new URLSearchParams({seg:sg.id,file:sg.f[c],st:sg.st,en:sg.en,t:String(Math.max(0,Math.round(t||0))),title});light(title,`<iframe src="${esc(u)}" allow="fullscreen"></iframe>`);};
 const sec=t=>{const a=String(t).split(':').map(Number);return a[0]*3600+a[1]*60+(a[2]||0);};
 
 /* 길이가 0으로 돌아간 곳에서 나눠 가장 긴 한 번만 그림 */
@@ -87,7 +87,7 @@ async function loadS2(coil,date){if(pack(coil,date)){const d=await J(DIR+'s2/'+c
     sql(`SELECT DATE_FORMAT(TIMESTAMP,'%H:%i:%s') t,LENGTH l,LINE_SPEED_VALUE v,TENSION1 a,TENSION2 b,TENSION3 c,TENSION4 d,UNCOILER_ACTUAL_DIA u,RECOILER_ACTUAL_DIA r FROM plc_data WHERE COIL_ID=${lit(coil)} AND TIMESTAMP>=${lit(date)} AND TIMESTAMP<${lit(nx)} ORDER BY ID`).catch(()=>[]),sql(`SELECT process_rule r FROM erp_data WHERE product_name=${lit(coil)} ORDER BY id DESC LIMIT 1`).catch(()=>[])]);
   const row=S.list.find(c=>c.coil===coil)||((await listFor(date)).find(c=>c.coil===coil))||{coil};
   return{coil,date,row,rule:erp[0]&&erp[0].r||'',plc:plc.map(r=>[r.t,r.l,r.v,r.a,r.b,r.c,r.d,r.u,r.r].map((x,i)=>i?+x:x)),
-    det:(v.results||[]).map(r=>({id:r.result_id,cls:r.class_name,d:+r.distance||0,s:+r.max_score,cam:r.camera_name,t:r.inspection_time,rev:r.review_status,img:r.image_url&&V+r.image_url,heat:r.heatmap_url&&V+r.heatmap_url,vid:r.video_url&&V+r.video_url})),videos:(vids&&vids.videos||[]).map(x=>({name:x.name,u:x.redirect?V+x.redirect:x.direct}))};}
+    det:(v.results||[]).map(r=>({id:r.result_id,cls:r.class_name,d:+r.distance||0,s:+r.max_score,cam:r.camera_name,t:r.inspection_time,rev:r.review_status,img:vf(r.image_url),heat:vf(r.heatmap_url),vid:vf(r.video_url)})),videos:(vids&&vids.videos||[]).map(x=>({name:x.name,u:x.redirect?V+x.redirect:x.direct}))};}
 function drawS2(d){const R=d.row,P=parse(R.spec),kg=+R.uweight||+R.oweight||0,run=d.plc.filter(p=>p[2]>30),len=Math.max(0,...d.plc.map(p=>p[1])),est=kg&&P.t?kg/(P.t*P.w*7.85e-6)/1000:0,dif=est&&len?(len-est)/est*100:null;
   const cut=[...String(d.rule).matchAll(/([\d.]+)\s*=\s*(\d+)/g)].map(m=>[+m[1],+m[2]]),n=cut.reduce((a,c)=>a+c[1],0),avg=run.length?run.reduce((a,p)=>a+p[2],0)/run.length:null;
   const ten=lastPass(run.filter(p=>Math.min(p[3],p[4],p[5],p[6])>20)),spr=ten.length>10?ten.reduce((a,p)=>{const q=p.slice(3,7),m=(q[0]+q[1]+q[2]+q[3])/4;return a+(Math.max(...q)-Math.min(...q))/m;},0)/ten.length*100:null;
@@ -128,14 +128,14 @@ function drawS2(d){const R=d.row,P=parse(R.spec),kg=+R.uweight||+R.oweight||0,ru
 
 /* ---------- 레벨러 ---------- */
 async function loadLv(coil,date,alive){if(pack(coil,date)){const d=await J(DIR+'lv/'+coil+'.json');d.flat=true;return d;}
-  const E=encodeURIComponent(coil),nx=addDay(date,1);let[q,sg,st,an,er]=await Promise.all([J(FN+`/leveling-quality?mode=coil&coil=${E}&date=${date}`,60000),J(FN+`/leveling-quality?mode=segments&coil=${E}&date=${date}`).catch(()=>null),J(FN+`/leveling-status?mode=detail&coil=${E}&date=${date}`).catch(()=>null),
+  const E=encodeURIComponent(coil),nx=addDay(date,1);let[q,sg,st,an,er]=await Promise.all([J(FN+`/leveling-quality?mode=coil&coil=${E}&date=${date}${date===kst()?'&nocache=1':''}`,60000),J(FN+`/leveling-quality?mode=segments&coil=${E}&date=${date}`).catch(()=>null),J(FN+`/leveling-status?mode=detail&coil=${E}&date=${date}`).catch(()=>null),
     sql(`SELECT id,anomaly_class a FROM detection_alert WHERE camera_id=1 AND coil_id=${lit(coil)} AND captured_at>=${lit(date)} AND captured_at<${lit(nx)}`).catch(()=>[]),sql(`SELECT process_rule r FROM erp_data WHERE work_type='LEVELLING' AND product_name=${lit(coil)} ORDER BY id DESC LIMIT 1`).catch(()=>[])]);
-  if(!q||!q.ok)throw new Error('no data');const r0=S.list.find(c=>c.coil===coil)||{},row={...r0,...(st&&st.ok?st:{}),coil,sheets:+q.sheets||r0.sheets};if(r0.end)row.end=r0.end;
+  if(!q||!q.ok)throw new Error('no data');const r0=S.list.find(c=>c.coil===coil)||{},row={...r0,...(st&&st.ok?st:{}),coil,sheets:Math.max(+q.sheets||0,+r0.sheets||0)};if(q.boxes&&q.boxes.length)row.boxes=q.boxes.map(b=>({n:b.n,sheets:b.size,cut:b.cut}));if(r0.end)row.end=r0.end;
   const A={};an.forEach(x=>A[x.id]=x.a);const sf=(q.defects||[]).filter(x=>x.cam===1).map(x=>({id:x.id,n:x.abs,at:x.at,s:x.score,roi:x.roi,big:(A[x.id]||'DEFECT')!=='DEFECT',v:'wait'}));
   const later=async()=>{let n=0;const{classify}=await import(DIR+'surfcls.js');const it=sf.slice();
     await Promise.all(Array.from({length:8},async()=>{while(it.length&&alive()){const x=it.shift();if(!x.roi){x.v='near';continue;}try{const im=new Image();im.crossOrigin='anonymous';im.src=lvImg(x.id);await im.decode();x.v=await classify(im,x.roi,x.big);}catch(e){x.v='fail';}n++;const w=$('sfw');if(w)w.textContent=`${n} / ${sf.length}`;}}));};
   return{later:sf.length?later:null,coil,date,row,rule:er[0]&&er[0].r||'',surf:sf,laser:(q.defects||[]).filter(x=>x.cam===2&&x.hasImg&&!(x.warp>25)),segs:((sg&&sg.segments)||[]).map(s=>{let g=[];try{g=JSON.parse(s.files||'[]');}catch(e){}return{id:s.segment_id,st:s.st||'',en:s.en||'',f:Object.fromEntries(g.map(y=>[y.camera,y.name]))};})};}
-const lvImg=id=>FN+'/leveling-quality?mode=img&id='+id;
+const lvImg=id=>DEV?DIR+'img/'+id:FN+'/leveling-quality?mode=img&id='+id;
 const CC={flat:'#8fcfae',slight:'#efb04a',bent:'#cf3527',part:'#ccd4e3',none:'#e4e8f1'};
 function drawLv(d){const R=d.row,P=parse(R.spec),kg=+R.weight||0,N=+R.sheets||0,pl=[...String(d.rule).matchAll(/(?:=\s*|\(\s*)(\d+)\s*\)?/g)].map(m=>+m[1]),plan=/=\s*(,|$)|나머지(?!\s*\(\s*\d)/.test(d.rule)?0:pl.reduce((a,b)=>a+b,0),cut=(R.setup&&R.setup.cut)||R.cut||(R.boxes&&R.boxes[0]&&R.boxes[0].cut),sp=R.setup&&R.setup.speedset;
   const F=d.flat?d.plates.map(p=>({i:p[0],t:p[1],cut:p[2],c:p[3],v:p[4],n:p[5],li:p[6],wi:p[7],front:p[8],zone:p[9]})):[],cnt=c=>F.filter(p=>p.c===c).length,bent=cnt('bent'),slight=cnt('slight'),flat=cnt('flat'),part=cnt('part')+cnt('none'),full=F.length-part;

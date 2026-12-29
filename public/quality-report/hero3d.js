@@ -1,7 +1,7 @@
 // 첫 화면 입체 — 실제 기록 다시 보기. 슬리터: PLC 길이·지름·장력과 AI 표시 자리 / 레벨러: 레이저로 잰 판 높이
 // 1 = 100mm. 철판 = 은색, 휜 곳 = 주황·빨강(12/24 정한 색), 벨트 = 초록. 슬리터 2는 오른쪽→왼쪽, 레벨러는 왼쪽→오른쪽(실제 방향)
 import * as T from 'three';
-import {RoomEnvironment} from '/vendor/three/RoomEnvironment.js';
+import {RoomEnvironment} from 'three/RoomEnvironment';
 const STILL=matchMedia('(prefers-reduced-motion:reduce)').matches,lerp=(a,b,t)=>a+(b-a)*t,cl=(v,a,b)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t);
 const PUR=0x9a86ff,RED=0xff4a36;
 function base(cv,box,span,look){

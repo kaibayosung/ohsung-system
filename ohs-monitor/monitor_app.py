@@ -1950,3 +1950,11 @@ try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
                       "safe_day": _day, "next_day": _next_day, "static": STATIC})
 except Exception as _x:  # noqa: BLE001
     print("[factory-3d] 켜지 못함:", repr(_x)[:300], flush=True)
+
+# 코일 품질 결과서(2026-12-29 사용자: "Vercel 말고 개발서버에 해줘, 영상이랑 이미지를 볼 때 트래픽이 많이 생겨") — qreport.py
+# /quality-report, /qr/... 만 추가 — 읽기만, 받은 사진·영상은 data/qr_cache 에 보관(최대 2GB). 기존 화면·API 변경 없음.
+try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
+    import qreport as QR  # noqa: E402
+    QR.register(app, {"static": STATIC, "data": BASE / "data", "vision": VISION_SRC})
+except Exception as _x:  # noqa: BLE001
+    print("[quality-report] 켜지 못함:", repr(_x)[:300], flush=True)

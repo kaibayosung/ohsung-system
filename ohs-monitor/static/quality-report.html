@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오성철강 코일 품질 결과서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
+<script type="importmap">{"imports":{"three":"./qr/vendor/three.module.min.js","three/OrbitControls":"./qr/vendor/OrbitControls.js","three/RoomEnvironment":"./qr/vendor/RoomEnvironment.js"}}</script>
+<link rel="stylesheet" href="qr/style.css">
+</head>
+<body>
+<div class="bar">
+  <div class="tabs" id="tabs"><button data-l="s2"></button><button data-l="lv"></button></div>
+  <div class="pick"><select id="coil" aria-label="coil"></select><input type="date" id="day" aria-label="date"></div>
+  <span class="note" id="dnote"></span><span class="sp"></span>
+  <div class="tabs sm" id="lang"><button data-g="ko">한국어</button><button data-g="en">English</button></div>
+  <button class="pbtn" id="pbtn"></button>
+</div>
+<main id="paper"></main>
+<div id="lb"><div class="lbox"><div class="lt"><b id="lbt"></b><button id="lbx" aria-label="close">✕</button></div><div id="lbm"></div></div></div>
+<script src="qr/qrcode.js"></script>
+<script type="module" src="qr/app.js"></script>
+</body>
+</html>

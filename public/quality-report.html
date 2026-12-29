@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>오성철강 코일 품질 결과서</title>
-<script src="/minister-auth.js"></script>
+<script>
+// 품질 결과서는 개발 PC에서 열림(2026-12-29 사용자: 사진·영상 트래픽 때문에). 이 주소는 개발 PC로 보내 주고, 꺼져 있을 때만 비상용(?backup=1)으로 염
+window.QR_VERCEL=true;window.QR_BACKUP=/[?&]backup=1/.test(location.search);
+if(!window.QR_BACKUP){var DEVPC='https://desktop-tdp9hrt.tail8d1b48.ts.net/mon/',to=setTimeout(off,7000),done=false;
+  function off(){if(done)return;done=true;var f=function(){document.body.innerHTML='<div style="display:grid;place-items:center;min-height:90vh;text-align:center;font-family:Pretendard,sans-serif"><div><h1 style="font-size:28px;margin:0 0 8px">개발 PC에 연결되지 않습니다</h1><p style="font-size:18px;color:#56617a;margin:0 0 24px">개발 PC가 꺼져 있거나 인터넷이 끊겼습니다.</p><a style="display:inline-block;background:#7a6bc4;color:#fff;border-radius:12px;padding:14px 24px;font-size:20px;font-weight:800;text-decoration:none" id="bk">비상용으로 열기</a></div></div>';var u=new URL(location.href);u.searchParams.set('backup','1');document.getElementById('bk').href=u.href;};document.body?f():document.addEventListener('DOMContentLoaded',f);}
+  fetch(DEVPC+'health',{mode:'no-cors',cache:'no-store'}).then(function(){if(done)return;done=true;clearTimeout(to);location.replace(DEVPC+'quality-report'+location.search);}).catch(function(){clearTimeout(to);off();});}
+</script>
+<script>if(QR_BACKUP)document.write('<script src="/minister-auth.js"><\/script>')</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
-<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/OrbitControls":"/vendor/three/OrbitControls.js","three/RoomEnvironment":"/vendor/three/RoomEnvironment.js"}}</script>
 <link rel="stylesheet" href="/quality-report/style.css">
 </head>
 <body>
@@ -21,6 +28,6 @@
 <main id="paper"></main>
 <div id="lb"><div class="lbox"><div class="lt"><b id="lbt"></b><button id="lbx" aria-label="close">✕</button></div><div id="lbm"></div></div></div>
 <script src="/quality-report/qrcode.js"></script>
-<script type="module" src="/quality-report/app.js"></script>
+<script type="module">if(window.QR_BACKUP)import("/quality-report/app.js");</script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // 판 입체 — 레이저로 잰 높이(quality-report/lv/*.json)를 그대로 그림. 바닥 = 초록 벨트, 판 = 은색, 휜 곳 = 주황·빨강(12/24 정한 색)
 import * as T from 'three';
-import {OrbitControls} from '/vendor/three/OrbitControls.js';
-import {RoomEnvironment} from '/vendor/three/RoomEnvironment.js';
+import {OrbitControls} from 'three/OrbitControls';
+import {RoomEnvironment} from 'three/RoomEnvironment';
 const UP=95; // 높이 과장(값 1 → 95mm로 그림)
 export function flat3d(cv,box,onDraw){
   const R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
