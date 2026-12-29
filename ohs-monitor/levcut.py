@@ -931,6 +931,64 @@ def _lump_more(seq, cut, P, Pbelt, slopes, per, hi=2.0, lo=0.5):
     return add
 
 
+def _refit(x0, x1, y, h, sl, a, b):
+    """단면에서 a~b(px)만 남겨 다시 같은 칸 수로 나누고 직선을 새로 뺌. 반환 (y, h, 기울기). h는 위가 +, y·기울기는 그림 좌표(아래가 +)."""
+    n = len(h)
+    st = (x1 - x0) / (n - 1)
+    v = []
+    for j in range(n):
+        u = min(n - 1.001, max(0.0, (a + (b - a) * j / (n - 1) - x0) / st))
+        k = int(u)
+        v.append(h[k] + (h[k + 1] - h[k]) * (u - k))
+    m = sum(v) / n
+    c = (n - 1) / 2
+    g = sum((j - c) * (q - m) for j, q in enumerate(v)) / sum((j - c) ** 2 for j in range(n))
+    return y + sl * ((a + b) / 2 - (x0 + x1) / 2) - m, [q - m - g * (j - c) for j, q in enumerate(v)], sl - g * (n - 1) / (b - a)
+
+
+def _cut_belt(P, slopes, wd, at=None):
+    """선이 철판 옆 벨트까지 이어져 읽힌 장면에서 벨트 부분을 잘라냄(12/29 CSKC159B 1,128mm: 선 폭 1,244mm. 판 끝과 벨트의 높이 차가
+    판이 튀거나 할 때 5px까지 벌어져 50장 중 15장이 '많이 휨'). 판 폭(가공 규격)만큼의 자리를, 양 옆에서 높이가 계단처럼 뛰는 곳에 맞춤.
+    slopes는 새 기울기로 고쳐 씀. at = 이미 찾은 판 왼쪽 끝 자리(px). 반환: (단면, 판 왼쪽 끝 자리 또는 None)"""
+    W = wd / _env_f("OHS_LASER_MM_PX", 1.70) if wd and wd > 300 else 0
+    if not W:
+        return P, None
+    big = [p for p in P if p[2] - p[1] > W + 24]
+    if at is None and (len(big) < 0.3 * len(P) or len(big) < 30):
+        return P, None
+    def step(p, x):                                # 자리 x 바로 안쪽과 바깥쪽의 높이 차
+        st = (p[2] - p[1]) / (len(p[4]) - 1)
+        k = (x - p[1]) / st
+        i, j = int(math.floor(k - 0.75)), int(math.ceil(k + 0.75))
+        return abs(p[4][j] - p[4][i]) if i >= 0 and j < len(p[4]) else 0.0
+    def best(p, lo, hi):
+        c, x = [], lo
+        while x <= hi:
+            c.append((step(p, x) + step(p, x + W), x))
+            x += 3
+        return max(c) if c else (0, lo)
+    A = at
+    if A is None:
+        c = [best(p, p[1], p[2] - W) for p in big]
+        A = _med([x for v, x in c if v > 0.6] or [0])
+        if sum(1 for v, x in c if v > 0.6 and abs(x - A) <= 18) < 0.5 * len(big):   # 계단이 한 자리에 모이지 않으면 벨트가 아님
+            return P, None
+    out = []
+    for p in P:
+        sl = slopes.get(round(p[0], 2))
+        if p[2] - p[1] <= W + 12 and p[1] >= A - 12 or sl is None:
+            out.append(p)
+            continue
+        v, a = best(p, A - 15, A + 15)
+        if v < 0.4:
+            a = A
+        a, b = max(p[1], a + 9), min(p[2], a + W - 9)            # 끝 한 칸은 벨트와 섞임
+        y, h, q = _refit(p[1], p[2], p[3], p[4], sl, a, b)
+        slopes[round(p[0], 2)] = q
+        out.append((p[0], a, b, y, h))
+    return out, A
+
+
 def _drop_hop(P, ref=None, up=0.9, most=1.2):
     """판이 통째로 잠깐 튀어 오른 장면 빼기. 12/29 유창 126·240·243·245·253·254·256·257번째: 자르는 순간 등에 레이저 선 전체가 1~2.7px 올라갔다가
     0.5초쯤 뒤 제자리로 돌아옴 → 그 사이 한쪽만 더 들린 모양이 '많이 휨'으로 나왔음. 판이 정말 휜 곳(12/23 4·8번째, 12/24 C02 끝)은 선 전체 높이가 그대로임.
@@ -1116,6 +1174,7 @@ def _coil_calc(coil, day, live=False):
     if binfo and str(binfo.get("by", "")) == "er":
         slopes = C["prof"].tilts(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "tilts") else {}
         keep = {p[0] for p in P}
+        P, binfo["side"] = _cut_belt(P, slopes, (erp or {}).get("wd"))      # side = 판 왼쪽 끝 자리(벨트까지 이어 읽힌 코일만)
         _refs[key], seen = _tilt_ref(P, slopes), []
         P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
         P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes, seen)
@@ -1659,6 +1718,9 @@ def _passing(res, cal, ref, now, lumps=()):
     seg, done = segs[-1]
     t0 = seg[0][0]
     slopes = C["prof"].tilts(t0 - 1, now + 0.3)
+    side = (res.get("belt") or {}).get("side")
+    if side is not None:
+        seg = _cut_belt(seg, slopes, wd, side)[0]
     Q = _untilt(seg, slopes, ref)
     if done and len(Q) > 3:
         Q = Q[:-1]                                 # 뒤 끝 = 철판과 벨트가 한 장면에 섞임
