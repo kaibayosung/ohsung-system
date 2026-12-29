@@ -190,9 +190,12 @@ def build_track(coil, rows):
             else:
                 runs = runs[-1:]
         lo, hi = runs[0][0], runs[-1][1]
-        while lo > 0 and blank(rows[lo - 1]["c"]):
+        # 절단 길이가 다르면 다음 코일 판(12/29 유창 3,000 뒤에 번호 없이 자른 2,000·2,700mm 10장이 유창에 붙던 것)
+        same = lambda q, k: abs(rows[q]["cut"] - rows[k]["cut"]) <= 10   # noqa: E731
+        lo0, hi0 = lo, hi
+        while lo > 0 and blank(rows[lo - 1]["c"]) and same(lo - 1, lo0):
             lo -= 1
-        while hi < len(rows) - 1 and blank(rows[hi + 1]["c"]):
+        while hi < len(rows) - 1 and blank(rows[hi + 1]["c"]) and same(hi + 1, hi0):
             hi += 1
         rows = rows[lo:hi + 1]
     if len(rows) < 2:

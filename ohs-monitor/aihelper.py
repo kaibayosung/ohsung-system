@@ -525,7 +525,6 @@ def state():
 # ───────── 보내기 ─────────
 def send(action, coil, box, oid, frm=None, count=None, plan=None, device="ai-helper-pc"):
     """브리지로 보내고, 한줌에 실제로 반영됐는지 읽어서 확인. 결과는 JOB에 남아 모든 화면이 같은 것을 봄."""
-    prev = (val("base")["segs"] or [None])[-1]
     J = {"id": round(time.time() * 1000), "a": action, "oid": int(oid), "coil": coil, "box": box, "from": frm, "st": "busy", "err": None}
     JOB["cur"] = J
     body = {"action": action, "coil": coil, "id": int(oid), "device": device}
@@ -557,23 +556,39 @@ def send(action, coil, box, oid, frm=None, count=None, plan=None, device="ai-hel
             time.sleep(2)
     if seen and action == "start":
         try:
-            stitch(coil, box, prev)
+            stitch(coil, box, oid)
         except Exception as e:  # noqa: BLE001
             print("[ai-helper] stitch", str(e)[:120], flush=True)
     J.update(st="ok" if seen else "fail", err=None if seen else str(r.get("error") or "")[:120], at=time.time())
     return seen
 
 
-def stitch(coil, box, prev):
-    """직전 작업과 같은 코일을 이어서 시작했으면, 그 사이 번호 없이 잘린 판을 이 코일로 적어 둠(라인 화면도 같이 맞음)."""
-    if not prev or prev["coil"] != coil:
+def stitch(coil, box, oid):
+    """시작하기 바로 전에 번호 없이 잘린 판을 이 코일로 적어 둠(라인 화면도 같이 맞음). 12/29 유창 82장·제일에스티 2,700mm.
+    절단 길이가 이 박스와 같은 줄만 거꾸로 이어 붙임. 바로 앞의 다른 코일과 길이까지 같으면 누구 판인지 몰라 그대로 둠."""
+    o = order(coil, oid)
+    ln = next((x["len"] for x in rule(o["rule"])[0][box - 1:box]), None) if o else None
+    if not ln:
         return
-    a = max(prev["e"] or prev["s"], now().strftime("%Y-%m-%d") + " 00:00:00")
     pull_plc()
-    ts = [t for t, c in val("plc")["cuts"] if t > a and not ok_coil(c)]
-    if ts:
-        f = "%Y-%m-%d %H:%M:%S"
-        CF.add((dt.datetime.strptime(ts[0], f) - dt.timedelta(seconds=60)).strftime(f), ts[-1], coil, box)
+    day = now().strftime("%Y-%m-%d")
+    k = {n: i for i, n in enumerate(LV.KEYS)}
+    a = z = None
+    rows = [(s19(r[k["ts"]]), r[k["c"]], r[k["cutlen"]] or 0) for r in LV._buf(day)["rows"]]
+    while rows and ok_coil(rows[-1][1]):    # 방금 들어간 번호
+        if rows[-1][1] != coil:
+            return
+        rows.pop()
+    for t, c, x in reversed(rows):
+        if ok_coil(c):
+            if c != coil and abs(x - ln) <= 10:
+                return
+            break
+        if x and abs(x - ln) > 10:
+            break
+        a, z = t, z or t
+    if a and any(a <= t <= z and not ok_coil(c) for t, c in val("plc")["cuts"]):
+        CF.add(a, z, coil, box)
 
 
 def keep_tick():
