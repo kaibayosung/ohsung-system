@@ -84,7 +84,7 @@ export function heroLv(cv,box,d){
   const g=gate(XG,18,W/2+2.8);
   const flat=new T.Mesh(new T.BoxGeometry(27,.12,W),steelMat());flat.position.set(-38.5,YB,0);flat.castShadow=true;S.add(flat);const slope=new T.Mesh(new T.BoxGeometry(1,.12,W),flat.material);slope.castShadow=true;S.add(slope);
   // 쌓인 판: 한 장 = 얇은 판 하나, 색 = 판정
-  const TH=Math.min(.055,7.4/Math.max(1,N)),CC={flat:0xd5dbe5,slight:0xf0a63a,bent:0xe0402c,part:0xb4bdcd,none:0xb4bdcd},pile=new T.InstancedMesh(new T.BoxGeometry(LN,TH*.8,W),new T.MeshStandardMaterial({metalness:.55,roughness:.36}),Math.max(1,N)),X=new T.Matrix4(),C=new T.Color();
+  const TH=Math.min(.055,7.4/Math.max(1,N)),CC={flat:0xd5dbe5,slight:0xf0a63a,rise:0xe8742a,bent:0xe0402c,part:0xb4bdcd,none:0xb4bdcd},pile=new T.InstancedMesh(new T.BoxGeometry(LN,TH*.8,W),new T.MeshStandardMaterial({metalness:.55,roughness:.36}),Math.max(1,N)),X=new T.Matrix4(),C=new T.Color();
   d.plates.forEach((p,i)=>{X.makeTranslation(XP+Math.sin(i*12.9)*.07,1.1+(i+.5)*TH,Math.sin(i*7.7)*.07);pile.setMatrixAt(i,X);pile.setColorAt(i,C.set(CC[p.c]||CC.flat));});pile.castShadow=pile.receiveShadow=true;pile.frustumCulled=false;S.add(pile);
   for(let x=-12;x<=12;x+=6)box3(1,1,W+1,M.dark,XP+x,.55,0);for(const z of[-1,1])box3(1,13,1,M.dark,XP+LN/2+2,6.5,z*(W/2-1));box3(.8,.8,W,M.body,XP+LN/2+2,12.6,0);
   // 다시 볼 판: 고르게 20장쯤 + 휜 판 모두
@@ -105,7 +105,7 @@ export function heroLv(cv,box,d){
     spin+=dt*4;rolls.forEach(([o,s])=>o.rotation.z=s*spin*2);U.rotation.z=-spin*.7;const ru=Math.sqrt(lerp((d.od0||9)**2,5.6**2,done/Math.max(1,N)))/2;U.scale.set(ru,ru,W);const y0=8.4+ru*.995;slope.position.set((-52+-47)/2+-.2+.5*0-0,(y0+YB)/2,0);{const x0=-51.4,x1=-45.6,L1=Math.hypot(x1-x0,YB-y0);slope.position.x=(x0+x1)/2;slope.scale.x=L1;slope.rotation.z=Math.atan2(YB-y0,x1-x0);}
     const cutx=((qj-.5)%1);blade.position.y=12-2.2*Math.exp(-(((qj+.5+.13)%1-.5)**2)*160);
     const p=lg.attributes.position,lx=over?cl((XG-over.m.position.x)/LN+.5,0,1)*NX:0,c0=lx|0,c1=Math.min(NX,c0+1);for(let i=0;i<=NZ;i++){const y=over?over.m.position.y+lerp(over.h[i*(NX+1)+c0],over.h[i*(NX+1)+c1],lx-c0)+.07:YB-.18,z=(i/NZ-.5)*W;p.setXYZ(i*2,XG-.16,y,z);p.setXYZ(i*2+1,XG+.16,y+.02,z);}p.needsUpdate=true;
-    const pl=ov>=0?d.plates[pick[ov]]:null,hot=pl&&pl.c==='bent'?1:pl&&pl.c==='slight'?.4:0,e=over?1-Math.abs(over.m.position.x-XG)/(LN/2):0;g.fit(YB);g.hot(hot*cl(e*3,0,1));lm.color.set(hot?0xffd9d2:0xffffff);
+    const pl=ov>=0?d.plates[pick[ov]]:null,hot=pl&&pl.c==='bent'?1:pl&&(pl.c==='slight'||pl.c==='rise')?.4:0,e=over?1-Math.abs(over.m.position.x-XG)/(LN/2):0;g.fit(YB);g.hot(hot*cl(e*3,0,1));lm.color.set(hot?0xffd9d2:0xffffff);
     d.onTick({done,cur:ov>=0?pick[ov]:pick[Math.min(j,pick.length-1)],ev:hot===1&&e>.2?pick[ov]:-1,at:B.pr(XG,18.8,0),q:done/Math.max(1,N),fin});});
   L.goto=i=>{let b=0;pick.forEach((p,q)=>{if(Math.abs(p-i)<Math.abs(pick[b]-i))b=q;});L.seek(st[b]+dur[b]*.5);};L.total=TOT;return L;
 }

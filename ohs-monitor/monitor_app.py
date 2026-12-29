@@ -1956,6 +1956,6 @@ except Exception as _x:  # noqa: BLE001
 try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
     import qreport as QR  # noqa: E402
     QR.register(app, {"static": STATIC, "data": BASE / "data", "vision": VISION_SRC, "db": db, "cached": cached, "now_kst": now_kst,
-                      "lit": lit, "json": _j, "safe_day": _day})
+                      "lit": lit, "json": _j, "safe_day": _day, "send": _scan_send, "scan_call": _scan_call, "scan_trust": _scan_trust})
 except Exception as _x:  # noqa: BLE001
     print("[quality-report] 켜지 못함:", repr(_x)[:300], flush=True)

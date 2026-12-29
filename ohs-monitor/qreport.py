@@ -63,6 +63,60 @@ def day_count(LV, CF, day):
     return {"day": day, "coils": coils, "moved": [{"from": f["from"], "to": f["to"], "coil": f["coil"]} for f in CF.rows() if f["from"][:10] == day]}
 
 
+DRIFT = 0.25        # 가운데 솟음 알림 기준: 레벨링 라인 화면(leveling-line.html FC_DRIFT)과 같은 값
+FLAT_COLS = ["i", "t", "cut", "cls", "v", "n", "li", "wi", "front", "zone", "dr", "at"]
+
+
+
+def _sec(t):
+    h, m, x = str(t).split(":")
+    return int(h) * 3600 + int(m) * 60 + int(x)
+
+
+def flat_class(o):
+    """판 1장의 판별. 라인 화면(leveling-line.html fcJudge·fcBad)과 같은 규칙."""
+    m = o.get("max") or {}
+    v, lv, n = m.get("v"), m.get("level") or 0, o.get("n") or 0
+    tr = {"ok": 2, "low": 1}.get(o.get("trust"), 0)
+    if o.get("warm") or not tr or v is None or o.get("stepErr") or (tr < 2 and n < 5 and (o.get("cut") or 0) > 600 * n):
+        return "none"
+    if lv >= 2:
+        return ("bent" if tr == 2 or n >= 12 else "part") if abs(v) >= 1.5 else "slight"
+    return "flat" if tr == 2 and not o.get("edgeMiss") else "part"
+
+
+def flat_lite(o):
+    """판 1장에서 화면에 쓸 것만: 판별, 가운데 솟음 값, 높이 30 × 32칸."""
+    m, c, lt = o.get("max") or {}, flat_class(o), o.get("lt") or {}
+    n, buf = o.get("n") or 0, bytearray()
+    rows, fl = o.get("rows") or [], o.get("filled") or []
+    for k in range(0, 60, 2):
+        pair = [x for x in (k, k + 1) if x < len(rows) and rows[x] and not (x < len(fl) and fl[x] == 2)]
+        for j in range(0, 64, 2):
+            v = [rows[x][y] for x in pair for y in (j, j + 1) if y < len(rows[x]) and rows[x][y] is not None] if c != "none" else []
+            buf.append(int(max(-127, min(127, round(sum(v) / len(v) / .05)))) & 255 if v else 128)
+    at = lt.get(m.get("li"), lt.get(str(m.get("li"))))
+    cen = (o.get("trial") or {}).get("cen") if n >= 8 and not o.get("warm") else None
+    return {"p": [o["i"], str(o["t"])[11:19], o.get("cut"), c, m.get("v"), n, m.get("li"), m.get("wi"), m.get("fromFront"), m.get("zone"), None, at],
+            "cen": cen, "g": bytes(buf), "wd": o.get("wd")}
+
+
+def flat_pack(lites):
+    """코일 전체. 한 장으로는 괜찮아도 가운데가 여러 장 이어서 솟으면 'rise'(쌓이면 휨) — 라인 화면 fcDrift 와 같은 규칙."""
+    plates, q = [], []
+    for o in lites:
+        p = list(o["p"])
+        if o["cen"] is not None:
+            q = (q + [o["cen"]])[-10:]
+            if len(q) == 10:
+                mid = sum(sorted(q)[4:6]) / 2
+                p[10] = round(mid, 2) if abs(mid) >= DRIFT else None
+        if p[10] is not None and p[3] in ("flat", "part"):
+            p[3] = "rise"
+        plates.append(p)
+    return {"nl": 30, "nw": 32, "qs": .05, "wd": next((o["wd"] for o in lites if o.get("wd")), None), "cols": FLAT_COLS,
+            "plates": plates, "g": base64.b64encode(b"".join(o["g"] for o in lites)).decode()}
+
 _state = {"packs": {}, "pruned": 0.0}
 
 
@@ -170,7 +224,7 @@ def register(app, ctx):
         day = ctx["safe_day"](date)
         live = day == ctx["now_kst"]().strftime("%Y-%m-%d")
         try:
-            return ctx["json"](ctx["cached"]("qr:day:" + day, 20 if live else 6 * 3600, lambda: day_count(LV, CF, day)))
+            return ctx["json"](ctx["cached"]("qr:day:" + day, 5 if live else 6 * 3600, lambda: day_count(LV, CF, day)))
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"error": str(e)[:160]}, status_code=503)
 
@@ -189,12 +243,64 @@ def register(app, ctx):
             days = sorted({x["d"] for x in ctx["db"].q(q)} | {day})[:6]
             out = []
             for x in days:
-                n = ctx["cached"]("qr:day:" + x, 20 if x == now else 6 * 3600, lambda x=x: day_count(LV, CF, x))["coils"].get(coil, {}).get("n", 0)
+                n = ctx["cached"]("qr:day:" + x, 5 if x == now else 6 * 3600, lambda x=x: day_count(LV, CF, x))["coils"].get(coil, {}).get("n", 0)
                 if n:
                     out.append([x, n])
             return {"coil": coil, "days": out, "n": sum(n for _, n in out)}
         try:
             return ctx["json"](ctx["cached"](f"qr:job:{coil}:{day}", 60, f))
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)[:160]}, status_code=503)
+
+    @app.get("/qr/lvflat")
+    def qr_lvflat(request: Request, coil: str, date: str = None, tail: int = 0):
+        """아무 코일이나 판마다 평탄도 — 라인 화면이 쓰는 레이저 계산(levcut)을 그대로 씀."""
+        day = ctx["safe_day"](date)
+        live = day == ctx["now_kst"]().strftime("%Y-%m-%d")
+        call = ctx["scan_call"]
+
+        def f():
+            now = time.time()
+            at = []
+            if live:
+                c = ctx["cached"]("qr:day:" + day, 5, lambda: _today_count(day))["coils"].get(coil)
+                at = c["at"] if c else []
+            t = ctx["now_kst"]().strftime("%H:%M:%S")
+            cutting = 1 if at and _sec(t) - _sec(at[-1]) < 600 else 0
+            sh, _ = call("/api/cut/sheets", coil=coil, date=day, live=cutting)
+            if sh.get("error"):
+                return {"error": sh["error"]}
+            keep = _state.setdefault("flat", {}).get((coil, day), {})
+            new = {}
+            for x in sh.get("sheets") or []:
+                i = x.get("i")
+                if x.get("partial") or i is None:
+                    continue
+                sig, h = (x.get("n") or 0, round(x.get("hmax") or 0, 1)), keep.get(i)
+                # 막 자른 판은 뒤쪽이 아직 레이저를 지나는 중이라 다시 계산, 지난 판은 그대로(라인 화면이 느려지지 않게)
+                fresh = live and _sec(t) - _sec(str(x.get("t"))[11:19]) < 120
+                if h and h[1] == sig and now - h[0] < (5 if fresh else 1800 if live else 6 * 3600):
+                    new[i] = h
+                    continue
+                o, _ = call("/api/cut/surface", coil=coil, sheet=i, date=day, live=cutting, raw=0)
+                if not o.get("error"):
+                    ctx["scan_trust"](o)
+                    new[i] = (now, sig, flat_lite(o))
+            if len(_state["flat"]) > 12:
+                _state["flat"].clear()
+            _state["flat"][(coil, day)] = new
+            return dict(flat_pack([new[i][2] for i in sorted(new)]), coil=coil, date=day, cutting=cutting)
+
+        def _today_count(d):
+            import coilfix as CF
+            import lvline as LV
+            return day_count(LV, CF, d)
+        try:
+            with _lock("flat"):             # 한 번에 하나만 계산(라인 화면이 느려지지 않게)
+                r = ctx["cached"](f"qr:flat:{coil}:{day}", 8 if live else 6 * 3600, f)
+            if tail and not r.get("error"):        # 작업 중 화면이 새 판이 있는지만 작게 물어봄
+                r = {"n": len(r["plates"]), "tail": r["plates"][-15:], "cutting": r.get("cutting", 0)}
+            return ctx["send"](request, r)
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"error": str(e)[:160]}, status_code=503)
 
