@@ -280,14 +280,20 @@ def tally(o, cur=None):
     segs = [s for s in b["segs"] if s["s"][:10] >= since(o)]
     days = sorted({s["s"][:10] for s in segs if s["coil"] == coil} | {b["day"]})
     cuts = [x for d in days for x in ((val("plc") or {}).get("cuts") or [] if d == b["day"] else cuts_of(d))]
-    win = {}
-    for s in segs:
-        if s["coil"] == coil and s["box"]:
-            w = win.setdefault(s["box"], [s["s"], s["e"] or "9"])
-            w[1] = max(w[1], s["e"] or "9")
-    if cur:
-        win.setdefault(cur, [b["ing"].get("at") or b["day"], "9"])[1] = "9"
-    ws = sorted((w[0], w[1], k) for k, w in win.items())
+    mine = [s for s in segs if s["coil"] == coil and s["box"]]
+    if cur and not (mine and not mine[-1]["e"] and mine[-1]["box"] == cur):
+        at = b["ing"].get("at") or b["day"]
+        mine = [s for s in mine if s["s"] < at] + [{"s": at, "e": None, "box": cur, "why": None}]
+
+    def box(t):
+        """구간 안 = 그 박스. 사람이 박스를 끝낸 뒤 = 다음 구간의 박스. 전원·2시간 제한으로 검사만 꺼진 뒤 = 아직 그 박스
+        (12/29 제일에스티: 박스 4의 36장이 다음 날 박스 5로 나오던 것)."""
+        i = next((i for i in range(len(mine) - 1, -1, -1) if mine[i]["s"] <= t), -1)
+        p, n = mine[i] if i >= 0 else None, mine[i + 1] if i + 1 < len(mine) else None
+        if p and (not p["e"] or t <= p["e"] or re.search("POWER_OFF|WATCHDOG", p["why"] or "")):
+            return p["box"]
+        return n["box"] if n else None
+
     out = {}
     for t, c in cuts:
         if ok_coil(c):
@@ -298,7 +304,8 @@ def tally(o, cur=None):
             nxt = next((s for s in segs if s["s"] > t), None)
             if not prev or prev["coil"] != coil or (nxt["coil"] != coil if nxt else bool(prev["e"])):
                 continue
-        k = next((k for a, e, k in reversed(ws) if a <= t <= e), None) or next((k for a, e, k in ws if a > t), None)
+        f = CF.find(t)
+        k = f[1] if f and f[0] == coil else box(t)      # 시작할 때 적어 둔 박스가 먼저
         if k:
             out.setdefault(k, []).append(t)
     return out
