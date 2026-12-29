@@ -20,7 +20,7 @@ import urllib.request
 from bisect import bisect_right
 
 from fastapi import Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 
 FN = "https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1/"
 MAX_BYTES = 2 * 1024 ** 3
@@ -211,10 +211,24 @@ def register(app, ctx):
 
     JPG, MP4 = [(0, b"\xff\xd8"), (0, b"\x89PNG")], [(4, b"ftyp")]
 
+    def version():
+        """화면 파일이 바뀌면 달라지는 표. 파일 주소에 붙여 브라우저가 옛 파일을 못 쓰게 함."""
+        h = hashlib.sha1()
+        for n in ("app.js", "hero3d.js", "flat3d.js", "surfcls.js", "style.css"):
+            h.update((static / n).read_bytes())
+        return h.hexdigest()[:10]
+
     @app.get("/quality-report")
     def page_quality_report():
         """코일 품질 결과서 — 슬리터·레벨러, 통계·사진·영상·판 입체."""
-        return FileResponse(str(ctx["static"] / "quality-report.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
+        v = version()
+        t = (ctx["static"] / "quality-report.html").read_text("utf-8").replace("qr/app.js", "qr/app.js?v=" + v).replace("qr/style.css", "qr/style.css?v=" + v)
+        return Response(t, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+    @app.get("/qr/ver")
+    def qr_ver():
+        """열어 둔 화면이 새 판이 올라왔는지 묻는 곳. 다르면 스스로 다시 염."""
+        return Response('{"v":"%s"}' % version(), media_type="application/json", headers={"Cache-Control": "no-store"})
 
     @app.get("/qr/lvday")
     def qr_lvday(date: str = None):

@@ -222,6 +222,16 @@ let persona='all';
 /* ───────── 실데이터 ───────── */
 const LIVE={};
 async function findDay(){for(let i=0;i<8;i++){const d=kstDay(i);try{const v=await J(FN+'/vims?mode=worklist&date='+d);if((v.coils||[]).some(x=>(+x.cams>0)||x.work_start))return d;}catch(e){}}return null;}
+async function cutCount(day,q){
+  const id=+((await q('SELECT ID FROM LEVELING_DATA ORDER BY ID DESC LIMIT 1')).rows[0].ID)-80000;
+  const r=(await q(`SELECT UNIX_TIMESTAMP(TIMESTAMP) t,COIL_ID c,MOVELENSV m,CUTLENSET l FROM LEVELING_DATA WHERE ID>${id} AND TIMESTAMP>='${day} 00:00:00' AND TIMESTAMP<='${day} 23:59:59' ORDER BY ID LIMIT 40000`)).rows.map(x=>({t:+x.t,c:x.c,m:x.m==null?null:+x.m,l:+x.l||0}));
+  const sp={},cut=[];let n=0;
+  for(let i=1;i<r.length;i++){const a=r[i-1],b=r[i];if(a.m==null||b.m==null)continue;const d=b.m-a.m,s=b.t-a.t;if(d<-100)cut.push(i);else if(d>50&&s>0&&s<15)(sp[b.c]=sp[b.c]||[]).push(d/s);}
+  const top={};for(const c in sp){const v=sp[c].sort((x,y)=>x-y);top[c]=v[Math.floor(v.length*.9)];}
+  for(const i of cut){const a=r[i-1],b=r[i],p=r[i-2];
+    if(a.l>=100&&a.m<a.l-600&&((p&&p.m!=null&&Math.abs(p.m-a.m)<5)||a.l-a.m+Math.max(0,b.m)>(top[b.c]||top[a.c]||0)*(b.t-a.t+1)))continue;
+    n++;}
+  return n;}
 async function loadLive(){
   try{
     const plcQ=s=>J(FN+'/leveler-explore?sql='+encodeURIComponent(s)).catch(()=>null);
@@ -236,7 +246,7 @@ async function loadLive(){
       const c=(v&&v.coils||[]).filter(x=>(+x.cams>0)||x.work_start);LIVE.s2n=c.length;LIVE.s2ng=c.reduce((a,x)=>a+(+x.ng||0),0);LIVE.s2t=c.reduce((a,x)=>a+(+x.uweight||+x.oweight||0),0)/1000;LIVE.amt=c.reduce((a,x)=>a+(+x.amount||0),0);
       const lvA=x=>x&&x.ok?[...(x.done||[]),...(x.running?[x.running]:[])]:[];let d=lvA(lv);LIVE.lvday=day;
       for(let i=1;!d.length&&i<=10;i++){const dd=new Date(Date.parse(day+'T00:00:00Z')-i*864e5).toISOString().slice(0,10);const a=lvA(await J(FN+'/leveling-status?mode=list&date='+dd).catch(()=>null));if(a.length){d=a;LIVE.lvday=dd;}}
-      LIVE.lvn=d.length;LIVE.amt=(LIVE.amt||0)+d.reduce((a,x)=>a+(+x.amount||0),0);LIVE.lvs=d.reduce((a,x)=>a+(+x.sheets||0),0);}
+      LIVE.lvn=d.length;LIVE.amt=(LIVE.amt||0)+d.reduce((a,x)=>a+(+x.amount||0),0);const lvOld=d.reduce((a,x)=>a+(+x.sheets||0),0);LIVE.lvs=null;cutCount(LIVE.lvday,plcQ).catch(()=>null).then(n=>{LIVE.lvs=n||lvOld;paintLive()});}
     LIVE.ok=!!(day||p||l);
   }catch(e){LIVE.ok=false;}
   paintLive();
@@ -245,7 +255,7 @@ function zoneLive(id){const d=LIVE.day?(LIVE.day===kstDay(0)?'오늘':LIVE.day.s
   if(!LIVE.ok)return null;
   if(id==='slit')return LIVE.s2run?`● 슬리터2 가동 중 · ${fmt(LIVE.s2spd)} m/min`:(LIVE.s2n!=null?`${d} 슬리터2 ${fmt(LIVE.s2n)}코일 · ${fmt(LIVE.s2t,1)}t`:null);
   const dl=LIVE.lvday?(LIVE.lvday===kstDay(0)?'오늘':LIVE.lvday.slice(5).replace('-','/')):'';
-  if(id==='lev')return LIVE.lvrun?'● 레벨링 가동 중':(LIVE.lvn!=null?`${dl} 레벨링 ${fmt(LIVE.lvn)}코일 · 판 ${fmt(LIVE.lvs)}장`:null);
+  if(id==='lev')return LIVE.lvrun?'● 레벨링 가동 중':(LIVE.lvn!=null?`${dl} 레벨링 ${fmt(LIVE.lvn)}코일${LIVE.lvs!=null?` · 판 ${fmt(LIVE.lvs)}장`:''}`:null);
   if(id==='qual')return LIVE.s2ng!=null?`슬리터 2 AI 의심 ${fmt(LIVE.s2ng)}건(${d}) · 사람 확인 전`:null;
   return null;}
 function paintLive(){const lv=$('live');lv.className='live'+(LIVE.ok?' on':'');

@@ -2,7 +2,7 @@
 // 슬리터 2: vims(세이지 빔스 AI 외관 검사) + PLC(plc_data) · 레벨러: leveling-quality(표면·평탄도 카메라) + leveling-status(PLC)
 // 대표 결과서(PACK)는 사진·영상·판 입체를 quality-report/ 폴더에 담아 두어 서버나 개발 PC가 꺼져도 열림. 다른 코일은 실시간으로 불러옴.
 // ?line=s2|lv &date= &coil= &lang=en &names=0(고객사 가림)
-const Q=new URLSearchParams(location.search),FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1',DIR=new URL('./',import.meta.url).href,DEV=!/vercel\.app$/.test(location.hostname)&&!window.QR_VERCEL,TS='https://desktop-tdp9hrt.tail8d1b48.ts.net',vf=u=>u&&(DEV?DIR+'vims'+u:FN+'/vims'+u);/* DEV = 개발 PC(/mon/quality-report): 사진·영상은 개발 PC가 받아 보관해 둔 것을 줌 */
+const Q=new URLSearchParams(location.search),FN='https://mnlnbwcbgfgftdgawanh.supabase.co/functions/v1',DIR=new URL('./',import.meta.url).href,VQ=new URL(import.meta.url).search,DEV=!/vercel\.app$/.test(location.hostname)&&!window.QR_VERCEL,TS='https://desktop-tdp9hrt.tail8d1b48.ts.net',vf=u=>u&&(DEV?DIR+'vims'+u:FN+'/vims'+u);/* DEV = 개발 PC(/mon/quality-report): 사진·영상은 개발 PC가 받아 보관해 둔 것을 줌 */
 const PACK={s2:[{coil:'ACG2612160002',date:'2026-12-28',spec:'0.38X4XC'}],lv:[{coil:'FPH14807C02',date:'2026-12-24',spec:'0.80X4XC'},{coil:'H3D263063902',date:'2026-12-28',spec:'0.75X4XC'}]};
 const NAMES=Q.get('names')!=='0';
 let EN=Q.get('lang')==='en';try{if(!Q.get('lang')&&localStorage.getItem('qr-lang')==='en')EN=true;}catch(e){}
@@ -66,7 +66,7 @@ const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function lively(){if(CALM||S.soft)return;document.querySelectorAll('.cu').forEach(e=>{const h=e.innerHTML;if(/[<&]/.test(h))return;const t0=performance.now();(function f(n){const k=Math.min(1,Math.max(0,(n-t0)/1100)),q=1-Math.pow(1-k,4);if(!e.isConnected)return;if(k>=1){e.textContent=h;return;}e.textContent=h.replace(/\d[\d,]*(\.\d+)?/g,m=>{const d=(m.split('.')[1]||'').length;return fmt(+m.replace(/,/g,'')*q,d);});requestAnimationFrame(f);})(t0);});
   const io=new IntersectionObserver(a=>a.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target);}}),{threshold:.12});document.querySelectorAll('.grid .card,.sec>*').forEach(e=>{e.classList.add('rv');io.observe(e);});}
 addEventListener('beforeprint',()=>document.querySelectorAll('.rv').forEach(e=>e.classList.add('in')));
-async function hero(kind,mk){try{const M=await import(DIR+'hero3d.js');const cv=$('h3');if(!cv)return;const H=mk(M,cv,$('hero'));window.__hero=H;if(S.keep){H.seek(S.keep<0?Math.max(0,H.total+S.keep):S.keep);S.keep=0;}const pb=$('hplay'),lab=()=>pb.textContent=H.on?'❚❚':'▶';if(pb){pb.onclick=()=>{H.play();lab();};lab();}return H;}catch(e){console.error(e);$('hero')&&$('hero').classList.add('no3d');}}
+async function hero(kind,mk){try{const M=await import(DIR+'hero3d.js'+VQ);const cv=$('h3');if(!cv)return;const H=mk(M,cv,$('hero'));window.__hero=H;if(S.keep){H.seek(S.keep<0?Math.max(0,H.total+S.keep):S.keep);S.keep=0;}const pb=$('hplay'),lab=()=>pb.textContent=H.on?'❚❚':'▶';if(pb){pb.onclick=()=>{H.play();lab();};lab();}return H;}catch(e){console.error(e);$('hero')&&$('hero').classList.add('no3d');}}
 const popAt=(id,html,at)=>{const p=$('hp');if(!p)return;if(id==null){p.classList.remove('on');p.dataset.i='';return;}if(p.dataset.i!==String(id)){p.dataset.i=id;p.innerHTML=html();}p.classList.add('on');const w=p.offsetWidth,W=$('hero').clientWidth;p.style.left=Math.min(W-w-12,Math.max(12,at[0]-w/2))+'px';p.style.top=Math.max(p.offsetHeight+26,at[1])+'px';};
 const foot=t=>`<div class="foot"><div>${t}</div><div class="sign"><div><span>${L('검사','Inspected')}</span><b>${L('AI 자동 기록','AI, automatic')}</b></div><div><span>${L('사람 확인 (서명)','Reviewed by (sign)')}</span></div></div></div>`;
 const head=(h,p)=>`<div class="sh"><h2>${h}</h2><p>${p}</p></div>`;
@@ -151,7 +151,7 @@ async function loadLv(coil,date,alive){if(pack(coil,date)){const d=await J(DIR+'
   put();const old=!q||!me&&+q.sheets<+r0.sheets;d.slow=q?0:1;
   if(old||!sg||d.surf.length)d.later=async()=>{
     if(old||!sg){const[a,b]=await Promise.all([old?J(QU+(q?'&nocache=1':''),150000).catch(()=>null):null,sg?null:J(SU,150000).catch(()=>null)]);if(!alive())return;if(a&&a.ok)q=a;if(b)sg=b;put();d.slow=q?0:2;}
-    const sf=d.surf;let n=0;const{classify}=await import(DIR+'surfcls.js');const it=sf.filter(x=>x.v==='wait');
+    const sf=d.surf;let n=0;const{classify}=await import(DIR+'surfcls.js'+VQ);const it=sf.filter(x=>x.v==='wait');
     await Promise.all(Array.from({length:8},async()=>{while(it.length&&alive()){const x=it.shift();if(!x.roi){x.v='near';continue;}try{const im=new Image();im.crossOrigin='anonymous';im.src=lvImg(x.id);await im.decode();x.v=await classify(im,x.roi,x.big);}catch(e){x.v='fail';}if(x.v!=='fail')VC[x.id]=x.v||'on';n++;const w=$('sfw');if(w)w.textContent=`${n} / ${sf.length}`;}}));};
   if(DEV){d.wait=1;d.flatLater=async()=>{const[f,job]=await Promise.all([J(DIR+`lvflat?coil=${E}&date=${date}`,240000).catch(()=>null),J(DIR+`lvjob?coil=${E}&date=${date}`,60000).catch(()=>null)]);d.wait=0;if(f&&f.cutting){d.live=1;d.row.status='진행중';}if(job&&job.days&&job.days.length>1)d.job=job;if(f&&f.plates&&f.plates.length)Object.assign(d,{plates:f.plates,g:f.g,nl:f.nl,nw:f.nw,qs:f.qs,wd:f.wd||parse(d.row.spec).w||1219,flat:true});else d.noflat=1;};}
   return d;}
@@ -219,7 +219,7 @@ async function stage(d,F,CN,zone){const raw=Uint8Array.from(atob(d.g),c=>c.charC
     box.querySelectorAll('[data-v]').forEach(x=>x.dataset.v!=='play'&&x.classList.toggle('on',x===b));G&&G.view(v);};
   const best=F.reduce((b,p,i)=>p.c==='part'||p.c==='none'?b:b<0||Math.abs(p.v)>Math.abs(F[b].v)?i:b,-1),lastOk=F.reduce((b,p,i)=>p.c==='none'?b:i,0);
   S.cur=()=>({i:cur,last:cur>=lastOk});go(S.soft&&S.sel&&!S.sel.last?Math.min(F.length-1,S.sel.i):d.live?lastOk:Math.max(0,best));
-  try{const{flat3d}=await import(DIR+'flat3d.js');if(!box.isConnected)return;const ax=$('axs');G=flat3d($('g3'),box,(pr,Ln,Wd)=>{const t=[[Ln/2+190,0,0,L('앞','Front')],[-Ln*.33,0,-Wd/2-150,L('작업자 쪽','Operator side')],[-Ln*.33,0,Wd/2+150,L('카메라 쪽','Camera side')]];ax.innerHTML=t.map(([x,y,z,n])=>{const[a,b]=pr(x,y,z);return`<div class="ax" style="left:${a}px;top:${b}px">${n}</div>`;}).join('');});go(cur);}
+  try{const{flat3d}=await import(DIR+'flat3d.js'+VQ);if(!box.isConnected)return;const ax=$('axs');G=flat3d($('g3'),box,(pr,Ln,Wd)=>{const t=[[Ln/2+190,0,0,L('앞','Front')],[-Ln*.33,0,-Wd/2-150,L('작업자 쪽','Operator side')],[-Ln*.33,0,Wd/2+150,L('카메라 쪽','Camera side')]];ax.innerHTML=t.map(([x,y,z,n])=>{const[a,b]=pr(x,y,z);return`<div class="ax" style="left:${a}px;top:${b}px">${n}</div>`;}).join('');});go(cur);}
   catch(e){console.error(e);$('gs').textContent=L('이 브라우저에서는 입체를 그릴 수 없습니다','3D is not available in this browser');}}
 
 /* ---------- 작업 중 저절로 바뀌기 (개발 PC) ----------
@@ -242,6 +242,9 @@ async function poll(){if(!DEV||LV_.busy||document.hidden||S.day!==kst()||!S.d||S
       if(!r&&!S.d.live)return;const d=await loadS2(S.coil,S.day);if(!ok())return;d.live=!!r;if(d.plc.length===S.d.plc.length&&d.det.length===S.d.det.length&&!!d.live===!!S.d.live)return;redraw(d);}
   }catch(e){console.error(e);}finally{LV_.busy=0;}}
 setInterval(poll,1e4);
+/* 새 판이 올라오면 열어 둔 화면도 스스로 다시 염 */
+let verAt=Date.now();async function verCheck(){if(!DEV||!VQ||document.hidden||Date.now()-verAt<3e4||$('lb').classList.contains('on'))return;verAt=Date.now();const r=await J(DIR+'ver',8000).catch(()=>null);if(r&&r.v&&'?v='+r.v!==VQ)location.reload();}
+setInterval(verCheck,1e4);document.addEventListener('visibilitychange',verCheck);
 /* 지금 작업: 오늘 가장 나중에 자른(작업 중인) 코일을 열고, 다음 코일로 넘어가면 따라감 */
 async function nowJob(){const t=kst();let c=null;S.auto=1;if(S.line==='lv'){const n=await count(t);const a=n&&Object.entries(n.coils).sort((x,y)=>x[1].at[x[1].at.length-1]<y[1].at[y[1].at.length-1]?1:-1)[0];c=a&&a[0];}
   else{const l=await listFor(t).catch(()=>[]);const r=l.find(x=>/진행/.test(x.status||''))||l.slice().sort((x,y)=>(x.work_start||'')<(y.work_start||'')?1:-1)[0];c=r&&r.coil;}
