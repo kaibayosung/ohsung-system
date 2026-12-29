@@ -217,6 +217,19 @@ body.m.sim #strip{order:4;height:200px}body.m #strip .h{flex-wrap:wrap;gap:2px 1
 #sim .spd{font-size:42px;font-weight:900;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}#sim .spd u{text-decoration:none;font-size:18px;font-weight:800;color:#b6c2d4;margin:0 7px}#sim .spd u:first-child{margin-left:0}
 @media (max-width:1480px){#sim .spd{font-size:34px}#sim .spd u{font-size:16px}}
 body.m #sim .spd{font-size:30px}body.m #sim .spd u{font-size:15px}
+/* 큰 모니터·축소해서 볼 때도 글씨가 작아지지 않게: 화면 폭 2200보다 넓으면 칸 전체를 --z배(폭/2200) (사용자 12/29 '공정의 폰트가 너무 작아 크게') */
+body:not(.m) :is(#top,#kpi,#coil,#views,#wq,#strip,#foot,#sim,#panel){zoom:var(--z,1)}body:not(.m) #jw>*{zoom:var(--z,1)}
+body:not(.m) #coil{max-height:calc(var(--vh,100vh) - 314px)}body:not(.m):not(.sim) #strip{height:170px}body:not(.m) #wq{bottom:210px}body:not(.m) #panel{bottom:210px}
+body:not(.m) #views{top:calc(var(--kb,196px) + 10px)}body:not(.m) #views button{font-size:17px}
+body:not(.m):not(.sim) .eq .b{min-width:0;padding:calc(6px*var(--z,1)) calc(10px*var(--z,1)) calc(7px*var(--z,1));border-width:calc(1.5px*var(--z,1));border-radius:calc(10px*var(--z,1))}
+body:not(.m):not(.sim) .eq .t{font-size:calc(18px*var(--z,1))}body:not(.m):not(.sim) .eq .v div{font-size:calc(16px*var(--z,1));gap:calc(9px*var(--z,1))}
+body:not(.m):not(.sim) .eq .v div b{font-size:calc(20px*var(--z,1))}body:not(.m):not(.sim) .eq .v div b u{font-size:calc(14px*var(--z,1))}body:not(.m):not(.sim) .eq .dn{font-size:calc(15px*var(--z,1));max-width:calc(230px*var(--z,1))}
+body:not(.m):not(.sim):not(.close) .eq.lp{display:none!important}
+body:not(.m) .k .l{font-size:17px}body:not(.m) .k .v{font-size:32px}body:not(.m) .k .v u{font-size:18px}body:not(.m) .k .s{font-size:17px}
+body:not(.m) .ci{font-size:19px}body:not(.m) .ci .q,body:not(.m) .ci .r,body:not(.m) .ci .tm{font-size:17px}body:not(.m) .ci .lv,body:not(.m) .ci .chip{font-size:15px}
+body:not(.m) .rc .r1{font-size:19px}body:not(.m) .rc .r1 .chip,body:not(.m) .rc .r0 button,body:not(.m) .rc .r3 button,body:not(.m) .rc .bx,body:not(.m) .rc .bn{font-size:15px}body:not(.m) .rc .r0,body:not(.m) .rc .r2,body:not(.m) .rc .r3{font-size:16px}
+@media (max-width:1760px){body:not(.m) .k .l,body:not(.m) .k .s{font-size:14px}body:not(.m) .k .v{font-size:25px}body:not(.m) .k .v u{font-size:15px}}@media (max-height:800px){body:not(.m) #views{gap:3px}body:not(.m) #views button{font-size:14px;padding:2px 10px}}
+body:not(.m) #strip .h{font-size:17px}body:not(.m) #top h1 small{display:none}
 </style>
 </head>
 <body>
@@ -683,7 +696,8 @@ $('jwl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('jwd').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||!JW.x||!JW.x.g)return;$('jw').classList.remove('on');const g=JW.x.g;goReplay();T=firstRun(g);paint();});
 $('jwx').addEventListener('click',()=>$('jw').classList.remove('on'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('jw').classList.remove('on');});
-const KPIB=()=>{const k=$('kpi');return k&&!SIM&&k.classList.contains('on')?k.getBoundingClientRect().bottom:90;};
+let UZ=1;const setZ=()=>{UZ=MOBQ()?1:Math.round(Math.max(1,Math.min(2.2,CW()/2200,CH()/1000))*100)/100;const b=document.body.style;b.setProperty('--z',UZ);b.setProperty('--vh',CH()/UZ+'px');b.setProperty('--kb',KPIB()/UZ+'px');};
+const KPIB=()=>{const k=$('kpi');return k&&!SIM&&k.classList.contains('on')?k.getBoundingClientRect().bottom:90*UZ;};
 if(!IS2)YARD.visible=false;
 const lineStrips=LG.children.filter(o=>o.material===stripMat);
 /* 줄 수에 맞춰 칼날·자른 띠·세퍼레이터·리코일러 코일 다시 그림 (이 코일 그린ERP 가공 규칙 'W=N' 합) */
@@ -832,7 +846,7 @@ function drawStrip(){
     g.font='900 14px Pretendard,sans-serif';g.fillStyle='#f8fafc';g.beginPath();g.roundRect(bub.bx,1,bub.tw,21,6);g.fill();g.fillStyle='#0b1220';g.textAlign='left';g.fillText(bub.tx,bub.bx+8,12);}
 }
 const SPAN={a:0,b:0,pl:0,pr:0};
-$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=(e.clientX-r.left-SPAN.pl)/(r.width-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.inv(fx);if(!COILS.length)return;goReplay();T=t;PLAY=t<dayEnd();setMode();paint();}); /* 누른 시각부터 바로 재생 */
+$('sc').addEventListener('click',e=>{const r=$('sc').getBoundingClientRect();const fx=((e.clientX-r.left)/UZ-SPAN.pl)/(r.width/UZ-SPAN.pl-SPAN.pr);if(fx<0||fx>1)return;const t=SPAN.inv(fx);if(!COILS.length)return;goReplay();T=t;PLAY=t<dayEnd();setMode();paint();}); /* 누른 시각부터 바로 재생 */
 /* 장비 상세 */
 function openEq(id,keep){OPEN=id;const e=EQS.find(q=>q.id===id);$('panel').classList.add('on');$('pt').textContent=e.name;
   const s=SNAP||snapshot(T);
@@ -967,7 +981,7 @@ function freeRect(){const W=CW(),H=CH();if(document.body.classList.contains('m')
   if(SIM){NOEQ=false;const b=$('sim').getBoundingClientRect();return {l:16,r:W-16,t:KPIB()+10+(CARDH||42)+16,b:Math.max(KPIB()+200,(b.height?b.top:H-150)-14)};}
   const cl=$('coil').getBoundingClientRect(),vw=$('views').getBoundingClientRect(),st=$('strip').getBoundingClientRect(),wb=$('wq').getBoundingClientRect();
   const l=(cl.width&&!document.body.classList.contains('close')?cl.right:0)+12, r=(vw.width?vw.left:W)-12, b=wb.height?wb.top+6:st.top-14;
-  NOEQ=(r-l)<1100&&!document.body.classList.contains('close'); /* 좁은 화면: 전체 보기에서는 장비 카드를 빼서 라인·코일 더미가 안 가리게 (장비 값은 '보기' 버튼) */
+  NOEQ=(r-l)<1100*UZ&&!document.body.classList.contains('close'); /* 좁은 화면: 전체 보기에서는 장비 카드를 빼서 라인·코일 더미가 안 가리게 (장비 값은 '보기' 버튼) */
   const t=KPIB()+(NOEQ?14:(CARDH||110)+22);
   return {l,r:Math.max(l+200,r),t,b:Math.max(t+150,b)};}
 function applyShift(){const W=CW(),H=CH();camera.aspect=W/H;camera.updateProjectionMatrix();if(!RECT)return;
@@ -980,7 +994,7 @@ function fitHome(){if(!IS2)return;RECT=freeRect();FDIR=document.body.classList.c
     D*=Math.max((x1-x0)/Rw,(y1-y0)/Rh)*1.02;D=Math.max(14,Math.min(110,D));
     if(SIM&&!document.body.classList.contains('m')){const fs=signPx(D);document.body.style.setProperty('--fs',fs+'px');CARDH=fs*1.25+18;RECT=freeRect();Rw=RECT.r-RECT.l;Rh=RECT.b-RECT.t;}}
   controls.maxDistance=Math.max(70,D*1.4);VHOME.p.copy(tg).addScaledVector(FDIR,D);VHOME.t.copy(tg);}
-function onSize(){const m=MOBQ();document.body.classList.toggle('m',m);document.documentElement.classList.toggle('m',m);
+function onSize(){const m=MOBQ();document.body.classList.toggle('m',m);setZ();document.documentElement.classList.toggle('m',m);
   const eqm=$('eqm');for(const c of cards){if(m&&c.el.parentNode!==eqm)eqm.appendChild(c.el);else if(!m&&c.el.parentNode===eqm)document.body.appendChild(c.el);}
   renderer.setSize(CW(),CH(),false);fitHome();applyShift();if(VIEW==='all'&&!VT){camera.position.copy(VHOME.p);controls.target.copy(VHOME.t);}drawStrip();}
 addEventListener('resize',()=>{clearTimeout(onSize.t);onSize.t=setTimeout(onSize,120);});
