@@ -1436,6 +1436,12 @@ def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None =
     o, st = _scan_call("/api/cut/surface", coil=coil, sheet=sheet, date=date, live=live, raw=0)
     _scan_trust(o)
     _scan_cause(o, coil, date, sheet, live)
+    _scan_pack(o)
+    return _scan_send(request, o, st, day=date, live=live)
+
+
+def _scan_pack(o):
+    """판 표면 줄(rows)을 작게 줄여 담음(q·qs·qN), filled·have는 글자열로."""
     rows = o.pop("rows", None)
     if rows is not None:
         N = o.get("N") or (len(next((r for r in rows if r), [])) or 64)
@@ -1453,7 +1459,17 @@ def api_scan_surface(request: Request, coil: str, sheet: int, date: str | None =
     for k in ("filled", "have"):
         if isinstance(o.get(k), list):
             o[k] = "".join(str(int(x or 0))[:1] for x in o[k])
-    return _scan_send(request, o, st, day=date, live=live)
+
+
+@app.get("/api/scan/passing")
+def api_scan_passing(request: Request, coil: str, date: str | None = None):
+    """지금 레이저 밑을 지나는 판의 입체(판정 없음, levcut.passing). 그릴 것이 없으면 빈 답."""
+    try:
+        o = {k: v for k, v in (LC.passing(coil, _day(date) if date else now_kst().strftime("%Y-%m-%d")) or {}).items() if k != "_rows"}
+        _scan_pack(o)
+        return _scan_send(request, o)
+    except Exception as e:  # noqa: BLE001
+        return _scan_send(request, {"error": str(e)[:80]}, 503)
 
 
 @app.get("/api/scan/shot")

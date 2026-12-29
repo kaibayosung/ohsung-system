@@ -745,18 +745,26 @@ def assign(tr, P, lag, cam_mm, stats=None, tmap=None, events=None, sig=None):
     return merged
 
 
-def _untilt(P, slopes):
+def _tilt_ref(P, slopes):
+    """_untilt이 비교할 코일 중앙값(기울기, 높이, 왼쪽 끝, 오른쪽 끝). 지나가는 판(passing)도 같은 기준으로 봄."""
+    S = [slopes.get(round(p[0], 2)) for p in P]
+    if len(P) < 100 or any(x is None for x in S):
+        return None
+    wide = sorted(P, key=lambda p: p[2] - p[1])[int(len(P) * 0.7):]
+    return _med(S), _med([p[3] for p in P]), _med([p[1] for p in wide]), _med([p[2] for p in wide])
+
+
+def _untilt(P, slopes, ref=None):
     """단면은 직선을 뺀 모양으로 저장됨 → 한쪽 옆이 통째로 들리면 그만큼 기울기로 빠져 실제보다 작게(또는 반대쪽이 솟은 것처럼) 나옴.
     12/24 녹화: 작업자 쪽이 들린 54·55·61장째가 '카메라 쪽 +1.5~1.8'로 나왔음. 평평한 판은 기울기·높이가 장면마다 거의 같으므로
     (폭 전체에서 ±0.3px) 코일 중앙값과의 차이만 되돌림.
     양쪽 끝이 같은 방향으로 함께 움직인 만큼은 뺌: 절단 순간 판이 통째로 떠오른 것이지 휜 것이 아님
     (12/23 9번째 판 11:24:00~02 선 전체가 3px 떠올라 앞쪽이 양 끝 다 빨갛게 나왔음)."""
     Q = [(p, slopes.get(round(p[0], 2))) for p in P]
-    if len(Q) < 100 or any(s is None for _, s in Q):
+    ref = ref or _tilt_ref(P, slopes)
+    if not ref or any(s is None for _, s in Q):
         return P
-    ms, my = _med([s for _, s in Q]), _med([p[3] for p in P])
-    wide = sorted(P, key=lambda p: p[2] - p[1])[int(len(P) * 0.7):]
-    A, B = _med([p[1] for p in wide]), _med([p[2] for p in wide])
+    ms, my, A, B = ref
     out = []
     for (ts, x0, x1, y, h), s in Q:
         n, xm = len(h), (x0 + x1) / 2
@@ -802,7 +810,7 @@ def _drop_mixed(P, gaps, info, slopes, near=0.45, thr=0.8):
 BELT_ROUND_S = 10.5     # 컨베이어 벨트 한 바퀴(초). 12/24 녹화 97번 중 95번이 10.2~10.9초 간격
 
 
-def _belt_lump(P, Pbelt, slopes):
+def _belt_lump(P, Pbelt, slopes, seen=None):
     """벨트의 볼록한 곳(이음·덧댄 테이프)이 레이저 밑을 지날 때 판 옆이 들려 휜 것처럼 보이는 장면 빼기.
     12/24 FPH14807C02: 현장은 '좋다'인데 59장 중 28장이 휜 판으로 나옴 → 들림이 판 자르는 간격(8~12초로 들쭉날쭉)이 아니라 정확히 벨트
     한 바퀴마다, 판이 없는 빈 벨트에서도 같은 때에 나옴 = 판이 아니라 벨트. 같은 쪽 들림이 한 바퀴 앞이나 뒤에도 있을 때만 뺌
@@ -852,6 +860,8 @@ def _belt_lump(P, Pbelt, slopes):
     if not cut:
         return P, 0, 0
     cut.sort()
+    if seen is not None:
+        seen[:] = cut
     st = [c[0] for c in cut]
     far = []
     hi = -1e18
@@ -1061,8 +1071,11 @@ def _coil_calc(coil, day, live=False):
     if binfo and str(binfo.get("by", "")) == "er":
         slopes = C["prof"].tilts(tr["t0"] - 10, tr["t1"] + 10) if hasattr(C["prof"], "tilts") else {}
         keep = {p[0] for p in P}
+        _refs[key], seen = _tilt_ref(P, slopes), []
         P, binfo["mixed"] = _drop_mixed(P, gaps, binfo, slopes)
-        P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes)
+        P, binfo["lump"], binfo["lumps"] = _belt_lump(P, [p for p in Pall if p[0] not in keep], slopes, seen)
+    if binfo and str(binfo.get("by", "")) == "er":
+        _lumps[key] = seen
     Pplate = P
     # 폭은 코일마다 가공 규격(예: 0.751X1040XC)에서 가져옴. 규격에 폭이 없으면 1,219로 어림하지 않고 레이저로 읽은 철판 폭을 씀(화면에 '레이저로 잰 폭'으로 표시)
     wd_read = None
@@ -1498,13 +1511,13 @@ TRIAL_EDGE, TRIAL_CEN, TRIAL_MIN_N = 0.33, 0.59, 8
 _LUMP_T = (4.7, 3.9, 3.1, 2.1, 1.1, 0.3, 0.0, -0.2, -0.2, -0.1, -0.1, -0.4, -0.4, -0.4, -0.7, -0.6)   # 벨트 볼록한 곳의 모양(4칸마다)
 
 
-def _lump_like(h):
+def _lump_like(h, r=0.95):
     """작업자 쪽 끝이 벨트 볼록한 곳과 똑같은 모양으로 들린 줄인가(상관 0.95 초과)."""
     x = [h[k * 4] for k in range(16)]
     mx, mt = sum(x) / 16, sum(_LUMP_T) / 16
     sxt = sum((a - mx) * (b - mt) for a, b in zip(x, _LUMP_T))
     sxx, stt = sum((a - mx) ** 2 for a in x), sum((b - mt) ** 2 for b in _LUMP_T)
-    return sxx > 0 and sxt / math.sqrt(sxx * stt) > 0.95
+    return sxx > 0 and sxt / math.sqrt(sxx * stt) > r
 
 
 def trial(s):
@@ -1540,6 +1553,137 @@ def trial(s):
     o.update(edge=round(edge, 2), side=side, cen=round(cen, 2),
              hit="edge" if edge > TRIAL_EDGE else "cen" if abs(cen) > TRIAL_CEN else "")
     return o
+
+
+_lumps = {}             # (코일, 날짜) → 벨트 볼록한 곳이 지나간 때 [(시작, 끝)]
+_refs = {}              # (코일, 날짜) → _tilt_ref
+_pass = {}              # (코일, 날짜) → (계산한 때, 결과)
+_pass_lock = threading.Lock()
+
+
+def passing(coil, day, now=None):
+    """지금 레이저 밑을 지나는 판의 입체(12/29, 사용자 12/28 "실시간으로 나와야 하는데"). 자른 기록(PLC)을 기다리지 않고
+    빈 벨트가 끝난 때부터 들어온 줄만으로 그림. 자리는 바로 앞 판들이 지나간 속도로 어림한 것이라 판정(휨·괜찮음)은 하지 않음:
+    판정은 자른 기록과 맞춘 뒤 surface가 함. 벨트 볼록한 곳에 얹혀 들린 줄은 뺌(모름). 반환 None = 그릴 것이 없음."""
+    key = (coil, day)
+    with _pass_lock:
+        hit = _pass.get(key)
+        if now is None and hit and time.time() - hit[0] < 0.7:
+            return hit[1]
+        res, cal, ref = (_memo.get(key) or (0, None))[1], _calib.get(key), _refs.get(key)
+        out = _passing(res, cal, ref, C["esec"](C["now_kst"]()) if now is None else now, _lumps.get(key) or ()) if res and cal and ref else None
+        if out is None and res and (res.get("warm") or not cal):
+            out = {"wait": 1}
+        if now is None:
+            if len(_pass) > 20:
+                _pass.clear()
+            _pass[key] = (time.time(), out)
+        return out
+
+
+def _passing(res, cal, ref, now, lumps=()):
+    bph = cal[5] if len(cal) > 5 else None
+    if not bph or res.get("warm") or res["camMm"] >= 0:
+        return None
+    thr = _env_f("OHS_BELT_ER", 0.33)
+    wd = (res["erp"] or {}).get("wd") or 0
+    wmax = (wd + 120) / _env_f("OHS_LASER_MM_PX", 1.70) if wd > 300 else 1e9
+    for back in (45, 600):                         # 라인이 서 있으면 판 앞 끝이 한참 전에 지나감
+        A = C["prof"].between(now - back, now + 0.3)
+        kinds = C["prof"].kinds(now - back, now + 0.3)
+        # 빈 벨트가 2장 넘게 이어진 곳을 판 사이로 봄
+        seg, segs, run = [], [], 0
+        for p in A:
+            if kinds.get(round(p[0], 2), 0) >= thr or p[2] - p[1] > wmax:
+                run += 1
+                if run == 2 and seg:
+                    segs.append((seg, True))
+                    seg = []
+            else:
+                if run >= 2 or seg:
+                    seg.append(p)                  # 앞 끝을 본 판만(조회 구간 맨 앞에서 잘린 판은 버림)
+                run = 0
+        if seg:
+            segs.append((seg, False))
+        segs = [x for x in segs if len(x[0]) >= 3]
+        if segs:
+            break
+    else:
+        return None
+    seg, done = segs[-1]
+    t0 = seg[0][0]
+    slopes = C["prof"].tilts(t0 - 1, now + 0.3)
+    Q = _untilt(seg, slopes, ref)
+    if done and len(Q) > 3:
+        Q = Q[:-1]                                 # 뒤 끝 = 철판과 벨트가 한 장면에 섞임
+    Q = Q[1:]                                      # 앞 끝도 같음
+    # 앞쪽(아직 붙어 있음)·뒤쪽(잘린 뒤)은 받침이 달라 기준면이 다름. 자른 때를 아직 모르므로 두 기준에 가장 잘 맞는 자리에서 나눔
+    F, B = bph
+    n = len(F)
+    cf = [sum(abs(a - b) for a, b in zip(p[4], F)) for p in Q]
+    cb = [sum(abs(a - b) for a, b in zip(p[4], B)) for p in Q]
+    best, cut, acc = sum(cb), 0, sum(cb)
+    for k in range(len(Q)):
+        acc += cf[k] - cb[k]
+        if acc < best:
+            best, cut = acc, k + 1
+    P = [(p[0], p[1], p[2], p[3], [a - b for a, b in zip(p[4], F if k < cut else B)]) for k, p in enumerate(Q)]
+    P = _despike(_edge_jump(P))
+    # 앞 판들이 지나간 때 → 자리(mm)
+    C0 = []
+    for s in [x for x in res["sheets"] if not x.get("partial")][-16:]:
+        pr = sorted((p[2], p[0]) for p in s["prof"] if p[3] > 0)
+        if len(pr) >= 8 and pr[-1][0] - pr[0][0] < 30 and pr[0][1] < 500 and pr[-1][1] > s["cut"] * 0.8:
+            C0.append((pr, s["cut"]))
+    if not C0:
+        return None
+    L = _med([c for _, c in C0])
+
+    def pos(d):
+        v = []
+        for pr, c in C0:
+            T = [x[0] - pr[0][0] for x in pr]
+            k = bisect.bisect_right(T, d)
+            if k >= len(T):
+                v.append(c)
+            else:
+                a, b = max(0, k - 1), k
+                w = (d - T[a]) / ((T[b] - T[a]) or 1)
+                v.append((pr[a][1] + (pr[b][1] - pr[a][1]) * w) * L / c)
+        return _med(v)
+    per = _env_f("OHS_BELT_ROUND_S", BELT_ROUND_S)
+    near = [x for x in lumps if t0 - 3.5 * per <= x[0] <= now]      # 벨트 볼록한 곳이 바로 앞 바퀴에 지나간 때 → 이번 바퀴에 올 때를 앎
+    rows, lump, hold, last, st = [], 0, 0.0, None, None
+    for p in P:
+        h = p[4]
+        if last is not None:                       # 라인이 선 동안(같은 줄이 3초 넘게 되풀이)은 시간이 흐르지 않은 것으로 봄
+            d = [abs(a - b) for a, b in zip(h, last[4])]
+            if _med(d) < 0.03 and max(d) < 0.12:
+                st = st or last[0]
+                if p[0] - st > 3:
+                    hold += p[0] - max(st + 3, prev)
+                prev = p[0]
+                continue
+        st, last, prev = None, p, p[0]
+        if _med(h[0:4]) - _med(h[10:20]) > 0.6 and (_lump_like(h, 0.88) or any(a - 0.5 <= p[0] - k * per <= b + 0.4 + 0.5 * k for a, b in near for k in range(4))):
+            lump += 1
+            continue
+        rows.append((min(L - 1, max(0, pos(p[0] - t0 - hold))), h, p[0], 1))
+    # 한 줄만 크게 튄 것(판 앞뒤 끝에서 벨트와 섞인 장면 등)은 옆 줄이 받쳐 주지 않으면 뺌. 막 들어온 마지막 줄은 다음 줄이 올 때까지 기다림
+    keep = []
+    for k, r in enumerate(rows):
+        j = max(range(2, n - 2), key=lambda x: abs(r[1][x]))
+        v = r[1][j]
+        if abs(v) < 1.0 or any(0 <= q < len(rows) and abs(rows[q][2] - r[2]) < 1.2 and rows[q][1][j] * v > 0.5 * v * v for q in (k - 1, k + 1)):
+            keep.append(r)
+    rows = keep
+    if not rows:
+        return None
+    s = {"prof": rows, "cut": L}
+    grid, have, filled, nb, N = _grid(s)
+    return {"id": round(t0 % 86400, 1), "at": round(seg[-1][0] % 86400, 1), "now": round(now % 86400, 1), "done": done, "cut": round(L), "N": N, "nb": nb, "n": len(rows),
+            "lump": lump, "rows": grid, "have": have, "filled": filled, "wd": wd or res.get("wdRead"), "rx": [round(_med([p[1] for p in Q])), round(_med([p[2] for p in Q]))],
+            "sides": [C["env"]("OHS_SIDE0", "작업자 쪽") or "작업자 쪽", C["env"]("OHS_SIDE1", "카메라 쪽") or "카메라 쪽"], "_rows": rows}
 
 
 def surface(res, i, smooth=True):
