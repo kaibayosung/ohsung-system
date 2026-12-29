@@ -41,6 +41,8 @@ import re
 import threading
 import time
 
+import coilfix as CF
+
 # 패치 기록(화면 머리에 「패치 날짜·시간」으로 보임). 고칠 때마다 맨 위 줄을 바꿈.
 # 버전 기록: v1.0 첫 공개(12/10) · v1.1~1.3 장수=가공규격·매끈하게·태블릿 실시간 · v1.4 나이프~레이저 2m · v1.5 멈춤 제외
 #            · v1.6 판마다 위치 맞춤·예측 포함(12/11 09:19 반영) · v1.7 버전·패치 시각 표시
@@ -132,6 +134,7 @@ def _window(coil, day):
     a = db.q("SELECT DATE_FORMAT(MIN(TIMESTAMP),'%Y-%m-%d %H:%i:%s') a,DATE_FORMAT(MAX(TIMESTAMP),'%Y-%m-%d %H:%i:%s') b FROM LEVELING_DATA "
              f"WHERE COIL_ID={lit(coil)} AND TIMESTAMP>={lit(d0)} AND TIMESTAMP<{lit(d1)}")
     ts = [C["parse"](x[k]) for x in a for k in ("a", "b") if x.get(k)]
+    ts += [C["parse"](f[k]) for f in CF.rows() if f["coil"] == coil and f["from"][:10] == day for k in ("from", "to")]   # 번호 없이 잘린 판(coilfix.py)
     if not ts:
         b = db.q("SELECT DATE_FORMAT(MIN(captured_at),'%Y-%m-%d %H:%i:%s') a,DATE_FORMAT(MAX(captured_at),'%Y-%m-%d %H:%i:%s') b "
                  f"FROM flatness_plate WHERE coil_id={lit(coil)} AND captured_at>={lit(d0)} AND captured_at<{lit(d1)}")
@@ -146,6 +149,9 @@ def _rows(t0, t1):
                      f"FROM LEVELING_DATA WHERE TIMESTAMP BETWEEN {C['lit'](C['fmt'](t0))} AND {C['lit'](C['fmt'](t1))} ORDER BY TIMESTAMP")
     out = []
     for r in rows:
+        f = CF.find(r["t"])
+        if f:
+            r["c"], r["b"] = f[0], str(f[1]).zfill(4)
         out.append({"t": C["esec"](C["parse"](r["t"])), "mv": _num(r.get("mv")) or 0.0, "cut": _num(r.get("cut")) or 0.0,
                     "b": r.get("b"), "c": (r.get("c") or "").strip(), "sp": _num(r.get("sp"))})
     return out

@@ -19,6 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
+import coilfix as CF
 import lvline as LV
 
 C = {}
@@ -26,7 +27,7 @@ SB = "https://mnlnbwcbgfgftdgawanh.supabase.co"
 PAD, KEEP = SB + "/functions/v1/leveler-pad-v3", SB + "/functions/v1/leveler-keep-coil"
 HD = {"apikey": LV.ANON, "Authorization": "Bearer " + LV.ANON, "User-Agent": "ohs-monitor", "Content-Type": "application/json"}
 INNER = 560          # 코일 안지름(508·610 가운데 값) — 무게로 계산한 지름은 어림값
-KEEP_DAYS = 5        # 중지한 코일을 이만큼까지 기억(주말·휴일)
+KEEP_DAYS = 7        # 못 끝낸 작업을 이만큼까지 기억(주말·휴일)
 P, PL = {}, threading.Lock()      # 부분별 최신 값 {이름: (시각, 값)}
 VIEW = {"at": 0.0}                # 마지막으로 화면이 물어본 시각
 JOB = {"cur": None}               # 지금 보내는 중이거나 방금 보낸 신호 1건
@@ -136,15 +137,18 @@ F = "'%Y-%m-%d %H:%i:%s'"
 def pull_base():
     lit, q, day = C["lit"], C["db"].q, now().strftime("%Y-%m-%d")
     frm = day_add(day, -KEEP_DAYS)
-    stop = C["memo"].d.get("stop") or {}
-    keep = f" OR id={int(stop['id'])}" if stop.get("id") else ""
-    rows = q("SELECT id,product_name coil,company_name cu,specification spec,used_weight kg,process_rule rule,status st,completed_boxes done,"
-             f"DATE_FORMAT(started_at,{F}) sa,DATE_FORMAT(update_time,{F}) ut,DATE_FORMAT(work_date,'%Y-%m-%d') wd FROM erp_data "
-             f"WHERE work_type='LEVELLING' AND (work_date={lit(day)} OR status='진행중' OR (work_date>={lit(frm)} AND started_at>={lit(frm)}){keep}) ORDER BY id")
-    ing = q(f"SELECT COIL_ID coil,BOXIDX box,DATE_FORMAT(TIMESTAMP,{F}) at FROM ING_DATA WHERE WORK_TYPE='LEVELLING' LIMIT 1")
     segs = q(f"SELECT coil_id coil,box_id box,close_reason why,DATE_FORMAT(started_at,{F}) s,DATE_FORMAT(ended_at,{F}) e FROM recording_segment "
              f"WHERE kind='JOB' AND started_at>={lit(frm)} ORDER BY started_at LIMIT 400")
     segs = [dict(x, box=int(x.get("box") or 0)) for x in segs if ok_coil(x.get("coil"))]
+    stop = C["memo"].d.get("stop") or {}
+    more = f" OR id={int(stop['id'])}" if stop.get("id") else ""
+    # 장비를 끄면 한줌이 지시를 '완료'로 바꾸고 시작 시각을 지움(12/28 유창) → 시작 시각이 아니라 실제로 작업한 코일 번호로 찾음
+    if segs:
+        more += f" OR (work_date>={lit(day_add(frm, -7))} AND product_name IN ({','.join(sorted({lit(x['coil']) for x in segs}))}))"
+    rows = q("SELECT id,product_name coil,company_name cu,specification spec,used_weight kg,process_rule rule,status st,completed_boxes done,"
+             f"DATE_FORMAT(started_at,{F}) sa,DATE_FORMAT(update_time,{F}) ut,DATE_FORMAT(work_date,'%Y-%m-%d') wd FROM erp_data "
+             f"WHERE work_type='LEVELLING' AND (work_date={lit(day)} OR status='진행중' OR (work_date>={lit(frm)} AND work_date<={lit(day)} AND status='준비'){more}) ORDER BY id")
+    ing = q(f"SELECT COIL_ID coil,BOXIDX box,DATE_FORMAT(TIMESTAMP,{F}) at FROM ING_DATA WHERE WORK_TYPE='LEVELLING' LIMIT 1")
     put("base", {"day": day, "orders": rows, "ing": ing[0] if ing else {}, "segs": segs})
 
 
@@ -261,11 +265,19 @@ def running():
     return {"o": o, "box": box if box and box not in done_of(o) else None}
 
 
+def since(o):
+    """이 지시를 세기 시작하는 날. 이어서 시작하면 한줌이 지시 날짜를 오늘로 옮기므로(12/29 유창) 지시 날짜를 믿지 않고,
+    같은 번호의 앞 지시가 있을 때만 그 지시 날짜 다음 날부터 셈(앞 지시와 섞이지 않게)."""
+    b = val("base")
+    wd = [x["wd"] for x in b["orders"] if x["coil"] == o["coil"] and x["id"] != o["id"] and x["wd"] < o["wd"]]
+    return day_add(max(wd), 1) if wd else day_add(b["day"], -KEEP_DAYS)
+
+
 def tally(o, cur=None):
-    """이 지시의 박스별 장수 {박스: [절단 시각]}. 지시 날짜부터 센다(같은 번호의 지난 지시와 섞이지 않게), 어제 자른 것도 이어서 셈.
+    """이 지시의 박스별 장수 {박스: [절단 시각]}. 어제 자른 것도 이어서 셈.
     검사 구간 안 = 그 박스, 구간이 끝난 뒤 다음 박스 시작 전 = 다음 박스. 번호 없이 자른 판은 앞뒤 구간이 같은 코일일 때만 넣음."""
     b, coil = val("base"), o["coil"]
-    segs = [s for s in b["segs"] if s["s"][:10] >= o["wd"]]
+    segs = [s for s in b["segs"] if s["s"][:10] >= since(o)]
     days = sorted({s["s"][:10] for s in segs if s["coil"] == coil} | {b["day"]})
     cuts = [x for d in days for x in ((val("plc") or {}).get("cuts") or [] if d == b["day"] else cuts_of(d))]
     win = {}
@@ -320,23 +332,67 @@ def info(o):
     return {"id": o["id"], "coil": o["coil"], "cu": o["cu"], "th": th, "w": bs[0]["w"] if bs else w, "len": bs[0]["len"] if bs else None, "wd": o["wd"]}
 
 
-def last_job():
-    """마지막 작업(검사 구간)이 아직 덜 끝났으면 이어 할 후보. 사람이 박스를 끝냈으면 후보가 아님."""
-    segs = val("base")["segs"]
-    if not segs:
-        return None
-    s = segs[-1]
-    o = order(s["coil"])
-    if o is None or o["wd"] > s["s"][:10]:              # 같은 번호의 새 지시가 뒤에 올라온 것이면 그 작업이 아님
-        o = next((x for x in val("base")["orders"] if x["coil"] == s["coil"] and x["wd"] <= s["s"][:10]), None)
-    if not o or not s["box"] or re.search(r"BOX_JOB_END|BOX_SWITCH", s["why"] or ""):
-        return None
-    cnt = tally(o)
+def finished(o, cnt):
+    """다 자른 작업인지: 박스가 모두 끝났거나, 자른 장수가 계획(또는 자른 무게가 지시 무게)의 90% 이상."""
     bs, _ = boxes_of(o, cnt)
-    x = next((q for q in bs if q["b"] == s["box"]), None)
-    if x and x["plan"] and x["n"] >= x["plan"] * .9:
-        return None
-    return {"o": o, "box": s["box"], "seg": s, "n": len(cnt.get(s["box"], []))}
+    if all(x["done"] or x["plan"] and x["n"] >= x["plan"] * .9 for x in bs):
+        return True
+    if all(x["plan"] for x in bs) and sum(x["n"] for x in bs) >= sum(x["plan"] for x in bs) * .9:
+        return True
+    th, w = spec(o["spec"])
+    rb, kg = rule(o["rule"])[0], weight(o)
+    cut = sum(len(v) * (rb[k - 1]["len"] or 0) * (rb[k - 1]["w"] or w or 0) for k, v in cnt.items() if 0 < k <= len(rb)) * (th or 0) * 7.85e-6
+    return bool(kg and cut >= kg * .9)
+
+
+def order_at(coil, day):
+    """그날 작업한 지시: 그날까지 올라온 것 중 마지막, 없으면(이어 하면서 날짜가 옮겨짐) 그 뒤의 첫 지시."""
+    a = [o for o in val("base")["orders"] if o["coil"] == coil]
+    return next((o for o in reversed(a) if o["wd"] <= day), a[0] if a else None)
+
+
+def last_job():
+    """마지막 작업이 덜 끝났으면 이어 할 후보 {o, box, seg, n}. 사람이 '작업 완료'를 눌렀으면 후보가 아님."""
+    b = val("base")
+    for s in reversed(b["segs"]):
+        o = order_at(s["coil"], s["s"][:10])
+        cnt = tally(o) if o else {}
+        if s["s"][:10] < b["day"] and not any(cnt.values()):       # 지난 날 눌러만 보고 한 장도 안 자른 작업은 건너뜀
+            continue
+        if not o or not s["box"] or re.search(r"BOX_JOB_END|BOX_SWITCH", s["why"] or "") or finished(o, cnt):
+            return None
+        bs, _ = boxes_of(o, cnt)
+        # 하던 박스부터. 그 박스가 이미 찼으면 남은 다음 박스
+        x = next((q for q in bs if q["b"] == s["box"] and not q["done"] and not (q["plan"] and q["n"] >= q["plan"])), None) or next(
+            (q for q in bs if not q["done"] and not (q["plan"] and q["n"] >= q["plan"])), None)
+        return {"o": o, "box": x["b"], "seg": s, "n": x["n"], "len": x["len"]} if x else None
+    return None
+
+
+def left_over(o, cnt):
+    """한줌에는 '완료'지만 실제로는 안 끝난 지시(장비를 끄거나 다른 코일을 고르면 저절로 '완료'가 됨)."""
+    mine = [s for s in val("base")["segs"] if s["coil"] == o["coil"] and s["s"][:10] >= since(o)]
+    return bool(mine) and not re.search("BOX_JOB_END", mine[-1]["why"] or "") and not finished(o, cnt)
+
+
+def jobs(j):
+    """작업 목록: 오늘 지시 + 지난 날 못 끝낸 지시."""
+    b, out = val("base"), []
+    begun = {x["coil"] for x in b["segs"]}
+    for o in b["orders"]:
+        mine = bool(j) and j["o"] is o
+        cnt = tally(o, j["box"] if mine else None) if o["coil"] in begun else {}
+        st = {"진행중": "run", "완료": "done"}.get(o["st"], "wait")
+        if st == "done" and left_over(o, cnt):
+            st = "wait"
+        if o["wd"] < b["day"] and any(x["coil"] == o["coil"] and x["cu"] == o["cu"] and x["wd"] > o["wd"] for x in b["orders"]):
+            continue                        # 같은 코일이 나중 날짜로 다시 올라옴 → 새 지시만
+        # 같은 작업이 한 번 더 올라왔고 다른 하나를 이미 한 것이면 지난 날의 것은 뺌
+        twin = o["st"] == "준비" and any(x is not o and (x["coil"], x["cu"], x["rule"]) == (o["coil"], o["cu"], o["rule"]) and x["st"] != "준비" for x in b["orders"])
+        if o["wd"] == b["day"] or st == "run" or st == "wait" and not twin:
+            out.append(dict(info(o), st=st, boxes=boxes_of(o, cnt)[0], cut=sum(len(v) for v in cnt.values()),
+                            old=max((t[:10] for v in cnt.values() for t in v if t[:10] < b["day"]), default=o["wd"] if o["wd"] < b["day"] else None)))
+    return out
 
 
 def tension(j, cnt):
@@ -368,7 +424,7 @@ def tension(j, cnt):
         return out
     o = j["o"]
     th, _ = spec(o["spec"])
-    segs = [s["s"] for s in val("base")["segs"] if s["coil"] == o["coil"] and s["s"][:10] >= o["wd"]]
+    segs = [s["s"] for s in val("base")["segs"] if s["coil"] == o["coil"] and s["s"][:10] >= since(o)]
     mine = [x for x in good if segs and x["t"] > segs[0]]                    # 이 코일을 시작한 뒤에 읽은 값만 비교
     two = len(mine) > 1 and abs(mine[0]["dia"] - mine[1]["dia"]) <= 10       # 잘못 읽은 숫자 하나로 알리지 않게 두 번 같아야 함
     if two and th and mine[0]["thk"] and mine[1]["thk"] == mine[0]["thk"]:
@@ -400,11 +456,7 @@ def state():
     j = running()
     out = {"ok": True, "now": nw, "stale": age("base") > 60 or age("plc") > 60, "job": JOB["cur"], "blank": 0, "ask": None, "run": None,
            "key": [int(j["o"]["id"]), j["box"]] if j else None}      # 누를 때 되돌려 보내는 값: 화면이 아는 '지금 작업'
-    # 오늘 지시 + 어제까지 시작했는데 덜 끝난 지시(다음 날 목록에서도 고를 수 있게)
-    open_ = {(M.get("stop") or {}).get("id"), (last_job() or {"o": {}})["o"].get("id")}
-    begun = {x["coil"] for x in b["segs"]}
-    out["jobs"] = [dict(info(o), st={"진행중": "run", "완료": "done"}.get(o["st"], "wait"), boxes=boxes_of(o, tally(o, j["box"] if j and j["o"] is o else None) if o["coil"] in begun else None)[0])
-                   for o in b["orders"] if o["wd"] == b["day"] or o["st"] != "완료" or o["id"] in open_]
+    out["jobs"] = jobs(j)
     last = p["last"] or {}
     m = out["m"] = {"fresh": p["fresh"], "moving": p["moving"], "len": last.get("len"), "spd": last.get("spd"), "at": last.get("t")}
     cnt = {}
@@ -473,6 +525,7 @@ def state():
 # ───────── 보내기 ─────────
 def send(action, coil, box, oid, frm=None, count=None, plan=None, device="ai-helper-pc"):
     """브리지로 보내고, 한줌에 실제로 반영됐는지 읽어서 확인. 결과는 JOB에 남아 모든 화면이 같은 것을 봄."""
+    prev = (val("base")["segs"] or [None])[-1]
     J = {"id": round(time.time() * 1000), "a": action, "oid": int(oid), "coil": coil, "box": box, "from": frm, "st": "busy", "err": None}
     JOB["cur"] = J
     body = {"action": action, "coil": coil, "id": int(oid), "device": device}
@@ -502,15 +555,34 @@ def send(action, coil, box, oid, frm=None, count=None, plan=None, device="ai-hel
             pass
         if not seen:
             time.sleep(2)
+    if seen and action == "start":
+        try:
+            stitch(coil, box, prev)
+        except Exception as e:  # noqa: BLE001
+            print("[ai-helper] stitch", str(e)[:120], flush=True)
     J.update(st="ok" if seen else "fail", err=None if seen else str(r.get("error") or "")[:120], at=time.time())
     return seen
+
+
+def stitch(coil, box, prev):
+    """직전 작업과 같은 코일을 이어서 시작했으면, 그 사이 번호 없이 잘린 판을 이 코일로 적어 둠(라인 화면도 같이 맞음)."""
+    if not prev or prev["coil"] != coil:
+        return
+    a = max(prev["e"] or prev["s"], now().strftime("%Y-%m-%d") + " 00:00:00")
+    pull_plc()
+    ts = [t for t, c in val("plc")["cuts"] if t > a and not ok_coil(c)]
+    if ts:
+        f = "%Y-%m-%d %H:%M:%S"
+        CF.add((dt.datetime.strptime(ts[0], f) - dt.timedelta(seconds=60)).strftime(f), ts[-1], coil, box)
 
 
 def keep_tick():
     """중지한 코일 번호를 다음 날 이어 줌. 조건이 하나라도 안 맞으면 아무것도 보내지 않음."""
     memo, s, p, b = C["memo"], C["memo"].d.get("stop"), val("plc"), val("base")
-    if not s or not p or not b or age("plc") > 15 or age("base") > 45:
+    if not p or not b or age("plc") > 15 or age("base") > 45:
         return "no"
+    if not s:
+        return carry()
     nw = now().strftime("%Y-%m-%d %H:%M:%S")
     o = order(s["coil"], s.get("id"))
     after = [x for x in b["segs"] if x["s"] > s["at"]]
@@ -533,16 +605,56 @@ def keep_tick():
         return "lunch"                      # 점심은 leveler-keep-coil 몫
     if s.get("len") and p["last"]["len"] and abs(p["last"]["len"] - s["len"]) > 10:
         return "length"
+    return go_on(s["coil"], s["box"], o["id"], s["at"])
+
+
+def carry():
+    """어제 못 끝낸 작업을 아침에 저절로 이음(12/29 사용자: "작업이 다 완료 안될 경우 다음날 아침에 그 작업부터 시작되게").
+    오늘 아무도 작업을 안 골랐고, 번호 없이 3장을 어제와 같은 길이로 잘랐고, 텐션 장치의 두께가 지시와 다르지 않을 때만."""
+    memo, p, b = C["memo"], val("plc"), val("base")
+    nw, day = now().strftime("%Y-%m-%d %H:%M:%S"), b["day"]
+    if not p["fresh"] or not p["blank"] or not p["moving"] or p["day"] != day or memo.d.get("carry") == day:
+        return "no"
+    if any(x["s"][:10] == day for x in b["segs"]) or p["numAt"]:
+        return "started"
+    L, j = last_job(), running()
+    if not L or L["seg"] is not b["segs"][-1] or j and j["o"]["coil"] != L["o"]["coil"]:      # 어제 끝에 다른 코일을 눌러 두었으면 묻기만 함
+        return "none"
+    if memo.d.get("seen") == f"{L['o']['coil']}|{L['box']}|{L['seg']['s']}":
+        return "answered"
+    n = len([1 for t, c in p["cuts"] if not ok_coil(c)])
+    if n < 3:
+        return "few"
+    if not L["len"] or not p["last"]["len"] or abs(p["last"]["len"] - L["len"]) > 10:
+        return "length"
+    try:
+        pull_tension()
+        thk = [x["thk"] / 1000 for x in val("ten")["rows"] if x["thk"] and x["t"][:10] == day][:2]
+    except Exception:  # noqa: BLE001
+        thk = []
+    th, _ = spec(L["o"]["spec"])
+    if len(thk) < 2 and n < 10:
+        return "wait"                       # 텐션 화면을 아직 못 읽음: 10장까지 기다림(그동안 자른 판도 나중에 이 작업으로 셈)
+    if len(thk) == 2 and th and all(abs(x - th) > .06 for x in thk):
+        return "thick"                      # 두께가 다르면 다른 코일 → 화면이 묻기만 함
+    memo.set(carry=day)
+    return go_on(L["o"]["coil"], L["box"], L["o"]["id"], max(b["segs"][-1]["s"], day))
+
+
+def go_on(coil, box, oid, since):
+    """같은 코일을 이어서 시작. since 뒤에 누가 시작한 것이 있으면 보내지 않음."""
+    memo, nw = C["memo"], now().strftime("%Y-%m-%d %H:%M:%S")
     if not ACT.acquire(blocking=False):
         return "busy"
     try:
         pull_base()                         # 보내기 직전에 다시 읽음: 그 사이 한줌 PAD에서 누가 시작했으면 보내지 않음
-        if any(x["s"] > s["at"] for x in val("base")["segs"]) or (val("base")["ing"].get("at") or "") > s["at"] and ok_coil(val("base")["ing"].get("coil")):
+        g = val("base")["ing"]
+        if any(x["s"] > since for x in val("base")["segs"]) or (g.get("at") or "") > since and ok_coil(g.get("coil")):
             return "changed"
-        memo.set(stop=None, auto={"at": nw, "coil": s["coil"], "box": s["box"], "ok": None})   # 보내기 전에 지워 두 번 보내지 않음(껐다 켜도)
-        ok = send("start", s["coil"], s["box"], o["id"], device="ai-helper-pc-auto")
-        memo.set(auto={"at": nw, "coil": s["coil"], "box": s["box"], "ok": ok})
-        print("[ai-helper] continue", s["coil"], s["box"], ok, flush=True)
+        memo.set(stop=None, auto={"at": nw, "coil": coil, "box": box, "ok": None})   # 보내기 전에 지워 두 번 보내지 않음(껐다 켜도)
+        ok = send("start", coil, box, oid, device="ai-helper-pc-auto")
+        memo.set(auto={"at": nw, "coil": coil, "box": box, "ok": ok})
+        print("[ai-helper] continue", coil, box, ok, flush=True)
         return "sent"
     finally:
         ACT.release()

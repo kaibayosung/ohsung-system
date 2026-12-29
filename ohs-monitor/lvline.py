@@ -15,6 +15,7 @@ import time
 import urllib.request
 from bisect import bisect_right
 
+import coilfix as CF
 import surfcls as SC
 import surfrec as SR
 
@@ -31,6 +32,7 @@ ANON = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im
         "ImFub24iLCJpYXQiOjE3Njk0NTYxMDQsImV4cCI6MjA4NTAzMjEwNH0.-tS-m6hezjEclG0er5yUXERisE0uE3BYVJlviJKkQAo")
 
 _bufs, _block = {}, threading.Lock()
+_IC, _IB = KEYS.index("c"), KEYS.index("box")
 
 
 def _today():
@@ -53,7 +55,15 @@ def _row(r):
             except ValueError:
                 v = None
         out.append(v)
-    return out
+    return _fix(out)
+
+
+def _fix(r):
+    """번호 없이 또는 다른 번호로 잘린 판을 실제 코일로(coilfix.py)."""
+    f = CF.find(r[1]) if r[1] else None
+    if f:
+        r[_IC], r[_IB] = f
+    return r
 
 
 def _buf(day):
@@ -71,7 +81,7 @@ def _buf(day):
             rows = C["db"].q(f"SELECT {SEL} FROM LEVELING_DATA WHERE TIMESTAMP>={C['lit'](day)} AND TIMESTAMP<{C['lit'](nx)} ORDER BY ID")
             b["rows"] = [_row(r) for r in rows]
             b["last"] = int(b["rows"][-1][0]) if b["rows"] else b["last"]
-            b["at"] = time.time()
+            b["at"], b["fix"] = time.time(), CF.ver()
         elif day == _today() and time.time() - b["at"] >= 2:
             b["at"] = time.time()
             try:
@@ -86,6 +96,10 @@ def _buf(day):
                 b["rows"].extend(add)
             except Exception:  # noqa: BLE001  (다음 조회 때 다시)
                 pass
+        if b.get("fix") != CF.ver():        # 바로잡은 것이 늘면 이미 읽은 줄에도 적용
+            b["fix"] = CF.ver()
+            for r in b["rows"]:
+                _fix(r)
         return b
 
 
