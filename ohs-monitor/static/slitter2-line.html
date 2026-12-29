@@ -212,7 +212,7 @@ body.sim #kpi.on,body.sim #coil,body.sim #wq.on,body.sim #foot,body.sim #views,b
 body.sim #sim{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;display:block;background:rgba(11,17,30,.95);border:2px solid var(--kc,#334155);border-radius:18px;padding:16px 26px 20px}
 #sim .a{display:flex;align-items:baseline;gap:8px 34px;flex-wrap:wrap}#sim .st{font-size:40px;font-weight:900;color:var(--kc)}#sim .n{font-size:58px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}#sim .n u,#sim .x u{text-decoration:none;font-size:.52em;font-weight:800;color:#b6c2d4;margin-left:5px}
 #sim .x{font-size:34px;font-weight:900;white-space:nowrap}#sim .p{margin-left:auto;font-size:58px;font-weight:900;line-height:1.1}#sim .pbar{height:26px;border-radius:13px;margin-top:10px}#sim .pbar b{background:var(--kc)}#sim .o{font-size:24px;font-weight:900;color:#fcd34d;margin-bottom:4px}
-body.sim .eq .t{font-size:21px}body.sim .eq .t .fn{display:none}body.sim .eq .sn{display:inline}body.sim .eq .v,body.sim .eq .dn{display:none!important}body.sim .eq .b{min-width:0;padding:7px 13px}
+body.sim .eq .t{font-size:var(--fs,21px)}body.sim:not(.m) .eq .t{line-height:1.25;gap:.28em}body.sim:not(.m) .eq .t i{width:.4em;height:.4em}/* 공정 이름 = 바닥 '대기·완료' 글씨와 같은 크기(사용자 12/29) */body.sim .eq .t .fn{display:none}body.sim .eq .sn{display:inline}body.sim .eq .v,body.sim .eq .dn{display:none!important}body.sim .eq .b{min-width:0;padding:7px 13px}
 body:not(.m) #top>*{flex:none}body:not(.m) #top>.sp{flex:1}
 @media (max-width:1760px){body:not(.m) h1 small{display:none}}
 @media (max-width:1760px){body:not(.m) #top{gap:9px;padding:14px 16px}body:not(.m) h1{font-size:26px}body:not(.m) .back{font-size:15px;padding:6px 11px}body:not(.m) #bsim{font-size:17px;padding:8px 13px}body:not(.m) #state{font-size:20px;padding:6px 12px}body:not(.m) #ctl{gap:6px;padding:5px 7px}body:not(.m) #ctl button{font-size:15px;padding:6px 9px}body:not(.m) #ctl input[type=date]{font-size:16px;width:142px}body:not(.m) #mode{font-size:14px;padding:4px 9px}body:not(.m) #clock{font-size:24px;min-width:92px}body:not(.m) #age{font-size:12px;white-space:nowrap}}
@@ -1179,10 +1179,13 @@ function freeRect(){const W=CW(),H=CH();if(document.body.classList.contains('m')
   return {l,r:Math.max(l+200,r),t,b:Math.max(t+150,b)};}
 function applyShift(){const W=CW(),H=CH();camera.aspect=W/H;camera.updateProjectionMatrix();if(!RECT)return;
   const cx=(RECT.l+RECT.r)/2,cy=(RECT.t+RECT.b)/2;camera.projectionMatrix.elements[8]=-((cx/W)*2-1);camera.projectionMatrix.elements[9]=-(1-(cy/H)*2);camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();}
-function fitHome(){if(!IS2)return;RECT=freeRect();FDIR=document.body.classList.contains('m')&&CW()<CH()*1.6?FDIRM:FDIR0;const W=CW(),H=CH(),Rw=RECT.r-RECT.l,Rh=RECT.b-RECT.t;let D=45;const p=new THREE.Vector3(),tg=FT.clone();
+/* 바닥 표지(zoneSign: 폭 5.6 = 760칸, 글씨 84칸)가 카메라 거리 D(표지는 4.5 더 가까움)에서 화면에 보이는 글씨 크기 */
+const signPx=D=>Math.round(Math.max(21,Math.min(72,5.6*84/760*CH()/2/Math.tan(camera.fov*Math.PI/360)/(D-4.5))));
+function fitHome(){if(!IS2)return;RECT=freeRect();FDIR=document.body.classList.contains('m')&&CW()<CH()*1.6?FDIRM:FDIR0;const W=CW(),H=CH();let Rw=RECT.r-RECT.l,Rh=RECT.b-RECT.t,D=45;const p=new THREE.Vector3(),tg=FT.clone();
   for(let it=0;it<4;it++){p.copy(tg).addScaledVector(FDIR,D);camera.position.copy(p);camera.lookAt(tg);camera.updateMatrixWorld();applyShift();
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of FITB){v3.copy(q).project(camera);const x=(v3.x+1)/2*W,y=(1-v3.y)/2*H;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
-    D*=Math.max((x1-x0)/Rw,(y1-y0)/Rh)*1.02;D=Math.max(14,Math.min(110,D));}
+    D*=Math.max((x1-x0)/Rw,(y1-y0)/Rh)*1.02;D=Math.max(14,Math.min(110,D));
+    if(SIM&&!document.body.classList.contains('m')){const fs=signPx(D);document.body.style.setProperty('--fs',fs+'px');CARDH=fs*1.25+18;RECT=freeRect();Rw=RECT.r-RECT.l;Rh=RECT.b-RECT.t;}}
   controls.maxDistance=Math.max(70,D*1.4);VHOME.p.copy(tg).addScaledVector(FDIR,D);VHOME.t.copy(tg);}
 function onSize(){const m=MOBQ();document.body.classList.toggle('m',m);document.documentElement.classList.toggle('m',m);
   const eqm=$('eqm');for(const c of cards){if(m&&c.el.parentNode!==eqm)eqm.appendChild(c.el);else if(!m&&c.el.parentNode===eqm)document.body.appendChild(c.el);}
