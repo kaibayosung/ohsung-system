@@ -8,6 +8,7 @@
 읽기만 함. 기존 화면·API 변경 없음.
 """
 import base64
+import datetime as dt
 import hashlib
 import json
 import mimetypes
@@ -16,6 +17,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from bisect import bisect_right
 
 from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -25,6 +27,42 @@ MAX_BYTES = 2 * 1024 ** 3
 TYPES = {".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".html": "text/html"}
 WEEK = "private, max-age=604800"
 _locks, _lk = {}, threading.Lock()
+
+
+def day_count(LV, CF, day):
+    """그날 코일마다 실제로 자른 판(레벨링 라인 화면·AI 헬퍼와 같은 규칙: lvline._cut_times, coilfix.py).
+    번호 없이 잘린 판은 바로 앞뒤 작업이 같은 코일일 때만 그 코일에 넣음. moved = 다른 번호로 기록된 구간(그 번호의 검사 기록은 실제 코일 것)."""
+    ic, ib, it = (LV.KEYS.index(k) for k in ("c", "box", "ts"))
+    rows = LV._buf(day)["rows"]
+    s19 = lambda t: str(t)[:19].replace("T", " ")   # noqa: E731
+    real = lambda c: bool(c) and not re.fullmatch(r"0+", str(c))   # noqa: E731
+    work = [(s19(x[it]), x[ic], x[ib]) for x in rows if real(x[ic]) and x[it]]
+    ts = [w[0] for w in work]
+    out = {}
+    for c, times in LV._cut_times(day).items():
+        for t in map(s19, times):
+            i = bisect_right(ts, t)
+            if real(c):
+                own = next((w for w in reversed(work[:i]) if w[1] == c), None)
+                box = own[2] if own else None
+            else:
+                a, b = work[i - 1] if i else None, work[i] if i < len(work) else None
+                if not a or not b or a[1] != b[1]:
+                    continue
+                c2, box = b[1], b[2]
+                out.setdefault(c2, []).append((t, box))
+                continue
+            out.setdefault(c, []).append((t, box))
+    coils = {}
+    for c, v in out.items():
+        v.sort(key=lambda x: x[0])
+        bx = {}
+        for _, b in v:
+            bx[int(b or 1)] = bx.get(int(b or 1), 0) + 1
+        coils[c] = {"n": len(v), "boxes": [{"n": k, "sheets": bx[k]} for k in sorted(bx)], "at": [t[11:] for t, _ in v]}
+    return {"day": day, "coils": coils, "moved": [{"from": f["from"], "to": f["to"], "coil": f["coil"]} for f in CF.rows() if f["from"][:10] == day]}
+
+
 _state = {"packs": {}, "pruned": 0.0}
 
 
@@ -123,6 +161,42 @@ def register(app, ctx):
     def page_quality_report():
         """코일 품질 결과서 — 슬리터·레벨러, 통계·사진·영상·판 입체."""
         return FileResponse(str(ctx["static"] / "quality-report.html"), media_type="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/qr/lvday")
+    def qr_lvday(date: str = None):
+        """그날 레벨러 코일별 실제 장수·박스·자른 시각."""
+        import coilfix as CF
+        import lvline as LV
+        day = ctx["safe_day"](date)
+        live = day == ctx["now_kst"]().strftime("%Y-%m-%d")
+        try:
+            return ctx["json"](ctx["cached"]("qr:day:" + day, 20 if live else 6 * 3600, lambda: day_count(LV, CF, day)))
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)[:160]}, status_code=503)
+
+    @app.get("/qr/lvjob")
+    def qr_lvjob(coil: str, date: str = None):
+        """여러 날에 나눠 자른 코일: 앞뒤 7일 안 날짜별 장수."""
+        import coilfix as CF
+        import lvline as LV
+        day = ctx["safe_day"](date)
+        now = ctx["now_kst"]().strftime("%Y-%m-%d")
+
+        def f():
+            d = dt.date.fromisoformat(day)
+            q = ("SELECT DISTINCT DATE_FORMAT(started_at,'%Y-%m-%d') d FROM recording_segment WHERE coil_id=" + ctx["lit"](coil) +
+                 f" AND started_at>='{d - dt.timedelta(days=7)}' AND started_at<'{d + dt.timedelta(days=8)}' ORDER BY d")
+            days = sorted({x["d"] for x in ctx["db"].q(q)} | {day})[:6]
+            out = []
+            for x in days:
+                n = ctx["cached"]("qr:day:" + x, 20 if x == now else 6 * 3600, lambda x=x: day_count(LV, CF, x))["coils"].get(coil, {}).get("n", 0)
+                if n:
+                    out.append([x, n])
+            return {"coil": coil, "days": out, "n": sum(n for _, n in out)}
+        try:
+            return ctx["json"](ctx["cached"](f"qr:job:{coil}:{day}", 60, f))
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)[:160]}, status_code=503)
 
     @app.get("/qr/img/{did}")
     def qr_img(request: Request, did: int):

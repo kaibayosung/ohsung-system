@@ -1955,6 +1955,7 @@ except Exception as _x:  # noqa: BLE001
 # /quality-report, /qr/... 만 추가 — 읽기만, 받은 사진·영상은 data/qr_cache 에 보관(최대 2GB). 기존 화면·API 변경 없음.
 try:        # 여기서 문제가 생겨도 쓰던 화면은 그대로 켜지게
     import qreport as QR  # noqa: E402
-    QR.register(app, {"static": STATIC, "data": BASE / "data", "vision": VISION_SRC})
+    QR.register(app, {"static": STATIC, "data": BASE / "data", "vision": VISION_SRC, "db": db, "cached": cached, "now_kst": now_kst,
+                      "lit": lit, "json": _j, "safe_day": _day})
 except Exception as _x:  # noqa: BLE001
     print("[quality-report] 켜지 못함:", repr(_x)[:300], flush=True)
