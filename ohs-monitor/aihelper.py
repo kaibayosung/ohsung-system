@@ -243,9 +243,25 @@ def order(coil, oid=None):
     return next((o for o in a if oid and int(o["id"]) == int(oid)), None) or next((o for o in a if o["wd"] == day), None) or (a[-1] if a else None)
 
 
+def alike(a, b):
+    return all(a[k] == b[k] for k in ("coil", "cu", "rule", "kg"))
+
+
+def again(o):
+    """못 끝낸 지시가 다음 날 똑같이 다시 올라온 것이면 앞의 지시, 아니면 None(12/30 제일에스티 4597 → 4641). 장수와 끝난 박스를 이어받음."""
+    q = next((x for x in reversed(val("base")["orders"]) if x["wd"] < o["wd"] and x["id"] != o["id"] and alike(x, o)), None)
+    if not q:
+        return None
+    n = {k: [t for t in v if t[:10] < o["wd"]] for k, v in tally(q).items()}      # 다시 올라오기 전까지 자른 것만 봄
+    return q if any(n.values()) and not finished(q, n) else None
+
+
 def done_of(o):
     """끝난 박스. 한줌은 다시 시작한 작업의 예전 완료 기록을 지우지 않으므로, 지금 박스가 시작된 뒤 지시가 바뀐 적이 없으면 지금 박스부터는 끝난 것으로 보지 않음."""
     s = {int(x) for x in re.findall(r"\d+", str(o.get("done") or ""))}
+    q = again(o)
+    if q:
+        s |= done_of(q)
     g = val("base")["ing"]
     if o["st"] == "진행중" and g.get("coil") == o["coil"] and g.get("box") and g.get("at") and o.get("ut") and secs(o["ut"], g["at"]) <= 3:
         s = {b for b in s if b < int(g["box"])}
@@ -268,7 +284,9 @@ def running():
 def since(o):
     """이 지시를 세기 시작하는 날. 이어서 시작하면 한줌이 지시 날짜를 오늘로 옮기므로(12/29 유창) 지시 날짜를 믿지 않고,
     같은 번호의 앞 지시가 있을 때만 그 지시 날짜 다음 날부터 셈(앞 지시와 섞이지 않게)."""
-    b = val("base")
+    b, q = val("base"), again(o)
+    if q:
+        return since(q)
     wd = [x["wd"] for x in b["orders"] if x["coil"] == o["coil"] and x["id"] != o["id"] and x["wd"] < o["wd"]]
     return day_add(max(wd), 1) if wd else day_add(b["day"], -KEEP_DAYS)
 
@@ -355,7 +373,11 @@ def finished(o, cnt):
 def order_at(coil, day):
     """그날 작업한 지시: 그날까지 올라온 것 중 마지막, 없으면(이어 하면서 날짜가 옮겨짐) 그 뒤의 첫 지시."""
     a = [o for o in val("base")["orders"] if o["coil"] == coil]
-    return next((o for o in reversed(a) if o["wd"] <= day), a[0] if a else None)
+    o = next((o for o in reversed(a) if o["wd"] <= day), a[0] if a else None)
+    for x in a:                             # 똑같이 다시 올라온 지시가 있으면 새 지시로
+        if o and o["st"] != "진행중" and x["wd"] > o["wd"] and alike(x, o) and again(x):
+            o = x
+    return o
 
 
 def last_job():
@@ -392,7 +414,9 @@ def jobs(j):
         st = {"진행중": "run", "완료": "done"}.get(o["st"], "wait")
         if st == "done" and left_over(o, cnt):
             st = "wait"
-        if o["wd"] < b["day"] and any(x["coil"] == o["coil"] and x["cu"] == o["cu"] and x["wd"] > o["wd"] for x in b["orders"]):
+        if o["st"] == "준비" and any(x["st"] == "진행중" and x is not o and alike(x, o) for x in b["orders"]):
+            continue
+        if o["st"] != "진행중" and o["wd"] < b["day"] and any(x["coil"] == o["coil"] and x["cu"] == o["cu"] and x["wd"] > o["wd"] for x in b["orders"]):
             continue                        # 같은 코일이 나중 날짜로 다시 올라옴 → 새 지시만
         # 같은 작업이 한 번 더 올라왔고 다른 하나를 이미 한 것이면 지난 날의 것은 뺌
         twin = o["st"] == "준비" and any(x is not o and (x["coil"], x["cu"], x["rule"]) == (o["coil"], o["cu"], o["rule"]) and x["st"] != "준비" for x in b["orders"])
@@ -639,11 +663,12 @@ def setting(rows):
 
 
 def same_setting(L):
-    """지금 셋팅이 어제 그 작업을 마칠 때와 같은지."""
+    """지금 셋팅이 어제 그 작업을 마칠 때와 같은지. 절단 길이만 봄: 같은 작업에서도 속도와 길이 보정은 바꿈
+    (12/30 제일에스티 2,996 → 3,000mm, 속도 15 → 8로 바꿔 이어서 자름)."""
     day = L["seg"]["s"][:10]
     was = C["cached"]("ah:set:" + day, 3600, lambda: setting(LV._buf(day)["rows"]))
     is_ = setting(LV._buf(val("base")["day"])["rows"])
-    return bool(was and is_) and abs(was[0] - is_[0]) <= 2 and was[1:] == is_[1:]
+    return bool(was and is_) and abs(was[0] - is_[0]) <= 10
 
 
 def carry_job():
@@ -664,7 +689,7 @@ def carry_job():
 def carry():
     """어제 못 끝낸 작업을 아침에 저절로 이음(12/29 사용자: "작업이 다 완료 안될 경우 다음날 아침에 그 작업부터 시작되게").
     셋팅이 어제와 같으면 라인이 움직이자마자(12/30 사용자: "작업 셋팅이 어제와 같다면 그냥 연속해서 자동으로 시작해줘").
-    속도만 바뀌고 절단 길이가 같으면 3장(두께를 못 읽으면 10장)을 보고 이음. 오늘 읽은 두께가 지시와 다르면 묻기만 함."""
+    다르면 자르는 길이가 그 박스와 같은지 3장(두께를 못 읽으면 10장)을 보고 이음. 오늘 읽은 두께가 지시와 다르면 묻기만 함."""
     p, day = val("plc"), val("base")["day"]
     if not p["moving"]:
         return "no"
